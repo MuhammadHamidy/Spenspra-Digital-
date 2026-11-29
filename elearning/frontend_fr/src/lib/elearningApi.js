@@ -2239,8 +2239,14 @@ export const elearningApi = {
     if (session && score !== null) {
       try {
         const exam = await elearningApi.getExamById(examId);
-        const isUas = exam?.examCategory === 'SEMESTER_UAS' || exam?.isCoordinatorExam;
-        if (isUas) {
+        const catUpper = String(exam?.examCategory || exam?.exam_category || '').toUpperCase();
+        const isTka =
+          catUpper === 'TKA' ||
+          /\btka\b/i.test(String(exam?.title || '')) ||
+          /\btka\b/i.test(String(exam?.token || ''));
+        const isUas = !isTka && (catUpper === 'SEMESTER_UAS' || Boolean(exam?.isCoordinatorExam));
+        const targetAssessmentType = isTka ? 'TKA' : (isUas ? 'PAS' : '');
+        if (targetAssessmentType) {
           const currentUser = tokenStorage.getUser() || {};
           const token = tokenStorage.getToken();
           const raporBase = getRaporApiBase();
@@ -2290,7 +2296,7 @@ export const elearningApi = {
               class_name: session.className || session.class_code || exam.className || '',
               subject_code: subjectCode || 'MAPEL',
               subject_name: exam.subject || exam.course_name || '',
-              assessment_type: 'PAS',
+              assessment_type: targetAssessmentType,
               academic_year: `${academicStart}/${academicStart + 1}`,
               semester,
               teacher_id: assignedTeacherId || '',
