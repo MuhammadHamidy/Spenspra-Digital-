@@ -17,14 +17,25 @@ export function getElearningApiBase() {
   return process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080/api';
 }
 
+function sanitizeHeaderValue(val) {
+  return String(val || '')
+    .replace(/[\u2018\u2019\u201A\u201B\u02BC\u02BB]/g, "'")
+    .replace(/[\u201C\u201D\u201E\u201F]/g, '"')
+    .replace(/[\u2013\u2014\u2015]/g, '-')
+    .replace(/[\u00A0\u2000-\u200B\uFEFF]/g, ' ')
+    .replace(/[^\x20-\x7E\xA0-\xFF]/g, '')
+    .replace(/[\r\n]+/g, ' ')
+    .trim();
+}
+
 async function fetchJson(endpoint, options = {}) {
   const baseUrl = getElearningApiBase();
   const cleanEndpoint = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
   const url = `${baseUrl}${cleanEndpoint}`;
   const currentUser = tokenStorage.getUser();
-  const userId = currentUser?.id || currentUser?.nimNip || currentUser?.nip || currentUser?.username || 'user-elearning-default';
-  const userRole = (currentUser?.role || currentUser?.roleName || currentUser?.role_name || 'GURU').toUpperCase();
-  const userName = currentUser?.fullName || currentUser?.full_name || currentUser?.name || 'Bapak/Ibu Guru';
+  const userId = sanitizeHeaderValue(currentUser?.id || currentUser?.nimNip || currentUser?.nip || currentUser?.username || 'user-elearning-default');
+  const userRole = sanitizeHeaderValue((currentUser?.role || currentUser?.roleName || currentUser?.role_name || 'GURU').toUpperCase());
+  const userName = sanitizeHeaderValue(currentUser?.fullName || currentUser?.full_name || currentUser?.name || 'Bapak/Ibu Guru');
   const token = tokenStorage.getToken();
 
   const headers = {
@@ -99,7 +110,7 @@ async function fetchSsoJson(endpoint, options = {}) {
 
   const headers = {
     'Content-Type': 'application/json',
-    'X-User-Id': userId,
+    'X-User-Id': sanitizeHeaderValue(userId),
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
     ...(options.headers || {}),
   };
@@ -2252,8 +2263,8 @@ export const elearningApi = {
           const raporBase = getRaporApiBase();
           const raporHeaders = {
             'Content-Type': 'application/json',
-            'X-User-Id': String(currentUser.id || currentUser.nimNip || currentUser.username || studentId || ''),
-            'X-User-Name': currentUser.fullName || currentUser.full_name || currentUser.name || session.studentName || '',
+            'X-User-Id': sanitizeHeaderValue(currentUser.id || currentUser.nimNip || currentUser.username || studentId || ''),
+            'X-User-Name': sanitizeHeaderValue(currentUser.fullName || currentUser.full_name || currentUser.name || session.studentName || ''),
             ...(token ? { Authorization: `Bearer ${token}` } : {}),
           };
           const now = new Date();

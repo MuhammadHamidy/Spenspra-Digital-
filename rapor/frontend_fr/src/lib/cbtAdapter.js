@@ -38,11 +38,22 @@ function getCbtApiBases() {
   return [...new Set(bases.filter(Boolean))];
 }
 
+function sanitizeHeaderValue(val) {
+  return String(val || '')
+    .replace(/[\u2018\u2019\u201A\u201B\u02BC\u02BB]/g, "'")
+    .replace(/[\u201C\u201D\u201E\u201F]/g, '"')
+    .replace(/[\u2013\u2014\u2015]/g, '-')
+    .replace(/[\u00A0\u2000-\u200B\uFEFF]/g, ' ')
+    .replace(/[^\x20-\x7E\xA0-\xFF]/g, '')
+    .replace(/[\r\n]+/g, ' ')
+    .trim();
+}
+
 async function fetchCbtJson(endpoint, options = {}) {
   const currentUser = tokenStorage.getUser();
-  const userId = currentUser?.id || currentUser?.nimNip || currentUser?.nip || currentUser?.username || '';
-  const userRole = (currentUser?.role || currentUser?.roleName || currentUser?.role_name || 'GURU').toUpperCase();
-  const userName = currentUser?.fullName || currentUser?.full_name || currentUser?.name || '';
+  const userId = sanitizeHeaderValue(currentUser?.id || currentUser?.nimNip || currentUser?.nip || currentUser?.username || '');
+  const userRole = sanitizeHeaderValue((currentUser?.role || currentUser?.roleName || currentUser?.role_name || 'GURU').toUpperCase());
+  const userName = sanitizeHeaderValue(currentUser?.fullName || currentUser?.full_name || currentUser?.name || '');
   const token = tokenStorage.getToken();
 
   const headers = {
