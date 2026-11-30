@@ -259,6 +259,7 @@ export default function CBTExamRunnerPage({ params }) {
     dismissWarning,
     requestFullscreen,
     unlockSession,
+    resetViolations,
     wakeLockActive,
     playAlarmSirene,
     stopAlarmSirene,
@@ -304,6 +305,37 @@ export default function CBTExamRunnerPage({ params }) {
     Number(session?.violationsCount || session?.violations_count || 0)
   );
   const isPermanentlyBlocked = totalViolationsReached >= examMaxViolations;
+
+  // Polling otomatis saat layar siswa terkunci / terblokir permanen:
+  // Jika Pengawas/Proktor mengklik "Buka Kunci" di Monitoring, layar siswa langsung terbuka otomatis!
+  useEffect(() => {
+    if ((!isLocked && !isPermanentlyBlocked) || !examId || !session || finishResult) return;
+    const studentId = session.studentId || user?.id || user?.nisn || '';
+    if (!studentId) return;
+
+    const checkRemoteUnlock = async () => {
+      try {
+        const latest = await elearningApi.getStudentExamSession(examId, studentId);
+        if (!latest) return;
+        const srvStatus = String(latest.status || '').toUpperCase();
+        const srvViol = Number(latest.violationsCount ?? latest.violations_count ?? 0);
+        if (srvStatus === 'IN_PROGRESS' && srvViol < examMaxViolations) {
+          resetViolations();
+          setSession((prev) => (prev ? {
+            ...prev,
+            status: 'IN_PROGRESS',
+            violationsCount: srvViol,
+            violations_count: srvViol,
+          } : prev));
+          setSupervisorPinInput('');
+          setSupervisorPinError('');
+        }
+      } catch (_) {}
+    };
+
+    const interval = setInterval(checkRemoteUnlock, 4000);
+    return () => clearInterval(interval);
+  }, [isLocked, isPermanentlyBlocked, examId, session, user, finishResult, examMaxViolations, resetViolations]);
 
   // Handler Buka Kunci oleh Pengawas Ruangan
   const handleSupervisorUnlockSubmit = async (e) => {

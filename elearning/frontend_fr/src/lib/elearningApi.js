@@ -1565,12 +1565,19 @@ export const elearningApi = {
         // Jika server mengembalikan sesi BARU (ID berbeda dari cache lokal), abaikan jawaban/status lama
         const isDifferentSession = Boolean(localSess?.sessionId && serverId && String(localSess.sessionId) !== String(serverId));
         const baseLocal = isDifferentSession ? {} : (localSess || {});
+        const srvViol = serverSess.violations_count !== undefined && serverSess.violations_count !== null
+          ? Number(serverSess.violations_count)
+          : (serverSess.violationsCount !== undefined && serverSess.violationsCount !== null
+              ? Number(serverSess.violationsCount)
+              : Number(baseLocal?.violationsCount ?? baseLocal?.violations_count ?? 0));
         const merged = {
           ...baseLocal,
           ...serverSess,
           id: serverId || baseLocal?.id,
           sessionId: serverId || baseLocal?.sessionId,
           status: serverSess.status || baseLocal?.status,
+          violationsCount: srvViol,
+          violations_count: srvViol,
           score: serverSess.score !== undefined && serverSess.score !== null ? serverSess.score : baseLocal?.score,
           submittedAt: serverSess.submittedAt || serverSess.submitted_at || baseLocal?.submittedAt,
         };
@@ -1742,8 +1749,22 @@ export const elearningApi = {
       }
       if (serverSessionId && existing.sessionId !== serverSessionId) {
         existing.sessionId = serverSessionId;
-        setLocal(sessionKey, existing);
       }
+      // Sinkronkan status & violationsCount otoritatif dari server (penting saat pengawas baru klik Buka Kunci)
+      if (serverSessionData) {
+        const srvStatus = String(serverSessionData.status || '').toUpperCase();
+        const srvViol = Number(serverSessionData.violations_count ?? serverSessionData.violationsCount ?? 0);
+        if (srvStatus === 'IN_PROGRESS') {
+          existing.status = 'IN_PROGRESS';
+          existing.violationsCount = srvViol;
+          existing.violations_count = srvViol;
+        } else if (srvStatus === 'LOCKED') {
+          existing.status = 'LOCKED';
+          existing.violationsCount = Math.max(Number(existing.violationsCount || 0), srvViol);
+          existing.violations_count = existing.violationsCount;
+        }
+      }
+      setLocal(sessionKey, existing);
       return existing;
     }
 
