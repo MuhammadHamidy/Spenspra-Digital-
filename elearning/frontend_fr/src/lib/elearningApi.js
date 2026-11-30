@@ -2448,7 +2448,11 @@ export const elearningApi = {
     }
 
     if (sessionId) {
-      await fetchJson(`/sessions/${sessionId}/unlock`, { method: 'POST' }).catch(() => {});
+      const res = await fetchJson(`/sessions/${sessionId}/unlock`, { method: 'POST' });
+      if (res && res.success === false && res.error) {
+        const errMsg = typeof res.error === 'string' ? res.error : (res.error.message || 'Gagal membuka kunci sesi di server');
+        throw new Error(errMsg);
+      }
     }
     return true;
   },

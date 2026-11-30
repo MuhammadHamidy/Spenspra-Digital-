@@ -288,7 +288,7 @@ export default function LiveProctoringMonitoringPage() {
       onConfirm: async () => {
         setConfirmModal((prev) => ({ ...prev, isOpen: false }));
         try {
-          await elearningApi.unlockStudentSession(selectedExamId, studentItem.sessionId);
+          await elearningApi.unlockStudentSession(selectedExamId, studentItem.sessionId || studentItem.id);
           setNotice(`Kunci ujian untuk ${studentItem.studentName} berhasil dibuka.`);
           setTimeout(() => setNotice(null), 4000);
           loadProctoringData();

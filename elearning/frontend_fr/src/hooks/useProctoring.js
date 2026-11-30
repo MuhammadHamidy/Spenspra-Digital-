@@ -754,6 +754,16 @@ export function useProctoring({
     [requestFullscreen, requestWakeLock, stopAlarmSirene]
   );
 
+  const resetViolations = useCallback(() => {
+    stopAlarmSirene();
+    unlockGraceUntilRef.current = Date.now() + 3000;
+    setViolationCount(0);
+    setIsLocked(false);
+    isLockedRef.current = false;
+    setShowWarningModal(false);
+    requestWakeLock();
+  }, [stopAlarmSirene, requestWakeLock]);
+
   return {
     violationCount,
     violationsCount: violationCount, // alias kompatibilitas
@@ -772,12 +782,6 @@ export function useProctoring({
     testAlarmAudio,
     dismissWarning,
     unlockSession,
-    resetViolations: () => {
-      stopAlarmSirene();
-      setViolationCount(0);
-      setIsLocked(false);
-      isLockedRef.current = false;
-      setShowWarningModal(false);
-    },
+    resetViolations,
   };
 }
