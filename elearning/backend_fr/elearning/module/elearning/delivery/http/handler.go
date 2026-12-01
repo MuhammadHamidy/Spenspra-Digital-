@@ -24,20 +24,22 @@ type ELearningHandler struct {
 }
 
 func (h *ELearningHandler) invalidateExamQuestionsCache(examID string) {
+	key := strings.Clone(examID)
 	h.qCacheMu.Lock()
 	defer h.qCacheMu.Unlock()
 	if h.studentQCache != nil {
-		delete(h.studentQCache, examID)
+		delete(h.studentQCache, key)
 	}
 	if h.examQVersion == nil {
 		h.examQVersion = make(map[string]string)
 	}
-	h.examQVersion[examID] = strconv.FormatInt(time.Now().UnixNano(), 10)
+	h.examQVersion[key] = strconv.FormatInt(time.Now().UnixNano(), 10)
 }
 
 func (h *ELearningHandler) getExamQuestionsVersion(examID string) string {
+	key := strings.Clone(examID)
 	h.qCacheMu.RLock()
-	v := h.examQVersion[examID]
+	v := h.examQVersion[key]
 	h.qCacheMu.RUnlock()
 	if v != "" {
 		return v
@@ -47,10 +49,10 @@ func (h *ELearningHandler) getExamQuestionsVersion(examID string) string {
 	if h.examQVersion == nil {
 		h.examQVersion = make(map[string]string)
 	}
-	if h.examQVersion[examID] == "" {
-		h.examQVersion[examID] = "v1"
+	if h.examQVersion[key] == "" {
+		h.examQVersion[key] = "v1"
 	}
-	return h.examQVersion[examID]
+	return h.examQVersion[key]
 }
 
 func actorID(c *fiber.Ctx) string {
@@ -1218,14 +1220,16 @@ func formatQuestionForFrontend(q domain.CBTQuestion) fiber.Map {
 }
 
 func (h *ELearningHandler) GetExamQuestionsVersion(c *fiber.Ctx) error {
-	id := c.Params("id")
+	id := strings.Clone(c.Params("id"))
 	return c.Status(http.StatusOK).JSON(responses.Success(fiber.Map{
 		"version": h.getExamQuestionsVersion(id),
 	}, "Versi soal dimuat"))
 }
 
 func (h *ELearningHandler) GetExamQuestions(c *fiber.Ctx) error {
-	id := c.Params("id")
+	// WAJIB strings.Clone: di Go Fiber v2, c.Params("id") memakai buffer zero-allocation yang didaur ulang
+	// antar request; jika langsung dipakai sebagai key map RAM cache, key akan tertimpa oleh request ujian lain!
+	id := strings.Clone(c.Params("id"))
 	role := actorRole(c)
 	isTeacher := isTeacherRole(role) || canManageAll(role)
 
