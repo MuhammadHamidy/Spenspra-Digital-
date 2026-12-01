@@ -358,12 +358,16 @@ func (r *repository) RecordViolation(ctx context.Context, log *domain.CBTViolati
 		return nil, err
 	}
 
-	sess.ViolationCount++
-
-	// Check max violations
-	var exam domain.CBTExam
-	if err := r.db.WithContext(ctx).Table("cbt_exams").Where("id = ?", sess.ExamID).First(&exam).Error; err == nil {
-		if exam.MaxViolations > 0 && sess.ViolationCount >= exam.MaxViolations {
+	vType := strings.ToUpper(strings.TrimSpace(log.ViolationType))
+	if vType == "SUPERVISOR_UNLOCK" {
+		if sess.Status != "SUBMITTED" {
+			sess.Status = "IN_PROGRESS"
+		}
+	} else {
+		sess.ViolationCount++
+		// Zero-Tolerance Kiosk: setiap pelanggaran langsung menandai sesi LOCKED di server
+		// agar monitoring langsung menampilkan status Terkunci dan tidak terbuka otomatis sebelum PIN/Buka Kunci
+		if sess.Status != "SUBMITTED" {
 			sess.Status = "LOCKED"
 		}
 	}
@@ -400,6 +404,37 @@ func (r *repository) DeleteSession(ctx context.Context, sessionID string) error 
 		}
 		return tx.Table("cbt_student_sessions").Where("id = ?", sessionID).Delete(nil).Error
 	})
+}
+
+func (r *repository) DeleteExamSessions(ctx context.Context, examID string, className string) (int64, error) {
+	var deletedCount int64
+	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var sessionIDs []string
+		q := tx.Table("cbt_student_sessions").Select("id").Where("exam_id = ?", examID)
+		cleanClass := strings.TrimSpace(className)
+		if cleanClass != "" && !strings.EqualFold(cleanClass, "ALL") {
+			q = q.Where("UPPER(TRIM(class_code)) = UPPER(?)", cleanClass)
+		}
+		if err := q.Pluck("id", &sessionIDs).Error; err != nil {
+			return err
+		}
+		if len(sessionIDs) == 0 {
+			return nil
+		}
+		if err := tx.Table("cbt_student_answers").Where("session_id IN ?", sessionIDs).Delete(nil).Error; err != nil {
+			return err
+		}
+		if err := tx.Table("cbt_violation_logs").Where("session_id IN ?", sessionIDs).Delete(nil).Error; err != nil {
+			return err
+		}
+		res := tx.Table("cbt_student_sessions").Where("id IN ?", sessionIDs).Delete(nil)
+		if res.Error != nil {
+			return res.Error
+		}
+		deletedCount = res.RowsAffected
+		return nil
+	})
+	return deletedCount, err
 }
 
 type repoMatchingPair struct {

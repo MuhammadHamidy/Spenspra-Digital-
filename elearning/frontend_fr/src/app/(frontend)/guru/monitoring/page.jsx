@@ -331,6 +331,40 @@ export default function LiveProctoringMonitoringPage() {
     });
   };
 
+  const handleResetAllExamAnswers = () => {
+    if (!selectedExamId) return;
+    const isFilteredClass = selectedClassFilter && selectedClassFilter !== 'ALL';
+    const joinedInScope = classScopedRoster.filter((s) => s.status !== 'NOT_STARTED');
+    const scopeLabel = isFilteredClass ? `Kelas ${selectedClassFilter}` : 'SEMUA KELAS pada ujian ini';
+
+    setConfirmModal({
+      isOpen: true,
+      title: isFilteredClass ? `Reset Semua Jawaban ${scopeLabel}?` : 'Reset Semua Jawaban Siswa?',
+      message: `Yakin ingin menghapus seluruh sesi, jawaban, skor, dan log pelanggaran untuk ${joinedInScope.length} siswa yang sudah bergabung di ${scopeLabel} (${selectedExam?.title || 'ujian ini'})?\n\nSemua siswa tersebut akan kembali ke status "Belum Bergabung" (0 jawaban) dan dapat mengerjakan ulang dari awal. Tindakan ini tidak dapat dibatalkan!`,
+      confirmText: isFilteredClass ? `Ya, Reset ${scopeLabel}` : 'Ya, Reset Semua ke 0',
+      cancelText: 'Batal',
+      isDanger: true,
+      onConfirm: async () => {
+        setConfirmModal((prev) => ({ ...prev, isOpen: false }));
+        try {
+          const result = await elearningApi.deleteAllExamSessions(
+            selectedExamId,
+            isFilteredClass ? selectedClassFilter : ''
+          );
+          setActiveStudentAnswers(null);
+          setActiveStudentAudit(null);
+          const count = result?.deleted_count ?? joinedInScope.length;
+          setNotice(`Berhasil mereset ${count} sesi & jawaban siswa (${scopeLabel}) kembali ke 0.`);
+          setTimeout(() => setNotice(null), 5000);
+          loadProctoringData();
+        } catch (e) {
+          setNotice(`Gagal mereset seluruh jawaban: ${e.message}`);
+          setTimeout(() => setNotice(null), 5000);
+        }
+      },
+    });
+  };
+
   const handleOpenStudentAnswers = async (studentItem) => {
     setActiveStudentAnswers(studentItem);
     try {
@@ -1993,6 +2027,25 @@ export default function LiveProctoringMonitoringPage() {
                 className="w-full text-xs px-3.5 py-2 rounded-xl border-2 border-slate-200 bg-white font-medium text-slate-800 placeholder:text-slate-400 focus:outline-hidden focus:border-[#4B3B78] focus:ring-4 focus:ring-[#4B3B78]/10 shadow-2xs transition-all"
               />
             </div>
+
+            {selectedExamId && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={classScopedRoster.filter((s) => s.status !== 'NOT_STARTED').length === 0}
+                onClick={handleResetAllExamAnswers}
+                className="cursor-pointer text-xs font-bold border-2 border-rose-200 text-rose-700 hover:bg-rose-50 hover:border-rose-300 disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 rounded-xl py-2 px-3"
+                title="Hapus seluruh sesi, jawaban, dan log pelanggaran siswa pada ujian/kelas yang dipilih agar mulai dari 0"
+              >
+                <AppIcon name="delete" color="red" size={14} />
+                <span>
+                  {selectedClassFilter !== 'ALL'
+                    ? `Reset Jawaban ${selectedClassFilter}`
+                    : 'Reset Semua Jawaban'}
+                </span>
+              </Button>
+            )}
           </div>
         </div>
 

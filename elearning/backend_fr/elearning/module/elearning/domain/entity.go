@@ -185,6 +185,7 @@ type Repository interface {
 	RecordViolation(ctx context.Context, log *CBTViolationLog) (*CBTStudentSession, error)
 	UnlockSession(ctx context.Context, sessionID string, keepCount bool) error
 	DeleteSession(ctx context.Context, sessionID string) error
+	DeleteExamSessions(ctx context.Context, examID string, className string) (int64, error)
 	SubmitExamSession(ctx context.Context, sessionID string, score float64) error
 	SaveStudentAnswer(ctx context.Context, ans *CBTStudentAnswer) error
 	BatchSaveStudentAnswers(ctx context.Context, sessionID string, answers []CBTStudentAnswer) error
@@ -225,6 +226,7 @@ type UseCase interface {
 	LogViolation(ctx context.Context, log *CBTViolationLog) (*CBTStudentSession, error)
 	UnlockStudent(ctx context.Context, sessionID string, keepCount bool) error
 	DeleteStudentSession(ctx context.Context, sessionID string) error
+	DeleteAllExamSessions(ctx context.Context, examID string, className string) (int64, error)
 	SaveStudentAnswer(ctx context.Context, ans *CBTStudentAnswer) error
 	FinishStudentExam(ctx context.Context, sessionID string, score float64, answers []CBTStudentAnswer) error
 	GetStudentAnswers(ctx context.Context, sessionID string) (map[string]CBTStudentAnswer, error)

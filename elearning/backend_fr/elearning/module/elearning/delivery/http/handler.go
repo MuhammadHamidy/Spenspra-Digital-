@@ -177,6 +177,7 @@ func (h *ELearningHandler) RegisterRoutes(app *fiber.App, authMiddleware *middle
 	api.Post("/sessions/:id/violations", h.RecordViolation)
 	api.Post("/sessions/:id/unlock", h.UnlockStudent)
 	api.Delete("/sessions/:id", h.DeleteStudentSession)
+	api.Delete("/exams/:id/sessions", h.DeleteAllExamSessions)
 	api.Post("/sessions/:id/finish", h.FinishStudentExam)
 	api.Get("/exams/:id/monitoring", h.GetLiveProctoring)
 
@@ -1910,6 +1911,42 @@ func (h *ELearningHandler) DeleteStudentSession(c *fiber.Ctx) error {
 	}
 
 	return c.Status(http.StatusOK).JSON(responses.Success(fiber.Map{"session_id": sessionID}, "Sesi dan jawaban siswa berhasil dihapus"))
+}
+
+func (h *ELearningHandler) DeleteAllExamSessions(c *fiber.Ctx) error {
+	examID := strings.Clone(c.Params("id"))
+	if strings.TrimSpace(examID) == "" {
+		return c.Status(http.StatusBadRequest).JSON(responses.Fail("INVALID_PAYLOAD", "exam id wajib diisi"))
+	}
+
+	exam, examErr := h.useCase.GetExamDetail(c.Context(), examID)
+	if examErr != nil || exam == nil {
+		return c.Status(http.StatusNotFound).JSON(responses.Fail("NOT_FOUND", "ujian tidak ditemukan"))
+	}
+
+	isSharedExam := exam.IsCoordinatorExam || exam.ExamCategory == "SEMESTER_UAS" || exam.ExamCategory == "SEMESTER_UTS" || exam.ExamCategory == "TKA" || exam.TargetGradeLevel != ""
+	if !isSharedExam {
+		if permErr := h.requireExamOwner(c, exam); permErr != nil {
+			return c.Status(permErr.Code).JSON(responses.Fail("FORBIDDEN", permErr.Message))
+		}
+	} else {
+		role := actorRole(c)
+		if role != "" && !canManageAll(role) && !isTeacherRole(role) {
+			return c.Status(http.StatusForbidden).JSON(responses.Fail("FORBIDDEN", "hanya guru atau pengawas yang dapat mereset jawaban siswa"))
+		}
+	}
+
+	className := strings.TrimSpace(c.Query("class_name"))
+	deletedCount, err := h.useCase.DeleteAllExamSessions(c.Context(), examID, className)
+	if err != nil {
+		return c.Status(http.StatusInternalServerError).JSON(responses.Fail("SERVER_ERROR", err.Error()))
+	}
+
+	return c.Status(http.StatusOK).JSON(responses.Success(fiber.Map{
+		"exam_id":       examID,
+		"class_name":    className,
+		"deleted_count": deletedCount,
+	}, "Seluruh sesi dan jawaban siswa berhasil direset ke 0"))
 }
 
 func (h *ELearningHandler) GetLiveProctoring(c *fiber.Ctx) error {

@@ -2500,6 +2500,37 @@ export const elearningApi = {
     return true;
   },
 
+  deleteAllExamSessions: async (examId, className = '') => {
+    if (!examId) throw new Error('ID ujian tidak ditemukan');
+    const cleanClass = String(className || '').trim();
+    const qs = cleanClass && cleanClass.toUpperCase() !== 'ALL'
+      ? `?class_name=${encodeURIComponent(cleanClass)}`
+      : '';
+
+    const res = await fetchJson(`/exams/${examId}/sessions${qs}`, { method: 'DELETE' });
+    if (res && res.success === false && res.error) {
+      const errMsg = typeof res.error === 'string' ? res.error : (res.error.message || 'Gagal mereset seluruh jawaban siswa di server');
+      throw new Error(errMsg);
+    }
+
+    // Bersihkan cache proctoring lokal
+    const monitorKey = `proctoring_${examId}`;
+    if (!cleanClass || cleanClass.toUpperCase() === 'ALL') {
+      setLocal(monitorKey, []);
+    } else {
+      const liveSessions = getLocal(monitorKey, []);
+      const targetNorm = normalizeClassCode(cleanClass);
+      setLocal(
+        monitorKey,
+        (Array.isArray(liveSessions) ? liveSessions : []).filter(
+          (s) => normalizeClassCode(s.className || s.class_code || '') !== targetNorm
+        )
+      );
+    }
+
+    return res?.data || { deleted_count: 0 };
+  },
+
   deleteStudentSession: async (examId, sessionId, studentId = '') => {
     const sId = String(studentId || '');
     const sessId = String(sessionId || '');

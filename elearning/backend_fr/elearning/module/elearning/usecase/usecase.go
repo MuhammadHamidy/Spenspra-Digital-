@@ -240,4 +240,8 @@ func (u *useCase) DeleteStudentSession(ctx context.Context, sessionID string) er
 	return u.repo.DeleteSession(ctx, sessionID)
 }
 
+func (u *useCase) DeleteAllExamSessions(ctx context.Context, examID string, className string) (int64, error) {
+	return u.repo.DeleteExamSessions(ctx, examID, className)
+}
+
 
