@@ -260,6 +260,24 @@ function extractOmathText(omathXml) {
       return full;
     });
 
+    // 6. Tanda Kurung / Delimiter (<m:d>) seperti (x + 2), [a, b], |x|
+    xml = xml.replace(/<m:d\b[^>]*>([\s\S]*?)<\/m:d>/g, (full, inner) => {
+      if (/<m:d\b/.test(inner)) return full;
+      const dPr = (inner.match(/<m:dPr\b[^>]*>([\s\S]*?)<\/m:dPr>/) || [])[1] || '';
+      const begMatch = dPr.match(/<m:begChr\s+[^>]*m:val="([^"]*)"/i);
+      const endMatch = dPr.match(/<m:endChr\s+[^>]*m:val="([^"]*)"/i);
+      const sepMatch = dPr.match(/<m:sepChr\s+[^>]*m:val="([^"]*)"/i);
+      const begChr = begMatch ? decodeXmlEntities(begMatch[1]) : '(';
+      const endChr = endMatch ? decodeXmlEntities(endMatch[1]) : ')';
+      const sepChr = sepMatch ? decodeXmlEntities(sepMatch[1]) : ', ';
+      const elems = (inner.match(/<m:e\b[^>]*>[\s\S]*?<\/m:e>/g) || []).map((e) => extractRawText(e));
+      if (elems.length > 0) {
+        changed = true;
+        return `<m:t>${begChr}${elems.join(sepChr)}${endChr}</m:t>`;
+      }
+      return full;
+    });
+
     if (!changed) break;
   }
 
@@ -383,13 +401,38 @@ async function extractDocxStructure(arrayBuffer) {
       });
     }
 
+    const toRoman = (num) => {
+      const vals = [[1000, 'm'], [900, 'cm'], [500, 'd'], [400, 'cd'], [100, 'c'], [90, 'xc'], [50, 'l'], [40, 'xl'], [10, 'x'], [9, 'ix'], [5, 'v'], [4, 'iv'], [1, 'i']];
+      let n = Math.max(1, Math.min(num, 3999));
+      let out = '';
+      for (const [v, sym] of vals) {
+        while (n >= v) {
+          out += sym;
+          n -= v;
+        }
+      }
+      return out;
+    };
+
     if (fmtInfo.numFmt === 'upperLetter') {
       const letter = String.fromCharCode(64 + Math.min(Math.max(count, 1), 26));
       return { prefix: `${letter}. `, isQuestion: false, isOption: true, letter, count };
     } else if (fmtInfo.numFmt === 'lowerLetter') {
       const letter = String.fromCharCode(96 + Math.min(Math.max(count, 1), 26));
       return { prefix: `${letter}. `, isQuestion: false, isOption: true, letter: letter.toUpperCase(), count };
+    } else if (fmtInfo.numFmt === 'lowerRoman' || fmtInfo.numFmt === 'upperRoman') {
+      const romRaw = toRoman(count);
+      const rom = fmtInfo.numFmt === 'upperRoman' ? romRaw.toUpperCase() : romRaw;
+      const lvlTpl = String(fmtInfo.lvlText || '(%1)');
+      const formatted = lvlTpl.includes('%') ? lvlTpl.replace(/%\d+/g, rom) : `(${rom})`;
+      return { prefix: `${formatted} `, isQuestion: false, isOption: false, count };
     } else if (fmtInfo.numFmt === 'decimal') {
+      const lvlTpl = String(fmtInfo.lvlText || '%1.');
+      // Sub-pernyataan seperti "(1)", "(2)" atau level bersarang (ilvl > 0) bukan nomor soal baru
+      const isParenDecimal = /^\(\%\d+\)$/.test(lvlTpl.trim());
+      if (isParenDecimal) {
+        return { prefix: `(${count}) `, isQuestion: false, isOption: false, count };
+      }
       return { prefix: `${count}. `, isQuestion: ilvl === '0', isOption: false, count };
     } else if (fmtInfo.numFmt === 'bullet') {
       return { prefix: `- `, isQuestion: false, isOption: false, count };
@@ -403,12 +446,14 @@ async function extractDocxStructure(arrayBuffer) {
   // Ekstraktor paragraf <w:p> yang mendukung TextBox (<w:txbxContent>) bersarang,
   // tabel kotak 1 kolom (<w:tbl> 1 sel/baris), dan paragraf berbingkai (<w:pBdr>)
   // agar kotak wacana/bacaan otomatis dikenali sebagai STIMULUS soal.
-  const extractPlainTextQuick = (xmlFragment) =>
-    decodeXmlEntities(
-      (xmlFragment.match(/<w:t[^>]*>([\s\S]*?)<\/w:t>/g) || [])
-        .map((x) => x.replace(/<[^>]+>/g, ''))
-        .join(' ')
-    ).replace(/\s+/g, ' ').trim();
+  const extractPlainTextQuick = (xmlFragment) => {
+    const toks = String(xmlFragment || '').match(/<m:oMath\b[\s\S]*?<\/m:oMath>|<w:t[^>]*>[\s\S]*?<\/w:t>/g) || [];
+    return toks
+      .map((tk) => (tk.startsWith('<m:oMath') ? extractOmathText(tk) : decodeXmlEntities(tk.replace(/<[^>]+>/g, ''))))
+      .join(' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  };
 
   const looksLikeQuestionOrOptionsBox = (xmlFragment) => {
     const innerPs = xmlFragment.match(/<w:p(?:\s[^>]*)?>[\s\S]*?<\/w:p>/g) || [];
@@ -641,15 +686,30 @@ async function extractDocxStructure(arrayBuffer) {
     const pPrIsRed = isAnswerColor(pPrColor) || isAnswerColor(pPrThemeColor);
 
     const tokens = p.match(/<m:oMath\b[\s\S]*?<\/m:oMath>|<w:r\b[\s\S]*?<\/w:r>/g) || [];
-    const subLines = [{ text: '', isRed: false, redChunks: [], boldChars: 0, totalChars: 0 }];
+    const subLines = [{ text: '', isRed: false, redChunks: [], redRanges: [], boldChars: 0, totalChars: 0 }];
 
     tokens.forEach((tok) => {
       if (tok.startsWith('<m:oMath')) {
         const mathTxt = extractOmathText(tok);
         if (mathTxt) {
           const cur = subLines[subLines.length - 1];
+          const startPos = cur.text.length;
           cur.text += mathTxt;
           cur.totalChars += mathTxt.trim().length;
+          // Cek apakah rumus Word Equation ini diberi warna merah/stabilo (kunci jawaban matematika!)
+          const mc = tok.match(/<w:color\s+[^>]*w:val="([^"]+)"/i);
+          const mtc = tok.match(/<w:color\s+[^>]*w:themeColor="([^"]+)"/i);
+          const mh = tok.match(/<w:highlight\s+[^>]*w:val="([^"]+)"/i);
+          const mathIsRed =
+            isAnswerColor(mc ? mc[1] : null) ||
+            isAnswerColor(mtc ? mtc[1] : null) ||
+            ['red', 'magenta', 'yellow', 'green', 'cyan'].includes(String(mh ? mh[1] : '').toLowerCase()) ||
+            (!mc && !mtc && pPrIsRed);
+          if (mathIsRed && mathTxt.trim().length > 0) {
+            cur.isRed = true;
+            cur.redChunks.push(mathTxt);
+            cur.redRanges.push([startPos, cur.text.length]);
+          }
         }
         return;
       }
@@ -674,7 +734,7 @@ async function extractDocxStructure(arrayBuffer) {
       const parts = tok.match(/<w:t[^>]*>[\s\S]*?<\/w:t>|<w:br\b[^>]*\/?>|<w:cr\b[^>]*\/?>|<w:tab\b[^>]*\/?>/g) || [];
       parts.forEach((part) => {
         if (/^<w:(?:br|cr)\b/i.test(part)) {
-          subLines.push({ text: '', isRed: false, redChunks: [], boldChars: 0, totalChars: 0 });
+          subLines.push({ text: '', isRed: false, redChunks: [], redRanges: [], boldChars: 0, totalChars: 0 });
           return;
         }
         if (/^<w:tab\b/i.test(part)) {
@@ -685,6 +745,7 @@ async function extractDocxStructure(arrayBuffer) {
         const t = decodeXmlEntities(rawT);
         if (!t) return;
         const cur = subLines[subLines.length - 1];
+        const startPos = cur.text.length;
         if (vertAlign === 'superscript') {
           cur.text += toUnicodeSuperscript(t);
         } else if (vertAlign === 'subscript') {
@@ -700,6 +761,7 @@ async function extractDocxStructure(arrayBuffer) {
         if (runIsRed && trimmedLen > 0) {
           cur.isRed = true;
           cur.redChunks.push(t);
+          cur.redRanges.push([startPos, cur.text.length]);
         }
       });
     });
@@ -743,33 +805,27 @@ async function extractDocxStructure(arrayBuffer) {
         optionCountByNumber[currentQuestionNum] = (optionCountByNumber[currentQuestionNum] || 0) + 1;
       }
 
-      // Kunci jawaban berwarna (mendukung baris tunggal maupun beberapa opsi menempel dalam 1 baris seperti "26. ...A. ...B. ...")
+      // Kunci jawaban berwarna (mendukung baris tunggal maupun beberapa opsi menempel dalam 1 baris seperti "A. 2   B. 24")
+      // Menggunakan posisi karakter eksak (redRanges) agar angka pendek seperti "2" pada Opsi A tidak ikut menandai Opsi B ("24") sebagai PG Kompleks!
       if (sl.isRed) {
-        const redText = sl.redChunks.join('').replace(/\s+/g, ' ').trim();
-        const inlineOptRegex = /(?:^|[\s\u00A0]+|(?<=[a-z0-9.,!?)”"…]))([A-Ea-e])\s*[.)\]:\-]\s+/g;
-        const inlineMarkers = Array.from(full.matchAll(inlineOptRegex));
+        const rawLine = sl.text;
+        const inlineOptRegex = /(?:^|[\s\u00A0]+|(?<=[a-z0-9.,!?)”"…}²³⁴⁵⁶⁷⁸⁹⁰°%\]√]))([A-Ea-e])\s*[.)\]:\-]\s*/g;
+        const rawMarkers = Array.from(rawLine.matchAll(inlineOptRegex));
 
-        if (inlineMarkers.length >= 2 || (!optKey && inlineMarkers.length >= 1)) {
-          // Pecah segmen opsi dalam baris ini dan cocokkan segmen mana yang memuat teks berwarna merah
+        if (rawMarkers.length >= 2 || (!optKey && rawMarkers.length >= 1)) {
           let matchedInline = false;
-          for (let mIdx = 0; mIdx < inlineMarkers.length; mIdx++) {
-            const mk = inlineMarkers[mIdx];
+          for (let mIdx = 0; mIdx < rawMarkers.length; mIdx++) {
+            const mk = rawMarkers[mIdx];
             const segStart = mk.index;
-            const segEnd = mIdx + 1 < inlineMarkers.length ? inlineMarkers[mIdx + 1].index : full.length;
-            const segFull = full.slice(segStart, segEnd).trim();
-            const segBody = full.slice(mk.index + mk[0].length, segEnd).trim();
-            if (
-              redText &&
-              (segFull.includes(redText) ||
-                redText.includes(segFull) ||
-                (segBody.length >= 3 && redText.includes(segBody)) ||
-                (redText.length >= 3 && segBody.includes(redText)))
-            ) {
+            const segEnd = mIdx + 1 < rawMarkers.length ? rawMarkers[mIdx + 1].index : rawLine.length;
+            const hasRedInsideSeg = (sl.redRanges || []).some(([rStart, rEnd]) => rStart < segEnd && rEnd > segStart);
+            if (hasRedInsideSeg) {
               recordColoredKey(currentQuestionNum, mk[1]);
               matchedInline = true;
             }
           }
           if (!matchedInline) {
+            const redText = sl.redChunks.join('').replace(/\s+/g, ' ').trim();
             const directRedOpt = redText.match(/^([A-E])\s*[.)\]:\-]/i);
             if (directRedOpt) {
               recordColoredKey(currentQuestionNum, directRedOpt[1]);
@@ -1023,9 +1079,17 @@ function parseQuestionImport(text, options = {}) {
   };
 
   const expandInlineOptions = (line) => {
-    // Mendukung opsi A-E maupun a-e dalam satu baris, termasuk bila menempel tanpa spasi (cth: "A. SloganB. IklanC. ImperatifD. Persuasif")
-    const markerRegex = /(?:^|[\s\u00A0]+|(?<=[a-z0-9.,!?)”"…]))([A-Ea-e])\s*[.)\]:\-]\s+/g;
-    const allMarkers = Array.from(line.matchAll(markerRegex));
+    // Mendukung opsi A-E maupun a-e dalam satu baris, termasuk setelah rumus matematika (}, ², ³, °, %, ])
+    // atau bila menempel tanpa spasi (cth: "A. 12 cm²B. 15 cm²", "A. \frac{1}{2} B. \frac{3}{4}")
+    const markerRegex = /(?:^|[\s\u00A0]+|(?<=[a-z0-9.,!?)”"…}²³⁴⁵⁶⁷⁸⁹⁰°%\]√]))([A-Ea-e])\s*[.)\]:\-]\s*/g;
+    const allMarkers = Array.from(line.matchAll(markerRegex)).filter((m) => {
+      // Pastikan setelah marker opsi ada isi (atau bukan bagian dari kata seperti "e.g." / "s.d.")
+      const after = line.slice(m.index + m[0].length);
+      if (!after.trim()) return false;
+      // Jika marker berupa huruf kecil diikuti titik tanpa spasi sebelum huruf kecil lain (cth: "s.d."), abaikan
+      if (m[1] === m[1].toLowerCase() && !/\s$/.test(m[0]) && /^[a-z]\./.test(after)) return false;
+      return true;
+    });
     if (allMarkers.length === 0) return [line];
 
     // Ambil hanya marker yang berurutan A, B, C, ... (atau a, b, c, ...) agar huruf di tengah kalimat tidak terpotong.
@@ -1338,20 +1402,20 @@ function parseQuestionImport(text, options = {}) {
         return;
       }
 
-      // 3. Pemisah "=" untuk Menjodohkan (wajib diawali bullet/nomor/huruf, atau tipe sudah eksplisit MATCHING)
-      const eqPattern = current.explicitType === 'MATCHING'
-        ? /^(?:[-•*]|\d+[.)]|[a-z][.)])?\s*(.+?)\s*=\s*(.+)$/
-        : /^(?:[-•*]|\d+[.)])\s*(.+?)\s*=\s*(.+)$/;
-      const eqPairMatch = line.match(eqPattern);
-      if (eqPairMatch && eqPairMatch[1].trim() && eqPairMatch[2].trim()) {
-        current.matchingPairs.push({
-          id: current.matchingPairs.length + 1,
-          left: eqPairMatch[1].trim(),
-          right: eqPairMatch[2].trim(),
-        });
-        currentOption = null;
-        current.inRubric = false;
-        return;
+      // 3. Pemisah "=" untuk Menjodohkan HANYA aktif bila soal bertipe eksplisit MATCHING!
+      // (Jangan pernah ubah persamaan matematika seperti "1) 2x + 3 = 7" menjadi soal Menjodohkan!)
+      if (current.explicitType === 'MATCHING') {
+        const eqPairMatch = line.match(/^(?:[-•*]|\d+[.)]|[a-z][.)])?\s*(.+?)\s*=\s*(.+)$/);
+        if (eqPairMatch && eqPairMatch[1].trim() && eqPairMatch[2].trim()) {
+          current.matchingPairs.push({
+            id: current.matchingPairs.length + 1,
+            left: eqPairMatch[1].trim(),
+            right: eqPairMatch[2].trim(),
+          });
+          currentOption = null;
+          current.inRubric = false;
+          return;
+        }
       }
     }
 

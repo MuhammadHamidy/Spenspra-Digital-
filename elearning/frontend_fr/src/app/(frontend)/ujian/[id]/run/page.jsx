@@ -337,6 +337,64 @@ export default function CBTExamRunnerPage({ params }) {
     return () => clearInterval(interval);
   }, [isLocked, isPermanentlyBlocked, examId, session, user, finishResult, examMaxViolations, resetViolations]);
 
+  // Auto-refresh soal secara berkala (tiap 20 detik) agar jika guru memperbaiki teks/gambar/opsi soal
+  // saat ujian sedang berlangsung, layar siswa otomatis terbarui tanpa perlu refresh manual
+  // dan tanpa mengubah urutan soal maupun jawaban siswa yang sudah diisi.
+  useEffect(() => {
+    if (loading || finishResult || !exam || !examId) return;
+
+    const studentSeed = user?.id || user?.nisn || user?.username || 'student';
+    const buildFingerprint = (list) =>
+      JSON.stringify(
+        (Array.isArray(list) ? list : []).map((q) => ({
+          id: q.id,
+          t: q.type,
+          qt: q.questionText || '',
+          st: q.stimulusText || '',
+          im: q.imageUrl || '',
+          op: q.options || [],
+          mp: q.matchingPairs || [],
+          mr: q.matchingRightOptions || [],
+          mm: Boolean(q.matchingMultiSelect),
+        }))
+      );
+
+    let lastFingerprint = buildFingerprint(questions);
+
+    const syncLatestQuestions = async () => {
+      try {
+        const latestRaw = await elearningApi.getExamQuestions(examId);
+        if (!Array.isArray(latestRaw) || latestRaw.length === 0) return;
+
+        let prepared = [...latestRaw];
+        if (exam.shuffleQuestions && prepared.length > 1) {
+          prepared = seededShuffle(prepared, `${examId}:${studentSeed}:QUESTIONS`);
+        }
+        if (exam.shuffleOptions) {
+          prepared = prepared.map((q) => {
+            if ((q.type === 'MCQ' || q.type === 'COMPLEX_MCQ') && Array.isArray(q.options) && q.options.length > 1) {
+              return {
+                ...q,
+                options: seededShuffle(q.options, `${examId}:${studentSeed}:OPTIONS:${q.id}`),
+              };
+            }
+            return q;
+          });
+        }
+
+        const nextFingerprint = buildFingerprint(prepared);
+        if (nextFingerprint !== lastFingerprint) {
+          lastFingerprint = nextFingerprint;
+          setQuestions(prepared);
+          setCurrentIndex((prev) => Math.min(prev, Math.max(0, prepared.length - 1)));
+        }
+      } catch (_) {}
+    };
+
+    const interval = setInterval(syncLatestQuestions, 20000);
+    return () => clearInterval(interval);
+  }, [loading, finishResult, exam, examId, user]);
+
   // Handler Buka Kunci oleh Pengawas Ruangan
   const handleSupervisorUnlockSubmit = async (e) => {
     e.preventDefault();
