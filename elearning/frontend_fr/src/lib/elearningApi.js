@@ -996,13 +996,31 @@ export const elearningApi = {
     }
   },
 
+  getExamQuestionsVersion: async (examId) => {
+    try {
+      const res = await fetchJson(`/exams/${examId}/questions/version`);
+      if (res?.success && res?.data?.version) {
+        return String(res.data.version);
+      }
+    } catch (_) {}
+    return null;
+  },
+
   getExamQuestions: async (examId) => {
     const allQuestions = getLocal('questions', INITIAL_QUESTIONS);
     const localList = allQuestions[examId] || [];
 
-    const res = await fetchJson(`/exams/${examId}/questions`);
+    // Retry otomatis hingga 3x jika koneksi sibuk/timeout sesaat agar soal tidak pernah kosong
+    let res = null;
+    for (let attempt = 1; attempt <= 3; attempt += 1) {
+      res = await fetchJson(`/exams/${examId}/questions`);
+      if (res && res.success && Array.isArray(res.data)) break;
+      if (attempt < 3) {
+        await new Promise((r) => setTimeout(r, attempt * 600));
+      }
+    }
     let rawList = [];
-    if (res.success && Array.isArray(res.data) && res.data.length > 0) {
+    if (res && res.success && Array.isArray(res.data) && res.data.length > 0) {
       rawList = res.data;
     } else {
       rawList = localList;

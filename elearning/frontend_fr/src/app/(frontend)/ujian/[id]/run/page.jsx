@@ -1,4 +1,4 @@
-'use client';
+  'use client';
 
 import React, { useState, useEffect, use, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
@@ -337,34 +337,34 @@ export default function CBTExamRunnerPage({ params }) {
     return () => clearInterval(interval);
   }, [isLocked, isPermanentlyBlocked, examId, session, user, finishResult, examMaxViolations, resetViolations]);
 
-  // Auto-refresh soal secara berkala (tiap 20 detik) agar jika guru memperbaiki teks/gambar/opsi soal
-  // saat ujian sedang berlangsung, layar siswa otomatis terbarui tanpa perlu refresh manual
-  // dan tanpa mengubah urutan soal maupun jawaban siswa yang sudah diisi.
+  // Auto-refresh soal super ringan: cek endpoint /questions/version (~50 byte dari RAM server, 0 query DB)
+  // tiap ~60 detik + jitter acak. Hanya mengunduh ulang daftar soal apabila guru benar-benar menyimpan perubahan soal!
   useEffect(() => {
     if (loading || finishResult || !exam || !examId) return;
 
     const studentSeed = user?.id || user?.nisn || user?.username || 'student';
-    const buildFingerprint = (list) =>
-      JSON.stringify(
-        (Array.isArray(list) ? list : []).map((q) => ({
-          id: q.id,
-          t: q.type,
-          qt: q.questionText || '',
-          st: q.stimulusText || '',
-          im: q.imageUrl || '',
-          op: q.options || [],
-          mp: q.matchingPairs || [],
-          mr: q.matchingRightOptions || [],
-          mm: Boolean(q.matchingMultiSelect),
-        }))
-      );
+    let lastVersion = null;
+    let cancelled = false;
 
-    let lastFingerprint = buildFingerprint(questions);
+    // Ambil versi awal tanpa mengunduh ulang soal
+    elearningApi.getExamQuestionsVersion(examId).then((v) => {
+      if (!cancelled && v) lastVersion = v;
+    }).catch(() => {});
 
-    const syncLatestQuestions = async () => {
+    const checkAndSyncQuestions = async () => {
+      if (cancelled) return;
       try {
+        const latestVersion = await elearningApi.getExamQuestionsVersion(examId);
+        if (!latestVersion) return;
+        if (!lastVersion) {
+          lastVersion = latestVersion;
+          return;
+        }
+        if (latestVersion === lastVersion) return;
+
+        lastVersion = latestVersion;
         const latestRaw = await elearningApi.getExamQuestions(examId);
-        if (!Array.isArray(latestRaw) || latestRaw.length === 0) return;
+        if (cancelled || !Array.isArray(latestRaw) || latestRaw.length === 0) return;
 
         let prepared = [...latestRaw];
         if (exam.shuffleQuestions && prepared.length > 1) {
@@ -382,17 +382,18 @@ export default function CBTExamRunnerPage({ params }) {
           });
         }
 
-        const nextFingerprint = buildFingerprint(prepared);
-        if (nextFingerprint !== lastFingerprint) {
-          lastFingerprint = nextFingerprint;
-          setQuestions(prepared);
-          setCurrentIndex((prev) => Math.min(prev, Math.max(0, prepared.length - 1)));
-        }
+        setQuestions(prepared);
+        setCurrentIndex((prev) => Math.min(prev, Math.max(0, prepared.length - 1)));
       } catch (_) {}
     };
 
-    const interval = setInterval(syncLatestQuestions, 20000);
-    return () => clearInterval(interval);
+    // Interval 60 detik + jitter acak 0-15 detik agar ratusan siswa tidak menembak server di detik yang sama
+    const pollMs = 60000 + Math.floor(Math.random() * 15000);
+    const interval = setInterval(checkAndSyncQuestions, pollMs);
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
   }, [loading, finishResult, exam, examId, user]);
 
   // Handler Buka Kunci oleh Pengawas Ruangan

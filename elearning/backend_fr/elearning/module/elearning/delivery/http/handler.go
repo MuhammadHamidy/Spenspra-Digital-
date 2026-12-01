@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/gofiber/fiber/v2"
@@ -16,7 +17,40 @@ import (
 )
 
 type ELearningHandler struct {
-	useCase domain.UseCase
+	useCase       domain.UseCase
+	qCacheMu      sync.RWMutex
+	studentQCache map[string][]byte
+	examQVersion  map[string]string
+}
+
+func (h *ELearningHandler) invalidateExamQuestionsCache(examID string) {
+	h.qCacheMu.Lock()
+	defer h.qCacheMu.Unlock()
+	if h.studentQCache != nil {
+		delete(h.studentQCache, examID)
+	}
+	if h.examQVersion == nil {
+		h.examQVersion = make(map[string]string)
+	}
+	h.examQVersion[examID] = strconv.FormatInt(time.Now().UnixNano(), 10)
+}
+
+func (h *ELearningHandler) getExamQuestionsVersion(examID string) string {
+	h.qCacheMu.RLock()
+	v := h.examQVersion[examID]
+	h.qCacheMu.RUnlock()
+	if v != "" {
+		return v
+	}
+	h.qCacheMu.Lock()
+	defer h.qCacheMu.Unlock()
+	if h.examQVersion == nil {
+		h.examQVersion = make(map[string]string)
+	}
+	if h.examQVersion[examID] == "" {
+		h.examQVersion[examID] = "v1"
+	}
+	return h.examQVersion[examID]
 }
 
 func actorID(c *fiber.Ctx) string {
@@ -128,6 +162,7 @@ func (h *ELearningHandler) RegisterRoutes(app *fiber.App, authMiddleware *middle
 	api.Get("/exams/:id", h.GetExamDetail)
 	api.Put("/exams/:id", h.UpdateExam)
 	api.Delete("/exams/:id", h.DeleteExam)
+	api.Get("/exams/:id/questions/version", h.GetExamQuestionsVersion)
 	api.Get("/exams/:id/questions", h.GetExamQuestions)
 	api.Post("/exams/:id/questions", h.AddExamQuestion)
 	api.Put("/exams/:id/questions", h.SaveExamQuestions)
@@ -1182,10 +1217,29 @@ func formatQuestionForFrontend(q domain.CBTQuestion) fiber.Map {
 	}
 }
 
+func (h *ELearningHandler) GetExamQuestionsVersion(c *fiber.Ctx) error {
+	id := c.Params("id")
+	return c.Status(http.StatusOK).JSON(responses.Success(fiber.Map{
+		"version": h.getExamQuestionsVersion(id),
+	}, "Versi soal dimuat"))
+}
+
 func (h *ELearningHandler) GetExamQuestions(c *fiber.Ctx) error {
 	id := c.Params("id")
 	role := actorRole(c)
 	isTeacher := isTeacherRole(role) || canManageAll(role)
+
+	// Untuk siswa: layani langsung dari RAM cache (0 query DB, 0 CPU marshal) agar tahan ratusan siswa serentak!
+	if !isTeacher {
+		h.qCacheMu.RLock()
+		cachedBytes, ok := h.studentQCache[id]
+		h.qCacheMu.RUnlock()
+		if ok && len(cachedBytes) > 0 {
+			c.Set(fiber.HeaderContentType, fiber.MIMEApplicationJSONCharsetUTF8)
+			return c.Status(http.StatusOK).Send(cachedBytes)
+		}
+	}
+
 	if isTeacher {
 		exam, err := h.useCase.GetExamDetail(c.Context(), id)
 		if err != nil {
@@ -1212,7 +1266,21 @@ func (h *ELearningHandler) GetExamQuestions(c *fiber.Ctx) error {
 		}
 	}
 
-	return c.Status(http.StatusOK).JSON(responses.Success(formatted, "Daftar butir soal dimuat"))
+	respObj := responses.Success(formatted, "Daftar butir soal dimuat")
+	if !isTeacher {
+		if rawBytes, mErr := json.Marshal(respObj); mErr == nil {
+			h.qCacheMu.Lock()
+			if h.studentQCache == nil {
+				h.studentQCache = make(map[string][]byte)
+			}
+			h.studentQCache[id] = rawBytes
+			h.qCacheMu.Unlock()
+			c.Set(fiber.HeaderContentType, fiber.MIMEApplicationJSONCharsetUTF8)
+			return c.Status(http.StatusOK).Send(rawBytes)
+		}
+	}
+
+	return c.Status(http.StatusOK).JSON(respObj)
 }
 
 func (h *ELearningHandler) AddExamQuestion(c *fiber.Ctx) error {
@@ -1289,6 +1357,7 @@ func (h *ELearningHandler) SaveExamQuestions(c *fiber.Ctx) error {
 	if err := h.useCase.SaveQuestions(c.Context(), id, domainQuestions); err != nil {
 		return c.Status(http.StatusInternalServerError).JSON(responses.Fail("SERVER_ERROR", err.Error()))
 	}
+	h.invalidateExamQuestionsCache(id)
 
 	formatted := make([]fiber.Map, len(domainQuestions))
 	for i, q := range domainQuestions {
