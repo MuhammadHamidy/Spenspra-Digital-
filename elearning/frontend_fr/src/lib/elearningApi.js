@@ -320,7 +320,7 @@ export function isItemForStudent(item, user) {
   return itemClassNorm === studentClassNorm;
 }
 
-// Auto-resolve class_name siswa dari SSO Master Data jika sesi login siswa belum memiliki class_name
+// Auto-resolve & sinkronisasi class_name siswa terbaru dari SSO Master Data (cocokkan ketat via ID / NISN)
 export async function ensureStudentClassSynced(currentUser) {
   const u = currentUser || tokenStorage.getUser();
   if (!u || typeof window === 'undefined') return u;
@@ -331,7 +331,6 @@ export async function ensureStudentClassSynced(currentUser) {
   const existingClass = String(
     u.className || u.class_name || u.kelas || u.rombel || (Array.isArray(u.classCodes) && u.classCodes[0]) || ''
   ).trim();
-  if (existingClass) return u;
 
   try {
     const host = window.location.hostname;
@@ -345,28 +344,37 @@ export async function ensureStudentClassSynced(currentUser) {
     if (!resp.ok) return u;
     const json = await resp.json();
     const people = Array.isArray(json?.data) ? json.data : [];
-    const myNisn = String(u.nisn || u.nimNip || u.nim_nip || '').trim();
+    const myNisn = String(u.nisn || u.nimNip || u.nim_nip || '').trim().replace(/^siswa_/i, '');
+    const myUsernameNisn = String(u.username || '').trim().replace(/^siswa_/i, '');
     const myName = String(u.fullName || u.full_name || u.name || '').trim().toLowerCase();
     const myId = String(u.person_id || u.personId || u.id || '').trim();
 
-    const matched = people.find((p) => {
+    // 1. Cocokkan ketat berdasarkan ID atau NISN terlebih dahulu (aman untuk menimpa rombel lama)
+    let matched = people.find((p) => {
       if (!p) return false;
-      if (myId && (String(p.id || '').trim() === myId)) return true;
-      if (myNisn && String(p.nisn || '').trim() === myNisn) return true;
-      if (myName && String(p.full_name || '').trim().toLowerCase() === myName) return true;
+      if (myId && String(p.id || '').trim() === myId) return true;
+      const pNisn = String(p.nisn || '').trim();
+      if (pNisn && ((myNisn && pNisn === myNisn) || (myUsernameNisn && pNisn === myUsernameNisn))) return true;
       return false;
     });
 
+    // 2. Fallback berdasarkan nama lengkap HANYA jika kelas siswa masih kosong
+    if (!matched && !existingClass && myName) {
+      matched = people.find((p) => p && String(p.full_name || '').trim().toLowerCase() === myName);
+    }
+
     if (matched && String(matched.class_name || '').trim()) {
       const resolvedClass = String(matched.class_name).trim();
-      const updatedUser = {
-        ...u,
-        className: resolvedClass,
-        class_name: resolvedClass,
-        rombel: resolvedClass,
-      };
-      tokenStorage.setUser(updatedUser);
-      return updatedUser;
+      if (resolvedClass !== existingClass) {
+        const updatedUser = {
+          ...u,
+          className: resolvedClass,
+          class_name: resolvedClass,
+          rombel: resolvedClass,
+        };
+        tokenStorage.setUser(updatedUser);
+        return updatedUser;
+      }
     }
   } catch (err) {
     console.warn('[eLearning] Gagal sinkronisasi kelas siswa dari SSO:', err?.message || err);
@@ -479,12 +487,13 @@ export function mapExamItem(e) {
   }
   const isCoordinator = ['SEMESTER_UAS', 'SEMESTER_UTS', 'TKA'].includes(resolvedCategory) || isUas;
 
-  // Determine targetGradeLevel (7, 8, or 9)
+  // Determine targetGradeLevel (7, 8, or 9): prioritaskan kolom eksplisit target_grade_level dari database!
   let gradeLevel = '';
-  if (asasTagMatch) {
+  const explicitGradeRaw = e.targetGradeLevel || e.target_grade_level || '';
+  if (explicitGradeRaw) {
+    gradeLevel = extractGradeLevelDigit(explicitGradeRaw) || String(explicitGradeRaw).trim();
+  } else if (asasTagMatch) {
     gradeLevel = asasTagMatch[1];
-  } else if (e.targetGradeLevel || e.target_grade_level) {
-    gradeLevel = extractGradeLevelDigit(e.targetGradeLevel || e.target_grade_level) || String(e.targetGradeLevel || e.target_grade_level);
   } else {
     const extracted = extractGradeLevelDigit(className) || extractGradeLevelDigit(title);
     if (extracted) {
