@@ -98,7 +98,9 @@ func (r *Repository) syncClassNameFromSchoolPeople(ctx context.Context, account 
 			matched = true
 		}
 	}
-	if !matched && strings.TrimSpace(account.FullName) != "" && strings.EqualFold(strings.TrimSpace(account.RoleName), "SISWA") {
+	// Fallback berdasarkan nama lengkap HANYA jika class_name akun benar-benar masih kosong
+	// (mencegah dua siswa bernama sama di kelas 7 & kelas 8 saling menimpa kelasnya!)
+	if !matched && strings.TrimSpace(account.ClassName) == "" && strings.TrimSpace(account.FullName) != "" && strings.EqualFold(strings.TrimSpace(account.RoleName), "SISWA") {
 		if err := r.db.WithContext(ctx).Table("school_people").Select("class_name, nisn").Where("person_type = 'SISWA' AND LOWER(TRIM(full_name)) = LOWER(TRIM(?))", account.FullName).First(&sp).Error; err == nil {
 			matched = true
 		}

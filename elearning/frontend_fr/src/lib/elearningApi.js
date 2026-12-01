@@ -212,14 +212,22 @@ export function normalizeClassCode(c) {
 export function extractGradeLevelDigit(c) {
   if (!c) return '';
   const str = String(c).toUpperCase();
-  if (/(?:TINGKAT|TK\.?|KELAS)\s*(?:VIII|8)\b|\bVIII[-_\sA-Z0-9]|\b8[A-Z0-9]\b|\[ASAS:8\]/.test(str)) return '8';
-  if (/(?:TINGKAT|TK\.?|KELAS)\s*(?:VII|7)\b|\bVII[-_\sA-Z0-9]|\b7[A-Z0-9]\b|\[ASAS:7\]/.test(str)) return '7';
-  if (/(?:TINGKAT|TK\.?|KELAS)\s*(?:IX|9)\b|\bIX[-_\sA-Z0-9]|\b9[A-Z0-9]\b|\[ASAS:9\]/.test(str)) return '9';
+  // 1. Tag eksplisit [ASAS:7] / [ASAS:8] / [ASAS:9] selalu jadi prioritas utama
+  const asasTag = str.match(/\[ASAS:([789])\]/);
+  if (asasTag) return asasTag[1];
+  // 2. Frasa eksplisit Tingkat / Tk / Kelas
+  if (/(?:TINGKAT|TK\.?|KELAS)\s*(?:VIII|8)\b/.test(str)) return '8';
+  if (/(?:TINGKAT|TK\.?|KELAS)\s*(?:VII|7)\b/.test(str)) return '7';
+  if (/(?:TINGKAT|TK\.?|KELAS)\s*(?:IX|9)\b/.test(str)) return '9';
+  // 3. Kode rombel eksplisit (hanya huruf kelas A-Z, BUKAN angka seperti "80 menit" / "85")
+  if (/\bVIII[-_\s]?[A-Z]\b|\b8[-_\s]?[A-Z]\b/.test(str)) return '8';
+  if (/\bVII[-_\s]?[A-Z]\b|\b7[-_\s]?[A-Z]\b/.test(str)) return '7';
+  if (/\bIX[-_\s]?[A-Z]\b|\b9[-_\s]?[A-Z]\b/.test(str)) return '9';
   if (/^(?:8|VIII)$/.test(str.trim())) return '8';
   if (/^(?:7|VII)$/.test(str.trim())) return '7';
   if (/^(?:9|IX)$/.test(str.trim())) return '9';
   const norm = normalizeClassCode(c);
-  const m = norm.match(/^([789])/);
+  const m = norm.match(/^([789])[a-z]/);
   return m ? m[1] : '';
 }
 
@@ -283,13 +291,11 @@ export function isItemForStudent(item, user) {
 
   if (!studentClassNorm && !studentLevel) return false;
 
-  if (Array.isArray(item.targetClasses) && item.targetClasses.length > 0) {
-    return item.targetClasses.some((tc) => normalizeClassCode(tc) === studentClassNorm);
-  }
-
   const itemClassRaw = String(item.className || item.class_code || item.classCode || '');
   const isGradeLevelItem =
     item.examCategory === 'SEMESTER_UAS' ||
+    item.examCategory === 'SEMESTER_UTS' ||
+    item.examCategory === 'TKA' ||
     item.isCoordinatorExam ||
     Boolean(item.targetGradeLevel) ||
     /tingkat|semua rombel|semua kelas/i.test(itemClassRaw);
@@ -300,8 +306,13 @@ export function isItemForStudent(item, user) {
       extractGradeLevelDigit(itemClassRaw) ||
       extractGradeLevelDigit(item.rawDescription) ||
       extractGradeLevelDigit(item.title);
-    if (!itemLevel || !studentLevel) return false;
-    return itemLevel === studentLevel;
+    if (itemLevel && studentLevel) {
+      return itemLevel === studentLevel;
+    }
+  }
+
+  if (Array.isArray(item.targetClasses) && item.targetClasses.length > 0) {
+    return item.targetClasses.some((tc) => normalizeClassCode(tc) === studentClassNorm);
   }
 
   const itemClassNorm = normalizeClassCode(itemClassRaw);
