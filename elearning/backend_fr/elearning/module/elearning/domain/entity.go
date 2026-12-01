@@ -183,7 +183,7 @@ type Repository interface {
 	GetSessionByExamAndStudent(ctx context.Context, examID, studentID string) (*CBTStudentSession, error)
 	GetSessionByID(ctx context.Context, sessionID string) (*CBTStudentSession, error)
 	RecordViolation(ctx context.Context, log *CBTViolationLog) (*CBTStudentSession, error)
-	UnlockSession(ctx context.Context, sessionID string) error
+	UnlockSession(ctx context.Context, sessionID string, keepCount bool) error
 	DeleteSession(ctx context.Context, sessionID string) error
 	SubmitExamSession(ctx context.Context, sessionID string, score float64) error
 	SaveStudentAnswer(ctx context.Context, ans *CBTStudentAnswer) error
@@ -223,7 +223,7 @@ type UseCase interface {
 	GetStudentSessionByExamAndStudent(ctx context.Context, examID, studentID string) (*CBTStudentSession, error)
 	GetStudentSessionByID(ctx context.Context, sessionID string) (*CBTStudentSession, error)
 	LogViolation(ctx context.Context, log *CBTViolationLog) (*CBTStudentSession, error)
-	UnlockStudent(ctx context.Context, sessionID string) error
+	UnlockStudent(ctx context.Context, sessionID string, keepCount bool) error
 	DeleteStudentSession(ctx context.Context, sessionID string) error
 	SaveStudentAnswer(ctx context.Context, ans *CBTStudentAnswer) error
 	FinishStudentExam(ctx context.Context, sessionID string, score float64, answers []CBTStudentAnswer) error

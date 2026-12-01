@@ -244,6 +244,16 @@ export default function CBTExamRunnerPage({ params }) {
 
   // Violation recorder
   const handleViolationRecorded = useCallback((violation) => {
+    setSession((prev) => {
+      if (!prev) return prev;
+      const nextCount = Number(prev.violationsCount ?? prev.violations_count ?? 0) + 1;
+      return {
+        ...prev,
+        status: 'LOCKED',
+        violationsCount: nextCount,
+        violations_count: nextCount,
+      };
+    });
     if (session && user) {
       elearningApi.recordViolationLog(session.sessionId, examId, user.id, violation);
     }
@@ -304,7 +314,9 @@ export default function CBTExamRunnerPage({ params }) {
     Number(violationsCount || 0),
     Number(session?.violationsCount || session?.violations_count || 0)
   );
-  const isPermanentlyBlocked = totalViolationsReached >= examMaxViolations;
+  // Pelanggaran ke-1 s.d. ke-examMaxViolations masih bisa dibuka dengan PIN Pengawas;
+  // jika MELEBIHI batas toleransi (> examMaxViolations), layar langsung terkunci permanen!
+  const isPermanentlyBlocked = totalViolationsReached > examMaxViolations;
 
   // Polling otomatis saat layar siswa terkunci / terblokir permanen:
   // Jika Pengawas/Proktor mengklik "Buka Kunci" di Monitoring, layar siswa langsung terbuka otomatis!
@@ -433,11 +445,12 @@ export default function CBTExamRunnerPage({ params }) {
       return;
     }
 
-    // Beritahukan ke server backend agar status sesi di database dan monitor guru kembali IN_PROGRESS
+    // Beritahukan ke server backend agar status sesi kembali IN_PROGRESS (tetap pertahankan hitungan violation_count!)
     try {
       if (session?.sessionId) {
-        await elearningApi.unlockStudentSession(examId, session.sessionId);
+        await elearningApi.unlockStudentSession(examId, session.sessionId, { keepCount: true });
       }
+      setSession((prev) => (prev ? { ...prev, status: 'IN_PROGRESS' } : prev));
     } catch (err) {
       console.warn('Gagal sinkronisasi unlock ke backend:', err);
     }

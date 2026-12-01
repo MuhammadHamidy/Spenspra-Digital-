@@ -157,8 +157,8 @@ func (u *useCase) LogViolation(ctx context.Context, log *domain.CBTViolationLog)
 	return u.repo.RecordViolation(ctx, log)
 }
 
-func (u *useCase) UnlockStudent(ctx context.Context, sessionID string) error {
-	return u.repo.UnlockSession(ctx, sessionID)
+func (u *useCase) UnlockStudent(ctx context.Context, sessionID string, keepCount bool) error {
+	return u.repo.UnlockSession(ctx, sessionID, keepCount)
 }
 
 func (u *useCase) SaveStudentAnswer(ctx context.Context, ans *domain.CBTStudentAnswer) error {

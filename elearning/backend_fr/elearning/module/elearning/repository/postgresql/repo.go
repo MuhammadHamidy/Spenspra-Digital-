@@ -378,13 +378,16 @@ func (r *repository) RecordViolation(ctx context.Context, log *domain.CBTViolati
 	return &sess, nil
 }
 
-func (r *repository) UnlockSession(ctx context.Context, sessionID string) error {
+func (r *repository) UnlockSession(ctx context.Context, sessionID string, keepCount bool) error {
+	updates := map[string]interface{}{
+		"status": "IN_PROGRESS",
+	}
+	if !keepCount {
+		updates["violation_count"] = 0
+	}
 	return r.db.WithContext(ctx).Table("cbt_student_sessions").
 		Where("id = ?", sessionID).
-		Updates(map[string]interface{}{
-			"status":          "IN_PROGRESS",
-			"violation_count": 0,
-		}).Error
+		Updates(updates).Error
 }
 
 func (r *repository) DeleteSession(ctx context.Context, sessionID string) error {

@@ -2465,13 +2465,15 @@ export const elearningApi = {
   },
 
 
-  unlockStudentSession: async (examId, sessionId) => {
+  unlockStudentSession: async (examId, sessionId, { keepCount = false } = {}) => {
     const monitorKey = `proctoring_${examId}`;
     const liveSessions = getLocal(monitorKey, []);
     const idx = liveSessions.findIndex((s) => s.sessionId === sessionId || s.id === sessionId);
     if (idx >= 0) {
       liveSessions[idx].status = 'IN_PROGRESS';
-      liveSessions[idx].violationsCount = Math.max(0, (liveSessions[idx].violationsCount || 3) - 1);
+      if (!keepCount) {
+        liveSessions[idx].violationsCount = 0;
+      }
       setLocal(monitorKey, liveSessions);
 
       const studentId = liveSessions[idx].studentId || liveSessions[idx].student_id;
@@ -2479,14 +2481,17 @@ export const elearningApi = {
       const session = getLocal(sessionKey, null);
       if (session) {
         session.status = 'IN_PROGRESS';
-        session.status = 'IN_PROGRESS';
-        session.violationsCount = liveSessions[idx].violationsCount;
+        if (!keepCount) {
+          session.violationsCount = 0;
+          session.violations_count = 0;
+        }
         setLocal(sessionKey, session);
       }
     }
 
     if (sessionId) {
-      const res = await fetchJson(`/sessions/${sessionId}/unlock`, { method: 'POST' });
+      const qs = keepCount ? '?keep_count=1' : '';
+      const res = await fetchJson(`/sessions/${sessionId}/unlock${qs}`, { method: 'POST' });
       if (res && res.success === false && res.error) {
         const errMsg = typeof res.error === 'string' ? res.error : (res.error.message || 'Gagal membuka kunci sesi di server');
         throw new Error(errMsg);

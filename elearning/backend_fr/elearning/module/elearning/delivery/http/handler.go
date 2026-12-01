@@ -852,6 +852,7 @@ func (h *ELearningHandler) DeleteExam(c *fiber.Ctx) error {
 	if err := h.useCase.DeleteExam(c.Context(), id); err != nil {
 		return c.Status(http.StatusInternalServerError).JSON(responses.Fail("SERVER_ERROR", err.Error()))
 	}
+	h.invalidateExamQuestionsCache(id)
 	return c.Status(http.StatusOK).JSON(responses.Success(fiber.Map{"deleted": true}, "Ujian CBT berhasil dihapus"))
 }
 
@@ -1304,6 +1305,7 @@ func (h *ELearningHandler) AddExamQuestion(c *fiber.Ctx) error {
 	if err := h.useCase.AddExamQuestion(c.Context(), &req); err != nil {
 		return c.Status(http.StatusBadRequest).JSON(responses.Fail("VALIDATION_ERROR", err.Error()))
 	}
+	h.invalidateExamQuestionsCache(id)
 	return c.Status(http.StatusCreated).JSON(responses.Success(formatQuestionForFrontend(req), "Soal berhasil ditambahkan"))
 }
 
@@ -1493,10 +1495,11 @@ func (h *ELearningHandler) RecordViolation(c *fiber.Ctx) error {
 
 func (h *ELearningHandler) UnlockStudent(c *fiber.Ctx) error {
 	id := c.Params("id")
-	if err := h.useCase.UnlockStudent(c.Context(), id); err != nil {
+	keepCount := c.Query("keep_count") == "1" || strings.EqualFold(c.Query("keep_count"), "true")
+	if err := h.useCase.UnlockStudent(c.Context(), id, keepCount); err != nil {
 		return c.Status(http.StatusInternalServerError).JSON(responses.Fail("SERVER_ERROR", err.Error()))
 	}
-	return c.Status(http.StatusOK).JSON(responses.Success(fiber.Map{"unlocked": true}, "Kunci sesi ujian berhasil dibuka"))
+	return c.Status(http.StatusOK).JSON(responses.Success(fiber.Map{"unlocked": true, "keep_count": keepCount}, "Kunci sesi ujian berhasil dibuka"))
 }
 
 type CBTStudentAnswerInput struct {

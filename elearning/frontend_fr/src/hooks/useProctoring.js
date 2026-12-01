@@ -476,6 +476,127 @@ export function useProctoring({
     };
   }, [enabled, triggerViolation]);
 
+  // 5b. Deteksi Usap Panel Notifikasi / Control Center / Quick Settings & Watchdog Fokus (Android & iPhone/iOS)
+  // Menangkap Android (MIUI/HyperOS/ColorOS/OneUI) DAN iPhone/iPad (iOS Safari Notification Center, Control Center, App Switcher)
+  useEffect(() => {
+    if (!enabled || typeof window === 'undefined') return;
+
+    let edgeTouchStart = null;
+    let lostFocusStreak = 0;
+    let lastWatchdogTick = Date.now();
+
+    const handleEdgeTouchStart = (e) => {
+      if (!e.touches || e.touches.length !== 1) {
+        edgeTouchStart = null;
+        return;
+      }
+      const t = e.touches[0];
+      const vh = window.innerHeight || 0;
+      // Pantau sentuhan di tepi paling atas (Notification / Control Center iPhone & Android <= 30px)
+      // atau tepi paling bawah (Home Indicator / App Switcher iPhone >= vh - 22px)
+      if (t.clientY <= 30) {
+        edgeTouchStart = { edge: 'top', x: t.clientX, y: t.clientY, at: Date.now() };
+      } else if (vh > 300 && t.clientY >= vh - 22) {
+        edgeTouchStart = { edge: 'bottom', x: t.clientX, y: t.clientY, at: Date.now() };
+      } else {
+        edgeTouchStart = null;
+      }
+    };
+
+    const handleEdgeTouchMove = (e) => {
+      if (!edgeTouchStart || !e.touches || e.touches.length !== 1) return;
+      if (Date.now() - edgeTouchStart.at > 1500) {
+        edgeTouchStart = null;
+        return;
+      }
+      const t = e.touches[0];
+      const dy = t.clientY - edgeTouchStart.y;
+      const dx = Math.abs(t.clientX - edgeTouchStart.x);
+      // Tarikan vertikal ke bawah >= 70px dari tepi atas (<= 22px) = Notification / Control Center (Android & iPhone)
+      if (edgeTouchStart.edge === 'top' && edgeTouchStart.y <= 22 && dy >= 70 && dy > dx * 1.8) {
+        edgeTouchStart = null;
+        triggerViolation(
+          'WINDOW_BLUR',
+          'Terdeteksi mengusap tepi atas layar untuk membuka panel notifikasi atau Control Center / Pengaturan HP.'
+        );
+      }
+    };
+
+    const handleEdgeCancel = () => {
+      // OS Android & iOS membajak sentuhan (touchcancel / pointercancel) saat Notification Center,
+      // Control Center (iPhone), Quick Settings (Android), atau App Switcher dibuka!
+      if (edgeTouchStart && Date.now() - edgeTouchStart.at < 1500) {
+        const edge = edgeTouchStart.edge;
+        edgeTouchStart = null;
+        triggerViolation(
+          'WINDOW_BLUR',
+          edge === 'bottom'
+            ? 'Terdeteksi menarik bilah bawah HP (App Switcher / tombol Home) untuk meninggalkan layar ujian.'
+            : 'Terdeteksi menarik panel notifikasi atau Control Center / Pengaturan dari atas layar HP.'
+        );
+      }
+    };
+
+    const handleEdgeTouchEnd = () => {
+      edgeTouchStart = null;
+    };
+
+    // Watchdog document.hasFocus() + deteksi jeda freeze iOS Safari (saat Control Center / Notification Center iPhone dibuka)
+    const focusWatchdog = setInterval(() => {
+      const now = Date.now();
+      const elapsed = now - lastWatchdogTick;
+      lastWatchdogTick = now;
+
+      if (!isEnabledRef.current || isLockedRef.current) {
+        lostFocusStreak = 0;
+        return;
+      }
+      if (now < unlockGraceUntilRef.current || now - lastZoomAtRef.current < 1600) {
+        lostFocusStreak = 0;
+        return;
+      }
+
+      // Di iPhone (iOS Safari), membuka Control Center / Notification Center membekukan timer JS browser
+      // sehingga interval 1 detik melonjak menjadi >= 3.5 detik saat ditutup kembali.
+      if (elapsed >= 3500) {
+        lostFocusStreak = 0;
+        triggerViolation(
+          'WINDOW_BLUR',
+          'Layar ujian sempat terjeda karena membuka panel notifikasi, Control Center, atau beralih ke aplikasi lain.'
+        );
+        return;
+      }
+
+      if (typeof document !== 'undefined' && !document.hidden && !document.hasFocus()) {
+        lostFocusStreak += 1;
+        if (lostFocusStreak >= 2) {
+          lostFocusStreak = 0;
+          triggerViolation(
+            'WINDOW_BLUR',
+            'Layar ujian kehilangan fokus karena membuka panel notifikasi, Control Center / Pengaturan HP, atau overlay aplikasi lain.'
+          );
+        }
+      } else {
+        lostFocusStreak = 0;
+      }
+    }, 1000);
+
+    window.addEventListener('touchstart', handleEdgeTouchStart, { passive: true });
+    window.addEventListener('touchmove', handleEdgeTouchMove, { passive: true });
+    window.addEventListener('touchcancel', handleEdgeCancel, { passive: true });
+    window.addEventListener('pointercancel', handleEdgeCancel, { passive: true });
+    window.addEventListener('touchend', handleEdgeTouchEnd, { passive: true });
+
+    return () => {
+      clearInterval(focusWatchdog);
+      window.removeEventListener('touchstart', handleEdgeTouchStart);
+      window.removeEventListener('touchmove', handleEdgeTouchMove);
+      window.removeEventListener('touchcancel', handleEdgeCancel);
+      window.removeEventListener('pointercancel', handleEdgeCancel);
+      window.removeEventListener('touchend', handleEdgeTouchEnd);
+    };
+  }, [enabled, triggerViolation]);
+
   // 6. Deteksi Fullscreen Change (Aman terhadap Zoom)
   useEffect(() => {
     if (!enabled) return;
