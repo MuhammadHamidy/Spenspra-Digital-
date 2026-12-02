@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/gofiber/fiber/v2"
@@ -20,9 +21,24 @@ import (
 	"github.com/xuri/excelize/v2"
 )
 
-type Handler struct{ people domain.UseCase }
+type cachedPeopleList struct {
+	payload   []byte
+	expiresAt time.Time
+}
+
+type Handler struct {
+	people  domain.UseCase
+	cacheMu sync.RWMutex
+	cache   map[string]cachedPeopleList
+}
 
 func NewHandler(people domain.UseCase) *Handler { return &Handler{people: people} }
+
+func (h *Handler) invalidateListCache() {
+	h.cacheMu.Lock()
+	h.cache = nil
+	h.cacheMu.Unlock()
+}
 
 func (h *Handler) RegisterRoutes(app *fiber.App) {
 	api := app.Group("/api/master/people")
@@ -38,11 +54,34 @@ func (h *Handler) RegisterRoutes(app *fiber.App) {
 }
 
 func (h *Handler) List(c *fiber.Ctx) error {
-	result, err := h.people.FindAll(c.Context(), c.Query("person_type"))
+	key := strings.Clone(strings.ToUpper(strings.TrimSpace(c.Query("person_type"))))
+	now := time.Now()
+	h.cacheMu.RLock()
+	if h.cache != nil {
+		if entry, ok := h.cache[key]; ok && now.Before(entry.expiresAt) && len(entry.payload) > 0 {
+			h.cacheMu.RUnlock()
+			c.Set(fiber.HeaderContentType, fiber.MIMEApplicationJSONCharsetUTF8)
+			return c.Status(http.StatusOK).Send(entry.payload)
+		}
+	}
+	h.cacheMu.RUnlock()
+
+	result, err := h.people.FindAll(c.Context(), key)
 	if err != nil {
 		return c.Status(500).JSON(responses.Fail("SYSTEM_ERROR", err.Error()))
 	}
-	return c.JSON(responses.Success(result, "Data master berhasil dimuat"))
+	respObj := responses.Success(result, "Data master berhasil dimuat")
+	if rawBytes, mErr := json.Marshal(respObj); mErr == nil {
+		h.cacheMu.Lock()
+		if h.cache == nil {
+			h.cache = make(map[string]cachedPeopleList)
+		}
+		h.cache[key] = cachedPeopleList{payload: rawBytes, expiresAt: now.Add(30 * time.Second)}
+		h.cacheMu.Unlock()
+		c.Set(fiber.HeaderContentType, fiber.MIMEApplicationJSONCharsetUTF8)
+		return c.Status(http.StatusOK).Send(rawBytes)
+	}
+	return c.JSON(respObj)
 }
 
 func (h *Handler) Get(c *fiber.Ctx) error {
@@ -65,6 +104,7 @@ func (h *Handler) Create(c *fiber.Ctx) error {
 	if err != nil {
 		return c.Status(http.StatusBadRequest).JSON(responses.Fail("CREATE_FAILED", err.Error()))
 	}
+	h.invalidateListCache()
 	return c.Status(http.StatusCreated).JSON(responses.Success(result, "Data master berhasil dibuat"))
 }
 
@@ -77,6 +117,7 @@ func (h *Handler) Update(c *fiber.Ctx) error {
 	if err != nil {
 		return c.Status(http.StatusBadRequest).JSON(responses.Fail("UPDATE_FAILED", err.Error()))
 	}
+	h.invalidateListCache()
 	return c.JSON(responses.Success(result, "Data master berhasil diperbarui"))
 }
 
@@ -84,6 +125,7 @@ func (h *Handler) Delete(c *fiber.Ctx) error {
 	if err := h.people.Delete(c.Context(), c.Params("id")); err != nil {
 		return c.Status(http.StatusBadRequest).JSON(responses.Fail("DELETE_FAILED", err.Error()))
 	}
+	h.invalidateListCache()
 	return c.JSON(responses.Success(true, "Data master berhasil dihapus"))
 }
 
@@ -91,6 +133,7 @@ func (h *Handler) Revoke(c *fiber.Ctx) error {
 	if err := h.people.RevokeBarcode(c.Context(), c.Params("id")); err != nil {
 		return c.Status(http.StatusBadRequest).JSON(responses.Fail("REVOKE_FAILED", err.Error()))
 	}
+	h.invalidateListCache()
 	return c.JSON(responses.Success(true, "Barcode berhasil dicabut"))
 }
 

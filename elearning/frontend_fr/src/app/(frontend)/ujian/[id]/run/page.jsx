@@ -319,14 +319,11 @@ export default function CBTExamRunnerPage({ params }) {
   const isPermanentlyBlocked = totalViolationsReached > examMaxViolations;
 
   // Polling otomatis saat layar siswa terkunci / terblokir permanen:
-  // HANYA membuka otomatis setelah server benar-benar pernah mencatat LOCKED lalu berubah menjadi IN_PROGRESS
-  // (ketika Pengawas/Proktor mengklik "Buka Kunci" di Monitoring), agar tidak pernah terbuka sendiri sebelum PIN diisi!
+  // Jika Pengawas/Proktor mengklik "Buka Kunci" di Monitoring, layar siswa langsung terbuka otomatis!
   useEffect(() => {
     if ((!isLocked && !isPermanentlyBlocked) || !examId || !session || finishResult) return;
     const studentId = session.studentId || user?.id || user?.nisn || '';
     if (!studentId) return;
-
-    let seenServerLocked = isPermanentlyBlocked;
 
     const checkRemoteUnlock = async () => {
       try {
@@ -334,11 +331,7 @@ export default function CBTExamRunnerPage({ params }) {
         if (!latest) return;
         const srvStatus = String(latest.status || '').toUpperCase();
         const srvViol = Number(latest.violationsCount ?? latest.violations_count ?? 0);
-        if (srvStatus === 'LOCKED') {
-          seenServerLocked = true;
-          return;
-        }
-        if (seenServerLocked && srvStatus === 'IN_PROGRESS' && srvViol <= examMaxViolations) {
+        if (srvStatus === 'IN_PROGRESS' && srvViol < examMaxViolations) {
           resetViolations();
           setSession((prev) => (prev ? {
             ...prev,

@@ -55,13 +55,15 @@ func (r *Repository) FindByUsername(ctx context.Context, username string) (*doma
 	_ = r.db.WithContext(ctx).Table("student_faces").Where("user_id = ?", account.Id).Count(&count).Error
 	account.HasFace = count > 0
 
-	courseIDs, courseNames, _ := r.getTeacherCourses(ctx, account.Id)
-	account.CourseIds = courseIDs
-	account.CourseNames = courseNames
+	if !strings.EqualFold(strings.TrimSpace(account.RoleName), "SISWA") {
+		courseIDs, courseNames, _ := r.getTeacherCourses(ctx, account.Id)
+		account.CourseIds = courseIDs
+		account.CourseNames = courseNames
 
-	classIDs, classCodes, _ := r.getTeacherClasses(ctx, account.Id)
-	account.ClassIds = classIDs
-	account.ClassCodes = classCodes
+		classIDs, classCodes, _ := r.getTeacherClasses(ctx, account.Id)
+		account.ClassIds = classIDs
+		account.ClassCodes = classCodes
+	}
 
 	if account.InitialPassword != "" {
 		account.Password = account.InitialPassword
@@ -132,13 +134,15 @@ func (r *Repository) FindAccountByID(ctx context.Context, id string) (*domain.Ac
 	_ = r.db.WithContext(ctx).Table("student_faces").Where("user_id = ?", account.Id).Count(&count).Error
 	account.HasFace = count > 0
 
-	courseIDs, courseNames, _ := r.getTeacherCourses(ctx, account.Id)
-	account.CourseIds = courseIDs
-	account.CourseNames = courseNames
+	if !strings.EqualFold(strings.TrimSpace(account.RoleName), "SISWA") {
+		courseIDs, courseNames, _ := r.getTeacherCourses(ctx, account.Id)
+		account.CourseIds = courseIDs
+		account.CourseNames = courseNames
 
-	classIDs, classCodes, _ := r.getTeacherClasses(ctx, account.Id)
-	account.ClassIds = classIDs
-	account.ClassCodes = classCodes
+		classIDs, classCodes, _ := r.getTeacherClasses(ctx, account.Id)
+		account.ClassIds = classIDs
+		account.ClassCodes = classCodes
+	}
 
 	if account.InitialPassword != "" {
 		account.Password = account.InitialPassword

@@ -331,6 +331,8 @@ export async function ensureStudentClassSynced(currentUser) {
   const existingClass = String(
     u.className || u.class_name || u.kelas || u.rombel || (Array.isArray(u.classCodes) && u.classCodes[0]) || ''
   ).trim();
+  // Jangan tembak /master/people (957 baris) dari ratusan HP siswa jika siswa sudah punya rombel dari login SSO!
+  if (existingClass) return u;
 
   try {
     const host = window.location.hostname;
