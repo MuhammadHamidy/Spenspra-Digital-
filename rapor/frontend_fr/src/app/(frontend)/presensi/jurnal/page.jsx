@@ -380,26 +380,26 @@ function PresensiJurnalContent() {
   return (
     <div className="space-y-6 pb-12">
       {/* Header Utama */}
-      <section className="rounded-[16px] border border-[#E5E7EB] bg-white p-5 sm:p-6 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <section className="rounded-xl border border-neutral-300 bg-white p-5 sm:p-6 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="space-y-1.5">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#EDEAF5] text-[#30264F] border border-[#B9B0D2]">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#4B3B78]" />
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-primary-100 text-primary-800 border border-primary-300">
+              <span className="w-1.5 h-1.5 rounded-full bg-primary-500" />
               <span>Presensi Mapel &amp; Jurnal Mengajar</span>
             </span>
-            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#F8F9FC] text-[#667085] border border-[#E5E7EB]">
+            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-neutral-100 text-neutral-700 border border-neutral-300">
               {dayNameFromNumber(dayOfWeek)} · T.A {academicYear} ({semester})
             </span>
             {dutyStatus?.is_duty_today && (
-              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#E4F1F8] text-[#183A4B] border border-[#A8CBDD]">
+              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-secondary-100 text-secondary-1000 border border-secondary-300">
                 Anda Bertugas sebagai Guru Piket Hari Ini
               </span>
             )}
           </div>
-          <h1 className="text-xl sm:text-2xl font-bold text-[#172033] tracking-tight">
+          <h1 className="text-xl sm:text-2xl font-bold text-neutral-1000 tracking-tight">
             Presensi Per Jam Pelajaran &amp; Mode Guru Piket
           </h1>
-          <p className="text-xs text-[#667085]">
+          <p className="text-xs text-neutral-700">
             Buka pertemuan kelas, scan QR atau catat 7 status kehadiran, isi jurnal CP/TP, serta bantu guru lain saat bertugas piket.
           </p>
         </div>
@@ -408,10 +408,10 @@ function PresensiJurnalContent() {
           <button
             type="button"
             onClick={() => setActiveTab('jurnal')}
-            className={`px-3.5 py-2 rounded-[8px] text-xs font-bold cursor-pointer ${
+            className={`px-3.5 py-2 rounded-md text-xs font-bold cursor-pointer ${
               activeTab === 'jurnal'
-                ? 'bg-[#4B3B78] text-white'
-                : 'bg-[#F8F9FC] text-[#667085] border border-[#E5E7EB]'
+                ? 'bg-primary-500 text-white'
+                : 'bg-neutral-100 text-neutral-700 border border-neutral-300'
             }`}
           >
             Pertemuan &amp; Jurnal JP
@@ -419,10 +419,10 @@ function PresensiJurnalContent() {
           <button
             type="button"
             onClick={() => setActiveTab('walas')}
-            className={`px-3.5 py-2 rounded-[8px] text-xs font-bold cursor-pointer ${
+            className={`px-3.5 py-2 rounded-md text-xs font-bold cursor-pointer ${
               activeTab === 'walas'
-                ? 'bg-[#4B3B78] text-white'
-                : 'bg-[#F8F9FC] text-[#667085] border border-[#E5E7EB]'
+                ? 'bg-primary-500 text-white'
+                : 'bg-neutral-100 text-neutral-700 border border-neutral-300'
             }`}
           >
             Usulan S/I/A Wali Kelas
@@ -432,10 +432,10 @@ function PresensiJurnalContent() {
 
       {banner && (
         <div
-          className={`rounded-[12px] border px-4 py-3 text-xs font-semibold flex items-center justify-between gap-3 ${
+          className={`rounded-lg border px-4 py-3 text-xs font-semibold flex items-center justify-between gap-3 ${
             banner.type === 'success'
-              ? 'border-[#A9D8BC] bg-[#F7FCF9] text-[#1C5038]'
-              : 'border-[#E6B8B3] bg-[#FFF9F8] text-[#C0392B]'
+              ? 'border-success-300 bg-success-50 text-success-800'
+              : 'border-[#E6B8B3] bg-danger-50 text-danger-500'
           }`}
         >
           <span>{banner.message}</span>
@@ -448,17 +448,17 @@ function PresensiJurnalContent() {
       {activeTab === 'jurnal' && (
         <>
           {/* Kontrol Tanggal & Mode Piket */}
-          <section className="rounded-[12px] border border-[#E5E7EB] bg-white p-4 sm:p-5 shadow-xs flex flex-col md:flex-row md:items-end justify-between gap-4">
+          <section className="rounded-lg border border-neutral-300 bg-white p-4 sm:p-5 shadow-xs flex flex-col md:flex-row md:items-end justify-between gap-4">
             <div className="flex flex-wrap items-end gap-3">
               <div>
-                <label className="block text-[11px] font-bold text-[#667085] uppercase mb-1">
+                <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">
                   Tanggal Pertemuan
                 </label>
                 <input
                   type="date"
                   value={sessionDate}
                   onChange={(e) => setSessionDate(e.target.value)}
-                  className="rounded-[8px] border border-[#E5E7EB] px-3 py-2 text-xs font-semibold text-[#172033]"
+                  className="rounded-md border border-neutral-300 px-3 py-2 text-xs font-semibold text-neutral-1000"
                 />
               </div>
 
@@ -466,10 +466,10 @@ function PresensiJurnalContent() {
                 <button
                   type="button"
                   onClick={() => setPiketMode((v) => !v)}
-                  className={`px-3.5 py-2 rounded-[8px] border text-xs font-bold cursor-pointer ${
+                  className={`px-3.5 py-2 rounded-md border text-xs font-bold cursor-pointer ${
                     piketMode
-                      ? 'border-[#4F8FBB] bg-[#E4F1F8] text-[#183A4B]'
-                      : 'border-[#E5E7EB] bg-[#F8F9FC] text-[#667085]'
+                      ? 'border-secondary-500 bg-secondary-100 text-secondary-1000'
+                      : 'border-neutral-300 bg-neutral-100 text-neutral-700'
                   }`}
                 >
                   {piketMode ? 'Mode Guru Piket Aktif (Semua Kelas) ✓' : 'Aktifkan Mode Guru Piket / Pengganti'}
@@ -481,7 +481,7 @@ function PresensiJurnalContent() {
               <button
                 type="button"
                 onClick={() => setIsOpenFormVisible((v) => !v)}
-                className="px-4 py-2 rounded-[8px] bg-[#4B3B78] text-xs font-bold text-white hover:bg-[#3D2E66] cursor-pointer self-start md:self-auto"
+                className="px-4 py-2 rounded-md bg-primary-500 text-xs font-bold text-white hover:bg-primary-700 cursor-pointer self-start md:self-auto"
               >
                 {isOpenFormVisible ? 'Tutup Form Manual' : '+ Buka Pertemuan / Pengganti Manual'}
               </button>
@@ -492,16 +492,16 @@ function PresensiJurnalContent() {
           {isOpenFormVisible && !isReadOnlyRole && (
             <form
               onSubmit={handleOpenManualJournal}
-              className="rounded-[12px] border border-[#B9B0D2] bg-[#FAF9FD] p-5 space-y-4"
+              className="rounded-lg border border-primary-300 bg-primary-50 p-5 space-y-4"
             >
-              <h3 className="text-sm font-bold text-[#172033]">Buka Pertemuan Kelas / Pengganti Manual</h3>
+              <h3 className="text-sm font-bold text-neutral-1000">Buka Pertemuan Kelas / Pengganti Manual</h3>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                 <div>
-                  <label className="block text-[11px] font-bold text-[#667085] uppercase mb-1">Kelas</label>
+                  <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">Kelas</label>
                   <select
                     value={manualClass}
                     onChange={(e) => setManualClass(e.target.value)}
-                    className="w-full rounded-[8px] border border-[#E5E7EB] bg-white px-3 py-2 text-xs font-semibold"
+                    className="w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-xs font-semibold"
                   >
                     {classes.map((c) => (
                       <option key={c} value={c}>Kelas {c}</option>
@@ -509,11 +509,11 @@ function PresensiJurnalContent() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-[#667085] uppercase mb-1">Mata Pelajaran</label>
+                  <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">Mata Pelajaran</label>
                   <select
                     value={manualSubject}
                     onChange={(e) => setManualSubject(e.target.value)}
-                    className="w-full rounded-[8px] border border-[#E5E7EB] bg-white px-3 py-2 text-xs font-semibold"
+                    className="w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-xs font-semibold"
                   >
                     {subjects.map((s) => (
                       <option key={s.code} value={s.code}>{s.name} ({s.code})</option>
@@ -521,18 +521,18 @@ function PresensiJurnalContent() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-[#667085] uppercase mb-1">Jam Pelajaran Ke-</label>
+                  <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">Jam Pelajaran Ke-</label>
                   <input
                     type="number"
                     min="1"
                     max="12"
                     value={manualPeriod}
                     onChange={(e) => setManualPeriod(e.target.value)}
-                    className="w-full rounded-[8px] border border-[#E5E7EB] bg-white px-3 py-2 text-xs font-semibold"
+                    className="w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-xs font-semibold"
                   />
                 </div>
                 <div className="flex items-center pt-5">
-                  <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#172033] cursor-pointer">
+                  <label className="inline-flex items-center gap-2 text-xs font-semibold text-neutral-1000 cursor-pointer">
                     <input
                       type="checkbox"
                       checked={manualSubstitute || piketMode}
@@ -545,7 +545,7 @@ function PresensiJurnalContent() {
 
               {(manualSubstitute || piketMode) && (
                 <div>
-                  <label className="block text-[11px] font-bold text-[#667085] uppercase mb-1">
+                  <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">
                     Alasan Penggantian / Catatan Piket
                   </label>
                   <input
@@ -553,7 +553,7 @@ function PresensiJurnalContent() {
                     value={manualSubReason}
                     onChange={(e) => setManualSubReason(e.target.value)}
                     placeholder="Contoh: Menggantikan guru mapel berhalangan hadir / tugas luar"
-                    className="w-full rounded-[8px] border border-[#E5E7EB] bg-white px-3 py-2 text-xs"
+                    className="w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-xs"
                   />
                 </div>
               )}
@@ -562,7 +562,7 @@ function PresensiJurnalContent() {
                 <button
                   type="submit"
                   disabled={isOpeningJournal}
-                  className="px-4 py-2 rounded-[8px] bg-[#4B3B78] text-xs font-bold text-white hover:bg-[#3D2E66] disabled:opacity-50 cursor-pointer"
+                  className="px-4 py-2 rounded-md bg-primary-500 text-xs font-bold text-white hover:bg-primary-700 disabled:opacity-50 cursor-pointer"
                 >
                   {isOpeningJournal ? 'Membuka Pertemuan...' : 'Buka & Mulai Presensi'}
                 </button>
@@ -574,18 +574,18 @@ function PresensiJurnalContent() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
             {/* Kiri: Jadwal Hari Ini & Jurnal Terbuka */}
             <div className="lg:col-span-5 space-y-4">
-              <div className="rounded-[12px] border border-[#E5E7EB] bg-white p-4 shadow-xs space-y-3">
+              <div className="rounded-lg border border-neutral-300 bg-white p-4 shadow-xs space-y-3">
                 <div className="flex items-center justify-between">
-                  <h2 className="text-sm font-bold text-[#172033]">
+                  <h2 className="text-sm font-bold text-neutral-1000">
                     Jadwal Hari {dayNameFromNumber(dayOfWeek)}
                   </h2>
-                  <span className="text-[11px] text-[#667085]">{schedules.length} jam</span>
+                  <span className="text-[11px] text-neutral-700">{schedules.length} jam</span>
                 </div>
 
                 {loadingList ? (
-                  <p className="text-xs text-[#667085] py-4">Memuat jadwal mengajar...</p>
+                  <p className="text-xs text-neutral-700 py-4">Memuat jadwal mengajar...</p>
                 ) : schedules.length === 0 ? (
-                  <p className="text-xs text-[#667085] py-4">
+                  <p className="text-xs text-neutral-700 py-4">
                     Belum ada jadwal pelajaran yang di-plot untuk hari {dayNameFromNumber(dayOfWeek)}. Gunakan tombol Buka Pertemuan Manual atau atur jadwal di menu Jadwal &amp; Guru Piket.
                   </p>
                 ) : (
@@ -595,19 +595,19 @@ function PresensiJurnalContent() {
                       return (
                         <div
                           key={sched.id}
-                          className="rounded-[10px] border border-[#E5E7EB] bg-[#F8F9FC] p-3 flex items-center justify-between gap-3"
+                          className="rounded-[10px] border border-neutral-300 bg-neutral-100 p-3 flex items-center justify-between gap-3"
                         >
                           <div className="space-y-0.5 min-w-0">
                             <div className="flex items-center gap-1.5">
-                              <span className="px-2 py-0.5 rounded-[6px] text-[10px] font-bold bg-[#EDEAF5] text-[#30264F]">
+                              <span className="px-2 py-0.5 rounded-sm text-[10px] font-bold bg-primary-100 text-primary-800">
                                 JP {sched.period_number} ({sched.start_time}-{sched.end_time})
                               </span>
-                              <span className="text-xs font-bold text-[#172033]">Kelas {sched.class_name}</span>
+                              <span className="text-xs font-bold text-neutral-1000">Kelas {sched.class_name}</span>
                             </div>
-                            <p className="text-xs font-semibold text-[#172033] truncate">
+                            <p className="text-xs font-semibold text-neutral-1000 truncate">
                               {sched.subject_name || sched.subject_code}
                             </p>
-                            <p className="text-[11px] text-[#667085] truncate">
+                            <p className="text-[11px] text-neutral-700 truncate">
                               Pengampu: {sched.teacher_name || sched.teacher_sso_id}
                             </p>
                           </div>
@@ -618,10 +618,10 @@ function PresensiJurnalContent() {
                             onClick={() =>
                               existing ? handleSelectJournal(existing.id) : handleOpenScheduleJournal(sched)
                             }
-                            className={`px-3 py-1.5 rounded-[8px] text-[11px] font-bold shrink-0 cursor-pointer ${
+                            className={`px-3 py-1.5 rounded-md text-[11px] font-bold shrink-0 cursor-pointer ${
                               existing
-                                ? 'bg-[#E4F1F8] text-[#183A4B] border border-[#A8CBDD]'
-                                : 'bg-[#4B3B78] text-white hover:bg-[#3D2E66]'
+                                ? 'bg-secondary-100 text-secondary-1000 border border-secondary-300'
+                                : 'bg-primary-500 text-white hover:bg-primary-700'
                             }`}
                           >
                             {existing ? 'Lanjutkan' : 'Buka Pertemuan'}
@@ -633,14 +633,14 @@ function PresensiJurnalContent() {
                 )}
               </div>
 
-              <div className="rounded-[12px] border border-[#E5E7EB] bg-white p-4 shadow-xs space-y-3">
+              <div className="rounded-lg border border-neutral-300 bg-white p-4 shadow-xs space-y-3">
                 <div className="flex items-center justify-between">
-                  <h2 className="text-sm font-bold text-[#172033]">Jurnal Pertemuan Tanggal Ini</h2>
-                  <span className="text-[11px] text-[#667085]">{journals.length} sesi</span>
+                  <h2 className="text-sm font-bold text-neutral-1000">Jurnal Pertemuan Tanggal Ini</h2>
+                  <span className="text-[11px] text-neutral-700">{journals.length} sesi</span>
                 </div>
 
                 {journals.length === 0 ? (
-                  <p className="text-xs text-[#667085] py-3">Belum ada pertemuan dibuka pada {sessionDate}.</p>
+                  <p className="text-xs text-neutral-700 py-3">Belum ada pertemuan dibuka pada {sessionDate}.</p>
                 ) : (
                   <div className="space-y-2">
                     {journals.map((j) => {
@@ -652,26 +652,26 @@ function PresensiJurnalContent() {
                           onClick={() => handleSelectJournal(j.id)}
                           className={`w-full text-left rounded-[10px] border p-3 transition cursor-pointer ${
                             isSelected
-                              ? 'border-[#4B3B78] bg-[#EDEAF5]/40'
-                              : 'border-[#E5E7EB] bg-white hover:bg-[#FAF9FD]'
+                              ? 'border-primary-500 bg-primary-100/40'
+                              : 'border-neutral-300 bg-white hover:bg-primary-50'
                           }`}
                         >
                           <div className="flex items-center justify-between gap-2">
-                            <span className="text-xs font-bold text-[#172033]">
+                            <span className="text-xs font-bold text-neutral-1000">
                               Kelas {j.class_name} · {j.subject_name || j.subject_code} (JP {j.period_number})
                             </span>
                             <span
                               className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                                 j.status === 'CLOSED'
-                                  ? 'bg-[#F7FCF9] text-[#1C5038]'
-                                  : 'bg-[#FFF6D6] text-[#5C4305]'
+                                  ? 'bg-success-50 text-success-800'
+                                  : 'bg-accent-100 text-accent-1000'
                               }`}
                             >
                               {j.status}
                             </span>
                           </div>
                           {j.is_substitute && (
-                            <p className="text-[10px] font-semibold text-[#4F8FBB] mt-1">
+                            <p className="text-[10px] font-semibold text-secondary-500 mt-1">
                               Mode Guru Piket / Pengganti: {j.recorded_by_teacher_name || j.recorded_by_teacher_id}
                             </p>
                           )}
@@ -686,30 +686,30 @@ function PresensiJurnalContent() {
             {/* Kanan: Detail Jurnal & Presensi 7 Status */}
             <div className="lg:col-span-7">
               {!activeDetail?.journal ? (
-                <div className="rounded-[12px] border border-dashed border-[#E5E7EB] bg-white p-10 text-center space-y-2">
-                  <p className="text-sm font-bold text-[#172033]">Pilih atau Buka Pertemuan Terlebih Dahulu</p>
-                  <p className="text-xs text-[#667085] max-w-md mx-auto">
+                <div className="rounded-lg border border-dashed border-neutral-300 bg-white p-10 text-center space-y-2">
+                  <p className="text-sm font-bold text-neutral-1000">Pilih atau Buka Pertemuan Terlebih Dahulu</p>
+                  <p className="text-xs text-neutral-700 max-w-md mx-auto">
                     Klik <strong>Buka Pertemuan</strong> pada jadwal hari ini atau pilih salah satu jurnal pertemuan untuk mengisi materi pokok CP/TP dan status kehadiran siswa.
                   </p>
                 </div>
               ) : (
-                <div className="rounded-[12px] border border-[#E5E7EB] bg-white p-5 shadow-xs space-y-5">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#E5E7EB]">
+                <div className="rounded-lg border border-neutral-300 bg-white p-5 shadow-xs space-y-5">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-neutral-300">
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#EDEAF5] text-[#30264F]">
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-primary-100 text-primary-800">
                           Kelas {activeDetail.journal.class_name} · JP {activeDetail.journal.period_number}
                         </span>
                         {activeDetail.journal.is_substitute && (
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#E4F1F8] text-[#183A4B]">
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-secondary-100 text-secondary-1000">
                             Guru Piket / Pengganti
                           </span>
                         )}
                       </div>
-                      <h3 className="text-base font-bold text-[#172033] mt-1">
+                      <h3 className="text-base font-bold text-neutral-1000 mt-1">
                         {activeDetail.journal.subject_name || activeDetail.journal.subject_code}
                       </h3>
-                      <p className="text-[11px] text-[#667085]">
+                      <p className="text-[11px] text-neutral-700">
                         Tanggal: {activeDetail.journal.session_date} · Pencatat: {activeDetail.journal.recorded_by_teacher_name || activeDetail.journal.recorded_by_teacher_id}
                       </p>
                     </div>
@@ -718,7 +718,7 @@ function PresensiJurnalContent() {
                       <button
                         type="button"
                         onClick={handleCloseJournal}
-                        className="px-3 py-1.5 rounded-[8px] border border-[#A9D8BC] bg-[#F7FCF9] text-xs font-bold text-[#1C5038] hover:bg-[#ebf8f0] cursor-pointer self-start"
+                        className="px-3 py-1.5 rounded-md border border-success-300 bg-success-50 text-xs font-bold text-success-800 hover:bg-[#ebf8f0] cursor-pointer self-start"
                       >
                         Tutup Pertemuan (Selesai)
                       </button>
@@ -727,8 +727,8 @@ function PresensiJurnalContent() {
 
                   {/* Selektor Modul Ajar / RPP Terbit (FR-02 -> FR-03) */}
                   {!isReadOnlyRole && publishedModules.length > 0 && (
-                    <div className="rounded-[10px] border border-[#B9B0D2] bg-[#FAF9FD] p-3 space-y-1.5">
-                      <label className="block text-[11px] font-bold text-[#30264F] uppercase">
+                    <div className="rounded-[10px] border border-primary-300 bg-primary-50 p-3 space-y-1.5">
+                      <label className="block text-[11px] font-bold text-primary-800 uppercase">
                         Tautkan Modul Ajar / CP-TP Terbit (Opsional)
                       </label>
                       <select
@@ -746,7 +746,7 @@ function PresensiJurnalContent() {
                             setTopicSummary(parsed.identitas?.materi_pokok || tpText);
                           }
                         }}
-                        className="w-full rounded-[8px] border border-[#E5E7EB] bg-white px-3 py-1.5 text-xs font-semibold text-[#172033]"
+                        className="w-full rounded-md border border-neutral-300 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-1000"
                       >
                         <option value="">-- Pilih Modul Ajar / RPP / CP-TP PUBLISHED --</option>
                         {publishedModules.map((doc) => (
@@ -761,7 +761,7 @@ function PresensiJurnalContent() {
                   {/* Jurnal Materi & CP/TP */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-[11px] font-bold text-[#667085] uppercase mb-1">
+                      <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">
                         Materi Pokok / Ringkasan Kegiatan
                       </label>
                       <input
@@ -770,11 +770,11 @@ function PresensiJurnalContent() {
                         value={topicSummary}
                         onChange={(e) => setTopicSummary(e.target.value)}
                         placeholder="Ringkasan materi yang diajarkan hari ini..."
-                        className="w-full rounded-[8px] border border-[#E5E7EB] px-3 py-2 text-xs"
+                        className="w-full rounded-md border border-neutral-300 px-3 py-2 text-xs"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-bold text-[#667085] uppercase mb-1">
+                      <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">
                         Referensi CP / TP / Modul Ajar
                       </label>
                       <input
@@ -783,25 +783,25 @@ function PresensiJurnalContent() {
                         value={cpTpRef}
                         onChange={(e) => setCpTpRef(e.target.value)}
                         placeholder="Kode TP atau tautan modul ajar..."
-                        className="w-full rounded-[8px] border border-[#E5E7EB] px-3 py-2 text-xs"
+                        className="w-full rounded-md border border-neutral-300 px-3 py-2 text-xs"
                       />
                     </div>
                   </div>
 
                   {/* Quick Scan QR & Batch Hadir */}
                   {!isReadOnlyRole && (
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 bg-[#F8F9FC] p-3 rounded-[10px] border border-[#E5E7EB]">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 bg-neutral-100 p-3 rounded-[10px] border border-neutral-300">
                       <form onSubmit={handleScanQR} className="flex items-center gap-2 flex-1">
                         <input
                           type="text"
                           value={qrInput}
                           onChange={(e) => setQrInput(e.target.value)}
                           placeholder="Scan QR Token atau ketik NISN siswa..."
-                          className="flex-1 rounded-[8px] border border-[#E5E7EB] bg-white px-3 py-1.5 text-xs"
+                          className="flex-1 rounded-md border border-neutral-300 bg-white px-3 py-1.5 text-xs"
                         />
                         <button
                           type="submit"
-                          className="px-3 py-1.5 rounded-[8px] bg-[#4F8FBB] text-xs font-bold text-white cursor-pointer"
+                          className="px-3 py-1.5 rounded-md bg-secondary-500 text-xs font-bold text-white cursor-pointer"
                         >
                           Scan Hadir
                         </button>
@@ -809,7 +809,7 @@ function PresensiJurnalContent() {
                       <button
                         type="button"
                         onClick={handleMarkAllHadir}
-                        className="px-3 py-1.5 rounded-[8px] border border-[#A9D8BC] bg-[#F7FCF9] text-xs font-bold text-[#1C5038] cursor-pointer"
+                        className="px-3 py-1.5 rounded-md border border-success-300 bg-success-50 text-xs font-bold text-success-800 cursor-pointer"
                       >
                         Tandai Semua Hadir
                       </button>
@@ -817,9 +817,9 @@ function PresensiJurnalContent() {
                   )}
 
                   {/* Tabel Presensi 7 Status */}
-                  <div className="overflow-x-auto rounded-[10px] border border-[#E5E7EB]">
+                  <div className="overflow-x-auto rounded-[10px] border border-neutral-300">
                     <table className="w-full text-left border-collapse text-xs">
-                      <thead className="bg-[#F8F9FC] text-[#667085] border-b border-[#E5E7EB]">
+                      <thead className="bg-neutral-100 text-neutral-700 border-b border-neutral-300">
                         <tr>
                           <th className="px-3 py-2.5 font-bold w-10 text-center">No</th>
                           <th className="px-3 py-2.5 font-bold">Nama Siswa &amp; NISN</th>
@@ -827,20 +827,20 @@ function PresensiJurnalContent() {
                           <th className="px-3 py-2.5 font-bold">Catatan</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-[#E5E7EB]">
+                      <tbody className="divide-y divide-neutral-300">
                         {attendanceRows.length === 0 ? (
                           <tr>
-                            <td colSpan={4} className="px-4 py-8 text-center text-[#667085]">
+                            <td colSpan={4} className="px-4 py-8 text-center text-neutral-700">
                               Belum ada daftar siswa aktif untuk kelas ini.
                             </td>
                           </tr>
                         ) : (
                           attendanceRows.map((row, idx) => (
-                            <tr key={row.student_sso_id} className="hover:bg-[#FAF9FD]">
-                              <td className="px-3 py-2 text-center font-semibold text-[#667085]">{idx + 1}</td>
+                            <tr key={row.student_sso_id} className="hover:bg-primary-50">
+                              <td className="px-3 py-2 text-center font-semibold text-neutral-700">{idx + 1}</td>
                               <td className="px-3 py-2">
-                                <div className="font-bold text-[#172033]">{row.student_name}</div>
-                                <div className="text-[10px] font-mono text-[#667085]">NISN: {row.student_nisn || '-'}</div>
+                                <div className="font-bold text-neutral-1000">{row.student_name}</div>
+                                <div className="text-[10px] font-mono text-neutral-700">NISN: {row.student_nisn || '-'}</div>
                               </td>
                               <td className="px-3 py-2">
                                 <select
@@ -849,7 +849,7 @@ function PresensiJurnalContent() {
                                   onChange={(e) =>
                                     handleUpdateStudentStatus(row.student_sso_id, 'status', e.target.value)
                                   }
-                                  className="w-full rounded-[6px] border border-[#E5E7EB] bg-white px-2 py-1.5 text-xs font-bold text-[#172033]"
+                                  className="w-full rounded-sm border border-neutral-300 bg-white px-2 py-1.5 text-xs font-bold text-neutral-1000"
                                 >
                                   {ATTENDANCE_STATUSES.map((st) => (
                                     <option key={st.code} value={st.code}>
@@ -867,7 +867,7 @@ function PresensiJurnalContent() {
                                     handleUpdateStudentStatus(row.student_sso_id, 'reason_note', e.target.value)
                                   }
                                   placeholder="Keterangan opsional..."
-                                  className="w-full rounded-[6px] border border-[#E5E7EB] px-2.5 py-1.5 text-xs"
+                                  className="w-full rounded-sm border border-neutral-300 px-2.5 py-1.5 text-xs"
                                 />
                               </td>
                             </tr>
@@ -883,7 +883,7 @@ function PresensiJurnalContent() {
                         type="button"
                         disabled={isSavingJournal}
                         onClick={handleSaveAttendances}
-                        className="px-5 py-2 rounded-[8px] bg-[#4B3B78] text-xs font-bold text-white hover:bg-[#3D2E66] disabled:opacity-50 cursor-pointer"
+                        className="px-5 py-2 rounded-md bg-primary-500 text-xs font-bold text-white hover:bg-primary-700 disabled:opacity-50 cursor-pointer"
                       >
                         {isSavingJournal ? 'Menyimpan...' : 'Simpan Presensi & Jurnal'}
                       </button>
@@ -897,13 +897,13 @@ function PresensiJurnalContent() {
       )}
 
       {activeTab === 'walas' && (
-        <section className="rounded-[12px] border border-[#E5E7EB] bg-white p-5 shadow-xs space-y-4">
+        <section className="rounded-lg border border-neutral-300 bg-white p-5 shadow-xs space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <h2 className="text-base font-bold text-[#172033]">
+              <h2 className="text-base font-bold text-neutral-1000">
                 Usulan Agregat Harian S/I/A untuk Wali Kelas
               </h2>
-              <p className="text-xs text-[#667085]">
+              <p className="text-xs text-neutral-700">
                 Presensi per jam pelajaran dideduplikasi per hari tanggal pertemuan (Alpha 3 JP dalam 1 hari = 1 hari Alfa).
               </p>
             </div>
@@ -911,7 +911,7 @@ function PresensiJurnalContent() {
               <select
                 value={walasClass}
                 onChange={(e) => setWalasClass(e.target.value)}
-                className="rounded-[8px] border border-[#E5E7EB] bg-white px-3 py-2 text-xs font-semibold"
+                className="rounded-md border border-neutral-300 bg-white px-3 py-2 text-xs font-semibold"
               >
                 {classes.map((c) => (
                   <option key={c} value={c}>Kelas {c}</option>
@@ -922,7 +922,7 @@ function PresensiJurnalContent() {
                   type="button"
                   disabled={syncingWalas || walasRecap.length === 0}
                   onClick={handleSyncWalas}
-                  className="px-4 py-2 rounded-[8px] bg-[#4B3B78] text-xs font-bold text-white hover:bg-[#3D2E66] disabled:opacity-50 cursor-pointer"
+                  className="px-4 py-2 rounded-md bg-primary-500 text-xs font-bold text-white hover:bg-primary-700 disabled:opacity-50 cursor-pointer"
                 >
                   {syncingWalas ? 'Menyinkronkan...' : 'Sinkronkan ke Rekap Rapor Wali Kelas'}
                 </button>
@@ -930,9 +930,9 @@ function PresensiJurnalContent() {
             </div>
           </div>
 
-          <div className="overflow-x-auto rounded-[10px] border border-[#E5E7EB]">
+          <div className="overflow-x-auto rounded-[10px] border border-neutral-300">
             <table className="w-full text-left border-collapse text-xs">
-              <thead className="bg-[#F8F9FC] text-[#667085] border-b border-[#E5E7EB]">
+              <thead className="bg-neutral-100 text-neutral-700 border-b border-neutral-300">
                 <tr>
                   <th className="px-3 py-3 font-bold">Siswa</th>
                   <th className="px-3 py-3 font-bold text-center">Hadir (Hari)</th>
@@ -944,33 +944,33 @@ function PresensiJurnalContent() {
                   <th className="px-3 py-3 font-bold text-center">Total JP</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E5E7EB]">
+              <tbody className="divide-y divide-neutral-300">
                 {loadingWalas ? (
                   <tr>
-                    <td colSpan={8} className="px-4 py-10 text-center text-[#667085]">
+                    <td colSpan={8} className="px-4 py-10 text-center text-neutral-700">
                       Menghitung agregasi harian dari jurnal presensi JP...
                     </td>
                   </tr>
                 ) : walasRecap.length === 0 ? (
                   <tr>
-                    <td colSpan={8} className="px-4 py-10 text-center text-[#667085]">
+                    <td colSpan={8} className="px-4 py-10 text-center text-neutral-700">
                       Belum ada catatan jurnal presensi pada kelas {walasClass || '-'} semester ini.
                     </td>
                   </tr>
                 ) : (
                   walasRecap.map((row) => (
-                    <tr key={row.student_id} className="hover:bg-[#FAF9FD]">
+                    <tr key={row.student_id} className="hover:bg-primary-50">
                       <td className="px-3 py-2.5">
-                        <div className="font-bold text-[#172033]">{row.student_name}</div>
-                        <div className="text-[10px] font-mono text-[#667085]">NISN: {row.nisn || '-'}</div>
+                        <div className="font-bold text-neutral-1000">{row.student_name}</div>
+                        <div className="text-[10px] font-mono text-neutral-700">NISN: {row.nisn || '-'}</div>
                       </td>
-                      <td className="px-3 py-2.5 text-center font-bold text-[#2E7D5B]">{row.hadir}</td>
-                      <td className="px-3 py-2.5 text-center font-semibold text-[#4F8FBB]">{row.sakit}</td>
-                      <td className="px-3 py-2.5 text-center font-semibold text-[#4B3B78]">{row.izin}</td>
-                      <td className="px-3 py-2.5 text-center font-bold text-[#C0392B]">{row.alfa}</td>
+                      <td className="px-3 py-2.5 text-center font-bold text-success-500">{row.hadir}</td>
+                      <td className="px-3 py-2.5 text-center font-semibold text-secondary-500">{row.sakit}</td>
+                      <td className="px-3 py-2.5 text-center font-semibold text-primary-500">{row.izin}</td>
+                      <td className="px-3 py-2.5 text-center font-bold text-danger-500">{row.alfa}</td>
                       <td className="px-3 py-2.5 text-center">{row.terlambat_jp}</td>
-                      <td className="px-3 py-2.5 text-center font-semibold text-[#C0392B]">{row.bolos_jp}</td>
-                      <td className="px-3 py-2.5 text-center text-[#667085]">{row.total_jp}</td>
+                      <td className="px-3 py-2.5 text-center font-semibold text-danger-500">{row.bolos_jp}</td>
+                      <td className="px-3 py-2.5 text-center text-neutral-700">{row.total_jp}</td>
                     </tr>
                   ))
                 )}
@@ -987,7 +987,7 @@ export default function PresensiJurnalPage() {
   return (
     <Suspense
       fallback={
-        <div className="rounded-[12px] border border-[#E5E7EB] bg-white p-8 text-center text-xs text-[#667085]">
+        <div className="rounded-lg border border-neutral-300 bg-white p-8 text-center text-xs text-neutral-700">
           Memuat halaman presensi &amp; jurnal mengajar...
         </div>
       }

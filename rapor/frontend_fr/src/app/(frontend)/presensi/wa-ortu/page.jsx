@@ -14,10 +14,10 @@ function todayIso() {
 }
 
 const STATUS_BADGE = {
-  SENT: { label: 'Terkirim', cls: 'bg-[#F7FCF9] text-[#1C5038] border-[#A9D8BC]' },
-  QUEUED: { label: 'Antrean', cls: 'bg-[#E4F1F8] text-[#183A4B] border-[#A8CBDD]' },
-  FAILED: { label: 'Gagal', cls: 'bg-[#FFF9F8] text-[#C0392B] border-[#E6B8B3]' },
-  NO_PHONE: { label: 'No. WA Kosong', cls: 'bg-[#FFF6D6] text-[#5C4305] border-[#F9DD82]' },
+  SENT: { label: 'Terkirim', cls: 'bg-success-50 text-success-800 border-success-300' },
+  QUEUED: { label: 'Antrean', cls: 'bg-secondary-100 text-secondary-1000 border-secondary-300' },
+  FAILED: { label: 'Gagal', cls: 'bg-danger-50 text-danger-500 border-[#E6B8B3]' },
+  NO_PHONE: { label: 'No. WA Kosong', cls: 'bg-accent-100 text-accent-1000 border-accent-300' },
 };
 
 function ParentWaContent() {
@@ -159,15 +159,15 @@ function ParentWaContent() {
   return (
     <div className="space-y-6 pb-12">
       {/* Header */}
-      <section className="rounded-[16px] border border-[#E5E7EB] bg-white p-5 sm:p-6 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <section className="rounded-xl border border-neutral-300 bg-white p-5 sm:p-6 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="space-y-1.5">
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#EDEAF5] text-[#30264F] border border-[#B9B0D2]">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-primary-100 text-primary-800 border border-primary-300">
             Notifikasi Kehadiran Jam Pulang (WIB)
           </span>
-          <h1 className="text-xl sm:text-2xl font-bold text-[#172033]">
+          <h1 className="text-xl sm:text-2xl font-bold text-neutral-1000">
             Laporan WhatsApp Orang Tua
           </h1>
-          <p className="text-xs text-[#667085]">
+          <p className="text-xs text-neutral-700">
             Merangkum kehadiran siswa per jam pelajaran (Jam ke-1 hingga terakhir), memberi penanda <code>[!] TIDAK HADIR</code> beserta catatan guru, dan mengirim otomatis via antrean Redis berjeda aman.
           </p>
         </div>
@@ -178,7 +178,7 @@ function ParentWaContent() {
               type="button"
               disabled={dispatching}
               onClick={handleDispatch}
-              className="px-4 py-2 rounded-[8px] bg-[#4B3B78] text-xs font-bold text-white hover:bg-[#3D2E66] disabled:opacity-50 cursor-pointer"
+              className="px-4 py-2 rounded-md bg-primary-500 text-xs font-bold text-white hover:bg-primary-700 disabled:opacity-50 cursor-pointer"
             >
               {dispatching ? 'Mengantrekan...' : 'Kirim Laporan WA Hari Ini'}
             </button>
@@ -188,10 +188,10 @@ function ParentWaContent() {
 
       {banner && (
         <div
-          className={`rounded-[12px] border px-4 py-3 text-xs font-semibold flex items-center justify-between ${
+          className={`rounded-lg border px-4 py-3 text-xs font-semibold flex items-center justify-between ${
             banner.type === 'success'
-              ? 'border-[#A9D8BC] bg-[#F7FCF9] text-[#1C5038]'
-              : 'border-[#E6B8B3] bg-[#FFF9F8] text-[#C0392B]'
+              ? 'border-success-300 bg-success-50 text-success-800'
+              : 'border-[#E6B8B3] bg-danger-50 text-danger-500'
           }`}
         >
           <span>{banner.message}</span>
@@ -203,42 +203,42 @@ function ParentWaContent() {
 
       {/* KPI Strip */}
       <section className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <div className="rounded-[12px] border border-[#A9D8BC] bg-[#F7FCF9] p-4 shadow-xs">
-          <p className="text-[11px] font-bold uppercase text-[#1C5038]">Terkirim (SENT)</p>
-          <p className="text-2xl font-bold text-[#2E7D5B] mt-1">{summary.sent || 0}</p>
+        <div className="rounded-lg border border-success-300 bg-success-50 p-4 shadow-xs">
+          <p className="text-[11px] font-bold uppercase text-success-800">Terkirim (SENT)</p>
+          <p className="text-2xl font-bold text-success-500 mt-1">{summary.sent || 0}</p>
         </div>
-        <div className="rounded-[12px] border border-[#A8CBDD] bg-[#E4F1F8] p-4 shadow-xs">
-          <p className="text-[11px] font-bold uppercase text-[#183A4B]">Dalam Antrean (QUEUED)</p>
-          <p className="text-2xl font-bold text-[#4F8FBB] mt-1">{summary.queued || 0}</p>
+        <div className="rounded-lg border border-secondary-300 bg-secondary-100 p-4 shadow-xs">
+          <p className="text-[11px] font-bold uppercase text-secondary-1000">Dalam Antrean (QUEUED)</p>
+          <p className="text-2xl font-bold text-secondary-500 mt-1">{summary.queued || 0}</p>
         </div>
-        <div className="rounded-[12px] border border-[#E6B8B3] bg-[#FFF9F8] p-4 shadow-xs">
-          <p className="text-[11px] font-bold uppercase text-[#C0392B]">Gagal Kirim (FAILED)</p>
-          <p className="text-2xl font-bold text-[#C0392B] mt-1">{summary.failed || 0}</p>
+        <div className="rounded-lg border border-[#E6B8B3] bg-danger-50 p-4 shadow-xs">
+          <p className="text-[11px] font-bold uppercase text-danger-500">Gagal Kirim (FAILED)</p>
+          <p className="text-2xl font-bold text-danger-500 mt-1">{summary.failed || 0}</p>
         </div>
-        <div className="rounded-[12px] border border-[#F9DD82] bg-[#FFF6D6] p-4 shadow-xs">
-          <p className="text-[11px] font-bold uppercase text-[#5C4305]">Tanpa No. WA (NO_PHONE)</p>
-          <p className="text-2xl font-bold text-[#5C4305] mt-1">{summary.no_phone || 0}</p>
+        <div className="rounded-lg border border-accent-300 bg-accent-100 p-4 shadow-xs">
+          <p className="text-[11px] font-bold uppercase text-accent-1000">Tanpa No. WA (NO_PHONE)</p>
+          <p className="text-2xl font-bold text-accent-1000 mt-1">{summary.no_phone || 0}</p>
         </div>
       </section>
 
       {/* Filter & Navigasi Tab */}
-      <section className="rounded-[12px] border border-[#E5E7EB] bg-white p-4 sm:p-5 shadow-xs flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+      <section className="rounded-lg border border-neutral-300 bg-white p-4 sm:p-5 shadow-xs flex flex-col lg:flex-row lg:items-end justify-between gap-4">
         <div className="flex flex-wrap items-end gap-3">
           <div>
-            <label className="block text-[11px] font-bold text-[#667085] uppercase mb-1">Tanggal</label>
+            <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">Tanggal</label>
             <input
               type="date"
               value={reportDate}
               onChange={(e) => setReportDate(e.target.value)}
-              className="rounded-[8px] border border-[#E5E7EB] px-3 py-2 text-xs font-semibold"
+              className="rounded-md border border-neutral-300 px-3 py-2 text-xs font-semibold"
             />
           </div>
           <div>
-            <label className="block text-[11px] font-bold text-[#667085] uppercase mb-1">Filter Kelas</label>
+            <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">Filter Kelas</label>
             <select
               value={className}
               onChange={(e) => setClassName(e.target.value)}
-              className="rounded-[8px] border border-[#E5E7EB] bg-white px-3 py-2 text-xs font-semibold"
+              className="rounded-md border border-neutral-300 bg-white px-3 py-2 text-xs font-semibold"
             >
               <option value="">Semua Kelas</option>
               {classes.map((c) => (
@@ -248,11 +248,11 @@ function ParentWaContent() {
           </div>
           {tab === 'logs' && (
             <div>
-              <label className="block text-[11px] font-bold text-[#667085] uppercase mb-1">Status</label>
+              <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">Status</label>
               <select
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
-                className="rounded-[8px] border border-[#E5E7EB] bg-white px-3 py-2 text-xs font-semibold"
+                className="rounded-md border border-neutral-300 bg-white px-3 py-2 text-xs font-semibold"
               >
                 <option value="">Semua Status</option>
                 <option value="SENT">Terkirim</option>
@@ -262,7 +262,7 @@ function ParentWaContent() {
               </select>
             </div>
           )}
-          <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#172033] pb-2 cursor-pointer">
+          <label className="inline-flex items-center gap-2 text-xs font-semibold text-neutral-1000 pb-2 cursor-pointer">
             <input
               type="checkbox"
               checked={onlyAlert}
@@ -282,10 +282,10 @@ function ParentWaContent() {
               key={t.key}
               type="button"
               onClick={() => setTab(t.key)}
-              className={`px-3 py-2 rounded-[8px] text-xs font-bold cursor-pointer ${
+              className={`px-3 py-2 rounded-md text-xs font-bold cursor-pointer ${
                 tab === t.key
-                  ? 'bg-[#4B3B78] text-white'
-                  : 'bg-[#F8F9FC] text-[#667085] border border-[#E5E7EB]'
+                  ? 'bg-primary-500 text-white'
+                  : 'bg-neutral-100 text-neutral-700 border border-neutral-300'
               }`}
             >
               {t.label}
@@ -296,10 +296,10 @@ function ParentWaContent() {
 
       {/* TAB 1: LOG PENGIRIMAN */}
       {tab === 'logs' && (
-        <section className="rounded-[12px] border border-[#E5E7EB] bg-white shadow-xs overflow-hidden">
+        <section className="rounded-lg border border-neutral-300 bg-white shadow-xs overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
-              <thead className="bg-[#F8F9FC] text-[#667085] border-b border-[#E5E7EB]">
+              <thead className="bg-neutral-100 text-neutral-700 border-b border-neutral-300">
                 <tr>
                   <th className="px-4 py-3 font-bold">Siswa &amp; Kelas</th>
                   <th className="px-3 py-3 font-bold">Orang Tua / No. WA</th>
@@ -309,37 +309,37 @@ function ParentWaContent() {
                   <th className="px-4 py-3 font-bold text-right">Aksi</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E5E7EB]">
+              <tbody className="divide-y divide-neutral-300">
                 {loading ? (
                   <tr>
-                    <td colSpan={6} className="px-4 py-10 text-center text-[#667085]">Memuat log pengiriman WA...</td>
+                    <td colSpan={6} className="px-4 py-10 text-center text-neutral-700">Memuat log pengiriman WA...</td>
                   </tr>
                 ) : logs.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="px-4 py-10 text-center text-[#667085]">
+                    <td colSpan={6} className="px-4 py-10 text-center text-neutral-700">
                       Belum ada log pengiriman WA untuk tanggal {reportDate}. Buka Tab Pratinjau atau klik Kirim Laporan WA Hari Ini setelah jurnal presensi JP diisi.
                     </td>
                   </tr>
                 ) : (
                   logs.map((log) => {
-                    const badge = STATUS_BADGE[log.status] || { label: log.status, cls: 'bg-[#F8F9FC] text-[#667085] border-[#E5E7EB]' };
+                    const badge = STATUS_BADGE[log.status] || { label: log.status, cls: 'bg-neutral-100 text-neutral-700 border-neutral-300' };
                     return (
-                      <tr key={log.id} className="hover:bg-[#FAF9FD]">
+                      <tr key={log.id} className="hover:bg-primary-50">
                         <td className="px-4 py-3">
-                          <div className="font-bold text-[#172033]">{log.student_name}</div>
-                          <div className="text-[11px] text-[#667085]">Kelas {log.class_name} · NISN {log.student_nisn || '-'}</div>
+                          <div className="font-bold text-neutral-1000">{log.student_name}</div>
+                          <div className="text-[11px] text-neutral-700">Kelas {log.class_name} · NISN {log.student_nisn || '-'}</div>
                         </td>
                         <td className="px-3 py-3">
-                          <div className="font-semibold text-[#172033]">{log.parent_name || 'Orang Tua/Wali'}</div>
-                          <div className="font-mono text-[11px] text-[#667085]">{log.parent_phone || '-'}</div>
+                          <div className="font-semibold text-neutral-1000">{log.parent_name || 'Orang Tua/Wali'}</div>
+                          <div className="font-mono text-[11px] text-neutral-700">{log.parent_phone || '-'}</div>
                         </td>
                         <td className="px-3 py-3 text-center">
                           {log.has_absence_alert ? (
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#FFF9F8] text-[#C0392B] border border-[#E6B8B3]">
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-danger-50 text-danger-500 border border-[#E6B8B3]">
                               [!] Ada Catatan
                             </span>
                           ) : (
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#F7FCF9] text-[#1C5038]">
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-success-50 text-success-800">
                               Hadir Penuh
                             </span>
                           )}
@@ -349,14 +349,14 @@ function ParentWaContent() {
                             {badge.label}
                           </span>
                         </td>
-                        <td className="px-3 py-3 text-[11px] text-[#667085] max-w-xs truncate">
+                        <td className="px-3 py-3 text-[11px] text-neutral-700 max-w-xs truncate">
                           {log.error_message || (log.sent_at ? `Terkirim (${log.provider})` : 'Menunggu antrean worker')}
                         </td>
                         <td className="px-4 py-3 text-right space-x-2 whitespace-nowrap">
                           <button
                             type="button"
                             onClick={() => setSelectedMessageModal(log)}
-                            className="text-xs font-bold text-[#4B3B78] hover:underline cursor-pointer"
+                            className="text-xs font-bold text-primary-500 hover:underline cursor-pointer"
                           >
                             Lihat Pesan
                           </button>
@@ -365,7 +365,7 @@ function ParentWaContent() {
                               type="button"
                               disabled={retryingId === log.id}
                               onClick={() => handleRetry(log.id)}
-                              className="px-2.5 py-1 rounded-[6px] bg-[#4F8FBB] text-[11px] font-bold text-white cursor-pointer"
+                              className="px-2.5 py-1 rounded-sm bg-secondary-500 text-[11px] font-bold text-white cursor-pointer"
                             >
                               {retryingId === log.id ? '...' : 'Kirim Ulang'}
                             </button>
@@ -385,29 +385,29 @@ function ParentWaContent() {
       {tab === 'preview' && (
         <section className="space-y-3">
           {previews.length === 0 ? (
-            <div className="rounded-[12px] border border-dashed border-[#E5E7EB] bg-white p-10 text-center text-xs text-[#667085]">
+            <div className="rounded-lg border border-dashed border-neutral-300 bg-white p-10 text-center text-xs text-neutral-700">
               Belum ada data presensi jam pelajaran pada tanggal {reportDate} untuk dirangkum ke WA orang tua.
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {previews.map((p) => (
-                <div key={p.student_sso_id} className="rounded-[12px] border border-[#E5E7EB] bg-white p-4 shadow-xs space-y-3">
+                <div key={p.student_sso_id} className="rounded-lg border border-neutral-300 bg-white p-4 shadow-xs space-y-3">
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <h3 className="text-sm font-bold text-[#172033]">
-                        {p.student_name} <span className="text-xs font-semibold text-[#4B3B78]">(Kelas {p.class_name})</span>
+                      <h3 className="text-sm font-bold text-neutral-1000">
+                        {p.student_name} <span className="text-xs font-semibold text-primary-500">(Kelas {p.class_name})</span>
                       </h3>
-                      <p className="text-[11px] text-[#667085]">
-                        WA Ortu: {p.normalized_phone || <span className="text-[#C0392B] font-bold">Belum terdaftar</span>}
+                      <p className="text-[11px] text-neutral-700">
+                        WA Ortu: {p.normalized_phone || <span className="text-danger-500 font-bold">Belum terdaftar</span>}
                       </p>
                     </div>
                     {p.has_absence_alert && (
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#FFF9F8] text-[#C0392B] border border-[#E6B8B3]">
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-danger-50 text-danger-500 border border-[#E6B8B3]">
                         [!] Ada Catatan
                       </span>
                     )}
                   </div>
-                  <pre className="rounded-[8px] border border-[#E5E7EB] bg-[#F8F9FC] p-3 text-[11px] font-sans whitespace-pre-wrap text-[#172033] leading-relaxed">
+                  <pre className="rounded-md border border-neutral-300 bg-neutral-100 p-3 text-[11px] font-sans whitespace-pre-wrap text-neutral-1000 leading-relaxed">
                     {p.message_text}
                   </pre>
                 </div>
@@ -419,36 +419,36 @@ function ParentWaContent() {
 
       {/* TAB 3: JADWAL JAM PULANG OTOMATIS */}
       {tab === 'schedules' && (
-        <form onSubmit={handleSaveSchedules} className="rounded-[12px] border border-[#E5E7EB] bg-white p-5 shadow-xs space-y-4">
+        <form onSubmit={handleSaveSchedules} className="rounded-lg border border-neutral-300 bg-white p-5 shadow-xs space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
-              <h2 className="text-sm font-bold text-[#172033]">Konfigurasi Jadwal Pengiriman Otomatis Jam Pulang Sekolah (WIB)</h2>
-              <p className="text-xs text-[#667085]">
+              <h2 className="text-sm font-bold text-neutral-1000">Konfigurasi Jadwal Pengiriman Otomatis Jam Pulang Sekolah (WIB)</h2>
+              <p className="text-xs text-neutral-700">
                 Cron worker backend memeriksa tabel ini setiap menit pada zona waktu WIB (UTC+7) dan mengeksekusi pengiriman 1 kali per hari secara otomatis.
               </p>
             </div>
           </div>
 
-          <div className="overflow-x-auto rounded-[10px] border border-[#E5E7EB]">
+          <div className="overflow-x-auto rounded-[10px] border border-neutral-300">
             <table className="w-full text-left border-collapse text-xs">
-              <thead className="bg-[#F8F9FC] text-[#667085] border-b border-[#E5E7EB]">
+              <thead className="bg-neutral-100 text-neutral-700 border-b border-neutral-300">
                 <tr>
                   <th className="px-4 py-3 font-bold">Hari</th>
                   <th className="px-4 py-3 font-bold">Jam Pulang (WIB)</th>
                   <th className="px-4 py-3 font-bold">Status Aktif</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E5E7EB]">
+              <tbody className="divide-y divide-neutral-300">
                 {schedules.map((s) => (
-                  <tr key={s.day_of_week} className="hover:bg-[#FAF9FD]">
-                    <td className="px-4 py-2.5 font-bold text-[#172033]">{s.day_name || `Hari ${s.day_of_week}`}</td>
+                  <tr key={s.day_of_week} className="hover:bg-primary-50">
+                    <td className="px-4 py-2.5 font-bold text-neutral-1000">{s.day_name || `Hari ${s.day_of_week}`}</td>
                     <td className="px-4 py-2.5">
                       <input
                         type="time"
                         disabled={isReadOnlyRole}
                         value={s.dismissal_time || '14:30'}
                         onChange={(e) => handleScheduleChange(s.day_of_week, 'dismissal_time', e.target.value)}
-                        className="rounded-[6px] border border-[#E5E7EB] px-3 py-1.5 text-xs font-bold"
+                        className="rounded-sm border border-neutral-300 px-3 py-1.5 text-xs font-bold"
                       />
                     </td>
                     <td className="px-4 py-2.5">
@@ -473,7 +473,7 @@ function ParentWaContent() {
               <button
                 type="submit"
                 disabled={savingSchedules || schedules.length === 0}
-                className="px-4 py-2 rounded-[8px] bg-[#4B3B78] text-xs font-bold text-white hover:bg-[#3D2E66] disabled:opacity-50 cursor-pointer"
+                className="px-4 py-2 rounded-md bg-primary-500 text-xs font-bold text-white hover:bg-primary-700 disabled:opacity-50 cursor-pointer"
               >
                 {savingSchedules ? 'Menyimpan...' : 'Simpan Jadwal Jam Pulang'}
               </button>
@@ -485,32 +485,32 @@ function ParentWaContent() {
       {/* Modal Detail Pesan WA */}
       {selectedMessageModal && (
         <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
-          <div className="w-full max-w-lg rounded-[16px] border border-[#E5E7EB] bg-white p-6 shadow-xl space-y-4">
+          <div className="w-full max-w-lg rounded-xl border border-neutral-300 bg-white p-6 shadow-xl space-y-4">
             <div className="flex items-start justify-between gap-2">
               <div>
-                <h3 className="text-base font-bold text-[#172033]">
+                <h3 className="text-base font-bold text-neutral-1000">
                   Isi Pesan WA — {selectedMessageModal.student_name}
                 </h3>
-                <p className="text-xs text-[#667085]">
+                <p className="text-xs text-neutral-700">
                   Tujuan: {selectedMessageModal.parent_phone || '-'} · Tanggal {selectedMessageModal.report_date}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setSelectedMessageModal(null)}
-                className="text-xs font-bold text-[#667085] cursor-pointer"
+                className="text-xs font-bold text-neutral-700 cursor-pointer"
               >
                 Tutup ✕
               </button>
             </div>
-            <pre className="rounded-[10px] border border-[#E5E7EB] bg-[#F8F9FC] p-4 text-xs font-sans whitespace-pre-wrap text-[#172033] leading-relaxed">
+            <pre className="rounded-[10px] border border-neutral-300 bg-neutral-100 p-4 text-xs font-sans whitespace-pre-wrap text-neutral-1000 leading-relaxed">
               {selectedMessageModal.message_text}
             </pre>
             <div className="flex justify-end">
               <button
                 type="button"
                 onClick={() => setSelectedMessageModal(null)}
-                className="px-4 py-2 rounded-[8px] bg-[#4B3B78] text-xs font-bold text-white cursor-pointer"
+                className="px-4 py-2 rounded-md bg-primary-500 text-xs font-bold text-white cursor-pointer"
               >
                 Tutup
               </button>
@@ -526,7 +526,7 @@ export default function ParentWaPage() {
   return (
     <Suspense
       fallback={
-        <div className="rounded-[12px] border border-[#E5E7EB] bg-white p-8 text-center text-xs text-[#667085]">
+        <div className="rounded-lg border border-neutral-300 bg-white p-8 text-center text-xs text-neutral-700">
           Memuat modul laporan WA orang tua...
         </div>
       }

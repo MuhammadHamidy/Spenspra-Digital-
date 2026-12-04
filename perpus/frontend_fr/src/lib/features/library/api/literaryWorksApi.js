@@ -9,11 +9,11 @@ export const LITERARY_CATEGORIES = [
 ];
 
 export const CURATION_STATUS_META = {
-  DRAFT: { label: 'Draft', badgeClass: 'bg-[#F8F9FC] text-[#667085] border-[#E5E7EB]' },
-  PENDING_CURATION: { label: 'Menunggu Kurasi', badgeClass: 'bg-[#FFF6D6] text-[#5C4305] border-[#F9DD82]' },
-  NEED_REVISION: { label: 'Perlu Revisi', badgeClass: 'bg-[#E4F1F8] text-[#183A4B] border-[#A8CBDD]' },
-  PUBLISHED: { label: 'Terpublikasi', badgeClass: 'bg-[#F7FCF9] text-[#2E7D5B] border-[#B8DEC9]' },
-  REJECTED: { label: 'Ditolak', badgeClass: 'bg-[#FFF9F8] text-[#C0392B] border-[#E6B8B3]' },
+  DRAFT: { label: 'Draft', badgeClass: 'bg-neutral-100 text-neutral-700 border-neutral-300' },
+  PENDING_CURATION: { label: 'Menunggu Kurasi', badgeClass: 'bg-accent-100 text-accent-1000 border-accent-300' },
+  NEED_REVISION: { label: 'Perlu Revisi', badgeClass: 'bg-secondary-100 text-secondary-1000 border-secondary-300' },
+  PUBLISHED: { label: 'Terpublikasi', badgeClass: 'bg-success-50 text-success-500 border-[#B8DEC9]' },
+  REJECTED: { label: 'Ditolak', badgeClass: 'bg-danger-50 text-danger-500 border-[#E6B8B3]' },
 };
 
 export const literaryWorksApi = {

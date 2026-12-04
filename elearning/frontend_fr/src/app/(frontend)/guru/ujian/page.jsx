@@ -3834,7 +3834,7 @@ function TeacherExamsManagementContent() {
                                               <span className={`font-black ${checked ? 'text-white' : 'text-violet-700'}`}>
                                                 {checked ? '✓' : '+'} {opt.letter}.
                                               </span>
-                                              <span className="max-w-[260px] truncate">{opt.text}</span>
+                                              <span className="max-w-65 truncate">{opt.text}</span>
                                             </button>
                                           );
                                         })}
@@ -5000,7 +5000,7 @@ function TeacherExamsManagementContent() {
                     title: 'Ujian UAS / ASAS Semester (Proktor)',
                     desc: '1 Guru PJ/Proktor membuat soal untuk seluruh rombel paralel tingkat (7, 8, atau 9). Menggunakan Guru Proktor & PIN Pengawas.',
                     proctorLabel: 'Menggunakan Guru Proktor + PIN Pengawas',
-                    proctorCls: 'bg-[#FFF6D6] text-[#5C4305] border-[#F9DD82]',
+                    proctorCls: 'bg-accent-100 text-accent-1000 border-accent-300',
                     icon: 'medal',
                     tokenPrefix: 'ASAS',
                     isCoord: true,
@@ -5010,7 +5010,7 @@ function TeacherExamsManagementContent() {
                     title: 'Ujian UTS / ASTS Tengah Semester',
                     desc: 'Asesmen Sumatif Tengah Semester serentak tingkat (7, 8, atau 9). Nilai siap disinkron ke e-Rapor UTS/STS.',
                     proctorLabel: 'Tanpa Proktor Khusus (Guru Mapel / Kelas)',
-                    proctorCls: 'bg-[#E4F1F8] text-[#183A4B] border-[#A8CBDD]',
+                    proctorCls: 'bg-secondary-100 text-secondary-1000 border-secondary-300',
                     icon: 'schedule',
                     tokenPrefix: 'ASTS',
                     isCoord: true,
@@ -5020,7 +5020,7 @@ function TeacherExamsManagementContent() {
                     title: 'Ujian TKA (Tes Kemampuan Akademik · Proktor)',
                     desc: 'Tes Kemampuan Akademik serentak tingkat sekolah (7, 8, atau 9) terawasi Guru Proktor + PIN Pengawas.',
                     proctorLabel: 'Menggunakan Guru Proktor + PIN Pengawas',
-                    proctorCls: 'bg-[#FFF6D6] text-[#5C4305] border-[#F9DD82]',
+                    proctorCls: 'bg-accent-100 text-accent-1000 border-accent-300',
                     icon: 'survey',
                     tokenPrefix: 'TKA',
                     isCoord: true,
@@ -5030,7 +5030,7 @@ function TeacherExamsManagementContent() {
                     title: 'Spenspra Belajar — Ulangan Harian (UH)',
                     desc: 'Ulangan harian atau kuis mandiri per rombel kelas yang diajar guru mapel bersangkutan.',
                     proctorLabel: 'Tanpa Proktor Khusus (Guru Mapel / Kelas)',
-                    proctorCls: 'bg-[#F8F9FC] text-[#667085] border-[#E5E7EB]',
+                    proctorCls: 'bg-neutral-100 text-neutral-600 border-neutral-300',
                     icon: 'course',
                     tokenPrefix: 'UH',
                     isCoord: false,
@@ -5054,12 +5054,12 @@ function TeacherExamsManagementContent() {
                       }}
                       className={`p-4 rounded-2xl border-2 text-left transition-all duration-150 cursor-pointer flex items-start gap-3.5 ${
                         active
-                          ? 'border-[#4B3B78] bg-[#EDEAF5]/40 ring-2 ring-[#4B3B78]/20 shadow-xs text-slate-900'
+                          ? 'border-primary-500 bg-primary-100/40 ring-2 ring-primary-500/20 shadow-xs text-slate-900'
                           : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50 text-slate-600 shadow-2xs'
                       }`}
                     >
                       <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 shadow-2xs ${
-                        active ? 'bg-[#4B3B78] text-white' : 'bg-slate-100 text-slate-500'
+                        active ? 'bg-primary-500 text-white' : 'bg-slate-100 text-slate-500'
                       }`}>
                         <AppIcon name={cat.icon} color={active ? 'white' : 'blue'} size={18} />
                       </div>
@@ -5067,7 +5067,7 @@ function TeacherExamsManagementContent() {
                         <div className="flex items-center justify-between gap-2">
                           <p className="font-bold text-xs sm:text-sm text-slate-900">{cat.title}</p>
                           <span className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${
-                            active ? 'border-[#4B3B78] bg-[#4B3B78]' : 'border-slate-300 bg-white'
+                            active ? 'border-primary-500 bg-primary-500' : 'border-slate-300 bg-white'
                           }`}>
                             {active && <span className="w-1.5 h-1.5 rounded-full bg-white"></span>}
                           </span>
@@ -5499,16 +5499,16 @@ function TeacherExamsManagementContent() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-xl sm:text-2xl font-bold text-[#172033] tracking-tight">
+            <h1 className="text-xl sm:text-2xl font-bold text-neutral-1000 tracking-tight">
               {currentChannelMeta ? currentChannelMeta.label : 'Bank Soal & 4 Kanal CBT'}
             </h1>
             {currentChannelMeta?.requiresProctor && (
-              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#FFF6D6] text-[#5C4305] border border-[#F9DD82]">
+              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-accent-100 text-accent-1000 border border-accent-300">
                 Kanal Proktor + Akses Nilai
               </span>
             )}
           </div>
-          <p className="text-xs sm:text-sm text-[#667085] mt-0.5">
+          <p className="text-xs sm:text-sm text-neutral-600 mt-0.5">
             {currentChannelMeta
               ? currentChannelMeta.description
               : canManageSchoolExams
@@ -5529,14 +5529,14 @@ function TeacherExamsManagementContent() {
       </div>
 
       {!canManageSchoolExams && (effectiveExamTab === 'SEMESTER_UAS' || effectiveExamTab === 'TKA' || effectiveExamTab === 'SEMESTER_UTS') && (
-        <div className="p-3.5 rounded-[12px] bg-[#E4F1F8] border border-[#A8CBDD] text-[#183A4B] text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div className="p-3.5 rounded-lg bg-secondary-100 border border-secondary-300 text-secondary-1000 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <span>
             <strong>Informasi Kanal Sekolah:</strong> Pembuatan bank soal {currentChannelMeta?.label} dikelola oleh <strong>Guru Proktor / Koordinator</strong>. Anda tetap dapat membuat Ulangan Harian di kanal <strong>Spenspra Belajar (UH)</strong> atau memantau hasil di <strong>Live Monitoring</strong>.
           </span>
           <button
             type="button"
             onClick={() => handleSelectExamFilterTab('REGULAR')}
-            className="px-3 py-1.5 rounded-[8px] bg-[#4B3B78] text-white text-[11px] font-bold shrink-0 cursor-pointer"
+            className="px-3 py-1.5 rounded-md bg-primary-500 text-white text-[11px] font-bold shrink-0 cursor-pointer"
           >
             Buka Spenspra Belajar (UH)
           </button>
@@ -5568,8 +5568,8 @@ function TeacherExamsManagementContent() {
             onClick={() => handleSelectExamFilterTab('REGULAR')}
             className={`px-3.5 sm:px-4 py-2 rounded-xl text-xs font-bold transition-all duration-150 cursor-pointer flex items-center gap-2 whitespace-nowrap shrink-0 ${
               effectiveExamTab === 'REGULAR'
-                ? 'bg-[#4B3B78] text-white shadow-xs'
-                : 'text-slate-600 hover:text-[#4B3B78] hover:bg-white/60'
+                ? 'bg-primary-500 text-white shadow-xs'
+                : 'text-slate-600 hover:text-primary-500 hover:bg-white/60'
             }`}
           >
             <AppIcon name="course" color={effectiveExamTab === 'REGULAR' ? 'white' : 'grey'} size={14} />
@@ -5586,8 +5586,8 @@ function TeacherExamsManagementContent() {
             onClick={() => handleSelectExamFilterTab('SEMESTER_UTS')}
             className={`px-3.5 sm:px-4 py-2 rounded-xl text-xs font-bold transition-all duration-150 cursor-pointer flex items-center gap-2 whitespace-nowrap shrink-0 ${
               effectiveExamTab === 'SEMESTER_UTS'
-                ? 'bg-[#4F8FBB] text-white shadow-xs'
-                : 'text-slate-600 hover:text-[#4F8FBB] hover:bg-white/60'
+                ? 'bg-secondary-500 text-white shadow-xs'
+                : 'text-slate-600 hover:text-secondary-500 hover:bg-white/60'
             }`}
           >
             <AppIcon name="medal" color={effectiveExamTab === 'SEMESTER_UTS' ? 'white' : 'blue'} size={14} />
@@ -5604,8 +5604,8 @@ function TeacherExamsManagementContent() {
             onClick={() => handleSelectExamFilterTab('SEMESTER_UAS')}
             className={`px-3.5 sm:px-4 py-2 rounded-xl text-xs font-bold transition-all duration-150 cursor-pointer flex items-center gap-2 whitespace-nowrap shrink-0 ${
               effectiveExamTab === 'SEMESTER_UAS'
-                ? 'bg-[#4B3B78] text-white shadow-xs'
-                : 'text-slate-600 hover:text-[#4B3B78] hover:bg-white/60'
+                ? 'bg-primary-500 text-white shadow-xs'
+                : 'text-slate-600 hover:text-primary-500 hover:bg-white/60'
             }`}
           >
             <AppIcon name="medal" color={effectiveExamTab === 'SEMESTER_UAS' ? 'white' : 'blue'} size={14} />
@@ -5622,8 +5622,8 @@ function TeacherExamsManagementContent() {
             onClick={() => handleSelectExamFilterTab('TKA')}
             className={`px-3.5 sm:px-4 py-2 rounded-xl text-xs font-bold transition-all duration-150 cursor-pointer flex items-center gap-2 whitespace-nowrap shrink-0 ${
               effectiveExamTab === 'TKA'
-                ? 'bg-[#2E7D5B] text-white shadow-xs'
-                : 'text-slate-600 hover:text-[#2E7D5B] hover:bg-white/60'
+                ? 'bg-success-500 text-white shadow-xs'
+                : 'text-slate-600 hover:text-success-500 hover:bg-white/60'
             }`}
           >
             <AppIcon name="medal" color={effectiveExamTab === 'TKA' ? 'white' : 'purple'} size={14} />
@@ -6076,7 +6076,7 @@ function TeacherExamsManagementContent() {
 
 export default function TeacherExamsManagementPage() {
   return (
-    <Suspense fallback={<div className="p-6 text-xs text-[#667085]">Memuat manajemen kanal CBT...</div>}>
+    <Suspense fallback={<div className="p-6 text-xs text-neutral-600">Memuat manajemen kanal CBT...</div>}>
       <TeacherExamsManagementContent />
     </Suspense>
   );

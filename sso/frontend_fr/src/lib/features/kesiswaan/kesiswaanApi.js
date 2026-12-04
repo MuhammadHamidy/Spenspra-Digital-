@@ -44,9 +44,9 @@ async function fetchKesiswaanJson(endpoint, options = {}) {
 }
 
 export const VIOLATION_LEVELS = [
-  { code: 'RINGAN', label: 'Ringan', badgeClass: 'bg-[#FFF6D6] text-[#5C4305] border-[#F9DD82]' },
-  { code: 'SEDANG', label: 'Sedang', badgeClass: 'bg-[#E4F1F8] text-[#183A4B] border-[#A8CBDD]' },
-  { code: 'BERAT', label: 'Berat', badgeClass: 'bg-[#FFF9F8] text-[#C0392B] border-[#E6B8B3]' },
+  { code: 'RINGAN', label: 'Ringan', badgeClass: 'bg-accent-100 text-accent-1000 border-accent-300' },
+  { code: 'SEDANG', label: 'Sedang', badgeClass: 'bg-secondary-100 text-secondary-1000 border-secondary-300' },
+  { code: 'BERAT', label: 'Berat', badgeClass: 'bg-danger-50 text-danger-500 border-[#E6B8B3]' },
 ];
 
 export const ACHIEVEMENT_LEVELS = ['SEKOLAH', 'KECAMATAN', 'KABUPATEN', 'PROVINSI', 'NASIONAL'];

@@ -36,13 +36,13 @@ export const SCHOOL_DAYS = [
 ];
 
 export const ATTENDANCE_STATUSES = [
-  { code: 'HADIR', label: 'Hadir', badgeClass: 'bg-[#F7FCF9] text-[#1C5038] border-[#A9D8BC]' },
-  { code: 'SAKIT', label: 'Sakit', badgeClass: 'bg-[#E4F1F8] text-[#183A4B] border-[#A8CBDD]' },
-  { code: 'IZIN', label: 'Izin', badgeClass: 'bg-[#EDEAF5] text-[#30264F] border-[#B9B0D2]' },
-  { code: 'ALPHA', label: 'Alpha', badgeClass: 'bg-[#FFF9F8] text-[#C0392B] border-[#E6B8B3]' },
-  { code: 'TERLAMBAT', label: 'Terlambat', badgeClass: 'bg-[#FFF6D6] text-[#5C4305] border-[#F9DD82]' },
-  { code: 'BOLOS', label: 'Bolos', badgeClass: 'bg-[#FFF9F8] text-[#C0392B] border-[#E6B8B3]' },
-  { code: 'DISPENSASI', label: 'Dispensasi', badgeClass: 'bg-[#F8F9FC] text-[#667085] border-[#E5E7EB]' },
+  { code: 'HADIR', label: 'Hadir', badgeClass: 'bg-success-50 text-success-800 border-success-300' },
+  { code: 'SAKIT', label: 'Sakit', badgeClass: 'bg-secondary-100 text-secondary-1000 border-secondary-300' },
+  { code: 'IZIN', label: 'Izin', badgeClass: 'bg-primary-100 text-primary-800 border-primary-300' },
+  { code: 'ALPHA', label: 'Alpha', badgeClass: 'bg-danger-50 text-danger-500 border-[#E6B8B3]' },
+  { code: 'TERLAMBAT', label: 'Terlambat', badgeClass: 'bg-accent-100 text-accent-1000 border-accent-300' },
+  { code: 'BOLOS', label: 'Bolos', badgeClass: 'bg-danger-50 text-danger-500 border-[#E6B8B3]' },
+  { code: 'DISPENSASI', label: 'Dispensasi', badgeClass: 'bg-neutral-100 text-neutral-700 border-neutral-300' },
 ];
 
 export function dayNameFromNumber(dayNum) {

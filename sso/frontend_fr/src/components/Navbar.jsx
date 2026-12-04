@@ -69,7 +69,7 @@ export default function Navbar({ onToggleMobileSidebar = () => {} }) {
         <button
           type="button"
           onClick={onToggleMobileSidebar}
-          className="md:hidden p-2 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors focus:outline-none focus:ring-2 focus:ring-[#4B3B78] cursor-pointer"
+          className="md:hidden p-2 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors focus:outline-none focus:ring-2 focus:ring-primary-500 cursor-pointer"
           aria-label="Buka Menu Navigasi"
         >
           <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -78,7 +78,7 @@ export default function Navbar({ onToggleMobileSidebar = () => {} }) {
         </button>
 
         <div className="flex items-center gap-2 text-xs text-slate-500">
-          <Link href="/" className="hover:text-[#4B3B78] transition-colors font-medium">
+          <Link href="/" className="hover:text-primary-500 transition-colors font-medium">
             {breadcrumb.section}
           </Link>
           <span className="text-slate-300">/</span>
@@ -103,12 +103,12 @@ export default function Navbar({ onToggleMobileSidebar = () => {} }) {
             </p>
           </div>
 
-          <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#EDEAF5] text-[#4B3B78] border border-[#B9B0D2]/60 shadow-2xs overflow-hidden shrink-0">
+          <div className="flex h-9 w-9 items-center justify-center rounded-full bg-primary-100 text-primary-500 border border-primary-300/60 shadow-2xs overflow-hidden shrink-0">
             {user?.avatar || user?.photo ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={user.avatar || user.photo} alt="Profil" className="w-full h-full object-cover" />
             ) : (
-              <svg className="w-5 h-5 text-[#4B3B78]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg className="w-5 h-5 text-primary-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
               </svg>
             )}
@@ -128,7 +128,7 @@ export default function Navbar({ onToggleMobileSidebar = () => {} }) {
         {isProfileDropdownOpen && (
           <div className="absolute right-0 top-full mt-2 w-64 rounded-2xl bg-white shadow-xl border border-slate-200 py-2 z-50 animate-in fade-in zoom-in-95">
             {/* Header Profil Dropdown */}
-            <div className="px-4 py-3 border-b border-slate-100 bg-[#FAF9FD]/60">
+            <div className="px-4 py-3 border-b border-slate-100 bg-primary-50/60">
               <p className="text-xs font-bold text-slate-900 truncate">
                 {user?.fullName || user?.full_name || user?.username || 'Pengguna SSO'}
               </p>
@@ -136,7 +136,7 @@ export default function Navbar({ onToggleMobileSidebar = () => {} }) {
                 {user?.nimNip || user?.nip || user?.username || '-'}
               </p>
               <div className="mt-1.5">
-                <span className="rounded-full bg-[#EDEAF5] px-2.5 py-0.5 text-[10px] font-bold text-[#30264F] uppercase tracking-wider border border-[#7C6FA0]/20">
+                <span className="rounded-full bg-primary-100 px-2.5 py-0.5 text-[10px] font-bold text-primary-800 uppercase tracking-wider border border-[#7C6FA0]/20">
                   {role === 'SUPER_ADMIN' ? 'Super Administrator' : role}
                 </span>
               </div>
@@ -147,7 +147,7 @@ export default function Navbar({ onToggleMobileSidebar = () => {} }) {
               <Link
                 href="/profile"
                 onClick={() => setIsProfileDropdownOpen(false)}
-                className="flex items-center gap-2.5 px-4 py-2.5 text-xs text-slate-700 hover:bg-[#FAF9FD] hover:text-[#4B3B78] transition"
+                className="flex items-center gap-2.5 px-4 py-2.5 text-xs text-slate-700 hover:bg-primary-50 hover:text-primary-500 transition"
               >
                 <span className="text-sm">👤</span>
                 <div>
@@ -160,7 +160,7 @@ export default function Navbar({ onToggleMobileSidebar = () => {} }) {
                 <Link
                   href="/students"
                   onClick={() => setIsProfileDropdownOpen(false)}
-                  className="flex items-center gap-2.5 px-4 py-2.5 text-xs text-slate-700 hover:bg-[#FAF9FD] hover:text-[#4B3B78] transition"
+                  className="flex items-center gap-2.5 px-4 py-2.5 text-xs text-slate-700 hover:bg-primary-50 hover:text-primary-500 transition"
                 >
                   <span className="text-sm">🪪</span>
                   <div>

@@ -375,22 +375,22 @@ function PerangkatAjarContent() {
   return (
     <div className="space-y-6 pb-12">
       {/* Header */}
-      <section className="rounded-[16px] border border-[#E5E7EB] bg-white p-5 sm:p-6 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <section className="rounded-xl border border-neutral-300 bg-white p-5 sm:p-6 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="space-y-1.5">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#EDEAF5] text-[#30264F] border border-[#B9B0D2]">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-primary-100 text-primary-800 border border-primary-300">
               Perangkat Ajar &amp; AI Hemat Token
             </span>
             {quota && (
-              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#E4F1F8] text-[#183A4B] border border-[#A8CBDD]">
+              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-secondary-100 text-secondary-1000 border border-secondary-300">
                 Kuota AI Harian: {quota.used}/{quota.limit} ({quota.model})
               </span>
             )}
           </div>
-          <h1 className="text-xl sm:text-2xl font-bold text-[#172033]">
+          <h1 className="text-xl sm:text-2xl font-bold text-neutral-1000">
             Folder Mapel &amp; Generator RPP / Modul Ajar Modular
           </h1>
-          <p className="text-xs text-[#667085]">
+          <p className="text-xs text-neutral-700">
             Generate per bagian sesuai kebutuhan (hemat token), atur bobot nilai e-Rapor di dalam RPP, clone lintas kelas paralel (0 token), &amp; ekspor DOCX berkop sekolah.
           </p>
         </div>
@@ -400,7 +400,7 @@ function PerangkatAjarContent() {
             <button
               type="button"
               onClick={startNewDocument}
-              className="px-4 py-2 rounded-[8px] bg-[#4B3B78] text-xs font-bold text-white hover:bg-[#3D2E66] cursor-pointer"
+              className="px-4 py-2 rounded-md bg-primary-500 text-xs font-bold text-white hover:bg-primary-700 cursor-pointer"
             >
               + Buat Perangkat Baru
             </button>
@@ -410,10 +410,10 @@ function PerangkatAjarContent() {
 
       {banner && (
         <div
-          className={`rounded-[12px] border px-4 py-3 text-xs font-semibold flex items-center justify-between gap-3 ${
+          className={`rounded-lg border px-4 py-3 text-xs font-semibold flex items-center justify-between gap-3 ${
             banner.type === 'success'
-              ? 'border-[#A9D8BC] bg-[#F7FCF9] text-[#1C5038]'
-              : 'border-[#E6B8B3] bg-[#FFF9F8] text-[#C0392B]'
+              ? 'border-success-300 bg-success-50 text-success-800'
+              : 'border-[#E6B8B3] bg-danger-50 text-danger-500'
           }`}
         >
           <span>{banner.message}</span>
@@ -446,19 +446,19 @@ function PerangkatAjarContent() {
                     setGradeFilter(fld.grade_level);
                   }
                 }}
-                className={`text-left rounded-[12px] border p-3.5 transition cursor-pointer ${
+                className={`text-left rounded-lg border p-3.5 transition cursor-pointer ${
                   active
-                    ? 'border-[#4B3B78] bg-[#EDEAF5]/60'
-                    : 'border-[#E5E7EB] bg-white hover:border-[#B9B0D2]'
+                    ? 'border-primary-500 bg-primary-100/60'
+                    : 'border-neutral-300 bg-white hover:border-primary-300'
                 }`}
               >
-                <span className="inline-block px-2 py-0.5 rounded-[6px] text-[10px] font-bold bg-[#EDEAF5] text-[#30264F]">
+                <span className="inline-block px-2 py-0.5 rounded-sm text-[10px] font-bold bg-primary-100 text-primary-800">
                   Kelas {fld.grade_level}
                 </span>
-                <p className="text-xs font-bold text-[#172033] mt-1.5 truncate">
+                <p className="text-xs font-bold text-neutral-1000 mt-1.5 truncate">
                   {fld.subject_name || fld.subject_code}
                 </p>
-                <p className="text-[11px] text-[#667085] mt-0.5">
+                <p className="text-[11px] text-neutral-700 mt-0.5">
                   {fld.total_docs} dok ({fld.published_docs} terbit)
                 </p>
               </button>
@@ -470,7 +470,7 @@ function PerangkatAjarContent() {
       {/* Workspace 2 Kolom */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* Kiri: Daftar Folder & Dokumen */}
-        <aside className="lg:col-span-4 rounded-[12px] border border-[#E5E7EB] bg-white p-4 shadow-xs space-y-4">
+        <aside className="lg:col-span-4 rounded-lg border border-neutral-300 bg-white p-4 shadow-xs space-y-4">
           <div className="space-y-2.5">
             <div className="flex flex-wrap gap-1.5">
               {[
@@ -484,8 +484,8 @@ function PerangkatAjarContent() {
                   onClick={() => setScopeFilter(sc.key)}
                   className={`px-2.5 py-1 rounded-full text-[11px] font-bold cursor-pointer ${
                     scopeFilter === sc.key
-                      ? 'bg-[#4B3B78] text-white'
-                      : 'bg-[#F8F9FC] text-[#667085] border border-[#E5E7EB]'
+                      ? 'bg-primary-500 text-white'
+                      : 'bg-neutral-100 text-neutral-700 border border-neutral-300'
                   }`}
                 >
                   {sc.label}
@@ -496,7 +496,7 @@ function PerangkatAjarContent() {
             <select
               value={subjectFilter}
               onChange={(e) => setSubjectFilter(e.target.value)}
-              className="w-full rounded-[8px] border border-[#E5E7EB] bg-white px-3 py-1.5 text-xs font-semibold"
+              className="w-full rounded-md border border-neutral-300 bg-white px-3 py-1.5 text-xs font-semibold"
             >
               <option value="">Semua Mata Pelajaran</option>
               {subjects.map((s) => (
@@ -507,11 +507,11 @@ function PerangkatAjarContent() {
             </select>
           </div>
 
-          <div className="space-y-2 max-h-[600px] overflow-y-auto pr-1">
+          <div className="space-y-2 max-h-150 overflow-y-auto pr-1">
             {loading ? (
-              <p className="text-xs text-[#667085] py-6 text-center">Memuat perangkat ajar...</p>
+              <p className="text-xs text-neutral-700 py-6 text-center">Memuat perangkat ajar...</p>
             ) : documents.length === 0 ? (
-              <p className="text-xs text-[#667085] py-6 text-center">
+              <p className="text-xs text-neutral-700 py-6 text-center">
                 Belum ada perangkat ajar pada filter ini. Gunakan form di samping untuk membuat &amp; menyimpan perangkat baru.
               </p>
             ) : (
@@ -522,26 +522,26 @@ function PerangkatAjarContent() {
                   onClick={() => selectDocumentForEdit(doc)}
                   className={`w-full text-left rounded-[10px] border p-3 transition cursor-pointer space-y-1 ${
                     editingId === doc.id
-                      ? 'border-[#4B3B78] bg-[#EDEAF5]/40'
-                      : 'border-[#E5E7EB] bg-[#F8F9FC] hover:bg-white'
+                      ? 'border-primary-500 bg-primary-100/40'
+                      : 'border-neutral-300 bg-neutral-100 hover:bg-white'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="px-2 py-0.5 rounded-[6px] text-[10px] font-bold bg-[#EDEAF5] text-[#30264F]">
+                    <span className="px-2 py-0.5 rounded-sm text-[10px] font-bold bg-primary-100 text-primary-800">
                       {doc.doc_type} · Kls {doc.grade_level}
                     </span>
                     <span
                       className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                         doc.status === 'PUBLISHED'
-                          ? 'bg-[#F7FCF9] text-[#1C5038]'
-                          : 'bg-[#FFF6D6] text-[#5C4305]'
+                          ? 'bg-success-50 text-success-800'
+                          : 'bg-accent-100 text-accent-1000'
                       }`}
                     >
                       {doc.status}
                     </span>
                   </div>
-                  <p className="text-xs font-bold text-[#172033] line-clamp-2">{doc.title}</p>
-                  <p className="text-[10px] text-[#667085]">
+                  <p className="text-xs font-bold text-neutral-1000 line-clamp-2">{doc.title}</p>
+                  <p className="text-[10px] text-neutral-700">
                     {doc.subject_name || doc.subject_code} · {doc.teacher_name || 'Guru'} · v{doc.version}
                   </p>
                 </button>
@@ -553,9 +553,9 @@ function PerangkatAjarContent() {
         {/* Kanan: Editor Modular & Wizard AI */}
         <div className="lg:col-span-8 space-y-5">
           {/* Metadata Dokumen */}
-          <section className="rounded-[12px] border border-[#E5E7EB] bg-white p-5 shadow-xs space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5E7EB] pb-3">
-              <h2 className="text-sm font-bold text-[#172033]">
+          <section className="rounded-lg border border-neutral-300 bg-white p-5 shadow-xs space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-300 pb-3">
+              <h2 className="text-sm font-bold text-neutral-1000">
                 {editingId ? 'Sunting Perangkat Pembelajaran' : 'Perangkat Pembelajaran Baru'}
               </h2>
               {editingId && (
@@ -569,7 +569,7 @@ function PerangkatAjarContent() {
                         setCloneTitle(`${docForm.title} (Salinan)`);
                         setCloneModalOpen(true);
                       }}
-                      className="px-2.5 py-1.5 rounded-[8px] border border-[#A8CBDD] bg-[#E4F1F8] text-[11px] font-bold text-[#183A4B] cursor-pointer"
+                      className="px-2.5 py-1.5 rounded-md border border-secondary-300 bg-secondary-100 text-[11px] font-bold text-secondary-1000 cursor-pointer"
                     >
                       Clone Lintas Kelas (0 Token)
                     </button>
@@ -577,14 +577,14 @@ function PerangkatAjarContent() {
                   <button
                     type="button"
                     onClick={() => kurikulumApi.downloadExport(editingId, 'docx', docForm.title)}
-                    className="px-2.5 py-1.5 rounded-[8px] border border-[#E5E7EB] bg-white text-[11px] font-bold text-[#172033] hover:border-[#4B3B78] cursor-pointer"
+                    className="px-2.5 py-1.5 rounded-md border border-neutral-300 bg-white text-[11px] font-bold text-neutral-1000 hover:border-primary-500 cursor-pointer"
                   >
                     Unduh DOCX Kop Sekolah
                   </button>
                   <button
                     type="button"
                     onClick={() => kurikulumApi.downloadExport(editingId, 'html', docForm.title)}
-                    className="px-2.5 py-1.5 rounded-[8px] border border-[#E5E7EB] bg-white text-[11px] font-bold text-[#172033] hover:border-[#4B3B78] cursor-pointer"
+                    className="px-2.5 py-1.5 rounded-md border border-neutral-300 bg-white text-[11px] font-bold text-neutral-1000 hover:border-primary-500 cursor-pointer"
                   >
                     Cetak PDF
                   </button>
@@ -594,12 +594,12 @@ function PerangkatAjarContent() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               <div>
-                <label className="block text-[11px] font-bold text-[#667085] uppercase mb-1">Jenis</label>
+                <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">Jenis</label>
                 <select
                   disabled={isReadOnlyRole}
                   value={docForm.doc_type}
                   onChange={(e) => setDocForm((p) => ({ ...p, doc_type: e.target.value }))}
-                  className="w-full rounded-[8px] border border-[#E5E7EB] bg-white px-3 py-2 text-xs font-semibold"
+                  className="w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-xs font-semibold"
                 >
                   {DOC_TYPES.map((dt) => (
                     <option key={dt.code} value={dt.code}>
@@ -609,7 +609,7 @@ function PerangkatAjarContent() {
                 </select>
               </div>
               <div>
-                <label className="block text-[11px] font-bold text-[#667085] uppercase mb-1">Mapel</label>
+                <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">Mapel</label>
                 <select
                   disabled={isReadOnlyRole}
                   value={docForm.subject_code}
@@ -622,7 +622,7 @@ function PerangkatAjarContent() {
                       subject_name: sObj?.name || code,
                     }));
                   }}
-                  className="w-full rounded-[8px] border border-[#E5E7EB] bg-white px-3 py-2 text-xs font-semibold"
+                  className="w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-xs font-semibold"
                 >
                   {subjects.map((s) => (
                     <option key={s.code} value={s.code}>
@@ -632,12 +632,12 @@ function PerangkatAjarContent() {
                 </select>
               </div>
               <div>
-                <label className="block text-[11px] font-bold text-[#667085] uppercase mb-1">Tingkat</label>
+                <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">Tingkat</label>
                 <select
                   disabled={isReadOnlyRole}
                   value={docForm.grade_level}
                   onChange={(e) => setDocForm((p) => ({ ...p, grade_level: e.target.value }))}
-                  className="w-full rounded-[8px] border border-[#E5E7EB] bg-white px-3 py-2 text-xs font-semibold"
+                  className="w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-xs font-semibold"
                 >
                   <option value="7">Kelas 7 (VII)</option>
                   <option value="8">Kelas 8 (VIII)</option>
@@ -645,7 +645,7 @@ function PerangkatAjarContent() {
                 </select>
               </div>
               <div>
-                <label className="block text-[11px] font-bold text-[#667085] uppercase mb-1">
+                <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">
                   Kelas Target (Rapor)
                 </label>
                 <input
@@ -654,13 +654,13 @@ function PerangkatAjarContent() {
                   value={docForm.class_targets}
                   onChange={(e) => setDocForm((p) => ({ ...p, class_targets: e.target.value }))}
                   placeholder={matchingGradeClasses.slice(0, 3).join(', ') || '7A, 7B'}
-                  className="w-full rounded-[8px] border border-[#E5E7EB] px-3 py-2 text-xs font-semibold"
+                  className="w-full rounded-md border border-neutral-300 px-3 py-2 text-xs font-semibold"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-[11px] font-bold text-[#667085] uppercase mb-1">
+              <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">
                 Judul Dokumen Perangkat Pembelajaran
               </label>
               <input
@@ -669,19 +669,19 @@ function PerangkatAjarContent() {
                 value={docForm.title}
                 onChange={(e) => setDocForm((p) => ({ ...p, title: e.target.value }))}
                 placeholder="Contoh: Modul Ajar Persamaan Linear Satu Variabel Kelas 7"
-                className="w-full rounded-[8px] border border-[#E5E7EB] px-3 py-2 text-xs font-bold text-[#172033]"
+                className="w-full rounded-md border border-neutral-300 px-3 py-2 text-xs font-bold text-neutral-1000"
               />
             </div>
 
             {/* Wizard AI Hemat Token */}
             {!isReadOnlyRole && (
-              <div className="rounded-[10px] border border-[#B9B0D2] bg-[#FAF9FD] p-4 space-y-3">
+              <div className="rounded-[10px] border border-primary-300 bg-primary-50 p-4 space-y-3">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div>
-                    <h3 className="text-xs font-bold text-[#30264F]">
+                    <h3 className="text-xs font-bold text-primary-800">
                       Wizard AI Modular Hemat Token (Generate Sesuai Kebutuhan)
                     </h3>
-                    <p className="text-[11px] text-[#667085]">
+                    <p className="text-[11px] text-neutral-700">
                       Kop surat &amp; format tabel dirakit server (0 token). Pilih tombol bagian yang ingin disusun saja.
                     </p>
                   </div>
@@ -692,14 +692,14 @@ function PerangkatAjarContent() {
                     value={topicPrompt}
                     onChange={(e) => setTopicPrompt(e.target.value)}
                     placeholder="Topik / Materi Pokok (mis. Teks Prosedur / Bilangan Bulat)"
-                    className="rounded-[8px] border border-[#E5E7EB] bg-white px-3 py-2 text-xs"
+                    className="rounded-md border border-neutral-300 bg-white px-3 py-2 text-xs"
                   />
                   <input
                     type="text"
                     value={contextNote}
                     onChange={(e) => setContextNote(e.target.value)}
                     placeholder="Catatan kebutuhan spesifik kelas (opsional)"
-                    className="rounded-[8px] border border-[#E5E7EB] bg-white px-3 py-2 text-xs"
+                    className="rounded-md border border-neutral-300 bg-white px-3 py-2 text-xs"
                   />
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -710,7 +710,7 @@ function PerangkatAjarContent() {
                       disabled={Boolean(generatingKey)}
                       onClick={() => handleGenerateSection(sec.key)}
                       title={sec.desc}
-                      className="px-3 py-1.5 rounded-[8px] border border-[#B9B0D2] bg-white text-[11px] font-bold text-[#4B3B78] hover:bg-[#EDEAF5] disabled:opacity-50 cursor-pointer"
+                      className="px-3 py-1.5 rounded-md border border-primary-300 bg-white text-[11px] font-bold text-primary-500 hover:bg-primary-100 disabled:opacity-50 cursor-pointer"
                     >
                       {generatingKey === sec.key ? 'Menyusun...' : sec.label}
                     </button>
@@ -721,10 +721,10 @@ function PerangkatAjarContent() {
           </section>
 
           {/* Isi Perangkat Pembelajaran */}
-          <section className="rounded-[12px] border border-[#E5E7EB] bg-white p-5 shadow-xs space-y-4">
+          <section className="rounded-lg border border-neutral-300 bg-white p-5 shadow-xs space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
-                <label className="block text-[11px] font-bold text-[#667085] uppercase mb-1">Alokasi Waktu</label>
+                <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">Alokasi Waktu</label>
                 <input
                   type="text"
                   disabled={isReadOnlyRole}
@@ -735,11 +735,11 @@ function PerangkatAjarContent() {
                       identitas: { ...p.identitas, alokasi_waktu: e.target.value },
                     }))
                   }
-                  className="w-full rounded-[8px] border border-[#E5E7EB] px-3 py-1.5 text-xs"
+                  className="w-full rounded-md border border-neutral-300 px-3 py-1.5 text-xs"
                 />
               </div>
               <div className="sm:col-span-2">
-                <label className="block text-[11px] font-bold text-[#667085] uppercase mb-1">Materi Pokok</label>
+                <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">Materi Pokok</label>
                 <input
                   type="text"
                   disabled={isReadOnlyRole}
@@ -750,13 +750,13 @@ function PerangkatAjarContent() {
                       identitas: { ...p.identitas, materi_pokok: e.target.value },
                     }))
                   }
-                  className="w-full rounded-[8px] border border-[#E5E7EB] px-3 py-1.5 text-xs"
+                  className="w-full rounded-md border border-neutral-300 px-3 py-1.5 text-xs"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-[11px] font-bold text-[#667085] uppercase mb-1">
+              <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">
                 Capaian Pembelajaran (CP)
               </label>
               <textarea
@@ -764,13 +764,13 @@ function PerangkatAjarContent() {
                 disabled={isReadOnlyRole}
                 value={content.capaian_pembelajaran || ''}
                 onChange={(e) => setContent((p) => ({ ...p, capaian_pembelajaran: e.target.value }))}
-                className="w-full rounded-[8px] border border-[#E5E7EB] px-3 py-2 text-xs"
+                className="w-full rounded-md border border-neutral-300 px-3 py-2 text-xs"
               />
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div>
-                <label className="block text-[11px] font-bold text-[#667085] uppercase mb-1">
+                <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">
                   Tujuan Pembelajaran (TP — 1 baris per poin)
                 </label>
                 <textarea
@@ -780,11 +780,11 @@ function PerangkatAjarContent() {
                   onChange={(e) =>
                     setContent((p) => ({ ...p, tujuan_pembelajaran: linesToArray(e.target.value) }))
                   }
-                  className="w-full rounded-[8px] border border-[#E5E7EB] px-3 py-2 text-xs"
+                  className="w-full rounded-md border border-neutral-300 px-3 py-2 text-xs"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-bold text-[#667085] uppercase mb-1">
+                <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">
                   Alur Tujuan Pembelajaran (ATP — 1 baris per pertemuan)
                 </label>
                 <textarea
@@ -794,14 +794,14 @@ function PerangkatAjarContent() {
                   onChange={(e) =>
                     setContent((p) => ({ ...p, alur_tujuan: linesToArray(e.target.value) }))
                   }
-                  className="w-full rounded-[8px] border border-[#E5E7EB] px-3 py-2 text-xs"
+                  className="w-full rounded-md border border-neutral-300 px-3 py-2 text-xs"
                 />
               </div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
               <div>
-                <label className="block text-[11px] font-bold text-[#667085] uppercase mb-1">Pendahuluan</label>
+                <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">Pendahuluan</label>
                 <textarea
                   rows={3}
                   disabled={isReadOnlyRole}
@@ -809,11 +809,11 @@ function PerangkatAjarContent() {
                   onChange={(e) =>
                     setContent((p) => ({ ...p, kegiatan_awal: linesToArray(e.target.value) }))
                   }
-                  className="w-full rounded-[8px] border border-[#E5E7EB] px-3 py-2 text-xs"
+                  className="w-full rounded-md border border-neutral-300 px-3 py-2 text-xs"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-bold text-[#667085] uppercase mb-1">Kegiatan Inti</label>
+                <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">Kegiatan Inti</label>
                 <textarea
                   rows={3}
                   disabled={isReadOnlyRole}
@@ -821,11 +821,11 @@ function PerangkatAjarContent() {
                   onChange={(e) =>
                     setContent((p) => ({ ...p, kegiatan_inti: linesToArray(e.target.value) }))
                   }
-                  className="w-full rounded-[8px] border border-[#E5E7EB] px-3 py-2 text-xs"
+                  className="w-full rounded-md border border-neutral-300 px-3 py-2 text-xs"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-bold text-[#667085] uppercase mb-1">Penutup</label>
+                <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">Penutup</label>
                 <textarea
                   rows={3}
                   disabled={isReadOnlyRole}
@@ -833,46 +833,46 @@ function PerangkatAjarContent() {
                   onChange={(e) =>
                     setContent((p) => ({ ...p, kegiatan_penutup: linesToArray(e.target.value) }))
                   }
-                  className="w-full rounded-[8px] border border-[#E5E7EB] px-3 py-2 text-xs"
+                  className="w-full rounded-md border border-neutral-300 px-3 py-2 text-xs"
                 />
               </div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div>
-                <label className="block text-[11px] font-bold text-[#667085] uppercase mb-1">Asesmen Formatif</label>
+                <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">Asesmen Formatif</label>
                 <textarea
                   rows={2}
                   disabled={isReadOnlyRole}
                   value={content.asesmen_formatif || ''}
                   onChange={(e) => setContent((p) => ({ ...p, asesmen_formatif: e.target.value }))}
-                  className="w-full rounded-[8px] border border-[#E5E7EB] px-3 py-2 text-xs"
+                  className="w-full rounded-md border border-neutral-300 px-3 py-2 text-xs"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-bold text-[#667085] uppercase mb-1">Asesmen Sumatif</label>
+                <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">Asesmen Sumatif</label>
                 <textarea
                   rows={2}
                   disabled={isReadOnlyRole}
                   value={content.asesmen_sumatif || ''}
                   onChange={(e) => setContent((p) => ({ ...p, asesmen_sumatif: e.target.value }))}
-                  className="w-full rounded-[8px] border border-[#E5E7EB] px-3 py-2 text-xs"
+                  className="w-full rounded-md border border-neutral-300 px-3 py-2 text-xs"
                 />
               </div>
             </div>
 
             {/* Bobot Nilai di dalam RPP */}
-            <div className="rounded-[10px] border border-[#E5E7EB] bg-[#F8F9FC] p-4 space-y-3">
+            <div className="rounded-[10px] border border-neutral-300 bg-neutral-100 p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <h3 className="text-xs font-bold text-[#172033]">
+                  <h3 className="text-xs font-bold text-neutral-1000">
                     Skema Bobot Penilaian RPP (Terhubung e-Rapor)
                   </h3>
                   <span
                     className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
                       isWeightValid
-                        ? 'bg-[#F7FCF9] text-[#1C5038] border-[#A9D8BC]'
-                        : 'bg-[#FFF9F8] text-[#C0392B] border-[#E6B8B3]'
+                        ? 'bg-success-50 text-success-800 border-success-300'
+                        : 'bg-danger-50 text-danger-500 border-[#E6B8B3]'
                     }`}
                   >
                     Total: {totalWeight}%
@@ -883,7 +883,7 @@ function PerangkatAjarContent() {
                     type="button"
                     disabled={!isWeightValid || syncingWeights}
                     onClick={handleSyncWeights}
-                    className="px-3 py-1.5 rounded-[8px] bg-[#4F8FBB] text-[11px] font-bold text-white disabled:opacity-50 cursor-pointer"
+                    className="px-3 py-1.5 rounded-md bg-secondary-500 text-[11px] font-bold text-white disabled:opacity-50 cursor-pointer"
                   >
                     {syncingWeights ? 'Menyinkronkan...' : 'Terapkan Bobot ke e-Rapor'}
                   </button>
@@ -892,9 +892,9 @@ function PerangkatAjarContent() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
                 {(content.bobot_penilaian || []).map((w, idx) => (
-                  <div key={`${w.component_code}-${idx}`} className="rounded-[8px] border border-[#E5E7EB] bg-white p-2.5 space-y-1">
-                    <div className="text-[10px] font-mono font-bold text-[#4B3B78]">{w.component_code}</div>
-                    <div className="text-[11px] font-semibold text-[#172033] truncate">{w.component_label}</div>
+                  <div key={`${w.component_code}-${idx}`} className="rounded-md border border-neutral-300 bg-white p-2.5 space-y-1">
+                    <div className="text-[10px] font-mono font-bold text-primary-500">{w.component_code}</div>
+                    <div className="text-[11px] font-semibold text-neutral-1000 truncate">{w.component_label}</div>
                     <input
                       type="number"
                       min="0"
@@ -902,7 +902,7 @@ function PerangkatAjarContent() {
                       disabled={isReadOnlyRole}
                       value={w.weight_pct}
                       onChange={(e) => handleUpdateWeightRow(idx, 'weight_pct', e.target.value)}
-                      className="w-full rounded-[6px] border border-[#E5E7EB] px-2 py-1 text-xs font-bold"
+                      className="w-full rounded-sm border border-neutral-300 px-2 py-1 text-xs font-bold"
                     />
                   </div>
                 ))}
@@ -911,7 +911,7 @@ function PerangkatAjarContent() {
 
             {!isReadOnlyRole && (
               <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-                <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#172033] cursor-pointer">
+                <label className="inline-flex items-center gap-2 text-xs font-semibold text-neutral-1000 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={Boolean(docForm.is_shared_reference)}
@@ -927,7 +927,7 @@ function PerangkatAjarContent() {
                     type="button"
                     disabled={saving || !isWeightValid}
                     onClick={() => handleSaveDocument('DRAFT')}
-                    className="px-4 py-2 rounded-[8px] border border-[#B9B0D2] bg-[#FAF9FD] text-xs font-bold text-[#4B3B78] hover:bg-[#EDEAF5] disabled:opacity-50 cursor-pointer"
+                    className="px-4 py-2 rounded-md border border-primary-300 bg-primary-50 text-xs font-bold text-primary-500 hover:bg-primary-100 disabled:opacity-50 cursor-pointer"
                   >
                     Simpan Draf
                   </button>
@@ -935,7 +935,7 @@ function PerangkatAjarContent() {
                     type="button"
                     disabled={saving || !isWeightValid}
                     onClick={() => handleSaveDocument('PUBLISHED')}
-                    className="px-4 py-2 rounded-[8px] bg-[#4B3B78] text-xs font-bold text-white hover:bg-[#3D2E66] disabled:opacity-50 cursor-pointer"
+                    className="px-4 py-2 rounded-md bg-primary-500 text-xs font-bold text-white hover:bg-primary-700 disabled:opacity-50 cursor-pointer"
                   >
                     {saving ? 'Menyimpan...' : 'Terbitkan (PUBLISHED)'}
                   </button>
@@ -951,28 +951,28 @@ function PerangkatAjarContent() {
         <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
           <form
             onSubmit={handleExecuteClone}
-            className="w-full max-w-md rounded-[16px] border border-[#E5E7EB] bg-white p-6 shadow-xl space-y-4"
+            className="w-full max-w-md rounded-xl border border-neutral-300 bg-white p-6 shadow-xl space-y-4"
           >
-            <h3 className="text-base font-bold text-[#172033]">
+            <h3 className="text-base font-bold text-neutral-1000">
               Clone Perangkat Ajar Lintas Kelas (0 Token AI)
             </h3>
             <div className="space-y-3">
               <div>
-                <label className="block text-[11px] font-bold text-[#667085] uppercase mb-1">Judul Salinan</label>
+                <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">Judul Salinan</label>
                 <input
                   type="text"
                   required
                   value={cloneTitle}
                   onChange={(e) => setCloneTitle(e.target.value)}
-                  className="w-full rounded-[8px] border border-[#E5E7EB] px-3 py-2 text-xs"
+                  className="w-full rounded-md border border-neutral-300 px-3 py-2 text-xs"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-bold text-[#667085] uppercase mb-1">Tingkat Target</label>
+                <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">Tingkat Target</label>
                 <select
                   value={cloneTargetGrade}
                   onChange={(e) => setCloneTargetGrade(e.target.value)}
-                  className="w-full rounded-[8px] border border-[#E5E7EB] bg-white px-3 py-2 text-xs"
+                  className="w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-xs"
                 >
                   <option value="7">Kelas 7</option>
                   <option value="8">Kelas 8</option>
@@ -980,7 +980,7 @@ function PerangkatAjarContent() {
                 </select>
               </div>
               <div>
-                <label className="block text-[11px] font-bold text-[#667085] uppercase mb-1">
+                <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">
                   Kelas Paralel Target
                 </label>
                 <input
@@ -988,7 +988,7 @@ function PerangkatAjarContent() {
                   value={cloneTargetClasses}
                   onChange={(e) => setCloneTargetClasses(e.target.value)}
                   placeholder="Contoh: 7C, 7D, 7E"
-                  className="w-full rounded-[8px] border border-[#E5E7EB] px-3 py-2 text-xs"
+                  className="w-full rounded-md border border-neutral-300 px-3 py-2 text-xs"
                 />
               </div>
             </div>
@@ -996,13 +996,13 @@ function PerangkatAjarContent() {
               <button
                 type="button"
                 onClick={() => setCloneModalOpen(false)}
-                className="px-3.5 py-2 rounded-[8px] border border-[#E5E7EB] text-xs font-bold text-[#667085] cursor-pointer"
+                className="px-3.5 py-2 rounded-md border border-neutral-300 text-xs font-bold text-neutral-700 cursor-pointer"
               >
                 Batal
               </button>
               <button
                 type="submit"
-                className="px-4 py-2 rounded-[8px] bg-[#4B3B78] text-xs font-bold text-white cursor-pointer"
+                className="px-4 py-2 rounded-md bg-primary-500 text-xs font-bold text-white cursor-pointer"
               >
                 Buat Salinan
               </button>
@@ -1018,7 +1018,7 @@ export default function PerangkatAjarPage() {
   return (
     <Suspense
       fallback={
-        <div className="rounded-[12px] border border-[#E5E7EB] bg-white p-8 text-center text-xs text-[#667085]">
+        <div className="rounded-lg border border-neutral-300 bg-white p-8 text-center text-xs text-neutral-700">
           Memuat modul perangkat pembelajaran &amp; kurikulum AI...
         </div>
       }

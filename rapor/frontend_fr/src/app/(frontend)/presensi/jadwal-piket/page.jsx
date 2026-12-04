@@ -182,15 +182,15 @@ function JadwalPiketContent() {
 
   return (
     <div className="space-y-6 pb-12">
-      <section className="rounded-[16px] border border-[#E5E7EB] bg-white p-5 sm:p-6 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <section className="rounded-xl border border-neutral-300 bg-white p-5 sm:p-6 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="space-y-1.5">
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#EDEAF5] text-[#30264F] border border-[#B9B0D2]">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-primary-100 text-primary-800 border border-primary-300">
             Pengaturan Kurikulum &amp; Piket
           </span>
-          <h1 className="text-xl sm:text-2xl font-bold text-[#172033]">
+          <h1 className="text-xl sm:text-2xl font-bold text-neutral-1000">
             Jadwal Pelajaran Per Jam &amp; Guru Piket Harian
           </h1>
-          <p className="text-xs text-[#667085]">
+          <p className="text-xs text-neutral-700">
             Plotting jadwal mengajar Senin–Sabtu (sinkron dengan Portal Siswa &amp; Guru) serta daftar Guru Piket pengganti harian.
           </p>
         </div>
@@ -199,10 +199,10 @@ function JadwalPiketContent() {
           <button
             type="button"
             onClick={() => setTab('schedules')}
-            className={`px-3.5 py-2 rounded-[8px] text-xs font-bold cursor-pointer ${
+            className={`px-3.5 py-2 rounded-md text-xs font-bold cursor-pointer ${
               tab === 'schedules'
-                ? 'bg-[#4B3B78] text-white'
-                : 'bg-[#F8F9FC] text-[#667085] border border-[#E5E7EB]'
+                ? 'bg-primary-500 text-white'
+                : 'bg-neutral-100 text-neutral-700 border border-neutral-300'
             }`}
           >
             Jadwal Mapel ({schedules.length})
@@ -210,10 +210,10 @@ function JadwalPiketContent() {
           <button
             type="button"
             onClick={() => setTab('duty')}
-            className={`px-3.5 py-2 rounded-[8px] text-xs font-bold cursor-pointer ${
+            className={`px-3.5 py-2 rounded-md text-xs font-bold cursor-pointer ${
               tab === 'duty'
-                ? 'bg-[#4B3B78] text-white'
-                : 'bg-[#F8F9FC] text-[#667085] border border-[#E5E7EB]'
+                ? 'bg-primary-500 text-white'
+                : 'bg-neutral-100 text-neutral-700 border border-neutral-300'
             }`}
           >
             Jadwal Guru Piket ({dutyList.length})
@@ -223,10 +223,10 @@ function JadwalPiketContent() {
 
       {banner && (
         <div
-          className={`rounded-[12px] border px-4 py-3 text-xs font-semibold flex items-center justify-between ${
+          className={`rounded-lg border px-4 py-3 text-xs font-semibold flex items-center justify-between ${
             banner.type === 'success'
-              ? 'border-[#A9D8BC] bg-[#F7FCF9] text-[#1C5038]'
-              : 'border-[#E6B8B3] bg-[#FFF9F8] text-[#C0392B]'
+              ? 'border-success-300 bg-success-50 text-success-800'
+              : 'border-[#E6B8B3] bg-danger-50 text-danger-500'
           }`}
         >
           <span>{banner.message}</span>
@@ -239,15 +239,15 @@ function JadwalPiketContent() {
       {tab === 'schedules' && (
         <div className="space-y-5">
           {!isReadOnlyRole && (
-            <form onSubmit={handleSaveSchedule} className="rounded-[12px] border border-[#E5E7EB] bg-white p-5 shadow-xs space-y-4">
-              <h2 className="text-sm font-bold text-[#172033]">Tambah / Perbarui Slot Jadwal Pelajaran</h2>
+            <form onSubmit={handleSaveSchedule} className="rounded-lg border border-neutral-300 bg-white p-5 shadow-xs space-y-4">
+              <h2 className="text-sm font-bold text-neutral-1000">Tambah / Perbarui Slot Jadwal Pelajaran</h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                 <div>
-                  <label className="block text-[11px] font-bold text-[#667085] uppercase mb-1">Hari</label>
+                  <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">Hari</label>
                   <select
                     value={schedForm.day_of_week}
                     onChange={(e) => setSchedForm((p) => ({ ...p, day_of_week: Number(e.target.value) }))}
-                    className="w-full rounded-[8px] border border-[#E5E7EB] bg-white px-3 py-2 text-xs font-semibold"
+                    className="w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-xs font-semibold"
                   >
                     {SCHOOL_DAYS.map((d) => (
                       <option key={d.value} value={d.value}>{d.label}</option>
@@ -255,40 +255,40 @@ function JadwalPiketContent() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-[#667085] uppercase mb-1">Jam Ke-</label>
+                  <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">Jam Ke-</label>
                   <input
                     type="number"
                     min="1"
                     max="12"
                     value={schedForm.period_number}
                     onChange={(e) => setSchedForm((p) => ({ ...p, period_number: Number(e.target.value) }))}
-                    className="w-full rounded-[8px] border border-[#E5E7EB] px-3 py-2 text-xs font-semibold"
+                    className="w-full rounded-md border border-neutral-300 px-3 py-2 text-xs font-semibold"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-[#667085] uppercase mb-1">Waktu Mulai</label>
+                  <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">Waktu Mulai</label>
                   <input
                     type="time"
                     value={schedForm.start_time}
                     onChange={(e) => setSchedForm((p) => ({ ...p, start_time: e.target.value }))}
-                    className="w-full rounded-[8px] border border-[#E5E7EB] px-3 py-2 text-xs font-semibold"
+                    className="w-full rounded-md border border-neutral-300 px-3 py-2 text-xs font-semibold"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-[#667085] uppercase mb-1">Waktu Selesai</label>
+                  <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">Waktu Selesai</label>
                   <input
                     type="time"
                     value={schedForm.end_time}
                     onChange={(e) => setSchedForm((p) => ({ ...p, end_time: e.target.value }))}
-                    className="w-full rounded-[8px] border border-[#E5E7EB] px-3 py-2 text-xs font-semibold"
+                    className="w-full rounded-md border border-neutral-300 px-3 py-2 text-xs font-semibold"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-[#667085] uppercase mb-1">Kelas</label>
+                  <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">Kelas</label>
                   <select
                     value={schedForm.class_name}
                     onChange={(e) => setSchedForm((p) => ({ ...p, class_name: e.target.value }))}
-                    className="w-full rounded-[8px] border border-[#E5E7EB] bg-white px-3 py-2 text-xs font-semibold"
+                    className="w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-xs font-semibold"
                   >
                     {classes.map((c) => (
                       <option key={c} value={c}>Kelas {c}</option>
@@ -296,11 +296,11 @@ function JadwalPiketContent() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-[#667085] uppercase mb-1">Mata Pelajaran</label>
+                  <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">Mata Pelajaran</label>
                   <select
                     value={schedForm.subject_code}
                     onChange={(e) => setSchedForm((p) => ({ ...p, subject_code: e.target.value }))}
-                    className="w-full rounded-[8px] border border-[#E5E7EB] bg-white px-3 py-2 text-xs font-semibold"
+                    className="w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-xs font-semibold"
                   >
                     {subjects.map((s) => (
                       <option key={s.code} value={s.code}>{s.name} ({s.code})</option>
@@ -308,11 +308,11 @@ function JadwalPiketContent() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-[#667085] uppercase mb-1">Guru Pengampu</label>
+                  <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">Guru Pengampu</label>
                   <select
                     value={schedForm.teacher_sso_id}
                     onChange={(e) => setSchedForm((p) => ({ ...p, teacher_sso_id: e.target.value }))}
-                    className="w-full rounded-[8px] border border-[#E5E7EB] bg-white px-3 py-2 text-xs font-semibold"
+                    className="w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-xs font-semibold"
                   >
                     {teachers.map((t) => {
                       const id = t.id || t.teacher_id;
@@ -325,32 +325,32 @@ function JadwalPiketContent() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-[#667085] uppercase mb-1">Ruang (Opsional)</label>
+                  <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">Ruang (Opsional)</label>
                   <input
                     type="text"
                     value={schedForm.room_name}
                     onChange={(e) => setSchedForm((p) => ({ ...p, room_name: e.target.value }))}
                     placeholder="Contoh: R.7A / Lab IPA"
-                    className="w-full rounded-[8px] border border-[#E5E7EB] px-3 py-2 text-xs"
+                    className="w-full rounded-md border border-neutral-300 px-3 py-2 text-xs"
                   />
                 </div>
               </div>
               <div className="flex justify-end">
-                <button type="submit" className="px-4 py-2 rounded-[8px] bg-[#4B3B78] text-xs font-bold text-white hover:bg-[#3D2E66] cursor-pointer">
+                <button type="submit" className="px-4 py-2 rounded-md bg-primary-500 text-xs font-bold text-white hover:bg-primary-700 cursor-pointer">
                   Simpan Jadwal
                 </button>
               </div>
             </form>
           )}
 
-          <section className="rounded-[12px] border border-[#E5E7EB] bg-white p-5 shadow-xs space-y-4">
+          <section className="rounded-lg border border-neutral-300 bg-white p-5 shadow-xs space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="text-sm font-bold text-[#172033]">Daftar Jadwal Pelajaran</h2>
+              <h2 className="text-sm font-bold text-neutral-1000">Daftar Jadwal Pelajaran</h2>
               <div className="flex flex-wrap items-center gap-2">
                 <select
                   value={filterDay}
                   onChange={(e) => setFilterDay(Number(e.target.value))}
-                  className="rounded-[8px] border border-[#E5E7EB] bg-white px-3 py-1.5 text-xs font-semibold"
+                  className="rounded-md border border-neutral-300 bg-white px-3 py-1.5 text-xs font-semibold"
                 >
                   <option value={0}>Semua Hari</option>
                   {SCHOOL_DAYS.map((d) => (
@@ -360,7 +360,7 @@ function JadwalPiketContent() {
                 <select
                   value={filterClass}
                   onChange={(e) => setFilterClass(e.target.value)}
-                  className="rounded-[8px] border border-[#E5E7EB] bg-white px-3 py-1.5 text-xs font-semibold"
+                  className="rounded-md border border-neutral-300 bg-white px-3 py-1.5 text-xs font-semibold"
                 >
                   <option value="">Semua Kelas</option>
                   {classes.map((c) => (
@@ -370,9 +370,9 @@ function JadwalPiketContent() {
               </div>
             </div>
 
-            <div className="overflow-x-auto rounded-[10px] border border-[#E5E7EB]">
+            <div className="overflow-x-auto rounded-[10px] border border-neutral-300">
               <table className="w-full text-left border-collapse text-xs">
-                <thead className="bg-[#F8F9FC] text-[#667085] border-b border-[#E5E7EB]">
+                <thead className="bg-neutral-100 text-neutral-700 border-b border-neutral-300">
                   <tr>
                     <th className="px-3 py-2.5 font-bold">Hari &amp; Jam</th>
                     <th className="px-3 py-2.5 font-bold">Kelas</th>
@@ -382,31 +382,31 @@ function JadwalPiketContent() {
                     {!isReadOnlyRole && <th className="px-3 py-2.5 font-bold text-right">Aksi</th>}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#E5E7EB]">
+                <tbody className="divide-y divide-neutral-300">
                   {loading ? (
                     <tr>
-                      <td colSpan={6} className="px-4 py-10 text-center text-[#667085]">Memuat jadwal...</td>
+                      <td colSpan={6} className="px-4 py-10 text-center text-neutral-700">Memuat jadwal...</td>
                     </tr>
                   ) : schedules.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="px-4 py-10 text-center text-[#667085]">Belum ada jadwal tersimpan untuk filter ini.</td>
+                      <td colSpan={6} className="px-4 py-10 text-center text-neutral-700">Belum ada jadwal tersimpan untuk filter ini.</td>
                     </tr>
                   ) : (
                     schedules.map((s) => (
-                      <tr key={s.id} className="hover:bg-[#FAF9FD]">
-                        <td className="px-3 py-2.5 font-semibold text-[#172033]">
+                      <tr key={s.id} className="hover:bg-primary-50">
+                        <td className="px-3 py-2.5 font-semibold text-neutral-1000">
                           {dayNameFromNumber(s.day_of_week)} · JP {s.period_number} ({s.start_time}-{s.end_time})
                         </td>
-                        <td className="px-3 py-2.5 font-bold text-[#4B3B78]">{s.class_name}</td>
+                        <td className="px-3 py-2.5 font-bold text-primary-500">{s.class_name}</td>
                         <td className="px-3 py-2.5">{s.subject_name || s.subject_code}</td>
                         <td className="px-3 py-2.5">{s.teacher_name || s.teacher_sso_id}</td>
-                        <td className="px-3 py-2.5 text-[#667085]">{s.room_name || '-'}</td>
+                        <td className="px-3 py-2.5 text-neutral-700">{s.room_name || '-'}</td>
                         {!isReadOnlyRole && (
                           <td className="px-3 py-2.5 text-right">
                             <button
                               type="button"
                               onClick={() => handleDeleteSchedule(s.id)}
-                              className="text-xs font-bold text-[#C0392B] hover:underline cursor-pointer"
+                              className="text-xs font-bold text-danger-500 hover:underline cursor-pointer"
                             >
                               Hapus
                             </button>
@@ -425,15 +425,15 @@ function JadwalPiketContent() {
       {tab === 'duty' && (
         <div className="space-y-5">
           {!isReadOnlyRole && (
-            <form onSubmit={handleSaveDuty} className="rounded-[12px] border border-[#E5E7EB] bg-white p-5 shadow-xs space-y-4">
-              <h2 className="text-sm font-bold text-[#172033]">Plot Guru Piket Harian</h2>
+            <form onSubmit={handleSaveDuty} className="rounded-lg border border-neutral-300 bg-white p-5 shadow-xs space-y-4">
+              <h2 className="text-sm font-bold text-neutral-1000">Plot Guru Piket Harian</h2>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-[11px] font-bold text-[#667085] uppercase mb-1">Hari Piket</label>
+                  <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">Hari Piket</label>
                   <select
                     value={dutyForm.day_of_week}
                     onChange={(e) => setDutyForm((p) => ({ ...p, day_of_week: Number(e.target.value) }))}
-                    className="w-full rounded-[8px] border border-[#E5E7EB] bg-white px-3 py-2 text-xs font-semibold"
+                    className="w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-xs font-semibold"
                   >
                     {SCHOOL_DAYS.map((d) => (
                       <option key={d.value} value={d.value}>{d.label}</option>
@@ -441,11 +441,11 @@ function JadwalPiketContent() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-[#667085] uppercase mb-1">Guru Piket</label>
+                  <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">Guru Piket</label>
                   <select
                     value={dutyForm.teacher_sso_id}
                     onChange={(e) => setDutyForm((p) => ({ ...p, teacher_sso_id: e.target.value }))}
-                    className="w-full rounded-[8px] border border-[#E5E7EB] bg-white px-3 py-2 text-xs font-semibold"
+                    className="w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-xs font-semibold"
                   >
                     {teachers.map((t) => {
                       const id = t.id || t.teacher_id;
@@ -458,18 +458,18 @@ function JadwalPiketContent() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-[#667085] uppercase mb-1">Catatan Shift / Tugas</label>
+                  <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">Catatan Shift / Tugas</label>
                   <input
                     type="text"
                     value={dutyForm.notes}
                     onChange={(e) => setDutyForm((p) => ({ ...p, notes: e.target.value }))}
                     placeholder="Contoh: Koordinator Piket Pagi"
-                    className="w-full rounded-[8px] border border-[#E5E7EB] px-3 py-2 text-xs"
+                    className="w-full rounded-md border border-neutral-300 px-3 py-2 text-xs"
                   />
                 </div>
               </div>
               <div className="flex justify-end">
-                <button type="submit" className="px-4 py-2 rounded-[8px] bg-[#4B3B78] text-xs font-bold text-white hover:bg-[#3D2E66] cursor-pointer">
+                <button type="submit" className="px-4 py-2 rounded-md bg-primary-500 text-xs font-bold text-white hover:bg-primary-700 cursor-pointer">
                   Tambahkan Guru Piket
                 </button>
               </div>
@@ -480,35 +480,35 @@ function JadwalPiketContent() {
             {SCHOOL_DAYS.map((day) => {
               const items = dutyList.filter((d) => d.day_of_week === day.value);
               return (
-                <div key={day.value} className="rounded-[12px] border border-[#E5E7EB] bg-white p-4 shadow-xs space-y-3">
-                  <div className="flex items-center justify-between border-b border-[#E5E7EB] pb-2">
-                    <h3 className="text-sm font-bold text-[#172033]">{day.label}</h3>
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#E4F1F8] text-[#183A4B]">
+                <div key={day.value} className="rounded-lg border border-neutral-300 bg-white p-4 shadow-xs space-y-3">
+                  <div className="flex items-center justify-between border-b border-neutral-300 pb-2">
+                    <h3 className="text-sm font-bold text-neutral-1000">{day.label}</h3>
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-secondary-100 text-secondary-1000">
                       {items.length} petugas
                     </span>
                   </div>
                   {items.length === 0 ? (
-                    <p className="text-xs text-[#667085] py-2">Belum ada guru piket di-plot.</p>
+                    <p className="text-xs text-neutral-700 py-2">Belum ada guru piket di-plot.</p>
                   ) : (
                     <div className="space-y-2">
                       {items.map((item) => (
                         <div
                           key={item.id}
-                          className="rounded-[8px] border border-[#E5E7EB] bg-[#F8F9FC] p-2.5 flex items-center justify-between gap-2"
+                          className="rounded-md border border-neutral-300 bg-neutral-100 p-2.5 flex items-center justify-between gap-2"
                         >
                           <div className="min-w-0">
-                            <p className="text-xs font-bold text-[#172033] truncate">
+                            <p className="text-xs font-bold text-neutral-1000 truncate">
                               {item.teacher_name || item.teacher_sso_id}
                             </p>
                             {item.notes && (
-                              <p className="text-[11px] text-[#667085] truncate">{item.notes}</p>
+                              <p className="text-[11px] text-neutral-700 truncate">{item.notes}</p>
                             )}
                           </div>
                           {!isReadOnlyRole && (
                             <button
                               type="button"
                               onClick={() => handleDeleteDuty(item.id)}
-                              className="text-[11px] font-bold text-[#C0392B] hover:underline shrink-0 cursor-pointer"
+                              className="text-[11px] font-bold text-danger-500 hover:underline shrink-0 cursor-pointer"
                             >
                               Hapus
                             </button>
@@ -531,7 +531,7 @@ export default function JadwalPiketPage() {
   return (
     <Suspense
       fallback={
-        <div className="rounded-[12px] border border-[#E5E7EB] bg-white p-8 text-center text-xs text-[#667085]">
+        <div className="rounded-lg border border-neutral-300 bg-white p-8 text-center text-xs text-neutral-700">
           Memuat halaman jadwal pelajaran &amp; guru piket...
         </div>
       }

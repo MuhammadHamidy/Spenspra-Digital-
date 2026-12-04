@@ -15,10 +15,10 @@ const ACTION_OPTIONS = [
 ];
 
 const ACTION_BADGE = {
-  PROMOTED: 'bg-[#EDEAF5] text-[#30264F] border-[#B9B0D2]',
-  RETAINED: 'bg-[#FFF6D6] text-[#5C4305] border-[#F9DD82]',
-  GRADUATED: 'bg-[#F7FCF9] text-[#1C5038] border-[#A9D8BC]',
-  TRANSFERRED_OUT: 'bg-[#FFF9F8] text-[#C0392B] border-[#F1B4AC]',
+  PROMOTED: 'bg-primary-100 text-primary-800 border-primary-300',
+  RETAINED: 'bg-accent-100 text-accent-1000 border-accent-300',
+  GRADUATED: 'bg-success-50 text-success-800 border-success-300',
+  TRANSFERRED_OUT: 'bg-danger-50 text-danger-500 border-danger-300',
 };
 
 function computeNextAcademicYear(fromYear) {
@@ -294,20 +294,20 @@ function ClassPromotionsContent() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="rounded-[12px] border border-[#E5E7EB] bg-white p-6 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="rounded-lg border border-neutral-300 bg-white p-6 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#EDEAF5] text-[#30264F] border border-[#B9B0D2]">
+            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-primary-100 text-primary-800 border border-primary-300">
               Identitas &amp; SSO · FR-12
             </span>
-            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#F7FCF9] text-[#1C5038] border border-[#A9D8BC]">
+            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-success-50 text-success-800 border border-success-300">
               QR Barcode &amp; Arsip Nilai Tetap Utuh
             </span>
           </div>
-          <h1 className="text-xl sm:text-2xl font-bold text-[#172033]">
+          <h1 className="text-xl sm:text-2xl font-bold text-neutral-1000">
             Manajemen Kenaikan Kelas &amp; Penyesuaian Kode Kelas
           </h1>
-          <p className="text-xs sm:text-sm text-[#667085]">
+          <p className="text-xs sm:text-sm text-neutral-700">
             Kelola perpindahan tingkat (Auto-Map), perombakan rombel acak via UI/Excel, tinggal kelas, kelulusan alumni, pratinjau dry-run, dan rollback batch.
           </p>
         </div>
@@ -316,10 +316,10 @@ function ClassPromotionsContent() {
           <button
             type="button"
             onClick={() => setActiveTab('mapping')}
-            className={`px-3.5 py-2 rounded-[8px] text-xs font-bold cursor-pointer transition ${
+            className={`px-3.5 py-2 rounded-md text-xs font-bold cursor-pointer transition ${
               activeTab === 'mapping'
-                ? 'bg-[#4B3B78] text-white'
-                : 'bg-[#F8F9FC] text-[#667085] border border-[#E5E7EB]'
+                ? 'bg-primary-500 text-white'
+                : 'bg-neutral-100 text-neutral-700 border border-neutral-300'
             }`}
           >
             Pemetaan Kenaikan
@@ -330,10 +330,10 @@ function ClassPromotionsContent() {
               setActiveTab('history');
               loadBatches();
             }}
-            className={`px-3.5 py-2 rounded-[8px] text-xs font-bold cursor-pointer transition ${
+            className={`px-3.5 py-2 rounded-md text-xs font-bold cursor-pointer transition ${
               activeTab === 'history'
-                ? 'bg-[#4B3B78] text-white'
-                : 'bg-[#F8F9FC] text-[#667085] border border-[#E5E7EB]'
+                ? 'bg-primary-500 text-white'
+                : 'bg-neutral-100 text-neutral-700 border border-neutral-300'
             }`}
           >
             Riwayat Batch ({batches.length})
@@ -345,8 +345,8 @@ function ClassPromotionsContent() {
         <div
           className={`rounded-[10px] border p-3.5 text-xs font-semibold ${
             notice.tone === 'error'
-              ? 'border-[#F1B4AC] bg-[#FFF9F8] text-[#C0392B]'
-              : 'border-[#A9D8BC] bg-[#F7FCF9] text-[#1C5038]'
+              ? 'border-danger-300 bg-danger-50 text-danger-500'
+              : 'border-success-300 bg-success-50 text-success-800'
           }`}
         >
           {notice.text}
@@ -357,41 +357,41 @@ function ClassPromotionsContent() {
       {activeTab === 'mapping' && (
         <>
           {/* Konfigurasi Periode & Aksi Massal */}
-          <div className="rounded-[12px] border border-[#E5E7EB] bg-white p-5 shadow-xs space-y-4">
+          <div className="rounded-lg border border-neutral-300 bg-white p-5 shadow-xs space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div>
-                <label className="block text-xs font-bold text-[#172033] mb-1">Tahun Ajaran Asal</label>
+                <label className="block text-xs font-bold text-neutral-1000 mb-1">Tahun Ajaran Asal</label>
                 <input
                   type="text"
                   value={fromAcademicYear}
                   onChange={(e) => setFromAcademicYear(e.target.value)}
-                  className="w-full rounded-[8px] border border-[#E5E7EB] px-3 py-2 text-xs text-[#172033] font-semibold"
+                  className="w-full rounded-md border border-neutral-300 px-3 py-2 text-xs text-neutral-1000 font-semibold"
                   placeholder="2025/2026"
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-[#172033] mb-1">Tahun Ajaran Tujuan</label>
+                <label className="block text-xs font-bold text-neutral-1000 mb-1">Tahun Ajaran Tujuan</label>
                 <input
                   type="text"
                   value={toAcademicYear}
                   onChange={(e) => setToAcademicYear(e.target.value)}
-                  className="w-full rounded-[8px] border border-[#E5E7EB] px-3 py-2 text-xs text-[#172033] font-semibold"
+                  className="w-full rounded-md border border-neutral-300 px-3 py-2 text-xs text-neutral-1000 font-semibold"
                   placeholder="2026/2027"
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-[#172033] mb-1">Catatan Batch (Opsional)</label>
+                <label className="block text-xs font-bold text-neutral-1000 mb-1">Catatan Batch (Opsional)</label>
                 <input
                   type="text"
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
-                  className="w-full rounded-[8px] border border-[#E5E7EB] px-3 py-2 text-xs text-[#172033]"
+                  className="w-full rounded-md border border-neutral-300 px-3 py-2 text-xs text-neutral-1000"
                   placeholder="Misal: Kenaikan & Rombak Rombel T.A 2026/2027"
                 />
               </div>
             </div>
 
-            <div className="pt-3 border-t border-[#E5E7EB] flex flex-wrap items-center justify-between gap-3">
+            <div className="pt-3 border-t border-neutral-300 flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2">
                 <Button variant="primary" size="sm" onClick={loadAutoMap} disabled={loadingMap}>
                   {loadingMap ? 'Memuat...' : 'Auto-Map Massal'}
@@ -434,16 +434,16 @@ function ClassPromotionsContent() {
 
           {/* Panel Pratinjau Dry-Run */}
           {dryRunResult && (
-            <div className="rounded-[12px] border border-[#B9B0D2] bg-[#FAF9FD] p-5 space-y-4">
+            <div className="rounded-lg border border-primary-300 bg-primary-50 p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-base font-bold text-[#172033]">
+                <h2 className="text-base font-bold text-neutral-1000">
                   Hasil Pratinjau (Dry-Run) — {dryRunResult.from_academic_year} → {dryRunResult.to_academic_year}
                 </h2>
                 <span
                   className={`px-3 py-1 rounded-full text-xs font-bold border ${
                     dryRunResult.can_execute
-                      ? 'bg-[#F7FCF9] text-[#1C5038] border-[#A9D8BC]'
-                      : 'bg-[#FFF9F8] text-[#C0392B] border-[#F1B4AC]'
+                      ? 'bg-success-50 text-success-800 border-success-300'
+                      : 'bg-danger-50 text-danger-500 border-danger-300'
                   }`}
                 >
                   {dryRunResult.can_execute ? 'Siap Diterapkan' : `${dryRunResult.errors?.length || 0} Error Ditemukan`}
@@ -451,34 +451,34 @@ function ClassPromotionsContent() {
               </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <div className="rounded-[8px] border border-[#E5E7EB] bg-white p-3">
-                  <p className="text-[11px] text-[#667085]">Naik Kelas</p>
-                  <p className="text-xl font-bold text-[#4B3B78]">{dryRunResult.total_promoted}</p>
+                <div className="rounded-md border border-neutral-300 bg-white p-3">
+                  <p className="text-[11px] text-neutral-700">Naik Kelas</p>
+                  <p className="text-xl font-bold text-primary-500">{dryRunResult.total_promoted}</p>
                 </div>
-                <div className="rounded-[8px] border border-[#E5E7EB] bg-white p-3">
-                  <p className="text-[11px] text-[#667085]">Tinggal Kelas</p>
-                  <p className="text-xl font-bold text-[#5C4305]">{dryRunResult.total_retained}</p>
+                <div className="rounded-md border border-neutral-300 bg-white p-3">
+                  <p className="text-[11px] text-neutral-700">Tinggal Kelas</p>
+                  <p className="text-xl font-bold text-accent-1000">{dryRunResult.total_retained}</p>
                 </div>
-                <div className="rounded-[8px] border border-[#E5E7EB] bg-white p-3">
-                  <p className="text-[11px] text-[#667085]">Lulus / Alumni</p>
-                  <p className="text-xl font-bold text-[#2E7D5B]">{dryRunResult.total_graduated}</p>
+                <div className="rounded-md border border-neutral-300 bg-white p-3">
+                  <p className="text-[11px] text-neutral-700">Lulus / Alumni</p>
+                  <p className="text-xl font-bold text-success-500">{dryRunResult.total_graduated}</p>
                 </div>
-                <div className="rounded-[8px] border border-[#E5E7EB] bg-white p-3">
-                  <p className="text-[11px] text-[#667085]">Mutasi Keluar</p>
-                  <p className="text-xl font-bold text-[#C0392B]">{dryRunResult.total_mutated}</p>
+                <div className="rounded-md border border-neutral-300 bg-white p-3">
+                  <p className="text-[11px] text-neutral-700">Mutasi Keluar</p>
+                  <p className="text-xl font-bold text-danger-500">{dryRunResult.total_mutated}</p>
                 </div>
               </div>
 
               {Object.keys(dryRunResult.target_class_counts || {}).length > 0 && (
                 <div className="space-y-1.5">
-                  <p className="text-xs font-bold text-[#172033]">Distribusi Siswa per Kode Kelas Tujuan:</p>
+                  <p className="text-xs font-bold text-neutral-1000">Distribusi Siswa per Kode Kelas Tujuan:</p>
                   <div className="flex flex-wrap gap-1.5">
                     {Object.entries(dryRunResult.target_class_counts)
                       .sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true }))
                       .map(([cls, cnt]) => (
                         <span
                           key={cls}
-                          className="px-2.5 py-1 rounded-[6px] text-xs font-semibold bg-white border border-[#E5E7EB] text-[#172033]"
+                          className="px-2.5 py-1 rounded-sm text-xs font-semibold bg-white border border-neutral-300 text-neutral-1000"
                         >
                           {cls}: <strong>{cnt}</strong>
                         </span>
@@ -488,7 +488,7 @@ function ClassPromotionsContent() {
               )}
 
               {Array.isArray(dryRunResult.warnings) && dryRunResult.warnings.length > 0 && (
-                <div className="rounded-[8px] border border-[#F9DD82] bg-[#FFF6D6] p-3 text-xs text-[#5C4305] space-y-1">
+                <div className="rounded-md border border-accent-300 bg-accent-100 p-3 text-xs text-accent-1000 space-y-1">
                   {dryRunResult.warnings.map((w, i) => (
                     <p key={i}>• {w}</p>
                   ))}
@@ -496,7 +496,7 @@ function ClassPromotionsContent() {
               )}
 
               {Array.isArray(dryRunResult.errors) && dryRunResult.errors.length > 0 && (
-                <div className="rounded-[8px] border border-[#F1B4AC] bg-[#FFF9F8] p-3 text-xs text-[#C0392B] space-y-1">
+                <div className="rounded-md border border-danger-300 bg-danger-50 p-3 text-xs text-danger-500 space-y-1">
                   {dryRunResult.errors.slice(0, 10).map((err, i) => (
                     <p key={i}>• {err}</p>
                   ))}
@@ -506,13 +506,13 @@ function ClassPromotionsContent() {
           )}
 
           {/* Filter & Tabel Pemetaan */}
-          <div className="rounded-[12px] border border-[#E5E7EB] bg-white shadow-xs overflow-hidden">
-            <div className="p-4 border-b border-[#E5E7EB] flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#F8F9FC]">
+          <div className="rounded-lg border border-neutral-300 bg-white shadow-xs overflow-hidden">
+            <div className="p-4 border-b border-neutral-300 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-neutral-100">
               <div className="flex flex-wrap items-center gap-2">
                 <select
                   value={sourceClassFilter}
                   onChange={(e) => setSourceClassFilter(e.target.value)}
-                  className="rounded-[8px] border border-[#E5E7EB] bg-white px-3 py-2 text-xs font-semibold text-[#172033]"
+                  className="rounded-md border border-neutral-300 bg-white px-3 py-2 text-xs font-semibold text-neutral-1000"
                 >
                   {sourceClassOptions.map((c) => (
                     <option key={c} value={c}>
@@ -520,7 +520,7 @@ function ClassPromotionsContent() {
                     </option>
                   ))}
                 </select>
-                <span className="text-xs text-[#667085]">
+                <span className="text-xs text-neutral-700">
                   Menampilkan <strong>{filteredItems.length}</strong> siswa
                 </span>
               </div>
@@ -529,13 +529,13 @@ function ClassPromotionsContent() {
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Cari nama, NISN, atau kelas..."
-                className="w-full sm:w-64 rounded-[8px] border border-[#E5E7EB] bg-white px-3 py-2 text-xs text-[#172033]"
+                className="w-full sm:w-64 rounded-md border border-neutral-300 bg-white px-3 py-2 text-xs text-neutral-1000"
               />
             </div>
 
-            <div className="overflow-x-auto max-h-[540px]">
+            <div className="overflow-x-auto max-h-135">
               <table className="w-full text-left border-collapse text-xs">
-                <thead className="bg-[#F8F9FC] text-[#667085] border-b border-[#E5E7EB] sticky top-0 z-10">
+                <thead className="bg-neutral-100 text-neutral-700 border-b border-neutral-300 sticky top-0 z-10">
                   <tr>
                     <th className="px-4 py-3 font-bold">NISN</th>
                     <th className="px-4 py-3 font-bold">Nama Siswa</th>
@@ -544,20 +544,20 @@ function ClassPromotionsContent() {
                     <th className="px-4 py-3 font-bold">Kode Kelas Baru</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#E5E7EB]">
+                <tbody className="divide-y divide-neutral-300">
                   {filteredItems.length === 0 ? (
                     <tr>
-                      <td colSpan={5} className="px-4 py-10 text-center text-[#667085]">
+                      <td colSpan={5} className="px-4 py-10 text-center text-neutral-700">
                         Tidak ada siswa aktif yang cocok dengan filter saat ini.
                       </td>
                     </tr>
                   ) : (
                     filteredItems.map((row) => (
-                      <tr key={row.student_sso_id} className="hover:bg-[#FAF9FD]">
-                        <td className="px-4 py-2.5 font-mono text-[#667085]">{row.student_nisn || '-'}</td>
-                        <td className="px-4 py-2.5 font-semibold text-[#172033]">{row.student_name}</td>
+                      <tr key={row.student_sso_id} className="hover:bg-primary-50">
+                        <td className="px-4 py-2.5 font-mono text-neutral-700">{row.student_nisn || '-'}</td>
+                        <td className="px-4 py-2.5 font-semibold text-neutral-1000">{row.student_name}</td>
                         <td className="px-3 py-2.5">
-                          <span className="px-2 py-0.5 rounded-[6px] bg-[#F8F9FC] border border-[#E5E7EB] font-semibold">
+                          <span className="px-2 py-0.5 rounded-sm bg-neutral-100 border border-neutral-300 font-semibold">
                             {row.from_class_name || '-'}
                           </span>
                         </td>
@@ -565,7 +565,7 @@ function ClassPromotionsContent() {
                           <select
                             value={row.action}
                             onChange={(e) => updateItemRow(row.student_sso_id, { action: e.target.value })}
-                            className="rounded-[6px] border border-[#E5E7EB] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#172033]"
+                            className="rounded-sm border border-neutral-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-neutral-1000"
                           >
                             {ACTION_OPTIONS.map((opt) => (
                               <option key={opt.value} value={opt.value}>
@@ -586,7 +586,7 @@ function ClassPromotionsContent() {
                               value={row.to_class_name}
                               onChange={(e) => updateItemRow(row.student_sso_id, { to_class_name: e.target.value })}
                               placeholder="Contoh: VIII-C"
-                              className="w-36 rounded-[6px] border border-[#E5E7EB] px-2.5 py-1.5 text-xs font-bold text-[#172033]"
+                              className="w-36 rounded-sm border border-neutral-300 px-2.5 py-1.5 text-xs font-bold text-neutral-1000"
                             />
                           )}
                         </td>
@@ -607,16 +607,16 @@ function ClassPromotionsContent() {
 
       {/* TAB 2: RIWAYAT BATCH & ROLLBACK */}
       {activeTab === 'history' && (
-        <div className="rounded-[12px] border border-[#E5E7EB] bg-white shadow-xs overflow-hidden">
-          <div className="p-4 border-b border-[#E5E7EB] flex items-center justify-between bg-[#F8F9FC]">
-            <h2 className="text-sm font-bold text-[#172033]">Riwayat Batch Kenaikan Kelas</h2>
+        <div className="rounded-lg border border-neutral-300 bg-white shadow-xs overflow-hidden">
+          <div className="p-4 border-b border-neutral-300 flex items-center justify-between bg-neutral-100">
+            <h2 className="text-sm font-bold text-neutral-1000">Riwayat Batch Kenaikan Kelas</h2>
             <Button variant="outline" size="xs" onClick={loadBatches} disabled={loadingBatches}>
               {loadingBatches ? 'Memuat...' : 'Segarkan'}
             </Button>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
-              <thead className="bg-[#F8F9FC] text-[#667085] border-b border-[#E5E7EB]">
+              <thead className="bg-neutral-100 text-neutral-700 border-b border-neutral-300">
                 <tr>
                   <th className="px-4 py-3 font-bold">Periode Tahun Ajaran</th>
                   <th className="px-4 py-3 font-bold">Ringkasan Siswa</th>
@@ -625,30 +625,30 @@ function ClassPromotionsContent() {
                   <th className="px-4 py-3 font-bold text-right">Aksi</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E5E7EB]">
+              <tbody className="divide-y divide-neutral-300">
                 {batches.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="px-4 py-10 text-center text-[#667085]">
+                    <td colSpan={5} className="px-4 py-10 text-center text-neutral-700">
                       Belum ada riwayat batch kenaikan kelas yang pernah diterapkan.
                     </td>
                   </tr>
                 ) : (
                   batches.map((b) => (
-                    <tr key={b.id} className="hover:bg-[#FAF9FD]">
-                      <td className="px-4 py-3 font-bold text-[#172033]">
+                    <tr key={b.id} className="hover:bg-primary-50">
+                      <td className="px-4 py-3 font-bold text-neutral-1000">
                         {b.from_academic_year} → {b.to_academic_year}
-                        {b.notes && <p className="text-[11px] font-normal text-[#667085]">{b.notes}</p>}
+                        {b.notes && <p className="text-[11px] font-normal text-neutral-700">{b.notes}</p>}
                       </td>
-                      <td className="px-4 py-3 text-[#172033]">
+                      <td className="px-4 py-3 text-neutral-1000">
                         Naik: <strong>{b.total_promoted}</strong> · Tinggal: <strong>{b.total_retained}</strong> · Lulus: <strong>{b.total_graduated}</strong> · Mutasi: <strong>{b.total_mutated}</strong>
                       </td>
-                      <td className="px-4 py-3 text-[#667085]">{b.executed_by_name || b.executed_by_sso_id}</td>
+                      <td className="px-4 py-3 text-neutral-700">{b.executed_by_name || b.executed_by_sso_id}</td>
                       <td className="px-4 py-3">
                         <span
                           className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${
                             b.status === 'APPLIED'
-                              ? 'bg-[#F7FCF9] text-[#1C5038] border-[#A9D8BC]'
-                              : 'bg-[#F8F9FC] text-[#667085] border-[#E5E7EB]'
+                              ? 'bg-success-50 text-success-800 border-success-300'
+                              : 'bg-neutral-100 text-neutral-700 border-neutral-300'
                           }`}
                         >
                           {b.status}
@@ -676,19 +676,19 @@ function ClassPromotionsContent() {
       {/* Modal Detail Batch */}
       {selectedBatchDetail && (
         <div
-          className="fixed inset-0 z-50 bg-[#172033]/60 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-neutral-1000/60 flex items-center justify-center p-4"
           onClick={() => setSelectedBatchDetail(null)}
         >
           <div
-            className="bg-white rounded-[16px] border border-[#E5E7EB] max-w-3xl w-full max-h-[82vh] flex flex-col overflow-hidden shadow-lg"
+            className="bg-white rounded-xl border border-neutral-300 max-w-3xl w-full max-h-[82vh] flex flex-col overflow-hidden shadow-lg"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="p-5 border-b border-[#E5E7EB] flex items-center justify-between">
+            <div className="p-5 border-b border-neutral-300 flex items-center justify-between">
               <div>
-                <h3 className="text-base font-bold text-[#172033]">
+                <h3 className="text-base font-bold text-neutral-1000">
                   Detail Siswa Batch {selectedBatchDetail.batch?.from_academic_year} → {selectedBatchDetail.batch?.to_academic_year}
                 </h3>
-                <p className="text-xs text-[#667085]">
+                <p className="text-xs text-neutral-700">
                   Total catatan: {selectedBatchDetail.history?.length || 0} siswa
                 </p>
               </div>
@@ -698,7 +698,7 @@ function ClassPromotionsContent() {
             </div>
             <div className="overflow-y-auto flex-1">
               <table className="w-full text-left border-collapse text-xs">
-                <thead className="bg-[#F8F9FC] text-[#667085] border-b border-[#E5E7EB]">
+                <thead className="bg-neutral-100 text-neutral-700 border-b border-neutral-300">
                   <tr>
                     <th className="px-4 py-2.5 font-bold">NISN</th>
                     <th className="px-4 py-2.5 font-bold">Nama</th>
@@ -707,13 +707,13 @@ function ClassPromotionsContent() {
                     <th className="px-3 py-2.5 font-bold">Aksi</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#E5E7EB]">
+                <tbody className="divide-y divide-neutral-300">
                   {(selectedBatchDetail.history || []).map((h) => (
                     <tr key={h.id}>
-                      <td className="px-4 py-2 font-mono text-[#667085]">{h.student_nisn}</td>
-                      <td className="px-4 py-2 font-semibold text-[#172033]">{h.student_name}</td>
+                      <td className="px-4 py-2 font-mono text-neutral-700">{h.student_nisn}</td>
+                      <td className="px-4 py-2 font-semibold text-neutral-1000">{h.student_name}</td>
                       <td className="px-3 py-2">{h.from_class_name || '-'}</td>
-                      <td className="px-3 py-2 font-bold text-[#4B3B78]">{h.to_class_name || '-'}</td>
+                      <td className="px-3 py-2 font-bold text-primary-500">{h.to_class_name || '-'}</td>
                       <td className="px-3 py-2">
                         <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${ACTION_BADGE[h.action] || ''}`}>
                           {h.action}
@@ -738,7 +738,7 @@ function ClassPromotionsContent() {
 
 export default function ClassPromotionsPage() {
   return (
-    <Suspense fallback={<div className="p-6 text-xs text-[#667085]">Memuat manajemen kenaikan kelas...</div>}>
+    <Suspense fallback={<div className="p-6 text-xs text-neutral-700">Memuat manajemen kenaikan kelas...</div>}>
       <ClassPromotionsContent />
     </Suspense>
   );

@@ -10,10 +10,10 @@ import { accountApiAdapter } from '@/lib/features/auth/infrastructure/accountApi
 import Button from '@/components/Button';
 
 const TONE_BADGE = {
-  primary: 'bg-[#EDEAF5] text-[#30264F] border-[#B9B0D2]',
-  secondary: 'bg-[#E4F1F8] text-[#183A4B] border-[#A8CBDD]',
-  accent: 'bg-[#FFF6D6] text-[#5C4305] border-[#F9DD82]',
-  success: 'bg-[#F7FCF9] text-[#1C5038] border-[#A9D8BC]',
+  primary: 'bg-primary-100 text-primary-800 border-primary-300',
+  secondary: 'bg-secondary-100 text-secondary-1000 border-secondary-300',
+  accent: 'bg-accent-100 text-accent-1000 border-accent-300',
+  success: 'bg-success-50 text-success-800 border-success-300',
 };
 
 function AdminHubContent() {
@@ -39,22 +39,22 @@ function AdminHubContent() {
   return (
     <div className="space-y-6">
       {/* Header Hub */}
-      <div className="rounded-xl border border-[#E5E7EB] bg-white p-6 shadow-sm flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+      <div className="rounded-xl border border-neutral-300 bg-white p-6 shadow-sm flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div className="space-y-1.5">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center px-3 py-0.5 rounded-full text-xs font-semibold bg-[#EDEAF5] text-[#30264F]">
+            <span className="inline-flex items-center px-3 py-0.5 rounded-full text-xs font-semibold bg-primary-100 text-primary-800">
               {access?.is_super_admin ? 'Super Administrator' : 'Admin Sub-Bagian'}
             </span>
             {period?.year && (
-              <span className="inline-flex items-center px-3 py-0.5 rounded-full text-xs font-semibold bg-[#E4F1F8] text-[#183A4B]">
+              <span className="inline-flex items-center px-3 py-0.5 rounded-full text-xs font-semibold bg-secondary-100 text-secondary-1000">
                 T.A {period.year} · Semester {period.semester || 'AKTIF'}
               </span>
             )}
           </div>
-          <h1 className="text-2xl sm:text-[28px] font-bold text-[#172033] tracking-tight">
+          <h1 className="text-2xl sm:text-[28px] font-bold text-neutral-1000 tracking-tight">
             Unified Admin Hub Spenspra
           </h1>
-          <p className="text-sm text-[#667085]">
+          <p className="text-sm text-neutral-700">
             Kelola seluruh sub-bagian administrasi sekolah dari satu pintu sesuai izin akses Anda ({menus.length} modul aktif).
           </p>
         </div>
@@ -74,7 +74,7 @@ function AdminHubContent() {
       </div>
 
       {error && (
-        <div className="rounded-xl border border-[#F1B4AC] bg-[#FFF9F8] p-4 text-sm text-[#7D261E] flex items-center justify-between gap-3">
+        <div className="rounded-xl border border-danger-300 bg-danger-50 p-4 text-sm text-danger-800 flex items-center justify-between gap-3">
           <span>{error}</span>
           <Button variant="outline" size="xs" onClick={refresh}>
             Coba Lagi
@@ -85,13 +85,13 @@ function AdminHubContent() {
       {loading && menus.length === 0 ? (
         <div className="grid gap-4 md:grid-cols-2">
           {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="h-48 rounded-xl border border-[#E5E7EB] bg-white p-6 animate-pulse" />
+            <div key={i} className="h-48 rounded-xl border border-neutral-300 bg-white p-6 animate-pulse" />
           ))}
         </div>
       ) : menus.length === 0 ? (
-        <div className="rounded-xl border border-[#E5E7EB] bg-white p-8 text-center shadow-sm space-y-2">
-          <h2 className="text-lg font-bold text-[#172033]">Belum Ada Modul Admin Terdelegasi</h2>
-          <p className="text-sm text-[#667085] max-w-md mx-auto">
+        <div className="rounded-xl border border-neutral-300 bg-white p-8 text-center shadow-sm space-y-2">
+          <h2 className="text-lg font-bold text-neutral-1000">Belum Ada Modul Admin Terdelegasi</h2>
+          <p className="text-sm text-neutral-700 max-w-md mx-auto">
             Hubungi Super Admin untuk mengaktifkan izin sub-bagian modul Anda melalui menu Delegasi Sub-Admin.
           </p>
         </div>
@@ -107,8 +107,8 @@ function AdminHubContent() {
                 key={mod.code}
                 className={`rounded-xl border bg-white p-6 shadow-sm flex flex-col justify-between transition-all ${
                   isHighlighted
-                    ? 'border-[#4B3B78] ring-2 ring-[#EDEAF5]'
-                    : 'border-[#E5E7EB]'
+                    ? 'border-primary-500 ring-2 ring-primary-100'
+                    : 'border-neutral-300'
                 }`}
               >
                 <div className="space-y-4">
@@ -117,16 +117,16 @@ function AdminHubContent() {
                       <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${badgeCls}`}>
                         {mod.category}
                       </span>
-                      <h2 className="text-xl font-bold text-[#172033]">{mod.label}</h2>
+                      <h2 className="text-xl font-bold text-neutral-1000">{mod.label}</h2>
                     </div>
                     {perm && (
-                      <span className="px-2.5 py-1 rounded-full text-[10px] font-semibold bg-[#F8F9FC] text-[#667085] border border-[#E5E7EB] shrink-0">
+                      <span className="px-2.5 py-1 rounded-full text-[10px] font-semibold bg-neutral-100 text-neutral-700 border border-neutral-300 shrink-0">
                         {perm.source === 'ROLE' ? 'Role Default' : 'Delegasi Khusus'}
                       </span>
                     )}
                   </div>
 
-                  <p className="text-xs leading-relaxed text-[#667085]">{mod.description}</p>
+                  <p className="text-xs leading-relaxed text-neutral-700">{mod.description}</p>
 
                   {/* Sub-menu action links */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
@@ -139,10 +139,10 @@ function AdminHubContent() {
                             href={resolved.href}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="flex items-center justify-between gap-2 rounded-lg border border-[#E5E7EB] bg-[#F8F9FC] px-3 py-2 text-xs font-semibold text-[#172033] hover:border-[#4B3B78] hover:bg-[#FAF9FD] hover:text-[#3D2E66] transition-colors"
+                            className="flex items-center justify-between gap-2 rounded-lg border border-neutral-300 bg-neutral-100 px-3 py-2 text-xs font-semibold text-neutral-1000 hover:border-primary-500 hover:bg-primary-50 hover:text-primary-700 transition-colors"
                           >
                             <span className="truncate">{sub.label}</span>
-                            <span className="text-[#4F8FBB] shrink-0">↗</span>
+                            <span className="text-secondary-500 shrink-0">↗</span>
                           </a>
                         );
                       }
@@ -150,15 +150,15 @@ function AdminHubContent() {
                         <Link
                           key={sub.code}
                           href={resolved.href}
-                          className="flex items-center justify-between gap-2 rounded-lg border border-[#E5E7EB] bg-[#F8F9FC] px-3 py-2 text-xs font-semibold text-[#172033] hover:border-[#4B3B78] hover:bg-[#FAF9FD] hover:text-[#3D2E66] transition-colors"
+                          className="flex items-center justify-between gap-2 rounded-lg border border-neutral-300 bg-neutral-100 px-3 py-2 text-xs font-semibold text-neutral-1000 hover:border-primary-500 hover:bg-primary-50 hover:text-primary-700 transition-colors"
                         >
                           <span className="truncate">{sub.label}</span>
                           {sub.badge ? (
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#FFF6D6] text-[#5C4305] shrink-0">
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-accent-100 text-accent-1000 shrink-0">
                               {sub.badge}
                             </span>
                           ) : (
-                            <span className="text-[#98A2B3] shrink-0">→</span>
+                            <span className="text-neutral-500 shrink-0">→</span>
                           )}
                         </Link>
                       );
@@ -168,8 +168,8 @@ function AdminHubContent() {
 
                 {/* Permission indicators */}
                 {perm && (
-                  <div className="mt-5 pt-3 border-t border-[#E5E7EB] flex flex-wrap items-center gap-1.5 text-[11px]">
-                    <span className="text-[#667085] font-semibold mr-1">Hak Akses:</span>
+                  <div className="mt-5 pt-3 border-t border-neutral-300 flex flex-wrap items-center gap-1.5 text-[11px]">
+                    <span className="text-neutral-700 font-semibold mr-1">Hak Akses:</span>
                     {[
                       ['can_view', 'Lihat'],
                       ['can_create', 'Tambah'],
@@ -180,8 +180,8 @@ function AdminHubContent() {
                         key={key}
                         className={`px-2 py-0.5 rounded-full font-semibold ${
                           perm[key]
-                            ? 'bg-[#F7FCF9] text-[#1C5038] border border-[#A9D8BC]'
-                            : 'bg-[#F8F9FC] text-[#98A2B3] border border-[#E5E7EB]'
+                            ? 'bg-success-50 text-success-800 border border-success-300'
+                            : 'bg-neutral-100 text-neutral-500 border border-neutral-300'
                         }`}
                       >
                         {label}
@@ -200,7 +200,7 @@ function AdminHubContent() {
 
 export default function AdminHubPage() {
   return (
-    <Suspense fallback={<div className="p-8 text-sm text-[#667085]">Memuat Admin Hub...</div>}>
+    <Suspense fallback={<div className="p-8 text-sm text-neutral-700">Memuat Admin Hub...</div>}>
       <AdminHubContent />
     </Suspense>
   );

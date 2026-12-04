@@ -189,9 +189,9 @@ export default function SubAdminDelegationPage() {
 
   if (!isSuperAdmin) {
     return (
-      <div className="rounded-xl border border-[#F1B4AC] bg-[#FFF9F8] p-8 text-center shadow-sm space-y-2">
-        <h1 className="text-xl font-bold text-[#7D261E]">Akses Ditolak (Super Admin Only)</h1>
-        <p className="text-sm text-[#667085]">
+      <div className="rounded-xl border border-danger-300 bg-danger-50 p-8 text-center shadow-sm space-y-2">
+        <h1 className="text-xl font-bold text-danger-800">Akses Ditolak (Super Admin Only)</h1>
+        <p className="text-sm text-neutral-700">
           Hanya Super Admin yang berwenang mengatur delegasi sub-bagian Admin Hub.
         </p>
       </div>
@@ -201,13 +201,13 @@ export default function SubAdminDelegationPage() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="rounded-xl border border-[#E5E7EB] bg-white p-6 shadow-sm flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+      <div className="rounded-xl border border-neutral-300 bg-white p-6 shadow-sm flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div className="space-y-1">
-          <span className="inline-flex items-center px-3 py-0.5 rounded-full text-xs font-semibold bg-[#EDEAF5] text-[#30264F]">
+          <span className="inline-flex items-center px-3 py-0.5 rounded-full text-xs font-semibold bg-primary-100 text-primary-800">
             Kontrol Delegasi Terpusat
           </span>
-          <h1 className="text-2xl font-bold text-[#172033]">Delegasi Sub-Admin</h1>
-          <p className="text-sm text-[#667085]">
+          <h1 className="text-2xl font-bold text-neutral-1000">Delegasi Sub-Admin</h1>
+          <p className="text-sm text-neutral-700">
             Berikan izin sub-bagian tertentu (e-Rapor, Presensi/Piket, CBT Proktor, Kesiswaan, atau Pustaka) kepada Guru/Tendik tanpa memberikan akses penuh Super Admin.
           </p>
         </div>
@@ -219,25 +219,25 @@ export default function SubAdminDelegationPage() {
       </div>
 
       {notice && (
-        <div className="rounded-xl border border-[#A9D8BC] bg-[#F7FCF9] px-4 py-3 text-sm font-medium text-[#1C5038]">
+        <div className="rounded-xl border border-success-300 bg-success-50 px-4 py-3 text-sm font-medium text-success-800">
           {notice}
         </div>
       )}
 
       {errorMsg && (
-        <div className="rounded-xl border border-[#F1B4AC] bg-[#FFF9F8] px-4 py-3 text-sm font-medium text-[#7D261E]">
+        <div className="rounded-xl border border-danger-300 bg-danger-50 px-4 py-3 text-sm font-medium text-danger-800">
           {errorMsg}
         </div>
       )}
 
       {/* Filter Toolbar */}
-      <div className="rounded-xl border border-[#E5E7EB] bg-white p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="rounded-xl border border-neutral-300 bg-white p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <input
           type="search"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Cari nama guru/staf, username, NIP, atau role..."
-          className="w-full sm:w-80 rounded-[6px] border border-[#E5E7EB] bg-white px-3.5 py-2 text-sm text-[#172033] placeholder:text-[#98A2B3] focus:outline-none focus:border-[#4B3B78] focus:ring-2 focus:ring-[#EDEAF5]"
+          className="w-full sm:w-80 rounded-sm border border-neutral-300 bg-white px-3.5 py-2 text-sm text-neutral-1000 placeholder:text-neutral-500 focus:outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-100"
         />
 
         <div className="flex items-center gap-2">
@@ -251,8 +251,8 @@ export default function SubAdminDelegationPage() {
               onClick={() => setFilterMode(key)}
               className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                 filterMode === key
-                  ? 'bg-[#4B3B78] text-white'
-                  : 'bg-[#F8F9FC] text-[#667085] border border-[#E5E7EB] hover:bg-[#FAF9FD] hover:text-[#3D2E66]'
+                  ? 'bg-primary-500 text-white'
+                  : 'bg-neutral-100 text-neutral-700 border border-neutral-300 hover:bg-primary-50 hover:text-primary-700'
               }`}
             >
               {label}
@@ -262,27 +262,27 @@ export default function SubAdminDelegationPage() {
       </div>
 
       {/* Staff Table */}
-      <div className="rounded-xl border border-[#E5E7EB] bg-white shadow-sm overflow-hidden">
+      <div className="rounded-xl border border-neutral-300 bg-white shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="bg-[#F8F9FC] border-b border-[#E5E7EB] text-xs font-semibold text-[#667085]">
+              <tr className="bg-neutral-100 border-b border-neutral-300 text-xs font-semibold text-neutral-700">
                 <th className="px-4 py-3">Nama & Identitas</th>
                 <th className="px-4 py-3">Role Dasar SSO</th>
                 <th className="px-4 py-3">Modul Sub-Admin Terdelegasi</th>
                 <th className="px-4 py-3 text-right">Aksi</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#E5E7EB] text-sm">
+            <tbody className="divide-y divide-neutral-300 text-sm">
               {loading ? (
                 <tr>
-                  <td colSpan={4} className="px-4 py-8 text-center text-[#667085]">
+                  <td colSpan={4} className="px-4 py-8 text-center text-neutral-700">
                     Memuat daftar akun staf...
                   </td>
                 </tr>
               ) : filteredStaff.length === 0 ? (
                 <tr>
-                  <td colSpan={4} className="px-4 py-8 text-center text-[#667085]">
+                  <td colSpan={4} className="px-4 py-8 text-center text-neutral-700">
                     Tidak ada akun yang sesuai dengan filter pencarian.
                   </td>
                 </tr>
@@ -290,29 +290,29 @@ export default function SubAdminDelegationPage() {
                 filteredStaff.map((u) => {
                   const userPerms = permsByUser[u.id] || [];
                   return (
-                    <tr key={u.id} className="hover:bg-[#FAF9FD] transition-colors">
+                    <tr key={u.id} className="hover:bg-primary-50 transition-colors">
                       <td className="px-4 py-3">
-                        <p className="font-semibold text-[#172033]">
+                        <p className="font-semibold text-neutral-1000">
                           {u.full_name || u.fullName || u.username}
                         </p>
-                        <p className="text-xs text-[#667085]">
+                        <p className="text-xs text-neutral-700">
                           @{u.username} · {u.nim_nip || u.nimNip || '-'}
                         </p>
                       </td>
                       <td className="px-4 py-3">
-                        <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#E4F1F8] text-[#183A4B]">
+                        <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-secondary-100 text-secondary-1000">
                           {u.role_name || u.roleName || '-'}
                         </span>
                       </td>
                       <td className="px-4 py-3">
                         {userPerms.length === 0 ? (
-                          <span className="text-xs text-[#98A2B3]">Mengikuti role dasar</span>
+                          <span className="text-xs text-neutral-500">Mengikuti role dasar</span>
                         ) : (
                           <div className="flex flex-wrap gap-1.5">
                             {userPerms.map((p) => (
                               <span
                                 key={p.id || p.module_code}
-                                className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#EDEAF5] text-[#30264F]"
+                                className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-primary-100 text-primary-800"
                               >
                                 {moduleLabelMap[p.module_code] || p.module_code}
                               </span>
@@ -354,14 +354,14 @@ export default function SubAdminDelegationPage() {
       >
         <div className="space-y-4">
           {/* Quick Presets */}
-          <div className="flex flex-wrap items-center gap-2 pb-3 border-b border-[#E5E7EB]">
-            <span className="text-xs font-semibold text-[#667085] mr-1">Preset Cepat:</span>
+          <div className="flex flex-wrap items-center gap-2 pb-3 border-b border-neutral-300">
+            <span className="text-xs font-semibold text-neutral-700 mr-1">Preset Cepat:</span>
             {PRESETS.map((pr) => (
               <button
                 key={pr.label}
                 type="button"
                 onClick={() => applyPreset(pr.modules)}
-                className="px-2.5 py-1 rounded-full text-xs font-semibold bg-[#EDEAF5] text-[#3D2E66] hover:bg-[#B9B0D2]/40 transition-colors cursor-pointer"
+                className="px-2.5 py-1 rounded-full text-xs font-semibold bg-primary-100 text-primary-700 hover:bg-primary-300/40 transition-colors cursor-pointer"
               >
                 {pr.label}
               </button>
@@ -369,7 +369,7 @@ export default function SubAdminDelegationPage() {
             <button
               type="button"
               onClick={() => applyPreset([])}
-              className="px-2.5 py-1 rounded-full text-xs font-semibold bg-[#FFF9F8] text-[#C0392B] border border-[#F1B4AC] hover:bg-[#F1B4AC]/20 transition-colors cursor-pointer"
+              className="px-2.5 py-1 rounded-full text-xs font-semibold bg-danger-50 text-danger-500 border border-danger-300 hover:bg-danger-300/20 transition-colors cursor-pointer"
             >
               Cabut Semua
             </button>
@@ -382,11 +382,11 @@ export default function SubAdminDelegationPage() {
               return (
                 <div
                   key={mod.code}
-                  className="rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  className="rounded-xl border border-neutral-300 bg-neutral-100 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                 >
                   <div className="space-y-0.5 min-w-0">
-                    <p className="text-sm font-bold text-[#172033]">{mod.label}</p>
-                    <p className="text-xs text-[#667085]">{mod.description}</p>
+                    <p className="text-sm font-bold text-neutral-1000">{mod.label}</p>
+                    <p className="text-xs text-neutral-700">{mod.description}</p>
                   </div>
                   <div className="flex items-center gap-3 shrink-0">
                     {[
@@ -395,12 +395,12 @@ export default function SubAdminDelegationPage() {
                       ['can_edit', 'Ubah'],
                       ['can_delete', 'Hapus'],
                     ].map(([field, label]) => (
-                      <label key={field} className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#344054] cursor-pointer">
+                      <label key={field} className="inline-flex items-center gap-1.5 text-xs font-semibold text-neutral-800 cursor-pointer">
                         <input
                           type="checkbox"
                           checked={Boolean(cur[field])}
                           onChange={() => toggleFlag(mod.code, field)}
-                          className="h-4 w-4 rounded border-[#E5E7EB] accent-[#4B3B78] cursor-pointer"
+                          className="h-4 w-4 rounded border-neutral-300 accent-[#4B3B78] cursor-pointer"
                         />
                         <span>{label}</span>
                       </label>

@@ -83,11 +83,11 @@ export default function LMSDashboardPage() {
   return (
     <div className="space-y-5 sm:space-y-6 max-w-7xl mx-auto px-2 sm:px-0">
       {/* 1. HERO BANNER (DESIGN fix.md tokens) */}
-      <div className="relative overflow-hidden rounded-[16px] bg-[#4B3B78] border border-[#3D2E66] text-white p-5 sm:p-7 shadow-sm">
+      <div className="relative overflow-hidden rounded-xl bg-primary-500 border border-primary-700 text-white p-5 sm:p-7 shadow-sm">
         <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1.5">
             <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/15 text-[11px] font-semibold text-white border border-white/20">
-              <span className="w-2 h-2 rounded-full bg-[#F2C94C]"></span>
+              <span className="w-2 h-2 rounded-full bg-accent-500"></span>
               <span>Spenspra Belajar &amp; 4 Kanal CBT</span>
             </div>
             <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white">
@@ -105,7 +105,7 @@ export default function LMSDashboardPage() {
           <div className="flex flex-wrap items-center gap-2.5 shrink-0 pt-2 sm:pt-0">
             {isSiswa ? (
               <Link href="/ujian?channel=BELAJAR" className="w-full sm:w-auto">
-                <Button variant="accent" size="lg" className="w-full sm:w-auto min-h-[44px] shadow-sm font-bold">
+                <Button variant="accent" size="lg" className="w-full sm:w-auto min-h-11 shadow-sm font-bold">
                   <svg className="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
                   </svg>
@@ -140,7 +140,7 @@ export default function LMSDashboardPage() {
           return (
             <div
               key={ch.key}
-              className="rounded-[12px] border border-[#E5E7EB] bg-white p-4 shadow-xs flex flex-col justify-between gap-3 hover:border-[#4B3B78] transition-colors"
+              className="rounded-lg border border-neutral-300 bg-white p-4 shadow-xs flex flex-col justify-between gap-3 hover:border-primary-500 transition-colors"
             >
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
@@ -148,35 +148,35 @@ export default function LMSDashboardPage() {
                     {ch.shortLabel}
                   </span>
                   {ch.requiresProctor ? (
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#FFF6D6] text-[#5C4305] border border-[#F9DD82]">
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-accent-100 text-accent-1000 border border-accent-300">
                       Proktor
                     </span>
                   ) : (
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#F8F9FC] text-[#667085] border border-[#E5E7EB]">
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-neutral-100 text-neutral-600 border border-neutral-300">
                       Mandiri / Mapel
                     </span>
                   )}
                 </div>
-                <h2 className="text-sm font-bold text-[#172033]">{ch.label}</h2>
-                <p className="text-[11px] text-[#667085] leading-relaxed">{ch.description}</p>
+                <h2 className="text-sm font-bold text-neutral-1000">{ch.label}</h2>
+                <p className="text-[11px] text-neutral-600 leading-relaxed">{ch.description}</p>
               </div>
 
-              <div className="pt-2.5 border-t border-[#E5E7EB] flex items-center justify-between gap-2">
-                <span className="text-xs font-bold text-[#172033]">
-                  {count} <span className="font-normal text-[#667085]">Ujian</span>
+              <div className="pt-2.5 border-t border-neutral-300 flex items-center justify-between gap-2">
+                <span className="text-xs font-bold text-neutral-1000">
+                  {count} <span className="font-normal text-neutral-600">Ujian</span>
                 </span>
                 <div className="flex items-center gap-2">
                   {!isSiswa && ch.requiresProctor && (
                     <Link
                       href={monitorHref}
-                      className="text-[11px] font-semibold text-[#C0392B] hover:underline"
+                      className="text-[11px] font-semibold text-danger-500 hover:underline"
                     >
                       Proktor
                     </Link>
                   )}
                   <Link
                     href={primaryHref}
-                    className="text-xs font-bold text-[#4B3B78] hover:text-[#3D2E66] hover:underline"
+                    className="text-xs font-bold text-primary-500 hover:text-primary-700 hover:underline"
                   >
                     Buka →
                   </Link>
@@ -235,7 +235,7 @@ export default function LMSDashboardPage() {
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <Card noPadding className="p-4 sm:p-5 flex items-center gap-4">
-            <div className="w-12 h-12 rounded-[12px] bg-primary-50 text-primary-500 flex items-center justify-center shrink-0">
+            <div className="w-12 h-12 rounded-lg bg-primary-50 text-primary-500 flex items-center justify-center shrink-0">
               <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
               </svg>
@@ -248,7 +248,7 @@ export default function LMSDashboardPage() {
           </Card>
 
           <Card noPadding className="p-4 sm:p-5 flex items-center gap-4">
-            <div className="w-12 h-12 rounded-[12px] bg-secondary-50 text-secondary-500 flex items-center justify-center shrink-0">
+            <div className="w-12 h-12 rounded-lg bg-secondary-50 text-secondary-500 flex items-center justify-center shrink-0">
               <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
               </svg>
@@ -261,7 +261,7 @@ export default function LMSDashboardPage() {
           </Card>
 
           <Card noPadding className="p-4 sm:p-5 flex items-center gap-4">
-            <div className="w-12 h-12 rounded-[12px] bg-accent-50 text-amber-700 flex items-center justify-center shrink-0">
+            <div className="w-12 h-12 rounded-lg bg-accent-50 text-amber-700 flex items-center justify-center shrink-0">
               <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
               </svg>
@@ -274,7 +274,7 @@ export default function LMSDashboardPage() {
           </Card>
 
           <Card noPadding className="p-4 sm:p-5 flex items-center gap-4">
-            <div className="w-12 h-12 rounded-[12px] bg-success-50 text-success-600 flex items-center justify-center shrink-0">
+            <div className="w-12 h-12 rounded-lg bg-success-50 text-success-600 flex items-center justify-center shrink-0">
               <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
               </svg>
@@ -313,20 +313,20 @@ export default function LMSDashboardPage() {
               exams.map((exam) => {
                 const chMeta = getChannelMeta(exam);
                 return (
-                <Card key={exam.id} noPadding className="p-4 sm:p-5 hover:border-[#4B3B78] transition-colors">
+                <Card key={exam.id} noPadding className="p-4 sm:p-5 hover:border-primary-500 transition-colors">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
                     <div className="space-y-1.5 flex-1 min-w-0">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${chMeta.badgeStyle}`}>
                           {chMeta.shortLabel}{chMeta.requiresProctor ? ' · Proktor' : ''}
                         </span>
-                        <span className="px-2 py-0.5 rounded-full bg-[#EDEAF5] text-[#30264F] text-[10px] font-bold">
+                        <span className="px-2 py-0.5 rounded-full bg-primary-100 text-primary-800 text-[10px] font-bold">
                           {exam.subject}
                         </span>
                         <span className="px-2 py-0.5 rounded-full bg-neutral-100 text-neutral-700 text-[10px] font-semibold">
                           Kelas {exam.className}
                         </span>
-                        <span className="px-2 py-0.5 rounded-full bg-[#E4F1F8] text-[#183A4B] text-[10px] font-bold">
+                        <span className="px-2 py-0.5 rounded-full bg-secondary-100 text-secondary-1000 text-[10px] font-bold">
                           {exam.durationMinutes} Menit
                         </span>
                       </div>
@@ -348,7 +348,7 @@ export default function LMSDashboardPage() {
                           variant="accent"
                           size="md"
                           onClick={() => handleOpenExamModal(exam)}
-                          className="w-full sm:w-auto min-h-[44px] font-bold shadow-xs cursor-pointer"
+                          className="w-full sm:w-auto min-h-11 font-bold shadow-xs cursor-pointer"
                         >
                           <svg className="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />

@@ -665,24 +665,24 @@ function PenilaianKomponenContent() {
   return (
     <div className="space-y-6 pb-12">
       {/* Header Halaman */}
-      <section className="rounded-[16px] border border-[#E5E7EB] bg-white p-5 sm:p-6 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <section className="rounded-xl border border-neutral-300 bg-white p-5 sm:p-6 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="space-y-1.5">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#EDEAF5] text-[#30264F] border border-[#B9B0D2]">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#4B3B78]" />
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-primary-100 text-primary-800 border border-primary-300">
+              <span className="w-1.5 h-1.5 rounded-full bg-primary-500" />
               <span>Nilai Akhir Komponen Fleksibel</span>
             </span>
-            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#F7FCF9] text-[#1C5038] border border-[#A9D8BC]">
+            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-success-50 text-success-800 border border-success-300">
               KKM = {kkm}
             </span>
-            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#F8F9FC] text-[#667085] border border-[#E5E7EB]">
+            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-neutral-100 text-neutral-700 border border-neutral-300">
               T.A {academicYear} · Semester {semester}
             </span>
           </div>
-          <h1 className="text-xl sm:text-2xl font-bold text-[#172033] tracking-tight">
+          <h1 className="text-xl sm:text-2xl font-bold text-neutral-1000 tracking-tight">
             Pengolahan Nilai Komponen &amp; Bobot
           </h1>
-          <p className="text-xs text-[#667085]">
+          <p className="text-xs text-neutral-700">
             Atur bobot komponen (Tugas, Keaktifan, UH, UTS, UAS, TKA, atau komponen khusus) berjumlah 100%, tarik skor CBT, lalu hitung Nilai Akhir otomatis.
           </p>
         </div>
@@ -691,7 +691,7 @@ function PenilaianKomponenContent() {
           <button
             type="button"
             onClick={() => setIsRppModalOpen(true)}
-            className="px-3.5 py-2 rounded-[8px] border border-[#E5E7EB] bg-[#F8F9FC] text-xs font-bold text-[#172033] hover:border-[#4B3B78] cursor-pointer"
+            className="px-3.5 py-2 rounded-md border border-neutral-300 bg-neutral-100 text-xs font-bold text-neutral-1000 hover:border-primary-500 cursor-pointer"
           >
             Referensi RPP / Perangkat Ajar
           </button>
@@ -699,7 +699,7 @@ function PenilaianKomponenContent() {
             type="button"
             onClick={handleOpenCbtModal}
             disabled={isReadOnlyRole || !subject || !className}
-            className="px-3.5 py-2 rounded-[8px] border border-[#A8CBDD] bg-[#E4F1F8] text-xs font-bold text-[#183A4B] hover:bg-[#d5e8f3] disabled:opacity-50 cursor-pointer"
+            className="px-3.5 py-2 rounded-md border border-secondary-300 bg-secondary-100 text-xs font-bold text-secondary-1000 hover:bg-[#d5e8f3] disabled:opacity-50 cursor-pointer"
           >
             Tarik Nilai CBT
           </button>
@@ -707,7 +707,7 @@ function PenilaianKomponenContent() {
             type="button"
             onClick={handleSaveAllGrades}
             disabled={isReadOnlyRole || isSavingGrades || rows.length === 0}
-            className="px-4 py-2 rounded-[8px] bg-[#4B3B78] text-xs font-bold text-white hover:bg-[#3D2E66] disabled:opacity-50 cursor-pointer"
+            className="px-4 py-2 rounded-md bg-primary-500 text-xs font-bold text-white hover:bg-primary-700 disabled:opacity-50 cursor-pointer"
           >
             {isSavingGrades
               ? 'Menyimpan...'
@@ -720,10 +720,10 @@ function PenilaianKomponenContent() {
 
       {statusBanner && (
         <div
-          className={`rounded-[12px] border px-4 py-3 text-xs font-semibold flex items-center justify-between gap-3 ${
+          className={`rounded-lg border px-4 py-3 text-xs font-semibold flex items-center justify-between gap-3 ${
             statusBanner.type === 'success'
-              ? 'border-[#A9D8BC] bg-[#F7FCF9] text-[#1C5038]'
-              : 'border-[#E6B8B3] bg-[#FFF9F8] text-[#C0392B]'
+              ? 'border-success-300 bg-success-50 text-success-800'
+              : 'border-[#E6B8B3] bg-danger-50 text-danger-500'
           }`}
         >
           <span>{statusBanner.message}</span>
@@ -738,16 +738,16 @@ function PenilaianKomponenContent() {
       )}
 
       {/* Filter Konteks Kelas & Mapel */}
-      <section className="rounded-[12px] border border-[#E5E7EB] bg-white p-4 sm:p-5 shadow-xs">
+      <section className="rounded-lg border border-neutral-300 bg-white p-4 sm:p-5 shadow-xs">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
           <div>
-            <label className="block text-[11px] font-bold text-[#667085] uppercase mb-1">
+            <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">
               Mata Pelajaran
             </label>
             <select
               value={subject}
               onChange={(e) => setSubject(e.target.value)}
-              className="w-full rounded-[8px] border border-[#E5E7EB] bg-white px-3 py-2 text-xs font-semibold text-[#172033] focus:outline-none focus:border-[#4B3B78]"
+              className="w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-xs font-semibold text-neutral-1000 focus:outline-none focus:border-primary-500"
             >
               {subjects.length === 0 ? (
                 <option value="">Belum ada mata pelajaran terplot</option>
@@ -762,13 +762,13 @@ function PenilaianKomponenContent() {
           </div>
 
           <div>
-            <label className="block text-[11px] font-bold text-[#667085] uppercase mb-1">
+            <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">
               Rombel Kelas
             </label>
             <select
               value={className}
               onChange={(e) => setClassName(e.target.value)}
-              className="w-full rounded-[8px] border border-[#E5E7EB] bg-white px-3 py-2 text-xs font-semibold text-[#172033] focus:outline-none focus:border-[#4B3B78]"
+              className="w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-xs font-semibold text-neutral-1000 focus:outline-none focus:border-primary-500"
             >
               {classes.length === 0 ? (
                 <option value="">Belum ada kelas terplot</option>
@@ -783,25 +783,25 @@ function PenilaianKomponenContent() {
           </div>
 
           <div>
-            <label className="block text-[11px] font-bold text-[#667085] uppercase mb-1">
+            <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">
               Tahun Ajaran
             </label>
             <input
               type="text"
               value={academicYear}
               onChange={(e) => setAcademicYear(e.target.value)}
-              className="w-full rounded-[8px] border border-[#E5E7EB] bg-white px-3 py-2 text-xs font-semibold text-[#172033] focus:outline-none focus:border-[#4B3B78]"
+              className="w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-xs font-semibold text-neutral-1000 focus:outline-none focus:border-primary-500"
             />
           </div>
 
           <div>
-            <label className="block text-[11px] font-bold text-[#667085] uppercase mb-1">
+            <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">
               Semester
             </label>
             <select
               value={semester}
               onChange={(e) => setSemester(e.target.value)}
-              className="w-full rounded-[8px] border border-[#E5E7EB] bg-white px-3 py-2 text-xs font-semibold text-[#172033] focus:outline-none focus:border-[#4B3B78]"
+              className="w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-xs font-semibold text-neutral-1000 focus:outline-none focus:border-primary-500"
             >
               <option value="GANJIL">GANJIL</option>
               <option value="GENAP">GENAP</option>
@@ -811,29 +811,29 @@ function PenilaianKomponenContent() {
       </section>
 
       {/* Panel Konfigurasi Komponen & Bobot */}
-      <section className="rounded-[12px] border border-[#E5E7EB] bg-white shadow-xs overflow-hidden">
-        <div className="px-5 py-4 border-b border-[#E5E7EB] flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#F8F9FC]">
+      <section className="rounded-lg border border-neutral-300 bg-white shadow-xs overflow-hidden">
+        <div className="px-5 py-4 border-b border-neutral-300 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-neutral-100">
           <div className="space-y-0.5">
             <div className="flex items-center gap-2">
-              <h2 className="text-sm font-bold text-[#172033]">
+              <h2 className="text-sm font-bold text-neutral-1000">
                 Konfigurasi Komponen &amp; Bobot Penilaian
               </h2>
               <span
                 className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
                   isWeightValid
-                    ? 'bg-[#F7FCF9] text-[#1C5038] border-[#A9D8BC]'
-                    : 'bg-[#FFF9F8] text-[#C0392B] border-[#E6B8B3]'
+                    ? 'bg-success-50 text-success-800 border-success-300'
+                    : 'bg-danger-50 text-danger-500 border-[#E6B8B3]'
                 }`}
               >
                 Total Bobot: {draftTotalWeight}% {isWeightValid ? '✓' : '(Wajib 100%)'}
               </span>
               {isDefaultConfig && (
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#EDEAF5] text-[#30264F]">
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-primary-100 text-primary-800">
                   Preset Standar
                 </span>
               )}
             </div>
-            <p className="text-[11px] text-[#667085]">
+            <p className="text-[11px] text-neutral-700">
               Sesuaikan komponen dan persentase bobot sesuai RPP atau perangkat pembelajaran Anda sebelum menghitung Nilai Akhir.
             </p>
           </div>
@@ -841,7 +841,7 @@ function PenilaianKomponenContent() {
           <button
             type="button"
             onClick={() => setIsConfigOpen((v) => !v)}
-            className="text-xs font-bold text-[#4B3B78] hover:underline self-start sm:self-center cursor-pointer"
+            className="text-xs font-bold text-primary-500 hover:underline self-start sm:self-center cursor-pointer"
           >
             {isConfigOpen ? 'Sembunyikan Bobot ▲' : 'Atur Bobot ▼'}
           </button>
@@ -849,9 +849,9 @@ function PenilaianKomponenContent() {
 
         {isConfigOpen && (
           <div className="p-5 space-y-4">
-            <div className="overflow-x-auto rounded-[10px] border border-[#E5E7EB]">
+            <div className="overflow-x-auto rounded-[10px] border border-neutral-300">
               <table className="w-full text-left border-collapse text-xs">
-                <thead className="bg-[#F8F9FC] text-[#667085] border-b border-[#E5E7EB]">
+                <thead className="bg-neutral-100 text-neutral-700 border-b border-neutral-300">
                   <tr>
                     <th className="px-3 py-2.5 font-bold w-36">Kode Komponen</th>
                     <th className="px-3 py-2.5 font-bold">Label Komponen</th>
@@ -860,16 +860,16 @@ function PenilaianKomponenContent() {
                     <th className="px-3 py-2.5 font-bold w-20 text-right">Aksi</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#E5E7EB]">
+                <tbody className="divide-y divide-neutral-300">
                   {draftConfigs.map((cfg, idx) => (
-                    <tr key={`${cfg.component_code}-${idx}`} className="hover:bg-[#FAF9FD]">
+                    <tr key={`${cfg.component_code}-${idx}`} className="hover:bg-primary-50">
                       <td className="px-3 py-2">
                         <input
                           type="text"
                           value={cfg.component_code}
                           disabled={isReadOnlyRole}
                           onChange={(e) => handleUpdateDraftConfig(idx, 'component_code', e.target.value)}
-                          className="w-full rounded-[6px] border border-[#E5E7EB] px-2.5 py-1.5 font-mono text-xs font-bold text-[#172033] focus:outline-none focus:border-[#4B3B78]"
+                          className="w-full rounded-sm border border-neutral-300 px-2.5 py-1.5 font-mono text-xs font-bold text-neutral-1000 focus:outline-none focus:border-primary-500"
                         />
                       </td>
                       <td className="px-3 py-2">
@@ -878,7 +878,7 @@ function PenilaianKomponenContent() {
                           value={cfg.component_label}
                           disabled={isReadOnlyRole}
                           onChange={(e) => handleUpdateDraftConfig(idx, 'component_label', e.target.value)}
-                          className="w-full rounded-[6px] border border-[#E5E7EB] px-2.5 py-1.5 text-xs text-[#172033] focus:outline-none focus:border-[#4B3B78]"
+                          className="w-full rounded-sm border border-neutral-300 px-2.5 py-1.5 text-xs text-neutral-1000 focus:outline-none focus:border-primary-500"
                         />
                       </td>
                       <td className="px-3 py-2">
@@ -886,7 +886,7 @@ function PenilaianKomponenContent() {
                           value={cfg.source_type || 'MANUAL'}
                           disabled={isReadOnlyRole}
                           onChange={(e) => handleUpdateDraftConfig(idx, 'source_type', e.target.value)}
-                          className="w-full rounded-[6px] border border-[#E5E7EB] bg-white px-2.5 py-1.5 text-xs text-[#172033] focus:outline-none focus:border-[#4B3B78]"
+                          className="w-full rounded-sm border border-neutral-300 bg-white px-2.5 py-1.5 text-xs text-neutral-1000 focus:outline-none focus:border-primary-500"
                         >
                           {COMPONENT_SOURCE_OPTIONS.map((opt) => (
                             <option key={opt.value} value={opt.value}>
@@ -904,7 +904,7 @@ function PenilaianKomponenContent() {
                           value={cfg.weight_pct}
                           disabled={isReadOnlyRole}
                           onChange={(e) => handleUpdateDraftConfig(idx, 'weight_pct', e.target.value)}
-                          className="w-full rounded-[6px] border border-[#E5E7EB] px-2.5 py-1.5 text-xs font-bold text-[#172033] focus:outline-none focus:border-[#4B3B78]"
+                          className="w-full rounded-sm border border-neutral-300 px-2.5 py-1.5 text-xs font-bold text-neutral-1000 focus:outline-none focus:border-primary-500"
                         />
                       </td>
                       <td className="px-3 py-2 text-right">
@@ -912,7 +912,7 @@ function PenilaianKomponenContent() {
                           type="button"
                           disabled={isReadOnlyRole || draftConfigs.length <= 1}
                           onClick={() => handleRemoveConfigRow(idx)}
-                          className="px-2 py-1 rounded-[6px] text-[11px] font-bold text-[#C0392B] hover:bg-[#FFF9F8] disabled:opacity-40 cursor-pointer"
+                          className="px-2 py-1 rounded-sm text-[11px] font-bold text-danger-500 hover:bg-danger-50 disabled:opacity-40 cursor-pointer"
                         >
                           Hapus
                         </button>
@@ -929,7 +929,7 @@ function PenilaianKomponenContent() {
                   type="button"
                   disabled={isReadOnlyRole}
                   onClick={handleAddConfigRow}
-                  className="px-3 py-1.5 rounded-[8px] border border-[#B9B0D2] bg-[#FAF9FD] text-xs font-bold text-[#4B3B78] hover:bg-[#EDEAF5] disabled:opacity-50 cursor-pointer"
+                  className="px-3 py-1.5 rounded-md border border-primary-300 bg-primary-50 text-xs font-bold text-primary-500 hover:bg-primary-100 disabled:opacity-50 cursor-pointer"
                 >
                   + Tambah Komponen
                 </button>
@@ -937,7 +937,7 @@ function PenilaianKomponenContent() {
                   type="button"
                   disabled={isReadOnlyRole}
                   onClick={handleResetPresetConfig}
-                  className="px-3 py-1.5 rounded-[8px] border border-[#E5E7EB] bg-white text-xs font-semibold text-[#667085] hover:border-[#4B3B78] disabled:opacity-50 cursor-pointer"
+                  className="px-3 py-1.5 rounded-md border border-neutral-300 bg-white text-xs font-semibold text-neutral-700 hover:border-primary-500 disabled:opacity-50 cursor-pointer"
                 >
                   Reset Preset Standar (100%)
                 </button>
@@ -947,7 +947,7 @@ function PenilaianKomponenContent() {
                 type="button"
                 disabled={isReadOnlyRole || !isWeightValid || isSavingConfig || !subject || !className}
                 onClick={handleSaveConfig}
-                className="px-4 py-2 rounded-[8px] bg-[#4B3B78] text-xs font-bold text-white hover:bg-[#3D2E66] disabled:opacity-50 cursor-pointer"
+                className="px-4 py-2 rounded-md bg-primary-500 text-xs font-bold text-white hover:bg-primary-700 disabled:opacity-50 cursor-pointer"
               >
                 {isSavingConfig ? 'Menyimpan Bobot...' : 'Simpan Konfigurasi Bobot'}
               </button>
@@ -958,34 +958,34 @@ function PenilaianKomponenContent() {
 
       {/* Ringkasan KPI */}
       <section className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <div className="rounded-[12px] border border-[#E5E7EB] bg-white p-4 shadow-xs">
-          <p className="text-[11px] font-bold uppercase text-[#667085]">Total Siswa Rombel</p>
-          <p className="text-2xl font-bold text-[#172033] mt-1">{kpiStats.total}</p>
+        <div className="rounded-lg border border-neutral-300 bg-white p-4 shadow-xs">
+          <p className="text-[11px] font-bold uppercase text-neutral-700">Total Siswa Rombel</p>
+          <p className="text-2xl font-bold text-neutral-1000 mt-1">{kpiStats.total}</p>
         </div>
-        <div className="rounded-[12px] border border-[#E5E7EB] bg-white p-4 shadow-xs">
-          <p className="text-[11px] font-bold uppercase text-[#667085]">Rata-Rata Nilai Akhir</p>
-          <p className="text-2xl font-bold text-[#4B3B78] mt-1">
+        <div className="rounded-lg border border-neutral-300 bg-white p-4 shadow-xs">
+          <p className="text-[11px] font-bold uppercase text-neutral-700">Rata-Rata Nilai Akhir</p>
+          <p className="text-2xl font-bold text-primary-500 mt-1">
             {kpiStats.average !== null ? kpiStats.average : '-'}
           </p>
         </div>
-        <div className="rounded-[12px] border border-[#A9D8BC] bg-[#F7FCF9] p-4 shadow-xs">
-          <p className="text-[11px] font-bold uppercase text-[#1C5038]">Tuntas KKM (≥ {kkm})</p>
-          <p className="text-2xl font-bold text-[#2E7D5B] mt-1">{kpiStats.passedCount}</p>
+        <div className="rounded-lg border border-success-300 bg-success-50 p-4 shadow-xs">
+          <p className="text-[11px] font-bold uppercase text-success-800">Tuntas KKM (≥ {kkm})</p>
+          <p className="text-2xl font-bold text-success-500 mt-1">{kpiStats.passedCount}</p>
         </div>
-        <div className="rounded-[12px] border border-[#E6B8B3] bg-[#FFF9F8] p-4 shadow-xs">
-          <p className="text-[11px] font-bold uppercase text-[#C0392B]">Perlu Remedial (&lt; {kkm})</p>
-          <p className="text-2xl font-bold text-[#C0392B] mt-1">{kpiStats.remedialCount}</p>
+        <div className="rounded-lg border border-[#E6B8B3] bg-danger-50 p-4 shadow-xs">
+          <p className="text-[11px] font-bold uppercase text-danger-500">Perlu Remedial (&lt; {kkm})</p>
+          <p className="text-2xl font-bold text-danger-500 mt-1">{kpiStats.remedialCount}</p>
         </div>
       </section>
 
       {/* Grid Input Nilai Komponen */}
-      <section className="rounded-[12px] border border-[#E5E7EB] bg-white shadow-xs overflow-hidden">
-        <div className="p-4 sm:p-5 border-b border-[#E5E7EB] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <section className="rounded-lg border border-neutral-300 bg-white shadow-xs overflow-hidden">
+        <div className="p-4 sm:p-5 border-b border-neutral-300 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h2 className="text-sm font-bold text-[#172033]">
+            <h2 className="text-sm font-bold text-neutral-1000">
               Daftar Nilai Komponen Siswa — {selectedSubjectObj.name || subject} ({className || '-'})
             </h2>
-            <p className="text-[11px] text-[#667085]">
+            <p className="text-[11px] text-neutral-700">
               Nilai Akhir dihitung langsung berdasarkan bobot komponen aktif dan disinkronkan ke rekap e-Rapor.
             </p>
           </div>
@@ -994,47 +994,47 @@ function PenilaianKomponenContent() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Cari nama / NISN siswa..."
-            className="w-full sm:w-64 rounded-[8px] border border-[#E5E7EB] px-3 py-2 text-xs text-[#172033] focus:outline-none focus:border-[#4B3B78]"
+            className="w-full sm:w-64 rounded-md border border-neutral-300 px-3 py-2 text-xs text-neutral-1000 focus:outline-none focus:border-primary-500"
           />
         </div>
 
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
-            <thead className="bg-[#F8F9FC] text-[#667085] border-b border-[#E5E7EB]">
+            <thead className="bg-neutral-100 text-neutral-700 border-b border-neutral-300">
               <tr>
                 <th className="px-3 py-3 font-bold w-10 text-center">No</th>
-                <th className="px-3 py-3 font-bold min-w-[200px]">Siswa</th>
+                <th className="px-3 py-3 font-bold min-w-50">Siswa</th>
                 {configs.map((cfg) => (
-                  <th key={cfg.component_code} className="px-2.5 py-3 font-bold text-center min-w-[100px]">
-                    <div className="text-[#172033]">{cfg.component_code}</div>
-                    <div className="text-[10px] font-semibold text-[#4B3B78]">{cfg.weight_pct}%</div>
+                  <th key={cfg.component_code} className="px-2.5 py-3 font-bold text-center min-w-25">
+                    <div className="text-neutral-1000">{cfg.component_code}</div>
+                    <div className="text-[10px] font-semibold text-primary-500">{cfg.weight_pct}%</div>
                   </th>
                 ))}
-                <th className="px-3 py-3 font-bold text-center min-w-[96px]">Nilai Akhir</th>
+                <th className="px-3 py-3 font-bold text-center min-w-24">Nilai Akhir</th>
                 <th className="px-3 py-3 font-bold text-center w-20">Predikat</th>
                 <th className="px-3 py-3 font-bold text-center w-28">Status</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#E5E7EB]">
+            <tbody className="divide-y divide-neutral-300">
               {loadingGrid ? (
                 <tr>
-                  <td colSpan={configs.length + 5} className="px-4 py-12 text-center text-[#667085]">
+                  <td colSpan={configs.length + 5} className="px-4 py-12 text-center text-neutral-700">
                     Memuat data siswa dan rincian komponen nilai...
                   </td>
                 </tr>
               ) : computedRows.length === 0 ? (
                 <tr>
-                  <td colSpan={configs.length + 5} className="px-4 py-12 text-center text-[#667085]">
+                  <td colSpan={configs.length + 5} className="px-4 py-12 text-center text-neutral-700">
                     Belum ada data siswa pada kelas {className || 'terpilih'} atau pilih mata pelajaran &amp; kelas terlebih dahulu.
                   </td>
                 </tr>
               ) : (
                 computedRows.map((row) => (
-                  <tr key={row.id} className="hover:bg-[#FAF9FD]">
-                    <td className="px-3 py-2.5 text-center font-semibold text-[#667085]">{row.absenNo}</td>
+                  <tr key={row.id} className="hover:bg-primary-50">
+                    <td className="px-3 py-2.5 text-center font-semibold text-neutral-700">{row.absenNo}</td>
                     <td className="px-3 py-2.5">
-                      <div className="font-bold text-[#172033]">{row.name}</div>
-                      <div className="text-[11px] font-mono text-[#667085]">NISN: {row.nisn}</div>
+                      <div className="font-bold text-neutral-1000">{row.name}</div>
+                      <div className="text-[11px] font-mono text-neutral-700">NISN: {row.nisn}</div>
                     </td>
                     {configs.map((cfg) => {
                       const code = String(cfg.component_code || '').toUpperCase();
@@ -1051,34 +1051,34 @@ function PenilaianKomponenContent() {
                             disabled={isReadOnlyRole}
                             value={val}
                             onChange={(e) => handleCellScoreChange(row.id, code, e.target.value)}
-                            className={`w-20 rounded-[6px] border px-2 py-1.5 text-center text-xs font-bold focus:outline-none focus:border-[#4B3B78] ${
+                            className={`w-20 rounded-sm border px-2 py-1.5 text-center text-xs font-bold focus:outline-none focus:border-primary-500 ${
                               isDirty
-                                ? 'border-[#4B3B78] bg-[#EDEAF5]/40 text-[#30264F]'
-                                : 'border-[#E5E7EB] bg-white text-[#172033]'
+                                ? 'border-primary-500 bg-primary-100/40 text-primary-800'
+                                : 'border-neutral-300 bg-white text-neutral-1000'
                             }`}
                           />
                         </td>
                       );
                     })}
-                    <td className="px-3 py-2.5 text-center font-bold text-sm text-[#172033]">
+                    <td className="px-3 py-2.5 text-center font-bold text-sm text-neutral-1000">
                       {row.finalScore !== null ? row.finalScore : '-'}
                     </td>
                     <td className="px-3 py-2.5 text-center">
-                      <span className="inline-flex items-center justify-center w-7 h-7 rounded-full text-xs font-bold bg-[#EDEAF5] text-[#30264F]">
+                      <span className="inline-flex items-center justify-center w-7 h-7 rounded-full text-xs font-bold bg-primary-100 text-primary-800">
                         {row.predicate}
                       </span>
                     </td>
                     <td className="px-3 py-2.5 text-center">
                       {row.finalScore === null ? (
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#F8F9FC] text-[#667085] border border-[#E5E7EB]">
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-neutral-100 text-neutral-700 border border-neutral-300">
                           Belum Dinilai
                         </span>
                       ) : row.isPassed ? (
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#F7FCF9] text-[#1C5038] border border-[#A9D8BC]">
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-success-50 text-success-800 border border-success-300">
                           Tuntas
                         </span>
                       ) : (
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#FFF9F8] text-[#C0392B] border border-[#E6B8B3]">
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-danger-50 text-danger-500 border border-[#E6B8B3]">
                           Remedial
                         </span>
                       )}
@@ -1094,23 +1094,23 @@ function PenilaianKomponenContent() {
       {/* Modal Referensi RPP / Perangkat Ajar */}
       {isRppModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
-          <div className="w-full max-w-2xl rounded-[16px] border border-[#E5E7EB] bg-white p-6 shadow-xl space-y-4 max-h-[85vh] flex flex-col">
+          <div className="w-full max-w-2xl rounded-xl border border-neutral-300 bg-white p-6 shadow-xl space-y-4 max-h-[85vh] flex flex-col">
             <div className="flex items-start justify-between gap-3 shrink-0">
               <div>
-                <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#EDEAF5] text-[#30264F] mb-1">
+                <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-primary-100 text-primary-800 mb-1">
                   Referensi RPP &amp; Perangkat Pembelajaran ({selectedSubjectObj.name || subject})
                 </span>
-                <h3 className="text-base font-bold text-[#172033]">
+                <h3 className="text-base font-bold text-neutral-1000">
                   Lihat RPP / Modul Ajar &amp; Samakan Bobot Penilaian
                 </h3>
-                <p className="text-[11px] text-[#667085] mt-0.5">
-                  Tautan aktif: {sourceDocId ? <span className="font-mono font-bold text-[#2E7D5B]">{sourceDocId}</span> : 'Belum ditautkan'}
+                <p className="text-[11px] text-neutral-700 mt-0.5">
+                  Tautan aktif: {sourceDocId ? <span className="font-mono font-bold text-success-500">{sourceDocId}</span> : 'Belum ditautkan'}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setIsRppModalOpen(false)}
-                className="text-xs font-bold text-[#667085] hover:text-[#172033] cursor-pointer"
+                className="text-xs font-bold text-neutral-700 hover:text-neutral-1000 cursor-pointer"
               >
                 Tutup ✕
               </button>
@@ -1118,12 +1118,12 @@ function PenilaianKomponenContent() {
 
             <div className="overflow-y-auto space-y-3 pr-1 flex-1">
               {loadingRppDocs ? (
-                <p className="text-xs text-[#667085] py-6 text-center">
+                <p className="text-xs text-neutral-700 py-6 text-center">
                   Memuat RPP &amp; perangkat pembelajaran untuk mapel ini...
                 </p>
               ) : rppDocs.length === 0 ? (
-                <div className="rounded-[12px] border border-dashed border-[#E5E7EB] bg-[#F8F9FC] p-6 text-center space-y-2 text-xs text-[#667085]">
-                  <p className="font-bold text-[#172033]">Belum Ada RPP / Perangkat Ajar Terimpan</p>
+                <div className="rounded-lg border border-dashed border-neutral-300 bg-neutral-100 p-6 text-center space-y-2 text-xs text-neutral-700">
+                  <p className="font-bold text-neutral-1000">Belum Ada RPP / Perangkat Ajar Terimpan</p>
                   <p>
                     Buat RPP atau Modul Ajar terlebih dahulu pada menu <strong>Perangkat Ajar &amp; AI</strong> agar dapat dijadikan referensi bobot dan capaian saat menilai.
                   </p>
@@ -1136,30 +1136,30 @@ function PenilaianKomponenContent() {
                   return (
                     <div
                       key={doc.id}
-                      className={`rounded-[12px] border p-4 space-y-2.5 ${
-                        isLinked ? 'border-[#4B3B78] bg-[#EDEAF5]/30' : 'border-[#E5E7EB] bg-[#F8F9FC]'
+                      className={`rounded-lg border p-4 space-y-2.5 ${
+                        isLinked ? 'border-primary-500 bg-primary-100/30' : 'border-neutral-300 bg-neutral-100'
                       }`}
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
-                          <span className="px-2 py-0.5 rounded-[6px] text-[10px] font-bold bg-[#EDEAF5] text-[#30264F]">
+                          <span className="px-2 py-0.5 rounded-sm text-[10px] font-bold bg-primary-100 text-primary-800">
                             {doc.doc_type} · Kelas {doc.grade_level}
                           </span>
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-white border border-[#E5E7EB] text-[#667085]">
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-white border border-neutral-300 text-neutral-700">
                             {doc.status}
                           </span>
                         </div>
-                        <span className="text-[11px] text-[#667085]">Oleh: {doc.teacher_name || 'Guru Mapel'}</span>
+                        <span className="text-[11px] text-neutral-700">Oleh: {doc.teacher_name || 'Guru Mapel'}</span>
                       </div>
 
-                      <h4 className="text-xs font-bold text-[#172033]">{doc.title}</h4>
+                      <h4 className="text-xs font-bold text-neutral-1000">{doc.title}</h4>
                       {parsed.capaian_pembelajaran && (
-                        <p className="text-[11px] text-[#667085] line-clamp-2">
+                        <p className="text-[11px] text-neutral-700 line-clamp-2">
                           <strong>CP:</strong> {parsed.capaian_pembelajaran}
                         </p>
                       )}
                       {Array.isArray(parsed.tujuan_pembelajaran) && parsed.tujuan_pembelajaran.length > 0 && (
-                        <p className="text-[11px] text-[#667085] line-clamp-2">
+                        <p className="text-[11px] text-neutral-700 line-clamp-2">
                           <strong>TP:</strong> {parsed.tujuan_pembelajaran.join(' · ')}
                         </p>
                       )}
@@ -1170,7 +1170,7 @@ function PenilaianKomponenContent() {
                             {weights.map((w) => (
                               <span
                                 key={w.component_code}
-                                className="px-2 py-0.5 rounded-[6px] text-[10px] font-bold bg-white border border-[#E5E7EB] text-[#172033]"
+                                className="px-2 py-0.5 rounded-sm text-[10px] font-bold bg-white border border-neutral-300 text-neutral-1000"
                               >
                                 {w.component_code}: {w.weight_pct}%
                               </span>
@@ -1180,7 +1180,7 @@ function PenilaianKomponenContent() {
                             <button
                               type="button"
                               onClick={() => handleApplyWeightsFromRpp(doc, parsed)}
-                              className="px-3 py-1.5 rounded-[8px] bg-[#4B3B78] text-[11px] font-bold text-white hover:bg-[#3D2E66] cursor-pointer"
+                              className="px-3 py-1.5 rounded-md bg-primary-500 text-[11px] font-bold text-white hover:bg-primary-700 cursor-pointer"
                             >
                               {isLinked ? 'Terapkan Ulang Bobot Ini' : 'Terapkan Bobot dari RPP Ini'}
                             </button>
@@ -1197,7 +1197,7 @@ function PenilaianKomponenContent() {
               <button
                 type="button"
                 onClick={() => setIsRppModalOpen(false)}
-                className="px-4 py-2 rounded-[8px] bg-[#4B3B78] text-xs font-bold text-white hover:bg-[#3D2E66] cursor-pointer"
+                className="px-4 py-2 rounded-md bg-primary-500 text-xs font-bold text-white hover:bg-primary-700 cursor-pointer"
               >
                 Tutup
               </button>
@@ -1209,20 +1209,20 @@ function PenilaianKomponenContent() {
       {/* Modal Tarik Nilai CBT */}
       {isCbtModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
-          <div className="w-full max-w-xl rounded-[16px] border border-[#E5E7EB] bg-white p-6 shadow-xl space-y-4">
+          <div className="w-full max-w-xl rounded-xl border border-neutral-300 bg-white p-6 shadow-xl space-y-4">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#E4F1F8] text-[#183A4B] mb-1">
+                <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-secondary-100 text-secondary-1000 mb-1">
                   Integrasi CBT Spenspra Belajar
                 </span>
-                <h3 className="text-base font-bold text-[#172033]">
+                <h3 className="text-base font-bold text-neutral-1000">
                   Tarik Nilai CBT ke Komponen Rapor
                 </h3>
               </div>
               <button
                 type="button"
                 onClick={() => setIsCbtModalOpen(false)}
-                className="text-xs font-bold text-[#667085] hover:text-[#172033] cursor-pointer"
+                className="text-xs font-bold text-neutral-700 hover:text-neutral-1000 cursor-pointer"
               >
                 Tutup ✕
               </button>
@@ -1230,7 +1230,7 @@ function PenilaianKomponenContent() {
 
             <div className="space-y-3">
               <div>
-                <label className="block text-[11px] font-bold text-[#667085] uppercase mb-1">
+                <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">
                   Target Kolom Komponen
                 </label>
                 <select
@@ -1239,7 +1239,7 @@ function PenilaianKomponenContent() {
                     setSelectedCbtCompCode(e.target.value);
                     setSelectedExamId('');
                   }}
-                  className="w-full rounded-[8px] border border-[#E5E7EB] bg-white px-3 py-2 text-xs font-semibold text-[#172033]"
+                  className="w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-xs font-semibold text-neutral-1000"
                 >
                   {configs.map((cfg) => (
                     <option key={cfg.component_code} value={cfg.component_code}>
@@ -1250,20 +1250,20 @@ function PenilaianKomponenContent() {
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold text-[#667085] uppercase mb-1">
+                <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">
                   Pilih Ujian CBT
                 </label>
                 {loadingCbtExams ? (
-                  <p className="text-xs text-[#667085] py-2">Memuat daftar ujian dari server CBT...</p>
+                  <p className="text-xs text-neutral-700 py-2">Memuat daftar ujian dari server CBT...</p>
                 ) : filteredCbtExams.length === 0 ? (
-                  <div className="rounded-[8px] border border-[#E5E7EB] bg-[#F8F9FC] p-3 text-xs text-[#667085]">
+                  <div className="rounded-md border border-neutral-300 bg-neutral-100 p-3 text-xs text-neutral-700">
                     Tidak ditemukan ujian CBT yang cocok untuk komponen {selectedCbtCompCode} pada mata pelajaran ini.
                   </div>
                 ) : (
                   <select
                     value={selectedExamId}
                     onChange={(e) => setSelectedExamId(e.target.value)}
-                    className="w-full rounded-[8px] border border-[#E5E7EB] bg-white px-3 py-2 text-xs font-semibold text-[#172033]"
+                    className="w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-xs font-semibold text-neutral-1000"
                   >
                     <option value="">-- Pilih Ujian CBT --</option>
                     {filteredCbtExams.map((ex) => (
@@ -1280,7 +1280,7 @@ function PenilaianKomponenContent() {
               <button
                 type="button"
                 onClick={() => setIsCbtModalOpen(false)}
-                className="px-3.5 py-2 rounded-[8px] border border-[#E5E7EB] text-xs font-bold text-[#667085] cursor-pointer"
+                className="px-3.5 py-2 rounded-md border border-neutral-300 text-xs font-bold text-neutral-700 cursor-pointer"
               >
                 Batal
               </button>
@@ -1288,7 +1288,7 @@ function PenilaianKomponenContent() {
                 type="button"
                 disabled={!selectedExamId || isPullingCbt}
                 onClick={handlePullCbtScores}
-                className="px-4 py-2 rounded-[8px] bg-[#4B3B78] text-xs font-bold text-white hover:bg-[#3D2E66] disabled:opacity-50 cursor-pointer"
+                className="px-4 py-2 rounded-md bg-primary-500 text-xs font-bold text-white hover:bg-primary-700 disabled:opacity-50 cursor-pointer"
               >
                 {isPullingCbt ? 'Menarik Nilai...' : 'Terapkan ke Tabel'}
               </button>
@@ -1304,7 +1304,7 @@ export default function PenilaianKomponenPage() {
   return (
     <Suspense
       fallback={
-        <div className="rounded-[12px] border border-[#E5E7EB] bg-white p-8 text-center text-xs text-[#667085]">
+        <div className="rounded-lg border border-neutral-300 bg-white p-8 text-center text-xs text-neutral-700">
           Memuat halaman pengolahan nilai komponen...
         </div>
       }

@@ -415,11 +415,11 @@ function SidebarContent({ mobileOpen = false, onCloseMobile = () => {} }) {
                 />
               </div>
               <div className="min-w-0">
-                <h1 className="text-[#4B3B78] font-bold text-sm tracking-tight leading-tight truncate">
+                <h1 className="text-primary-500 font-bold text-sm tracking-tight leading-tight truncate">
                   SMPN 1 PRAMBON
                 </h1>
                 <div className="flex items-center gap-1.5 mt-0.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#F2C94C]"></span>
+                  <span className="w-1.5 h-1.5 rounded-full bg-accent-500"></span>
                   <p className="text-[11px] font-semibold text-slate-600 truncate">
                     e-Rapor Spenspra
                   </p>
@@ -459,12 +459,12 @@ function SidebarContent({ mobileOpen = false, onCloseMobile = () => {} }) {
                             onClick={() => toggleSubMenu(item.key || item.label.toLowerCase())}
                             className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition-all group cursor-pointer ${
                               active
-                                ? 'bg-[#EDEAF5] text-[#3D2E66] font-bold'
-                                : 'text-slate-700 hover:text-[#3D2E66] hover:bg-[#FAF9FD]'
+                                ? 'bg-primary-100 text-primary-700 font-bold'
+                                : 'text-slate-700 hover:text-primary-700 hover:bg-primary-50'
                             }`}
                           >
                             <div className="flex items-center gap-2.5 min-w-0">
-                              <span className={`shrink-0 transition-colors ${active ? 'text-[#4B3B78]' : 'text-slate-400 group-hover:text-[#4B3B78]'}`}>
+                              <span className={`shrink-0 transition-colors ${active ? 'text-primary-500' : 'text-slate-400 group-hover:text-primary-500'}`}>
                                 {item.icon}
                               </span>
                               <span className="truncate">{item.label}</span>
@@ -484,7 +484,7 @@ function SidebarContent({ mobileOpen = false, onCloseMobile = () => {} }) {
 
                           {/* Sub-menu Dropdown List */}
                           {isOpen && (
-                            <div className="ml-5 pl-2.5 border-l-2 border-[#B9B0D2] space-y-1 py-1 animate-in fade-in duration-150">
+                            <div className="ml-5 pl-2.5 border-l-2 border-primary-300 space-y-1 py-1 animate-in fade-in duration-150">
                               {item.subItems.map((sub) => {
                                 const subActive = isSubItemActive(sub);
                                 return (
@@ -494,8 +494,8 @@ function SidebarContent({ mobileOpen = false, onCloseMobile = () => {} }) {
                                     onClick={onCloseMobile}
                                     className={`flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs transition-colors ${
                                       subActive
-                                        ? 'bg-[#4B3B78] text-white font-bold shadow-2xs'
-                                        : 'text-slate-600 hover:text-[#3D2E66] hover:bg-[#FAF9FD] font-medium'
+                                        ? 'bg-primary-500 text-white font-bold shadow-2xs'
+                                        : 'text-slate-600 hover:text-primary-700 hover:bg-primary-50 font-medium'
                                     }`}
                                   >
                                     <span className="truncate">{sub.label}</span>
@@ -518,14 +518,14 @@ function SidebarContent({ mobileOpen = false, onCloseMobile = () => {} }) {
                         onClick={onCloseMobile}
                         className={`flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition-all group ${
                           active
-                            ? 'bg-[#4B3B78] text-white font-semibold shadow-xs'
-                            : 'text-slate-600 hover:text-[#3D2E66] hover:bg-[#FAF9FD]'
+                            ? 'bg-primary-500 text-white font-semibold shadow-xs'
+                            : 'text-slate-600 hover:text-primary-700 hover:bg-primary-50'
                         }`}
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
                           <span
                             className={`shrink-0 transition-colors ${
-                              active ? 'text-white' : 'text-slate-400 group-hover:text-[#4B3B78]'
+                              active ? 'text-white' : 'text-slate-400 group-hover:text-primary-500'
                             }`}
                           >
                             {item.icon}

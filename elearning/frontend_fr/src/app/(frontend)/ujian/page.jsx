@@ -315,19 +315,19 @@ function StudentExamsHubContent() {
   return (
     <div className="space-y-5 max-w-7xl mx-auto px-2 sm:px-0 pb-12">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-5 rounded-[12px] border border-[#E5E7EB]">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-5 rounded-lg border border-neutral-300">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-xl sm:text-2xl font-bold text-[#172033] tracking-tight">
+            <h1 className="text-xl sm:text-2xl font-bold text-neutral-1000 tracking-tight">
               {activeChannelMeta ? activeChannelMeta.label : 'Jadwal e-Ujian & Penilaian CBT'}
             </h1>
             {activeChannelMeta?.requiresProctor && (
-              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#FFF6D6] text-[#5C4305] border border-[#F9DD82]">
+              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-accent-100 text-accent-1000 border border-accent-300">
                 Pengawasan Proktor &amp; PIN
               </span>
             )}
           </div>
-          <p className="text-xs sm:text-sm text-[#667085]">
+          <p className="text-xs sm:text-sm text-neutral-600">
             {activeChannelMeta
               ? `${activeChannelMeta.description} Khusus Kelas ${studentClass || 'Anda'}.`
               : `Berikut jadwal ujian aktif khusus untuk Kelas ${studentClass || 'Anda'}. Pilih kanal ujian lalu masukkan token untuk mulai.`}
@@ -335,7 +335,7 @@ function StudentExamsHubContent() {
         </div>
 
         {studentClass && (
-          <div className="self-start sm:self-center px-3 py-1.5 rounded-[999px] bg-[#EDEAF5] border border-[#B9B0D2] text-[#30264F] text-xs font-bold flex items-center gap-1.5 shrink-0">
+          <div className="self-start sm:self-center px-3 py-1.5 rounded-full bg-primary-100 border border-primary-300 text-primary-800 text-xs font-bold flex items-center gap-1.5 shrink-0">
             <span>Rombel: Kelas {studentClass}</span>
           </div>
         )}
@@ -343,18 +343,18 @@ function StudentExamsHubContent() {
 
       {/* 4-Channel Switcher Bar */}
       <div className="max-w-full overflow-x-auto pb-1">
-        <div className="inline-flex items-center gap-1.5 bg-[#F8F9FC] p-1.5 rounded-[12px] border border-[#E5E7EB] min-w-max">
+        <div className="inline-flex items-center gap-1.5 bg-neutral-100 p-1.5 rounded-lg border border-neutral-300 min-w-max">
           <button
             type="button"
             onClick={() => handleSelectChannel('ALL')}
-            className={`px-3.5 py-2 rounded-[8px] text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5 ${
+            className={`px-3.5 py-2 rounded-md text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5 ${
               activeChannel === 'ALL'
-                ? 'bg-[#4B3B78] text-white shadow-xs'
-                : 'text-[#667085] hover:text-[#172033] hover:bg-white'
+                ? 'bg-primary-500 text-white shadow-xs'
+                : 'text-neutral-600 hover:text-neutral-1000 hover:bg-white'
             }`}
           >
             <span>Semua Kanal</span>
-            <span className={`px-1.5 py-0.5 rounded-full text-[10px] ${activeChannel === 'ALL' ? 'bg-white/20 text-white' : 'bg-white text-[#667085] border border-[#E5E7EB]'}`}>
+            <span className={`px-1.5 py-0.5 rounded-full text-[10px] ${activeChannel === 'ALL' ? 'bg-white/20 text-white' : 'bg-white text-neutral-600 border border-neutral-300'}`}>
               {channelCounts.ALL}
             </span>
           </button>
@@ -365,19 +365,19 @@ function StudentExamsHubContent() {
                 key={ch.key}
                 type="button"
                 onClick={() => handleSelectChannel(ch.key)}
-                className={`px-3.5 py-2 rounded-[8px] text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5 ${
+                className={`px-3.5 py-2 rounded-md text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5 ${
                   isActive
                     ? ch.activeTabClass
-                    : 'text-[#667085] hover:text-[#172033] hover:bg-white'
+                    : 'text-neutral-600 hover:text-neutral-1000 hover:bg-white'
                 }`}
               >
                 <span>{ch.label}</span>
                 {ch.requiresProctor && (
-                  <span className={`px-1.5 py-0.5 rounded-full text-[9px] font-bold ${isActive ? 'bg-white/20 text-white' : 'bg-[#FFF6D6] text-[#5C4305]'}`}>
+                  <span className={`px-1.5 py-0.5 rounded-full text-[9px] font-bold ${isActive ? 'bg-white/20 text-white' : 'bg-accent-100 text-accent-1000'}`}>
                     Proktor
                   </span>
                 )}
-                <span className={`px-1.5 py-0.5 rounded-full text-[10px] ${isActive ? 'bg-white/20 text-white' : 'bg-white text-[#667085] border border-[#E5E7EB]'}`}>
+                <span className={`px-1.5 py-0.5 rounded-full text-[10px] ${isActive ? 'bg-white/20 text-white' : 'bg-white text-neutral-600 border border-neutral-300'}`}>
                   {channelCounts[ch.key] || 0}
                 </span>
               </button>
@@ -387,19 +387,19 @@ function StudentExamsHubContent() {
       </div>
 
       {/* Petunjuk Anti-Cheat */}
-      <div className="p-4 rounded-[12px] bg-[#F7FCF9] border border-[#A9D8BC] text-[#1C5038] flex items-start gap-3">
-        <span className="w-8 h-8 rounded-[8px] bg-[#2E7D5B] text-white flex items-center justify-center text-xs font-bold shrink-0 mt-0.5">
+      <div className="p-4 rounded-lg bg-success-50 border border-success-300 text-success-700 flex items-start gap-3">
+        <span className="w-8 h-8 rounded-md bg-success-500 text-white flex items-center justify-center text-xs font-bold shrink-0 mt-0.5">
           CBT
         </span>
         <div className="space-y-1">
-          <p className="text-xs sm:text-sm font-bold text-[#1C5038]">
+          <p className="text-xs sm:text-sm font-bold text-success-700">
             {activeChannel === 'BELAJAR'
               ? 'Spenspra Belajar — Ulangan Harian (UH) Guru Mapel'
               : activeChannelMeta?.requiresProctor
               ? `Pengawasan Proktor Aktif — ${activeChannelMeta.label}`
               : 'Petunjuk Keamanan Ujian Daring (Kiosk Anti-Cheat)'}
           </p>
-          <p className="text-[11px] sm:text-xs text-[#1C5038]/90 leading-relaxed">
+          <p className="text-[11px] sm:text-xs text-success-700/90 leading-relaxed">
             {activeChannel === 'BELAJAR'
               ? 'Ulangan Harian dikelola langsung oleh guru mapel masing-masing kelas. Pastikan token dari guru sudah sesuai sebelum memulai.'
               : activeChannelMeta?.requiresProctor
@@ -413,11 +413,11 @@ function StudentExamsHubContent() {
       {loading ? (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="h-48 bg-neutral-100 rounded-[12px] animate-pulse border border-neutral-200" />
+            <div key={i} className="h-48 bg-neutral-100 rounded-lg animate-pulse border border-neutral-200" />
           ))}
         </div>
       ) : filteredExams.length === 0 ? (
-        <Card noPadding className="p-12 text-center rounded-[12px] bg-white border border-neutral-200">
+        <Card noPadding className="p-12 text-center rounded-lg bg-white border border-neutral-200">
           <span className="text-3xl">📅</span>
           <p className="text-sm font-bold text-neutral-800 mt-2">Tidak Ada Jadwal Ujian untuk Kelas Anda</p>
           <p className="text-xs text-neutral-500 mt-1 max-w-md mx-auto">
@@ -439,7 +439,7 @@ function StudentExamsHubContent() {
               <Card
                 key={exam.id}
                 noPadding
-                className={`p-5 flex flex-col justify-between transition-all rounded-[12px] border ${
+                className={`p-5 flex flex-col justify-between transition-all rounded-lg border ${
                   isCompleted
                     ? 'border-success-300 bg-white shadow-2xs'
                     : isLocked
@@ -454,27 +454,27 @@ function StudentExamsHubContent() {
                       {(() => {
                         const chMeta = getChannelMeta(exam);
                         return (
-                          <span className={`px-2.5 py-0.5 rounded-[999px] border text-[10px] font-bold ${chMeta.badgeStyle}`}>
+                          <span className={`px-2.5 py-0.5 rounded-full border text-[10px] font-bold ${chMeta.badgeStyle}`}>
                             {chMeta.shortLabel}
                             {exam.targetGradeLevel ? ` · Tk. ${exam.targetGradeLevel}` : ''}
                             {chMeta.requiresProctor ? ' · Proktor' : ''}
                           </span>
                         );
                       })()}
-                      <span className="px-2.5 py-0.5 rounded-[999px] bg-[#EDEAF5] text-[#30264F] text-[10px] font-bold">
+                      <span className="px-2.5 py-0.5 rounded-full bg-primary-100 text-primary-800 text-[10px] font-bold">
                         {exam.subject}
                       </span>
-                      <span className="px-2 py-0.5 rounded-[999px] bg-neutral-100 text-neutral-700 text-[10px] font-semibold">
+                      <span className="px-2 py-0.5 rounded-full bg-neutral-100 text-neutral-700 text-[10px] font-semibold">
                         {exam.targetGradeLevel ? `Tingkat ${exam.targetGradeLevel}` : `Kelas ${exam.className}`}
                       </span>
                     </div>
 
                     {isCompleted ? (
-                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-[999px] text-[10px] font-bold bg-success-100 text-success-800 border border-success-300">
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-success-100 text-success-800 border border-success-300">
                         ✓ Telah Selesai
                       </span>
                     ) : isLocked ? (
-                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-[999px] text-[10px] font-bold bg-danger-100 text-danger-800 border border-danger-300 animate-pulse">
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-danger-100 text-danger-800 border border-danger-300 animate-pulse">
                         🔒 Terkunci
                       </span>
                     ) : (
@@ -498,7 +498,7 @@ function StudentExamsHubContent() {
                   </div>
 
                   {/* Schedule & Timing Info (Requirement 6) */}
-                  <div className="p-3 rounded-[8px] bg-neutral-50 border border-neutral-200 space-y-2 text-xs">
+                  <div className="p-3 rounded-md bg-neutral-50 border border-neutral-200 space-y-2 text-xs">
                     <div className="flex items-center justify-between text-neutral-700">
                       <span className="text-[11px] font-medium text-neutral-500 flex items-center gap-1">
                         <span>📅</span> Tanggal:
@@ -534,7 +534,7 @@ function StudentExamsHubContent() {
                   {/* Score Card if Submitted & Configured to Show */}
                   {isCompleted && (
                     isScoreVisible ? (
-                      <div className="p-3 rounded-[8px] bg-success-50 border border-success-200 flex items-center justify-between">
+                      <div className="p-3 rounded-md bg-success-50 border border-success-200 flex items-center justify-between">
                         <div className="space-y-0.5">
                           <p className="text-[11px] font-semibold text-success-800">Hasil Penilaian CBT:</p>
                           <p className="text-[10px] text-success-600">
@@ -551,7 +551,7 @@ function StudentExamsHubContent() {
                         </div>
                       </div>
                     ) : (
-                      <div className="p-3 rounded-[8px] bg-neutral-50 border border-neutral-200 flex items-center justify-between">
+                      <div className="p-3 rounded-md bg-neutral-50 border border-neutral-200 flex items-center justify-between">
                         <div className="space-y-0.5">
                           <p className="text-[11px] font-semibold text-neutral-700">Status Pengumpulan:</p>
                           <p className="text-[10px] text-neutral-500">
@@ -646,10 +646,10 @@ function StudentExamsHubContent() {
       {/* Fullscreen Kiosk Preparation View */}
       {selectedExam && (
         <div className="fixed inset-0 z-50 bg-neutral-950/95 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 select-none overflow-y-auto">
-          <div className="max-w-md w-full my-auto bg-white rounded-[12px] p-5 sm:p-6 space-y-4 shadow-2xl border-2 border-primary-600 animate-in zoom-in-95">
+          <div className="max-w-md w-full my-auto bg-white rounded-lg p-5 sm:p-6 space-y-4 shadow-2xl border-2 border-primary-600 animate-in zoom-in-95">
             <div className="flex items-center justify-between border-b border-neutral-100 pb-3">
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-[8px] bg-primary-600 text-white flex items-center justify-center font-bold text-sm shadow-xs shrink-0">
+                <div className="w-8 h-8 rounded-md bg-primary-600 text-white flex items-center justify-center font-bold text-sm shadow-xs shrink-0">
                   🔒
                 </div>
                 <div>
@@ -664,7 +664,7 @@ function StudentExamsHubContent() {
             </div>
 
             {/* Peringatan Sistem Anti-Cheat */}
-            <div className="p-3.5 rounded-[8px] bg-amber-50 border border-amber-200 text-amber-950 text-xs space-y-1">
+            <div className="p-3.5 rounded-md bg-amber-50 border border-amber-200 text-amber-950 text-xs space-y-1">
               <p className="font-bold flex items-center gap-1.5 text-amber-900">
                 <span>🛡️</span>
                 <span>Protokol Keamanan CBT:</span>
@@ -678,7 +678,7 @@ function StudentExamsHubContent() {
 
             {/* Peringatan jika terdeteksi blur */}
             {prepWarning && (
-              <div className="p-3 rounded-[8px] bg-danger-50 border border-danger-200 text-danger-700 text-xs font-semibold flex items-center gap-2">
+              <div className="p-3 rounded-md bg-danger-50 border border-danger-200 text-danger-700 text-xs font-semibold flex items-center gap-2">
                 <span className="text-base shrink-0">🚨</span>
                 <span className="leading-snug">{prepWarning}</span>
               </div>
@@ -759,7 +759,7 @@ function StudentExamsHubContent() {
 
 export default function StudentExamsHubPage() {
   return (
-    <Suspense fallback={<div className="p-6 text-xs text-[#667085]">Memuat jadwal kanal ujian CBT...</div>}>
+    <Suspense fallback={<div className="p-6 text-xs text-neutral-600">Memuat jadwal kanal ujian CBT...</div>}>
       <StudentExamsHubContent />
     </Suspense>
   );

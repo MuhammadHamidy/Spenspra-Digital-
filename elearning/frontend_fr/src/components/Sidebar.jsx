@@ -99,7 +99,7 @@ function SidebarContent({ mobileOpen = false, onCloseMobile = () => {} }) {
           label: 'Ujian UAS (ASAS)',
           href: '/ujian?channel=UAS',
           badge: 'Proktor',
-          badgeColor: 'bg-[#FFF6D6] text-[#5C4305]',
+          badgeColor: 'bg-accent-100 text-accent-1000',
           icon: (
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
@@ -110,7 +110,7 @@ function SidebarContent({ mobileOpen = false, onCloseMobile = () => {} }) {
           label: 'Ujian TKA',
           href: '/ujian?channel=TKA',
           badge: 'Proktor',
-          badgeColor: 'bg-[#FFF6D6] text-[#5C4305]',
+          badgeColor: 'bg-accent-100 text-accent-1000',
           icon: (
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
@@ -190,7 +190,7 @@ function SidebarContent({ mobileOpen = false, onCloseMobile = () => {} }) {
           label: 'Ujian UAS (ASAS)',
           href: '/guru/ujian?channel=UAS',
           badge: 'Proktor',
-          badgeColor: 'bg-[#FFF6D6] text-[#5C4305]',
+          badgeColor: 'bg-accent-100 text-accent-1000',
           icon: (
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
@@ -201,7 +201,7 @@ function SidebarContent({ mobileOpen = false, onCloseMobile = () => {} }) {
           label: 'Ujian TKA',
           href: '/guru/ujian?channel=TKA',
           badge: 'Proktor',
-          badgeColor: 'bg-[#FFF6D6] text-[#5C4305]',
+          badgeColor: 'bg-accent-100 text-accent-1000',
           icon: (
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
@@ -212,7 +212,7 @@ function SidebarContent({ mobileOpen = false, onCloseMobile = () => {} }) {
           label: 'Live Proctoring & Nilai',
           href: '/guru/monitoring?channel=UAS',
           badge: 'Live',
-          badgeColor: 'bg-[#C0392B] text-white',
+          badgeColor: 'bg-danger-500 text-white',
           icon: (
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
@@ -288,7 +288,7 @@ function SidebarContent({ mobileOpen = false, onCloseMobile = () => {} }) {
           label: 'Jadwal & Bank UAS',
           href: '/guru/ujian?channel=UAS',
           badge: 'Proktor',
-          badgeColor: 'bg-[#FFF6D6] text-[#5C4305]',
+          badgeColor: 'bg-accent-100 text-accent-1000',
           icon: (
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
@@ -299,7 +299,7 @@ function SidebarContent({ mobileOpen = false, onCloseMobile = () => {} }) {
           label: 'Jadwal & Bank TKA',
           href: '/guru/ujian?channel=TKA',
           badge: 'Proktor',
-          badgeColor: 'bg-[#FFF6D6] text-[#5C4305]',
+          badgeColor: 'bg-accent-100 text-accent-1000',
           icon: (
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
@@ -310,7 +310,7 @@ function SidebarContent({ mobileOpen = false, onCloseMobile = () => {} }) {
           label: 'Proktor Live & Nilai UAS',
           href: '/guru/monitoring?channel=UAS',
           badge: 'Live',
-          badgeColor: 'bg-[#C0392B] text-white',
+          badgeColor: 'bg-danger-500 text-white',
           icon: (
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
@@ -322,7 +322,7 @@ function SidebarContent({ mobileOpen = false, onCloseMobile = () => {} }) {
           label: 'Proktor Live & Nilai TKA',
           href: '/guru/monitoring?channel=TKA',
           badge: 'Live',
-          badgeColor: 'bg-[#C0392B] text-white',
+          badgeColor: 'bg-danger-500 text-white',
           icon: (
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
@@ -345,20 +345,20 @@ function SidebarContent({ mobileOpen = false, onCloseMobile = () => {} }) {
       {mobileOpen && (
         <div
           onClick={onCloseMobile}
-          className="fixed inset-0 bg-[#172033]/40 backdrop-blur-xs z-40 md:hidden"
+          className="fixed inset-0 bg-neutral-1000/40 backdrop-blur-xs z-40 md:hidden"
         />
       )}
 
       <aside
-        className={`fixed md:sticky top-0 inset-y-0 left-0 z-50 md:z-30 w-64 bg-white text-[#172033] flex flex-col justify-between min-h-screen shrink-0 select-none border-r border-[#E5E7EB] shadow-md md:shadow-xs transition-transform duration-300 ease-in-out ${
+        className={`fixed md:sticky top-0 inset-y-0 left-0 z-50 md:z-30 w-64 bg-white text-neutral-1000 flex flex-col justify-between min-h-screen shrink-0 select-none border-r border-neutral-300 shadow-md md:shadow-xs transition-transform duration-300 ease-in-out ${
           mobileOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'
         }`}
       >
         <div className="overflow-y-auto flex-1">
           {/* Header Branding */}
-          <div className="px-4 py-3.5 border-b border-[#E5E7EB] flex items-center justify-between bg-white">
+          <div className="px-4 py-3.5 border-b border-neutral-300 flex items-center justify-between bg-white">
             <div className="flex items-center gap-3 min-w-0">
-              <div className="w-10 h-10 rounded-[8px] bg-white p-1 shadow-xs border border-[#E5E7EB] flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-md bg-white p-1 shadow-xs border border-neutral-300 flex items-center justify-center shrink-0">
                 <Image
                   src="/image/new_logo_prambon.png"
                   alt="Logo SMP Negeri 1 Prambon"
@@ -369,12 +369,12 @@ function SidebarContent({ mobileOpen = false, onCloseMobile = () => {} }) {
                 />
               </div>
               <div className="min-w-0">
-                <h1 className="text-[#4B3B78] font-bold text-sm tracking-tight leading-tight truncate">
+                <h1 className="text-primary-500 font-bold text-sm tracking-tight leading-tight truncate">
                   SMPN 1 PRAMBON
                 </h1>
                 <div className="flex items-center gap-1.5 mt-0.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#F2C94C]" />
-                  <p className="text-[11px] font-semibold text-[#667085] truncate">
+                  <span className="w-1.5 h-1.5 rounded-full bg-accent-500" />
+                  <p className="text-[11px] font-semibold text-neutral-600 truncate">
                     Spenspra Belajar & CBT
                   </p>
                 </div>
@@ -384,7 +384,7 @@ function SidebarContent({ mobileOpen = false, onCloseMobile = () => {} }) {
             <button
               type="button"
               onClick={onCloseMobile}
-              className="md:hidden p-1.5 rounded-[6px] text-[#667085] hover:text-[#172033] hover:bg-[#F8F9FC] cursor-pointer"
+              className="md:hidden p-1.5 rounded-sm text-neutral-600 hover:text-neutral-1000 hover:bg-neutral-100 cursor-pointer"
             >
               ✕
             </button>
@@ -394,7 +394,7 @@ function SidebarContent({ mobileOpen = false, onCloseMobile = () => {} }) {
           <nav className="p-3 space-y-4">
             {menuSections.map((sec, idx) => (
               <div key={idx}>
-                <p className="px-3 text-[10px] font-bold uppercase tracking-wider text-[#98A2B3] mb-1.5">
+                <p className="px-3 text-[10px] font-bold uppercase tracking-wider text-neutral-500 mb-1.5">
                   {sec.section}
                 </p>
                 <div className="space-y-1">
@@ -406,16 +406,16 @@ function SidebarContent({ mobileOpen = false, onCloseMobile = () => {} }) {
                         key={item.href}
                         href={item.href}
                         onClick={onCloseMobile}
-                        className={`flex items-center justify-between px-3 py-2.5 rounded-[8px] text-xs font-medium transition-colors group ${
+                        className={`flex items-center justify-between px-3 py-2.5 rounded-md text-xs font-medium transition-colors group ${
                           active
-                            ? 'bg-[#4B3B78] text-white font-semibold shadow-xs'
-                            : 'text-[#667085] hover:text-[#3D2E66] hover:bg-[#EDEAF5]/60'
+                            ? 'bg-primary-500 text-white font-semibold shadow-xs'
+                            : 'text-neutral-600 hover:text-primary-700 hover:bg-primary-100/60'
                         }`}
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
                           <span
                             className={`shrink-0 transition-colors ${
-                              active ? 'text-white' : 'text-[#98A2B3] group-hover:text-[#4B3B78]'
+                              active ? 'text-white' : 'text-neutral-500 group-hover:text-primary-500'
                             }`}
                           >
                             {item.icon}
@@ -425,10 +425,10 @@ function SidebarContent({ mobileOpen = false, onCloseMobile = () => {} }) {
 
                         {item.badge && (
                           <span
-                            className={`shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded-[999px] ${
+                            className={`shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded-full ${
                               active && !item.badgeColor?.includes('C0392B')
                                 ? 'bg-white/20 text-white'
-                                : item.badgeColor || 'bg-[#FFF6D6] text-[#5C4305]'
+                                : item.badgeColor || 'bg-accent-100 text-accent-1000'
                             }`}
                           >
                             {item.badge}
@@ -449,7 +449,7 @@ function SidebarContent({ mobileOpen = false, onCloseMobile = () => {} }) {
 
 export default function Sidebar({ mobileOpen = false, onCloseMobile = () => {} }) {
   return (
-    <Suspense fallback={<aside className="hidden md:block w-64 bg-white border-r border-[#E5E7EB] min-h-screen shrink-0" />}>
+    <Suspense fallback={<aside className="hidden md:block w-64 bg-white border-r border-neutral-300 min-h-screen shrink-0" />}>
       <SidebarContent mobileOpen={mobileOpen} onCloseMobile={onCloseMobile} />
     </Suspense>
   );

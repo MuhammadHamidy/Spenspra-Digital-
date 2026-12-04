@@ -165,7 +165,7 @@ function LiveProctoringMonitoringContent() {
   }, [isExamPickerOpen]);
 
   const getExamMeta = (ex) => {
-    if (!ex) return { cat: 'REGULAR', ch: 'BELAJAR', badge: 'UH', badgeCls: 'bg-[#EDEAF5] text-[#30264F] border-[#B9B0D2]', target: '-', requiresProctor: false };
+    if (!ex) return { cat: 'REGULAR', ch: 'BELAJAR', badge: 'UH', badgeCls: 'bg-primary-100 text-primary-800 border-primary-300', target: '-', requiresProctor: false };
     const ch = resolveExamChannel(ex);
     const chMeta = getChannelMeta(ch);
     const cat = chMeta.category;
@@ -935,7 +935,7 @@ function LiveProctoringMonitoringContent() {
     return (
       <div className="space-y-6 max-w-5xl mx-auto pb-24 animate-in fade-in duration-200">
         {/* Top Header & Navigation Bar */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-5 rounded-[12px] border border-neutral-200 shadow-2xs">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-5 rounded-lg border border-neutral-200 shadow-2xs">
           <div className="space-y-1.5">
             <button
               onClick={() => setActiveStudentAnswers(null)}
@@ -1811,7 +1811,7 @@ function LiveProctoringMonitoringContent() {
         </div>
 
         {notice && (
-          <div className="fixed bottom-5 right-5 z-50 bg-neutral-900 text-white px-4 py-2.5 rounded-[8px] text-xs font-medium shadow-lg animate-in fade-in">
+          <div className="fixed bottom-5 right-5 z-50 bg-neutral-900 text-white px-4 py-2.5 rounded-md text-xs font-medium shadow-lg animate-in fade-in">
             {notice}
           </div>
         )}
@@ -1822,27 +1822,27 @@ function LiveProctoringMonitoringContent() {
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-10">
       {/* Header Bar */}
-      <div className="bg-white p-5 rounded-[12px] border border-[#E5E7EB] space-y-4">
+      <div className="bg-white p-5 rounded-lg border border-neutral-300 space-y-4">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="space-y-1.5">
             <div className="flex items-center gap-2 flex-wrap">
-              <h1 className="text-xl sm:text-2xl font-bold text-[#172033] tracking-tight">
+              <h1 className="text-xl sm:text-2xl font-bold text-neutral-1000 tracking-tight">
                 Live Proctoring &amp; Rekap Nilai CBT
               </h1>
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-[999px] text-[11px] font-bold bg-[#FFF9F8] text-[#C0392B] border border-[#F1B4AC]">
-                <span className="w-2 h-2 rounded-full bg-[#C0392B] animate-ping" />
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-danger-50 text-danger-500 border border-danger-300">
+                <span className="w-2 h-2 rounded-full bg-danger-500 animate-ping" />
                 Live Anti-Cheat
               </span>
               {(String(user?.roleName || user?.role || user?.role_name || '').toUpperCase().includes('PROKTOR') ||
                 String(user?.roleName || user?.role || user?.role_name || '').toUpperCase().includes('KOORDINATOR') ||
                 String(user?.roleName || user?.role || user?.role_name || '').toUpperCase().includes('ADMIN') ||
                 getExamMeta(selectedExam).requiresProctor) && (
-                <span className="inline-flex items-center px-2.5 py-0.5 rounded-[999px] text-[11px] font-bold bg-[#FFF6D6] text-[#5C4305] border border-[#F9DD82]">
+                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-accent-100 text-accent-1000 border border-accent-300">
                   Mode Proktor Aktif · Pengawasan, Buka Kunci PIN &amp; Rekap Nilai Siswa
                 </span>
               )}
             </div>
-            <p className="text-xs text-[#667085]">
+            <p className="text-xs text-neutral-600">
               Audit aktivitas siswa secara real-time, buka kunci pengawas, koreksi esai, hitung ulang nilai, dan ekspor hasil per kanal ujian.
             </p>
           </div>
@@ -2007,20 +2007,20 @@ function LiveProctoringMonitoringContent() {
         </div>
 
         {/* 4-Channel Filter Strip */}
-        <div className="pt-3 border-t border-[#E5E7EB] max-w-full overflow-x-auto">
+        <div className="pt-3 border-t border-neutral-300 max-w-full overflow-x-auto">
           <div className="inline-flex items-center gap-1.5 min-w-max">
-            <span className="text-[11px] font-bold text-[#667085] mr-1">Kanal Ujian:</span>
+            <span className="text-[11px] font-bold text-neutral-600 mr-1">Kanal Ujian:</span>
             <button
               type="button"
               onClick={() => handleSelectChannelStrip('ALL')}
-              className={`px-3 py-1.5 rounded-[8px] text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5 border ${
+              className={`px-3 py-1.5 rounded-md text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5 border ${
                 examPickerCategory === 'ALL'
-                  ? 'bg-[#4B3B78] text-white border-[#4B3B78]'
-                  : 'bg-[#F8F9FC] text-[#667085] border-[#E5E7EB] hover:bg-white hover:text-[#172033]'
+                  ? 'bg-primary-500 text-white border-primary-500'
+                  : 'bg-neutral-100 text-neutral-600 border-neutral-300 hover:bg-white hover:text-neutral-1000'
               }`}
             >
               <span>Semua Kanal</span>
-              <span className={`px-1.5 py-0.5 rounded-full text-[10px] ${examPickerCategory === 'ALL' ? 'bg-white/20 text-white' : 'bg-white text-[#667085]'}`}>
+              <span className={`px-1.5 py-0.5 rounded-full text-[10px] ${examPickerCategory === 'ALL' ? 'bg-white/20 text-white' : 'bg-white text-neutral-600'}`}>
                 {exams.length}
               </span>
             </button>
@@ -2032,19 +2032,19 @@ function LiveProctoringMonitoringContent() {
                   key={ch.key}
                   type="button"
                   onClick={() => handleSelectChannelStrip(ch.key)}
-                  className={`px-3 py-1.5 rounded-[8px] text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5 border ${
+                  className={`px-3 py-1.5 rounded-md text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5 border ${
                     isActive
                       ? `${ch.activeTabClass} border-transparent`
-                      : 'bg-[#F8F9FC] text-[#667085] border-[#E5E7EB] hover:bg-white hover:text-[#172033]'
+                      : 'bg-neutral-100 text-neutral-600 border-neutral-300 hover:bg-white hover:text-neutral-1000'
                   }`}
                 >
                   <span>{ch.label}</span>
                   {ch.requiresProctor && (
-                    <span className={`px-1.5 py-0.5 rounded-full text-[9px] font-bold ${isActive ? 'bg-white/20 text-white' : 'bg-[#FFF6D6] text-[#5C4305]'}`}>
+                    <span className={`px-1.5 py-0.5 rounded-full text-[9px] font-bold ${isActive ? 'bg-white/20 text-white' : 'bg-accent-100 text-accent-1000'}`}>
                       Proktor
                     </span>
                   )}
-                  <span className={`px-1.5 py-0.5 rounded-full text-[10px] ${isActive ? 'bg-white/20 text-white' : 'bg-white text-[#667085]'}`}>
+                  <span className={`px-1.5 py-0.5 rounded-full text-[10px] ${isActive ? 'bg-white/20 text-white' : 'bg-white text-neutral-600'}`}>
                     {cnt}
                   </span>
                 </button>
@@ -2057,7 +2057,7 @@ function LiveProctoringMonitoringContent() {
       {/* KPI Stats Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
         {/* Total Roster */}
-        <Card noPadding className="p-4 bg-white border border-neutral-200 rounded-[12px] hover:border-neutral-300 transition-colors">
+        <Card noPadding className="p-4 bg-white border border-neutral-200 rounded-lg hover:border-neutral-300 transition-colors">
           <div className="flex items-center justify-between">
             <p className="text-[11px] font-semibold text-neutral-500">Total Siswa Kelas</p>
             <AppIcon name="student" color="blue" size={18} />
@@ -2069,7 +2069,7 @@ function LiveProctoringMonitoringContent() {
         </Card>
 
         {/* In Progress */}
-        <Card noPadding className="p-4 bg-white border border-secondary-200 rounded-[12px] hover:border-secondary-300 transition-colors">
+        <Card noPadding className="p-4 bg-white border border-secondary-200 rounded-lg hover:border-secondary-300 transition-colors">
           <div className="flex items-center justify-between">
             <p className="text-[11px] font-semibold text-secondary-700">Sedang Mengerjakan</p>
             <span className="w-2 h-2 rounded-full bg-secondary-500 animate-pulse" />
@@ -2079,7 +2079,7 @@ function LiveProctoringMonitoringContent() {
         </Card>
 
         {/* Screen Locked */}
-        <Card noPadding className="p-4 bg-danger-50/50 border border-danger-200 rounded-[12px] hover:border-danger-300 transition-colors">
+        <Card noPadding className="p-4 bg-danger-50/50 border border-danger-200 rounded-lg hover:border-danger-300 transition-colors">
           <div className="flex items-center justify-between">
             <p className="text-[11px] font-semibold text-danger-700">Layar Terkunci</p>
             <AppIcon name="lock" color="red" size={18} />
@@ -2089,7 +2089,7 @@ function LiveProctoringMonitoringContent() {
         </Card>
 
         {/* Completed */}
-        <Card noPadding className="p-4 bg-white border border-success-200 rounded-[12px] hover:border-success-300 transition-colors">
+        <Card noPadding className="p-4 bg-white border border-success-200 rounded-lg hover:border-success-300 transition-colors">
           <div className="flex items-center justify-between">
             <p className="text-[11px] font-semibold text-success-700">Telah Selesai</p>
             <AppIcon name="circle-tick" color="green" size={18} />
@@ -2099,7 +2099,7 @@ function LiveProctoringMonitoringContent() {
         </Card>
 
         {/* Violations Count */}
-        <Card noPadding className="p-4 bg-amber-50/50 border border-amber-200 rounded-[12px] col-span-2 sm:col-span-1">
+        <Card noPadding className="p-4 bg-amber-50/50 border border-amber-200 rounded-lg col-span-2 sm:col-span-1">
           <div className="flex items-center justify-between">
             <p className="text-[11px] font-semibold text-amber-800">Total Pelanggaran</p>
             <AppIcon name="caution" color="yellow" size={18} />
@@ -2112,7 +2112,7 @@ function LiveProctoringMonitoringContent() {
       </div>
 
       {/* Main Roster Table */}
-      <Card noPadding className="overflow-hidden border border-neutral-200 bg-white rounded-[12px]">
+      <Card noPadding className="overflow-hidden border border-neutral-200 bg-white rounded-lg">
         {/* Table Toolbar */}
         <div className="p-4 border-b border-neutral-100 flex flex-col md:flex-row md:items-center justify-between gap-3 bg-neutral-50/60">
           <div className="flex items-center gap-3 flex-wrap">
@@ -2160,7 +2160,7 @@ function LiveProctoringMonitoringContent() {
                 placeholder="Cari nama atau NISN siswa..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full text-xs px-3.5 py-2 rounded-xl border-2 border-slate-200 bg-white font-medium text-slate-800 placeholder:text-slate-400 focus:outline-hidden focus:border-[#4B3B78] focus:ring-4 focus:ring-[#4B3B78]/10 shadow-2xs transition-all"
+                className="w-full text-xs px-3.5 py-2 rounded-xl border-2 border-slate-200 bg-white font-medium text-slate-800 placeholder:text-slate-400 focus:outline-hidden focus:border-primary-500 focus:ring-4 focus:ring-primary-500/10 shadow-2xs transition-all"
               />
             </div>
 
@@ -2230,7 +2230,7 @@ function LiveProctoringMonitoringContent() {
                   <span
                     className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
                       isActive
-                        ? 'bg-[#4B3B78] text-white'
+                        ? 'bg-primary-500 text-white'
                         : tab.danger
                         ? 'bg-rose-100 text-rose-700'
                         : tab.highlight
@@ -2280,7 +2280,7 @@ function LiveProctoringMonitoringContent() {
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-center gap-2.5 min-w-0">
                       <div
-                        className={`w-8 h-8 rounded-[8px] flex items-center justify-center font-bold text-xs shrink-0 ${
+                        className={`w-8 h-8 rounded-md flex items-center justify-center font-bold text-xs shrink-0 ${
                           isLocked
                             ? 'bg-danger-600 text-white'
                             : isSubmitted
@@ -2456,7 +2456,7 @@ function LiveProctoringMonitoringContent() {
                       <td className="py-3 px-4 font-semibold text-neutral-900">
                         <div className="flex items-center gap-2.5">
                           <div
-                            className={`w-7 h-7 rounded-[8px] flex items-center justify-center font-bold text-xs shrink-0 ${
+                            className={`w-7 h-7 rounded-md flex items-center justify-center font-bold text-xs shrink-0 ${
                               isLocked
                                 ? 'bg-danger-600 text-white'
                                 : isSubmitted
@@ -2469,7 +2469,7 @@ function LiveProctoringMonitoringContent() {
                             {s.studentName.charAt(0)}
                           </div>
                           <div className="space-y-0.5">
-                            <p className="font-bold text-neutral-900 truncate max-w-[200px]">
+                            <p className="font-bold text-neutral-900 truncate max-w-50">
                               {s.studentName}
                             </p>
                             <p className="text-[10px] text-neutral-400 font-mono">
@@ -2532,7 +2532,7 @@ function LiveProctoringMonitoringContent() {
                                 {new Date(lastViolation.timestamp).toLocaleTimeString('id-ID')} WIB
                               </span>
                             </div>
-                            <p className="text-[11px] text-neutral-700 line-clamp-1 max-w-[260px]" title={formatViolationDesc(lastViolation.description, lastViolation.type)}>
+                            <p className="text-[11px] text-neutral-700 line-clamp-1 max-w-65" title={formatViolationDesc(lastViolation.description, lastViolation.type)}>
                               {formatViolationDesc(lastViolation.description, lastViolation.type)}
                             </p>
                           </div>
@@ -2722,7 +2722,7 @@ function LiveProctoringMonitoringContent() {
       </Modal>
 
       {notice && (
-        <div className="fixed bottom-5 right-5 z-50 bg-neutral-900 text-white px-4 py-2.5 rounded-[8px] text-xs font-medium shadow-lg animate-in fade-in">
+        <div className="fixed bottom-5 right-5 z-50 bg-neutral-900 text-white px-4 py-2.5 rounded-md text-xs font-medium shadow-lg animate-in fade-in">
           {notice}
         </div>
       )}
@@ -2738,7 +2738,7 @@ function LiveProctoringMonitoringContent() {
 
 export default function LiveProctoringMonitoringPage() {
   return (
-    <Suspense fallback={<div className="p-6 text-xs text-[#667085]">Memuat live proctoring CBT...</div>}>
+    <Suspense fallback={<div className="p-6 text-xs text-neutral-600">Memuat live proctoring CBT...</div>}>
       <LiveProctoringMonitoringContent />
     </Suspense>
   );

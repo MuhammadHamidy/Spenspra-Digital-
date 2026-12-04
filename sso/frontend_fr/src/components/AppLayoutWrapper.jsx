@@ -63,12 +63,12 @@ export default function AppLayoutWrapper({ children }) {
       : 'Pendidik';
 
     return (
-      <div className="app-print-shell min-h-screen bg-[#F8F9FC] text-[#172033] font-sans flex flex-col print:block print:min-h-0 print:h-auto print:bg-white">
+      <div className="app-print-shell min-h-screen bg-neutral-100 text-neutral-1000 font-sans flex flex-col print:block print:min-h-0 print:h-auto print:bg-white">
         {/* Header Bersih & Minimalis Khusus Civitas Sesuai Design System */}
-        <header className="sticky top-0 z-30 bg-white border-b border-[#E5E7EB] px-4 sm:px-6 lg:px-8 py-3.5 shadow-xs">
+        <header className="sticky top-0 z-30 bg-white border-b border-neutral-300 px-4 sm:px-6 lg:px-8 py-3.5 shadow-xs">
           <div className="w-full max-w-7xl mx-auto flex items-center justify-between gap-3">
             <Link href={homePortalHref} className="flex items-center gap-3.5 min-w-0">
-              <div className="h-11 w-11 rounded-[10px] bg-white p-1 border border-[#E5E7EB] shadow-xs flex items-center justify-center shrink-0">
+              <div className="h-11 w-11 rounded-[10px] bg-white p-1 border border-neutral-300 shadow-xs flex items-center justify-center shrink-0">
                 <img
                   src="/image/new_logo_prambon.png"
                   alt="Logo SMPN 1 Prambon"
@@ -77,14 +77,14 @@ export default function AppLayoutWrapper({ children }) {
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
-                  <h1 className="text-sm sm:text-base font-bold text-[#4B3B78] leading-tight tracking-tight truncate">
+                  <h1 className="text-sm sm:text-base font-bold text-primary-500 leading-tight tracking-tight truncate">
                     SMP NEGERI 1 PRAMBON
                   </h1>
-                  <span className="hidden md:inline-block px-2 py-0.5 rounded-full text-[9px] font-bold bg-[#EDEAF5] text-[#30264F] border border-[#B9B0D2]">
+                  <span className="hidden md:inline-block px-2 py-0.5 rounded-full text-[9px] font-bold bg-primary-100 text-primary-800 border border-primary-300">
                     {isSiswa ? 'PORTAL SISWA' : 'PORTAL GURU'}
                   </span>
                 </div>
-                <p className="text-[11px] font-medium text-[#667085] truncate">
+                <p className="text-[11px] font-medium text-neutral-700 truncate">
                   {isSiswa
                     ? 'Portal Pribadi Peserta Didik Terintegrasi SSO'
                     : 'Ruang Kerja Pendidik & Jabatan Terpadu'}
@@ -96,30 +96,30 @@ export default function AppLayoutWrapper({ children }) {
               <nav className="hidden lg:flex items-center gap-1.5 mr-1">
                 <Link
                   href={homePortalHref}
-                  className={`px-3 py-1.5 rounded-[8px] text-xs font-semibold transition ${
+                  className={`px-3 py-1.5 rounded-md text-xs font-semibold transition ${
                     pathname === homePortalHref
-                      ? 'bg-[#EDEAF5] text-[#30264F]'
-                      : 'text-[#667085] hover:bg-[#F8F9FC] hover:text-[#172033]'
+                      ? 'bg-primary-100 text-primary-800'
+                      : 'text-neutral-700 hover:bg-neutral-100 hover:text-neutral-1000'
                   }`}
                 >
                   {isSiswa ? 'Portal Siswa' : 'Portal Guru'}
                 </Link>
                 <Link
                   href="/konseling"
-                  className={`px-3 py-1.5 rounded-[8px] text-xs font-semibold transition ${
+                  className={`px-3 py-1.5 rounded-md text-xs font-semibold transition ${
                     pathname.startsWith('/konseling')
-                      ? 'bg-[#EDEAF5] text-[#30264F]'
-                      : 'text-[#667085] hover:bg-[#F8F9FC] hover:text-[#172033]'
+                      ? 'bg-primary-100 text-primary-800'
+                      : 'text-neutral-700 hover:bg-neutral-100 hover:text-neutral-1000'
                   }`}
                 >
                   Konseling BK
                 </Link>
                 <Link
                   href="/profile"
-                  className={`px-3 py-1.5 rounded-[8px] text-xs font-semibold transition ${
+                  className={`px-3 py-1.5 rounded-md text-xs font-semibold transition ${
                     pathname.startsWith('/profile')
-                      ? 'bg-[#EDEAF5] text-[#30264F]'
-                      : 'text-[#667085] hover:bg-[#F8F9FC] hover:text-[#172033]'
+                      ? 'bg-primary-100 text-primary-800'
+                      : 'text-neutral-700 hover:bg-neutral-100 hover:text-neutral-1000'
                   }`}
                 >
                   Profil
@@ -127,7 +127,7 @@ export default function AppLayoutWrapper({ children }) {
                 {isUnifiedAdmin && (
                   <Link
                     href="/admin/hub"
-                    className="px-3 py-1.5 rounded-[8px] text-xs font-bold bg-[#4B3B78] text-white hover:bg-[#3D2E66] transition"
+                    className="px-3 py-1.5 rounded-md text-xs font-bold bg-primary-500 text-white hover:bg-primary-700 transition"
                   >
                     Admin Hub
                   </Link>
@@ -135,14 +135,14 @@ export default function AppLayoutWrapper({ children }) {
               </nav>
 
               <div className="hidden sm:block text-right">
-                <p className="text-xs font-bold text-[#172033] leading-tight">
+                <p className="text-xs font-bold text-neutral-1000 leading-tight">
                   {user?.fullName || user?.full_name || user?.username || 'Civitas Sekolah'}
                 </p>
                 <div className="flex items-center justify-end gap-1.5 mt-0.5">
-                  <span className="text-[10px] font-semibold text-[#30264F] bg-[#EDEAF5] px-1.5 py-0.5 rounded">
+                  <span className="text-[10px] font-semibold text-primary-800 bg-primary-100 px-1.5 py-0.5 rounded">
                     {roleBadge}
                   </span>
-                  <span className="text-[10px] text-[#667085] font-mono">
+                  <span className="text-[10px] text-neutral-700 font-mono">
                     {user?.nimNip || user?.nip || user?.nisn || 'Terverifikasi'}
                   </span>
                 </div>
@@ -151,7 +151,7 @@ export default function AppLayoutWrapper({ children }) {
               <button
                 type="button"
                 onClick={() => setIsLogoutConfirmOpen(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] border border-[#F1B4AC] bg-white text-[#C0392B] hover:bg-[#FFF9F8] text-xs font-semibold transition shadow-xs cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-danger-300 bg-white text-danger-500 hover:bg-danger-50 text-xs font-semibold transition shadow-xs cursor-pointer"
                 title="Keluar dari sesi Single Sign-On"
               >
                 <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -184,8 +184,8 @@ export default function AppLayoutWrapper({ children }) {
 
   // Tampilan Unified Admin Hub (Super Admin & Admin Sub-Bagian) memakai Sidebar dan Navbar terpadu
   return (
-    <div className="app-print-shell min-h-screen flex bg-[#F8F9FC] text-[#172033] font-sans relative print:block print:min-h-0 print:h-auto print:bg-white">
-      <Suspense fallback={<aside className="hidden md:block w-64 bg-white border-r border-[#E5E7EB] min-h-screen shrink-0 print:hidden" />}>
+    <div className="app-print-shell min-h-screen flex bg-neutral-100 text-neutral-1000 font-sans relative print:block print:min-h-0 print:h-auto print:bg-white">
+      <Suspense fallback={<aside className="hidden md:block w-64 bg-white border-r border-neutral-300 min-h-screen shrink-0 print:hidden" />}>
         <Sidebar
           mobileOpen={mobileSidebarOpen}
           onCloseMobile={() => setMobileSidebarOpen(false)}
