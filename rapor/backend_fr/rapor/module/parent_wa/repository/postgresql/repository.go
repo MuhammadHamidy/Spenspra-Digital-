@@ -1,0 +1,174 @@
+package postgresql
+
+import (
+	"context"
+	"strings"
+	"time"
+
+	"github.com/rapor/rapor-be/rapor/module/parent_wa/domain"
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
+)
+
+type repository struct {
+	db *gorm.DB
+}
+
+func NewRepository(db *gorm.DB) domain.Repository {
+	_ = db.Exec(`CREATE SCHEMA IF NOT EXISTS presensi`).Error
+	_ = db.Exec(`ALTER TABLE accounts ADD COLUMN IF NOT EXISTS parent_phone VARCHAR(30) NOT NULL DEFAULT ''`).Error
+	_ = db.Exec(`ALTER TABLE accounts ADD COLUMN IF NOT EXISTS parent_name VARCHAR(150) NOT NULL DEFAULT ''`).Error
+	_ = db.AutoMigrate(&domain.ParentWASchedule{}, &domain.ParentWALog{})
+	_ = db.Exec(`CREATE UNIQUE INDEX IF NOT EXISTS uq_parent_wa_log_student_date ON presensi.parent_wa_logs (student_sso_id, report_date)`).Error
+	_ = db.Exec(`INSERT INTO presensi.parent_wa_schedules (day_of_week, dismissal_time, is_enabled, updated_by)
+		VALUES (1,'14:30',TRUE,'SYSTEM_SEED'),(2,'14:30',TRUE,'SYSTEM_SEED'),(3,'14:30',TRUE,'SYSTEM_SEED'),
+		       (4,'14:30',TRUE,'SYSTEM_SEED'),(5,'11:30',TRUE,'SYSTEM_SEED'),(6,'13:00',TRUE,'SYSTEM_SEED')
+		ON CONFLICT (day_of_week) DO NOTHING`).Error
+	return &repository{db: db}
+}
+
+func (r *repository) ListSchedules(ctx context.Context) ([]domain.ParentWASchedule, error) {
+	var list []domain.ParentWASchedule
+	if err := r.db.WithContext(ctx).Model(&domain.ParentWASchedule{}).
+		Order("day_of_week ASC").Find(&list).Error; err != nil {
+		return nil, err
+	}
+	for i := range list {
+		list[i].DayName = domain.DayNameFromNumber(list[i].DayOfWeek)
+	}
+	return list, nil
+}
+
+func (r *repository) GetScheduleByDay(ctx context.Context, dayOfWeek int) (*domain.ParentWASchedule, error) {
+	var sched domain.ParentWASchedule
+	if err := r.db.WithContext(ctx).Where("day_of_week = ?", dayOfWeek).First(&sched).Error; err != nil {
+		if err == gorm.ErrRecordNotFound {
+			return nil, nil
+		}
+		return nil, err
+	}
+	sched.DayName = domain.DayNameFromNumber(sched.DayOfWeek)
+	return &sched, nil
+}
+
+func (r *repository) SaveSchedules(ctx context.Context, items []domain.ParentWASchedule) error {
+	if len(items) == 0 {
+		return nil
+	}
+	return r.db.WithContext(ctx).Clauses(clause.OnConflict{
+		Columns:   []clause.Column{{Name: "day_of_week"}},
+		DoUpdates: clause.AssignmentColumns([]string{"dismissal_time", "is_enabled", "updated_by", "updated_at"}),
+	}).Create(&items).Error
+}
+
+func (r *repository) GetDailyStudentAttendances(ctx context.Context, reportDate, className string) ([]domain.DailyAttendanceRow, error) {
+	var rows []domain.DailyAttendanceRow
+	q := r.db.WithContext(ctx).Table("presensi.lesson_attendances AS la").
+		Select(`
+			la.student_sso_id,
+			COALESCE(NULLIF(la.student_nisn, ''), COALESCE(acc.nisn, '')) AS student_nisn,
+			COALESCE(NULLIF(la.student_name, ''), COALESCE(acc.full_name, '')) AS student_name,
+			lj.class_name,
+			lj.session_date AS report_date,
+			COALESCE(acc.parent_name, '') AS parent_name,
+			COALESCE(acc.parent_phone, '') AS parent_phone,
+			lj.period_number,
+			lj.start_time,
+			lj.end_time,
+			lj.subject_code,
+			lj.subject_name,
+			la.status,
+			la.reason_note,
+			COALESCE(NULLIF(lj.recorded_by_teacher_name, ''), lj.scheduled_teacher_name) AS teacher_name
+		`).
+		Joins("JOIN presensi.lesson_journals AS lj ON lj.id = la.journal_id").
+		Joins("LEFT JOIN accounts AS acc ON acc.id = la.student_sso_id").
+		Where("lj.session_date = ?", strings.TrimSpace(reportDate))
+
+	if strings.TrimSpace(className) != "" {
+		q = q.Where("UPPER(lj.class_name) = UPPER(?)", strings.TrimSpace(className))
+	}
+
+	if err := q.Order("lj.class_name ASC, student_name ASC, lj.period_number ASC").Scan(&rows).Error; err != nil {
+		return nil, err
+	}
+	return rows, nil
+}
+
+func (r *repository) UpsertWALog(ctx context.Context, log *domain.ParentWALog) error {
+	err := r.db.WithContext(ctx).Clauses(clause.OnConflict{
+		Columns: []clause.Column{{Name: "student_sso_id"}, {Name: "report_date"}},
+		DoUpdates: clause.AssignmentColumns([]string{
+			"student_nisn", "student_name", "class_name", "parent_name", "parent_phone",
+			"summary_payload", "message_text", "has_absence_alert", "status", "error_message",
+			"provider", "updated_at",
+		}),
+	}).Create(log).Error
+	if err != nil {
+		return err
+	}
+	var actual struct {
+		ID string `gorm:"column:id"`
+	}
+	if qErr := r.db.WithContext(ctx).Model(&domain.ParentWALog{}).
+		Select("id").
+		Where("student_sso_id = ? AND report_date = ?", log.StudentSsoID, log.ReportDate).
+		First(&actual).Error; qErr == nil && actual.ID != "" {
+		log.ID = actual.ID
+	}
+	return nil
+}
+
+func (r *repository) UpdateWALogStatus(
+	ctx context.Context,
+	id, status, errorMsg, provider string,
+	sentAt *time.Time,
+	incRetry bool,
+) error {
+	updates := map[string]interface{}{
+		"status":        status,
+		"error_message": errorMsg,
+		"updated_at":    time.Now(),
+	}
+	if strings.TrimSpace(provider) != "" {
+		updates["provider"] = provider
+	}
+	if sentAt != nil {
+		updates["sent_at"] = sentAt
+	}
+	if incRetry {
+		updates["retry_count"] = gorm.Expr("retry_count + 1")
+	}
+	return r.db.WithContext(ctx).Model(&domain.ParentWALog{}).Where("id = ?", id).Updates(updates).Error
+}
+
+func (r *repository) GetWALogByID(ctx context.Context, id string) (*domain.ParentWALog, error) {
+	var log domain.ParentWALog
+	if err := r.db.WithContext(ctx).Where("id = ?", strings.TrimSpace(id)).First(&log).Error; err != nil {
+		if err == gorm.ErrRecordNotFound {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return &log, nil
+}
+
+func (r *repository) ListWALogs(ctx context.Context, f domain.LogFilter) ([]domain.ParentWALog, error) {
+	var list []domain.ParentWALog
+	q := r.db.WithContext(ctx).Model(&domain.ParentWALog{})
+
+	if strings.TrimSpace(f.ReportDate) != "" {
+		q = q.Where("report_date = ?", strings.TrimSpace(f.ReportDate))
+	}
+	if strings.TrimSpace(f.ClassName) != "" {
+		q = q.Where("UPPER(class_name) = UPPER(?)", strings.TrimSpace(f.ClassName))
+	}
+	if strings.TrimSpace(f.Status) != "" {
+		q = q.Where("UPPER(status) = UPPER(?)", strings.TrimSpace(f.Status))
+	}
+
+	if err := q.Order("report_date DESC, class_name ASC, student_name ASC").Find(&list).Error; err != nil {
+		return nil, err
+	}
+	return list, nil
+}
