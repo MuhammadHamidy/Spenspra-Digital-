@@ -4,6 +4,7 @@ import React, { Suspense } from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/lib/features/auth/presentation/useAuth';
 import { getRole, isStudentRole, isTeacherPortalRole } from '@/lib/access/portalAccess';
+import { buildPortalAppUrl } from '@/lib/features/adminAccess/crossAppUrl';
 
 function CounselingGatewayContent() {
   const { user, loading } = useAuth();
@@ -67,26 +68,26 @@ function CounselingGatewayContent() {
                 Masuk Akun SSO untuk Memulai Konseling →
               </Link>
             ) : isSiswa ? (
-              <Link
-                href="/siswa?tab=bk"
+              <a
+                href={buildPortalAppUrl('kesiswaan', '/bk/konseling', user)}
                 className="px-5 py-2.5 rounded-[8px] bg-[#4B3B78] text-xs font-bold text-white hover:bg-[#3D2E66]"
               >
-                Buka Layanan BK di Portal Siswa →
-              </Link>
+                Buka Layanan Bot AI &amp; Booking BK →
+              </a>
             ) : isGuru ? (
-              <Link
-                href="/guru?tab=jabatan"
+              <a
+                href={buildPortalAppUrl('kesiswaan', role === 'KEPALA_SEKOLAH' ? '/tatib' : '/bk/panel', user)}
                 className="px-5 py-2.5 rounded-[8px] bg-[#4F8FBB] text-xs font-bold text-white hover:bg-[#3A759E]"
               >
-                Buka Ruang Jabatan Guru BK →
-              </Link>
+                Buka Layanan Kesiswaan &amp; Panel BK →
+              </a>
             ) : (
-              <Link
-                href="/admin/hub"
+              <a
+                href={buildPortalAppUrl('kesiswaan', '/bk/panel', user)}
                 className="px-5 py-2.5 rounded-[8px] bg-[#4B3B78] text-xs font-bold text-white hover:bg-[#3D2E66]"
               >
-                Kelola Plotting BK di Admin Hub →
-              </Link>
+                Kelola Plotting &amp; Panel BK →
+              </a>
             )}
           </div>
         </section>

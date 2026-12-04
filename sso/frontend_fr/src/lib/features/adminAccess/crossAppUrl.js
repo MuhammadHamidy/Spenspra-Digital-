@@ -45,6 +45,9 @@ function mapPortalRoleForApp(targetApp, user) {
     if (isKepala) return 'KEPALA_SEKOLAH';
     return 'GURU';
   }
+  if (targetApp === 'kesiswaan') {
+    return roleName;
+  }
   return roleName;
 }
 
@@ -71,6 +74,10 @@ export function buildPortalAppUrl(targetApp, path = '/', user = null) {
   if (app === 'perpus') {
     const perpusBase = getDynamicAppUrl(process.env.NEXT_PUBLIC_PERPUS_URL, 'perpus');
     return `${perpusBase}/sso/callback?access_token=${encodeURIComponent(token)}&institution_id=smpn1prambon&sub=${encodeURIComponent(user?.id || '')}&user=${encodedUser}${redirectParam}`;
+  }
+  if (app === 'kesiswaan') {
+    const kesiswaanBase = getDynamicAppUrl(process.env.NEXT_PUBLIC_KESISWAAN_URL, 'kesiswaan');
+    return `${kesiswaanBase}/sso/callback?access_token=${encodeURIComponent(token)}&institution_id=smpn1prambon&sub=${encodeURIComponent(user?.id || '')}&user=${encodedUser}${redirectParam}`;
   }
   return cleanPath;
 }
@@ -114,6 +121,15 @@ export function resolveAdminMenuHref(subMenu, user) {
     const cleanPath = path.startsWith('/') ? path : `/${path}`;
     return {
       href: `${perpusBase}${cleanPath === '/' ? '' : cleanPath}`,
+      external: true,
+    };
+  }
+
+  if (targetApp === 'kesiswaan') {
+    const kesiswaanBase = getDynamicAppUrl(process.env.NEXT_PUBLIC_KESISWAAN_URL, 'kesiswaan');
+    const redirectParam = path ? `&redirect=${encodeURIComponent(path)}` : '';
+    return {
+      href: `${kesiswaanBase}/sso/callback?access_token=${encodeURIComponent(token)}&institution_id=smpn1prambon&sub=${encodeURIComponent(user?.id || '')}&user=${encodedUser}${redirectParam}`,
       external: true,
     };
   }
