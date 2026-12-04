@@ -16,7 +16,7 @@ export function useProctoring({
   maxViolations = 1,
   zeroTolerance = true,
   enabled = true,
-  unlockPin = 'SPENSPRA',
+  unlockPin = '',
   altUnlockPins = [],
   onViolation = () => {},
   onLock = () => {},

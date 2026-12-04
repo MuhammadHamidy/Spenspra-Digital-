@@ -158,20 +158,33 @@ func (a *AuthorizationMiddleware) Authenticate(scopes ...string) fiber.Handler {
 				}
 
 				// 3. Penegakan Klaim Audience (aud) - Langkah 2
-				// Token harus memuat "erapor" (atau "all" untuk admin)
+				// Token harus memuat "erapor" (atau "all" untuk admin); master data read-only mengizinkan "elearning" jika scope "allow_elearning" aktif
+				allowElearning := false
+				for _, sc := range scopes {
+					if sc == "allow_elearning" {
+						allowElearning = true
+						break
+					}
+				}
 				if audRaw, ok := claims["aud"]; ok {
 					hasAudience := false
+					isAllowedAud := func(s string) bool {
+						if s == "erapor" || s == "all" {
+							return true
+						}
+						return allowElearning && s == "elearning"
+					}
 					switch v := audRaw.(type) {
 					case []interface{}:
 						for _, item := range v {
 							s, _ := item.(string)
-							if s == "erapor" || s == "all" {
+							if isAllowedAud(s) {
 								hasAudience = true
 								break
 							}
 						}
 					case string:
-						if v == "erapor" || v == "all" {
+						if isAllowedAud(v) {
 							hasAudience = true
 						}
 					}

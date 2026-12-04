@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -16,19 +17,28 @@ import (
 	"github.com/rapor/rapor-be/rapor/module/elearning/domain"
 )
 
+var (
+	pinTagRe     = regexp.MustCompile(`(?i)\[PIN:[^\]]*\]`)
+	pinExtractRe = regexp.MustCompile(`(?i)\[PIN:([A-Z0-9]+)\]`)
+)
+
 type ELearningHandler struct {
-	useCase          domain.UseCase
-	qCacheMu         sync.RWMutex
-	studentQCache    map[string][]byte
-	examQVersion     map[string]string
-	examsListCache   []byte
-	examsListExpires time.Time
+	useCase               domain.UseCase
+	qCacheMu              sync.RWMutex
+	studentQCache         map[string][]byte
+	examQVersion          map[string]string
+	staffExamsListCache   []byte
+	staffExamsListExpires time.Time
+	studentExamsListCache []byte
+	studentExamsListExp   time.Time
 }
 
 func (h *ELearningHandler) invalidateExamsListCache() {
 	h.qCacheMu.Lock()
-	h.examsListCache = nil
-	h.examsListExpires = time.Time{}
+	h.staffExamsListCache = nil
+	h.staffExamsListExpires = time.Time{}
+	h.studentExamsListCache = nil
+	h.studentExamsListExp = time.Time{}
 	h.qCacheMu.Unlock()
 }
 
@@ -66,23 +76,23 @@ func (h *ELearningHandler) getExamQuestionsVersion(examID string) string {
 
 func actorID(c *fiber.Ctx) string {
 	if v, ok := c.Locals(middleware.XUserIdKey).(string); ok && strings.TrimSpace(v) != "" {
-		return strings.TrimSpace(v)
+		return strings.Clone(strings.TrimSpace(v))
 	}
-	return strings.TrimSpace(c.Get("X-User-Id"))
+	return ""
 }
 
 func actorRole(c *fiber.Ctx) string {
 	if v, ok := c.Locals("user_role").(string); ok && strings.TrimSpace(v) != "" {
-		return strings.ToUpper(strings.TrimSpace(v))
+		return strings.Clone(strings.ToUpper(strings.TrimSpace(v)))
 	}
-	return strings.ToUpper(strings.TrimSpace(c.Get("X-User-Role")))
+	return ""
 }
 
 func actorName(c *fiber.Ctx) string {
 	if v, ok := c.Locals("full_name").(string); ok && strings.TrimSpace(v) != "" {
-		return strings.TrimSpace(v)
+		return strings.Clone(strings.TrimSpace(v))
 	}
-	return strings.TrimSpace(c.Get("X-User-Name"))
+	return strings.Clone(strings.TrimSpace(c.Get("X-User-Name")))
 }
 
 func isTeacherRole(role string) bool {
@@ -97,6 +107,19 @@ func canManageAll(role string) bool {
 		r == "PROKTOR" || r == "ADMIN_PROKTOR" || r == "KOORDINATOR_UAS" || r == "GURU_PROKTOR"
 }
 
+func isStaffExamViewer(role string) bool {
+	r := strings.ToUpper(strings.TrimSpace(role))
+	return isTeacherRole(r) || canManageAll(r) || r == "ADMIN_RAPOR" || r == "KEPALA_SEKOLAH"
+}
+
+func requireStaff(c *fiber.Ctx) *fiber.Error {
+	role := actorRole(c)
+	if isTeacherRole(role) || canManageAll(role) {
+		return nil
+	}
+	return fiber.NewError(http.StatusForbidden, "akses ditolak: hanya guru, proktor, atau admin yang diizinkan")
+}
+
 func cleanTeacherName(s string) string {
 	s = strings.ToLower(strings.TrimSpace(s))
 	s = strings.ReplaceAll(s, ".", " ")
@@ -106,7 +129,7 @@ func cleanTeacherName(s string) string {
 
 func isOwnedByActor(c *fiber.Ctx, teacherID, teacherName string) bool {
 	uid := strings.ToLower(actorID(c))
-	uname := cleanTeacherName(c.Get("X-User-Name"))
+	uname := cleanTeacherName(actorName(c))
 	tID := strings.ToLower(strings.TrimSpace(teacherID))
 	tName := cleanTeacherName(teacherName)
 
@@ -132,7 +155,7 @@ func (h *ELearningHandler) requireExamOwner(c *fiber.Ctx, exam *domain.CBTExam) 
 	if canManageAll(role) {
 		return nil
 	}
-	if role != "" && !isTeacherRole(role) {
+	if !isTeacherRole(role) {
 		return fiber.NewError(http.StatusForbidden, "hanya guru atau staf pengajar yang dapat mengelola ujian")
 	}
 	if exam != nil && !isOwnedByActor(c, exam.TeacherID, exam.TeacherName) {
@@ -200,7 +223,7 @@ func (h *ELearningHandler) ListMaterials(c *fiber.Ctx) error {
 		return c.Status(http.StatusInternalServerError).JSON(responses.Fail("SERVER_ERROR", err.Error()))
 	}
 	role := actorRole(c)
-	if isTeacherRole(role) && !canManageAll(role) && (actorID(c) != "" || strings.TrimSpace(c.Get("X-User-Name")) != "") {
+	if isTeacherRole(role) && !canManageAll(role) && (actorID(c) != "" || actorName(c) != "") {
 		filtered := list[:0]
 		for _, m := range list {
 			if isOwnedByActor(c, m.TeacherID, m.TeacherName) {
@@ -213,6 +236,9 @@ func (h *ELearningHandler) ListMaterials(c *fiber.Ctx) error {
 }
 
 func (h *ELearningHandler) CreateMaterial(c *fiber.Ctx) error {
+	if err := requireStaff(c); err != nil {
+		return c.Status(err.Code).JSON(responses.Fail("FORBIDDEN", err.Message))
+	}
 	var req domain.LearningMaterial
 	if err := c.BodyParser(&req); err != nil {
 		return c.Status(http.StatusBadRequest).JSON(responses.Fail("INVALID_PAYLOAD", err.Error()))
@@ -223,7 +249,7 @@ func (h *ELearningHandler) CreateMaterial(c *fiber.Ctx) error {
 		}
 	}
 	if strings.TrimSpace(req.TeacherName) == "" {
-		if uName := strings.TrimSpace(c.Get("X-User-Name")); uName != "" {
+		if uName := actorName(c); uName != "" {
 			req.TeacherName = uName
 		}
 	}
@@ -234,6 +260,9 @@ func (h *ELearningHandler) CreateMaterial(c *fiber.Ctx) error {
 }
 
 func (h *ELearningHandler) DeleteMaterial(c *fiber.Ctx) error {
+	if err := requireStaff(c); err != nil {
+		return c.Status(err.Code).JSON(responses.Fail("FORBIDDEN", err.Message))
+	}
 	id := c.Params("id")
 	if err := h.useCase.RemoveMaterial(c.Context(), id); err != nil {
 		return c.Status(http.StatusInternalServerError).JSON(responses.Fail("SERVER_ERROR", err.Error()))
@@ -249,7 +278,7 @@ func (h *ELearningHandler) ListAssignments(c *fiber.Ctx) error {
 		return c.Status(http.StatusInternalServerError).JSON(responses.Fail("SERVER_ERROR", err.Error()))
 	}
 	role := actorRole(c)
-	if isTeacherRole(role) && !canManageAll(role) && (actorID(c) != "" || strings.TrimSpace(c.Get("X-User-Name")) != "") {
+	if isTeacherRole(role) && !canManageAll(role) && (actorID(c) != "" || actorName(c) != "") {
 		filtered := list[:0]
 		for _, a := range list {
 			if isOwnedByActor(c, a.TeacherID, a.TeacherName) {
@@ -262,6 +291,9 @@ func (h *ELearningHandler) ListAssignments(c *fiber.Ctx) error {
 }
 
 func (h *ELearningHandler) CreateAssignment(c *fiber.Ctx) error {
+	if err := requireStaff(c); err != nil {
+		return c.Status(err.Code).JSON(responses.Fail("FORBIDDEN", err.Message))
+	}
 	var req domain.LearningAssignment
 	if err := c.BodyParser(&req); err != nil {
 		return c.Status(http.StatusBadRequest).JSON(responses.Fail("INVALID_PAYLOAD", err.Error()))
@@ -272,7 +304,7 @@ func (h *ELearningHandler) CreateAssignment(c *fiber.Ctx) error {
 		}
 	}
 	if strings.TrimSpace(req.TeacherName) == "" {
-		if uName := strings.TrimSpace(c.Get("X-User-Name")); uName != "" {
+		if uName := actorName(c); uName != "" {
 			req.TeacherName = uName
 		}
 	}
@@ -283,6 +315,9 @@ func (h *ELearningHandler) CreateAssignment(c *fiber.Ctx) error {
 }
 
 func (h *ELearningHandler) UpdateAssignment(c *fiber.Ctx) error {
+	if err := requireStaff(c); err != nil {
+		return c.Status(err.Code).JSON(responses.Fail("FORBIDDEN", err.Message))
+	}
 	id := c.Params("id")
 	var req domain.LearningAssignment
 	if err := c.BodyParser(&req); err != nil {
@@ -295,6 +330,9 @@ func (h *ELearningHandler) UpdateAssignment(c *fiber.Ctx) error {
 }
 
 func (h *ELearningHandler) DeleteAssignment(c *fiber.Ctx) error {
+	if err := requireStaff(c); err != nil {
+		return c.Status(err.Code).JSON(responses.Fail("FORBIDDEN", err.Message))
+	}
 	id := c.Params("id")
 	if err := h.useCase.RemoveAssignment(c.Context(), id); err != nil {
 		return c.Status(http.StatusInternalServerError).JSON(responses.Fail("SERVER_ERROR", err.Error()))
@@ -308,6 +346,17 @@ func (h *ELearningHandler) ListSubmissions(c *fiber.Ctx) error {
 	if err != nil {
 		return c.Status(http.StatusInternalServerError).JSON(responses.Fail("SERVER_ERROR", err.Error()))
 	}
+	role := actorRole(c)
+	if !isTeacherRole(role) && !canManageAll(role) {
+		uid := actorID(c)
+		filtered := list[:0]
+		for _, sub := range list {
+			if uid != "" && strings.EqualFold(sub.StudentID, uid) {
+				filtered = append(filtered, sub)
+			}
+		}
+		list = filtered
+	}
 	return c.Status(http.StatusOK).JSON(responses.Success(list, "Data pengumpulan tugas dimuat"))
 }
 
@@ -318,6 +367,12 @@ func (h *ELearningHandler) SubmitAssignment(c *fiber.Ctx) error {
 		return c.Status(http.StatusBadRequest).JSON(responses.Fail("INVALID_PAYLOAD", err.Error()))
 	}
 	req.AssignmentID = id
+	role := actorRole(c)
+	if !isTeacherRole(role) && !canManageAll(role) {
+		if uid := actorID(c); uid != "" {
+			req.StudentID = uid
+		}
+	}
 	if err := h.useCase.SubmitAssignment(c.Context(), &req); err != nil {
 		return c.Status(http.StatusBadRequest).JSON(responses.Fail("VALIDATION_ERROR", err.Error()))
 	}
@@ -325,6 +380,9 @@ func (h *ELearningHandler) SubmitAssignment(c *fiber.Ctx) error {
 }
 
 func (h *ELearningHandler) GradeSubmission(c *fiber.Ctx) error {
+	if err := requireStaff(c); err != nil {
+		return c.Status(err.Code).JSON(responses.Fail("FORBIDDEN", err.Message))
+	}
 	id := c.Params("id")
 	type GradeReq struct {
 		Score    float64 `json:"score"`
@@ -334,7 +392,7 @@ func (h *ELearningHandler) GradeSubmission(c *fiber.Ctx) error {
 	if err := c.BodyParser(&req); err != nil {
 		return c.Status(http.StatusBadRequest).JSON(responses.Fail("INVALID_PAYLOAD", err.Error()))
 	}
-	graderID := c.Get("X-User-Id")
+	graderID := actorID(c)
 	if err := h.useCase.GradeAssignmentSubmission(c.Context(), id, req.Score, req.Feedback, graderID); err != nil {
 		return c.Status(http.StatusInternalServerError).JSON(responses.Fail("SERVER_ERROR", err.Error()))
 	}
@@ -502,7 +560,7 @@ func firstNonEmpty(values ...string) string {
 	return ""
 }
 
-func formatExamForFrontend(e domain.CBTExam) fiber.Map {
+func formatExamForFrontend(e domain.CBTExam, includeSecrets bool) fiber.Map {
 	sDate := ""
 	sTime := ""
 	eTime := ""
@@ -559,7 +617,17 @@ func formatExamForFrontend(e domain.CBTExam) fiber.Map {
 	} {
 		cleanDesc = strings.ReplaceAll(cleanDesc, tag, "")
 	}
-	cleanDesc = strings.TrimSpace(cleanDesc)
+	cleanDesc = strings.TrimSpace(pinTagRe.ReplaceAllString(cleanDesc, ""))
+
+	hasSupervisorPin := strings.TrimSpace(e.SupervisorPin) != "" || pinExtractRe.MatchString(e.Description)
+	outToken := e.Token
+	outPin := e.SupervisorPin
+	outRawDesc := e.Description
+	if !includeSecrets {
+		outToken = ""
+		outPin = ""
+		outRawDesc = strings.TrimSpace(pinTagRe.ReplaceAllString(e.Description, ""))
+	}
 
 	return fiber.Map{
 		"id":                      e.ID,
@@ -573,7 +641,7 @@ func formatExamForFrontend(e domain.CBTExam) fiber.Map {
 		"teacher_name":            e.TeacherName,
 		"teacherName":             e.TeacherName,
 		"teacher_id":              e.TeacherID,
-		"token":                   e.Token,
+		"token":                   outToken,
 		"duration_minutes":        e.DurationMinutes,
 		"durationMinutes":         e.DurationMinutes,
 		"max_violations":          e.MaxViolations,
@@ -582,8 +650,10 @@ func formatExamForFrontend(e domain.CBTExam) fiber.Map {
 		"exam_category":           e.ExamCategory,
 		"targetGradeLevel":        e.TargetGradeLevel,
 		"target_grade_level":      e.TargetGradeLevel,
-		"supervisorPin":           e.SupervisorPin,
-		"supervisor_pin":          e.SupervisorPin,
+		"supervisorPin":           outPin,
+		"supervisor_pin":          outPin,
+		"hasSupervisorPin":        hasSupervisorPin,
+		"has_supervisor_pin":      hasSupervisorPin,
 		"isCoordinatorExam":       e.IsCoordinatorExam,
 		"is_coordinator_exam":     e.IsCoordinatorExam,
 		"scheduledDate":           sDate,
@@ -594,7 +664,7 @@ func formatExamForFrontend(e domain.CBTExam) fiber.Map {
 		"start_time":              sDateTime,
 		"end_time":                eDateTime,
 		"description":             cleanDesc,
-		"rawDescription":          e.Description,
+		"rawDescription":          outRawDesc,
 		"showScoreToStudent":      showScore,
 		"show_score_to_student":   showScore,
 		"showAnswersToStudent":    showAnswers,
@@ -616,27 +686,32 @@ func (h *ELearningHandler) ListExams(c *fiber.Ctx) error {
 		classCode = c.Query("class_code")
 	}
 	role := actorRole(c)
+	isStaff := isStaffExamViewer(role)
 	forRapor := c.Query("for_rapor") == "true"
 	isUnfilteredPublic := classCode == "" && (!isTeacherRole(role) || canManageAll(role) || forRapor)
 
-	// RAM cache 15 detik untuk daftar ujian agar 900 siswa yang membuka /ujian serentak = 0 query DB!
+	// RAM cache 15 detik terpisah untuk staff (boleh melihat token/PIN) vs siswa (token/PIN disensor)
 	if isUnfilteredPublic {
 		now := time.Now()
 		h.qCacheMu.RLock()
-		if len(h.examsListCache) > 0 && now.Before(h.examsListExpires) {
-			cached := h.examsListCache
-			h.qCacheMu.RUnlock()
+		var cached []byte
+		if isStaff && len(h.staffExamsListCache) > 0 && now.Before(h.staffExamsListExpires) {
+			cached = h.staffExamsListCache
+		} else if !isStaff && len(h.studentExamsListCache) > 0 && now.Before(h.studentExamsListExp) {
+			cached = h.studentExamsListCache
+		}
+		h.qCacheMu.RUnlock()
+		if len(cached) > 0 {
 			c.Set(fiber.HeaderContentType, fiber.MIMEApplicationJSONCharsetUTF8)
 			return c.Status(http.StatusOK).Send(cached)
 		}
-		h.qCacheMu.RUnlock()
 	}
 
 	list, err := h.useCase.GetExams(c.Context(), classCode)
 	if err != nil {
 		return c.Status(http.StatusInternalServerError).JSON(responses.Fail("SERVER_ERROR", err.Error()))
 	}
-	if isTeacherRole(role) && !canManageAll(role) && !forRapor && (actorID(c) != "" || strings.TrimSpace(c.Get("X-User-Name")) != "") {
+	if isTeacherRole(role) && !canManageAll(role) && !forRapor && (actorID(c) != "" || actorName(c) != "") {
 		filtered := list[:0]
 		for _, exam := range list {
 			isParallelExam := exam.IsCoordinatorExam || exam.ExamCategory == "SEMESTER_UAS" || exam.ExamCategory == "SEMESTER_UTS" || exam.ExamCategory == "TKA" || exam.TargetGradeLevel != ""
@@ -648,14 +723,19 @@ func (h *ELearningHandler) ListExams(c *fiber.Ctx) error {
 	}
 	formatted := make([]fiber.Map, len(list))
 	for i, ex := range list {
-		formatted[i] = formatExamForFrontend(ex)
+		formatted[i] = formatExamForFrontend(ex, isStaff)
 	}
 	respObj := responses.Success(formatted, "Daftar ujian CBT berhasil dimuat")
 	if isUnfilteredPublic {
 		if rawBytes, mErr := json.Marshal(respObj); mErr == nil {
 			h.qCacheMu.Lock()
-			h.examsListCache = rawBytes
-			h.examsListExpires = time.Now().Add(15 * time.Second)
+			if isStaff {
+				h.staffExamsListCache = rawBytes
+				h.staffExamsListExpires = time.Now().Add(15 * time.Second)
+			} else {
+				h.studentExamsListCache = rawBytes
+				h.studentExamsListExp = time.Now().Add(15 * time.Second)
+			}
 			h.qCacheMu.Unlock()
 			c.Set(fiber.HeaderContentType, fiber.MIMEApplicationJSONCharsetUTF8)
 			return c.Status(http.StatusOK).Send(rawBytes)
@@ -665,15 +745,19 @@ func (h *ELearningHandler) ListExams(c *fiber.Ctx) error {
 }
 
 func (h *ELearningHandler) GetExamDetail(c *fiber.Ctx) error {
-	id := c.Params("id")
+	id := strings.Clone(c.Params("id"))
 	exam, err := h.useCase.GetExamDetail(c.Context(), id)
 	if err != nil {
 		return c.Status(http.StatusNotFound).JSON(responses.Fail("NOT_FOUND", err.Error()))
 	}
-	return c.Status(http.StatusOK).JSON(responses.Success(formatExamForFrontend(*exam), "Detail ujian dimuat"))
+	isStaff := isStaffExamViewer(actorRole(c))
+	return c.Status(http.StatusOK).JSON(responses.Success(formatExamForFrontend(*exam, isStaff), "Detail ujian dimuat"))
 }
 
 func (h *ELearningHandler) CreateExam(c *fiber.Ctx) error {
+	if err := requireStaff(c); err != nil {
+		return c.Status(err.Code).JSON(responses.Fail("FORBIDDEN", err.Message))
+	}
 	var input CBTExamInput
 	if err := c.BodyParser(&input); err != nil {
 		return c.Status(http.StatusBadRequest).JSON(responses.Fail("INVALID_PAYLOAD", err.Error()))
@@ -688,8 +772,8 @@ func (h *ELearningHandler) CreateExam(c *fiber.Ctx) error {
 	}
 
 	if req.TeacherName == "" {
-		if uName := c.Get("X-User-Name"); strings.TrimSpace(uName) != "" {
-			req.TeacherName = strings.TrimSpace(uName)
+		if uName := actorName(c); uName != "" {
+			req.TeacherName = uName
 		} else {
 			req.TeacherName = "Bapak/Ibu Guru"
 		}
@@ -711,7 +795,7 @@ func (h *ELearningHandler) CreateExam(c *fiber.Ctx) error {
 		return c.Status(http.StatusBadRequest).JSON(responses.Fail("VALIDATION_ERROR", err.Error()))
 	}
 	h.invalidateExamsListCache()
-	return c.Status(http.StatusCreated).JSON(responses.Success(formatExamForFrontend(req), "Ujian CBT berhasil dibuat"))
+	return c.Status(http.StatusCreated).JSON(responses.Success(formatExamForFrontend(req, true), "Ujian CBT berhasil dibuat"))
 }
 
 func (h *ELearningHandler) UpdateExam(c *fiber.Ctx) error {
@@ -767,8 +851,8 @@ func (h *ELearningHandler) UpdateExam(c *fiber.Ctx) error {
 	if tName != "" {
 		req.TeacherName = tName
 	} else if req.TeacherName == "" || req.TeacherName == "Bapak/Ibu Guru" {
-		if uName := c.Get("X-User-Name"); strings.TrimSpace(uName) != "" {
-			req.TeacherName = strings.TrimSpace(uName)
+		if uName := actorName(c); uName != "" {
+			req.TeacherName = uName
 		}
 	}
 
@@ -875,7 +959,7 @@ func (h *ELearningHandler) UpdateExam(c *fiber.Ctx) error {
 		return c.Status(http.StatusInternalServerError).JSON(responses.Fail("SERVER_ERROR", err.Error()))
 	}
 	h.invalidateExamsListCache()
-	return c.Status(http.StatusOK).JSON(responses.Success(formatExamForFrontend(req), "Ujian CBT berhasil diperbarui"))
+	return c.Status(http.StatusOK).JSON(responses.Success(formatExamForFrontend(req, true), "Ujian CBT berhasil diperbarui"))
 }
 
 func (h *ELearningHandler) DeleteExam(c *fiber.Ctx) error {
@@ -1414,7 +1498,7 @@ func (h *ELearningHandler) SaveExamQuestions(c *fiber.Ctx) error {
 
 // Student Runner & Anti-Cheat Handlers
 func (h *ELearningHandler) StartStudentExam(c *fiber.Ctx) error {
-	id := c.Params("id")
+	id := strings.Clone(c.Params("id"))
 	exam, err := h.useCase.GetExamDetail(c.Context(), id)
 	if err != nil {
 		return c.Status(http.StatusNotFound).JSON(responses.Fail("NOT_FOUND", "Ujian tidak ditemukan"))
@@ -1440,24 +1524,20 @@ func (h *ELearningHandler) StartStudentExam(c *fiber.Ctx) error {
 		return c.Status(http.StatusBadRequest).JSON(responses.Fail("INVALID_PAYLOAD", err.Error()))
 	}
 
-	sID := strings.TrimSpace(req.StudentID)
-	if sID == "" {
-		sID = strings.TrimSpace(req.StudentIdCamel)
+	role := actorRole(c)
+	isStaff := isTeacherRole(role) || canManageAll(role)
+	sID := actorID(c)
+	if isStaff {
+		if reqID := firstNonEmpty(req.StudentID, req.StudentIdCamel); reqID != "" {
+			sID = reqID
+		}
 	}
 	if sID == "" {
-		sID = actorID(c)
+		return c.Status(http.StatusUnauthorized).JSON(responses.Fail("AUTH_ERROR", "identitas siswa wajib tersedia"))
 	}
-	sName := strings.TrimSpace(req.StudentName)
-	if sName == "" {
-		sName = strings.TrimSpace(req.StudentNameCamel)
-	}
-	if sName == "" {
-		sName = actorName(c)
-	}
-	cls := strings.TrimSpace(req.ClassCode)
-	if cls == "" {
-		cls = strings.TrimSpace(req.ClassName)
-	}
+
+	sName := firstNonEmpty(req.StudentName, req.StudentNameCamel, actorName(c))
+	cls := firstNonEmpty(req.ClassCode, req.ClassName)
 
 	sess, err := h.useCase.StartStudentExam(c.Context(), id, req.Token, sID, sName, cls)
 	if err != nil {
@@ -1483,8 +1563,27 @@ func (h *ELearningHandler) StartStudentExam(c *fiber.Ctx) error {
 	}, "Sesi ujian dimulai"))
 }
 
+func (h *ELearningHandler) requireSessionAccess(c *fiber.Ctx, sessionID string) *fiber.Error {
+	role := actorRole(c)
+	if isTeacherRole(role) || canManageAll(role) {
+		return nil
+	}
+	uid := actorID(c)
+	if uid == "" {
+		return fiber.NewError(http.StatusUnauthorized, "identitas pengguna wajib tersedia")
+	}
+	sess, err := h.useCase.GetStudentSessionByID(c.Context(), sessionID)
+	if err == nil && sess != nil && sess.StudentID != "" && !strings.EqualFold(sess.StudentID, uid) {
+		return fiber.NewError(http.StatusForbidden, "akses ditolak: sesi ujian ini bukan milik akun Anda")
+	}
+	return nil
+}
+
 func (h *ELearningHandler) RecordViolation(c *fiber.Ctx) error {
-	id := c.Params("id")
+	id := strings.Clone(c.Params("id"))
+	if permErr := h.requireSessionAccess(c, id); permErr != nil {
+		return c.Status(permErr.Code).JSON(responses.Fail("FORBIDDEN", permErr.Message))
+	}
 	type ViolationInput struct {
 		Type            string `json:"type"`
 		ViolationType   string `json:"violation_type"`
@@ -1512,9 +1611,11 @@ func (h *ELearningHandler) RecordViolation(c *fiber.Ctx) error {
 		vDetails = strings.TrimSpace(input.Description)
 	}
 
-	stID := strings.TrimSpace(input.StudentID)
-	if stID == "" {
-		stID = strings.TrimSpace(input.StudentIdCamel)
+	stID := actorID(c)
+	if isTeacherRole(actorRole(c)) || canManageAll(actorRole(c)) {
+		if reqSt := firstNonEmpty(input.StudentID, input.StudentIdCamel); reqSt != "" {
+			stID = reqSt
+		}
 	}
 
 	req := domain.CBTViolationLog{
@@ -1533,8 +1634,77 @@ func (h *ELearningHandler) RecordViolation(c *fiber.Ctx) error {
 }
 
 func (h *ELearningHandler) UnlockStudent(c *fiber.Ctx) error {
-	id := c.Params("id")
+	id := strings.Clone(c.Params("id"))
+	role := actorRole(c)
+	uid := actorID(c)
+	isStaff := isTeacherRole(role) || canManageAll(role)
+
+	sess, err := h.useCase.GetStudentSessionByID(c.Context(), id)
+	if err != nil || sess == nil {
+		return c.Status(http.StatusNotFound).JSON(responses.Fail("NOT_FOUND", "sesi ujian tidak ditemukan"))
+	}
+	exam, err := h.useCase.GetExamDetail(c.Context(), sess.ExamID)
+	if err != nil || exam == nil {
+		return c.Status(http.StatusNotFound).JSON(responses.Fail("NOT_FOUND", "ujian tidak ditemukan"))
+	}
+
 	keepCount := c.Query("keep_count") == "1" || strings.EqualFold(c.Query("keep_count"), "true")
+	if !isStaff {
+		if uid == "" || (sess.StudentID != "" && !strings.EqualFold(uid, sess.StudentID)) {
+			return c.Status(http.StatusForbidden).JSON(responses.Fail("FORBIDDEN", "akses ditolak: sesi ujian bukan milik akun Anda"))
+		}
+		maxV := exam.MaxViolations
+		if maxV <= 0 {
+			maxV = 3
+		}
+		if sess.ViolationCount > maxV {
+			return c.Status(http.StatusForbidden).JSON(responses.Fail(
+				"PERMANENT_LOCK",
+				fmt.Sprintf("Batas maksimal %dx pelanggaran telah tercapai. Ujian terkunci permanen dan hanya dapat dibuka oleh Pengawas/Proktor dari halaman Monitoring.", maxV),
+			))
+		}
+
+		var unlockReq struct {
+			Pin                string `json:"pin"`
+			SupervisorPin      string `json:"supervisorPin"`
+			SupervisorPinSnake string `json:"supervisor_pin"`
+		}
+		_ = c.BodyParser(&unlockReq)
+		entered := strings.ToUpper(strings.TrimSpace(firstNonEmpty(unlockReq.Pin, unlockReq.SupervisorPin, unlockReq.SupervisorPinSnake)))
+		if entered == "" {
+			return c.Status(http.StatusBadRequest).JSON(responses.Fail("BAD_REQUEST", "Harap masukkan PIN Pengawas!"))
+		}
+
+		officialPin := strings.ToUpper(strings.TrimSpace(exam.SupervisorPin))
+		if officialPin == "" {
+			if match := pinExtractRe.FindStringSubmatch(exam.Description); len(match) > 1 {
+				officialPin = strings.ToUpper(strings.TrimSpace(match[1]))
+			}
+		}
+		examToken := strings.ToUpper(strings.TrimSpace(exam.Token))
+
+		if officialPin != "" && examToken != "" && officialPin != examToken && entered == examToken {
+			return c.Status(http.StatusForbidden).JSON(responses.Fail(
+				"INVALID_PIN",
+				"Token ujian tidak dapat digunakan untuk membuka kunci! Minta PIN Pengawas ruangan.",
+			))
+		}
+
+		expectedPin := officialPin
+		if expectedPin == "" {
+			expectedPin = examToken
+		}
+		if expectedPin == "" || entered != expectedPin {
+			return c.Status(http.StatusForbidden).JSON(responses.Fail(
+				"INVALID_PIN",
+				"PIN Pengawas tidak cocok! Hubungi Pengawas di kelas.",
+			))
+		}
+
+		// Siswa tidak boleh pernah mereset hitungan pelanggaran ke 0
+		keepCount = true
+	}
+
 	if err := h.useCase.UnlockStudent(c.Context(), id, keepCount); err != nil {
 		return c.Status(http.StatusInternalServerError).JSON(responses.Fail("SERVER_ERROR", err.Error()))
 	}
@@ -1554,7 +1724,10 @@ type CBTStudentAnswerInput struct {
 }
 
 func (h *ELearningHandler) SaveStudentAnswer(c *fiber.Ctx) error {
-	sessionID := c.Params("id")
+	sessionID := strings.Clone(c.Params("id"))
+	if permErr := h.requireSessionAccess(c, sessionID); permErr != nil {
+		return c.Status(permErr.Code).JSON(responses.Fail("FORBIDDEN", permErr.Message))
+	}
 	var input CBTStudentAnswerInput
 	if err := c.BodyParser(&input); err != nil {
 		return c.Status(http.StatusBadRequest).JSON(responses.Fail("INVALID_PAYLOAD", err.Error()))
@@ -1590,7 +1763,10 @@ func (h *ELearningHandler) SaveStudentAnswer(c *fiber.Ctx) error {
 }
 
 func (h *ELearningHandler) GetStudentAnswers(c *fiber.Ctx) error {
-	sessionID := c.Params("id")
+	sessionID := strings.Clone(c.Params("id"))
+	if permErr := h.requireSessionAccess(c, sessionID); permErr != nil {
+		return c.Status(permErr.Code).JSON(responses.Fail("FORBIDDEN", permErr.Message))
+	}
 	answers, err := h.useCase.GetStudentAnswers(c.Context(), sessionID)
 	if err != nil {
 		return c.Status(http.StatusInternalServerError).JSON(responses.Fail("SERVER_ERROR", err.Error()))
@@ -1615,7 +1791,10 @@ func (h *ELearningHandler) GetStudentAnswers(c *fiber.Ctx) error {
 }
 
 func (h *ELearningHandler) FinishStudentExam(c *fiber.Ctx) error {
-	id := c.Params("id")
+	id := strings.Clone(c.Params("id"))
+	if permErr := h.requireSessionAccess(c, id); permErr != nil {
+		return c.Status(permErr.Code).JSON(responses.Fail("FORBIDDEN", permErr.Message))
+	}
 	type FinishReq struct {
 		Score   float64                `json:"score"`
 		Answers map[string]interface{} `json:"answers"`
@@ -1866,13 +2045,14 @@ func (h *ELearningHandler) FinishStudentExam(c *fiber.Ctx) error {
 }
 
 func (h *ELearningHandler) GetStudentSession(c *fiber.Ctx) error {
-	examID := c.Params("id")
-	studentID := strings.TrimSpace(c.Query("student_id"))
-	if studentID == "" {
-		studentID = strings.TrimSpace(c.Query("studentId"))
-	}
-	if studentID == "" {
-		studentID = strings.TrimSpace(c.Get("X-User-Id"))
+	examID := strings.Clone(c.Params("id"))
+	role := actorRole(c)
+	isStaff := isTeacherRole(role) || canManageAll(role)
+	studentID := actorID(c)
+	if isStaff {
+		if qID := firstNonEmpty(c.Query("student_id"), c.Query("studentId")); qID != "" {
+			studentID = strings.Clone(qID)
+		}
 	}
 	if studentID == "" {
 		return c.Status(http.StatusBadRequest).JSON(responses.Fail("VALIDATION_ERROR", "student_id diperlukan"))
@@ -1938,9 +2118,13 @@ func (h *ELearningHandler) DeleteStudentSession(c *fiber.Ctx) error {
 			}
 		} else {
 			role := actorRole(c)
-			if role != "" && !canManageAll(role) && !isTeacherRole(role) {
+			if !canManageAll(role) && !isTeacherRole(role) {
 				return c.Status(http.StatusForbidden).JSON(responses.Fail("FORBIDDEN", "hanya guru atau pengawas yang dapat menghapus jawaban siswa"))
 			}
+		}
+	} else {
+		if err := requireStaff(c); err != nil {
+			return c.Status(err.Code).JSON(responses.Fail("FORBIDDEN", err.Message))
 		}
 	}
 
@@ -1969,7 +2153,7 @@ func (h *ELearningHandler) DeleteAllExamSessions(c *fiber.Ctx) error {
 		}
 	} else {
 		role := actorRole(c)
-		if role != "" && !canManageAll(role) && !isTeacherRole(role) {
+		if !canManageAll(role) && !isTeacherRole(role) {
 			return c.Status(http.StatusForbidden).JSON(responses.Fail("FORBIDDEN", "hanya guru atau pengawas yang dapat mereset jawaban siswa"))
 		}
 	}
@@ -1988,12 +2172,18 @@ func (h *ELearningHandler) DeleteAllExamSessions(c *fiber.Ctx) error {
 }
 
 func (h *ELearningHandler) GetLiveProctoring(c *fiber.Ctx) error {
-	id := c.Params("id")
+	id := strings.Clone(c.Params("id"))
+	role := actorRole(c)
+	forRapor := c.Query("for_rapor") == "true"
+	isRaporViewer := forRapor && (role == "ADMIN_RAPOR" || role == "KEPALA_SEKOLAH")
+	if !isTeacherRole(role) && !canManageAll(role) && !isRaporViewer {
+		return c.Status(http.StatusForbidden).JSON(responses.Fail("FORBIDDEN", "akses ditolak: hanya guru, pengawas, atau admin rapor yang dapat melihat monitoring ujian"))
+	}
 	exam, err := h.useCase.GetExamDetail(c.Context(), id)
 	if err != nil {
 		return c.Status(http.StatusNotFound).JSON(responses.Fail("NOT_FOUND", "ujian tidak ditemukan"))
 	}
-	isSharedExam := exam.IsCoordinatorExam || exam.ExamCategory == "SEMESTER_UAS" || exam.ExamCategory == "SEMESTER_UTS" || exam.ExamCategory == "TKA" || exam.TargetGradeLevel != "" || c.Query("for_rapor") == "true"
+	isSharedExam := exam.IsCoordinatorExam || exam.ExamCategory == "SEMESTER_UAS" || exam.ExamCategory == "SEMESTER_UTS" || exam.ExamCategory == "TKA" || exam.TargetGradeLevel != "" || isRaporViewer
 	if !isSharedExam {
 		if err := h.requireExamOwner(c, exam); err != nil {
 			return c.Status(err.Code).JSON(responses.Fail("FORBIDDEN", err.Message))
@@ -2006,26 +2196,31 @@ func (h *ELearningHandler) GetLiveProctoring(c *fiber.Ctx) error {
 
 	rawSessions, _ := data["sessions"].([]domain.CBTLiveSession)
 
-	// Jika jadwal ujian sudah berakhir (lewat EndTime atau status COMPLETED/CLOSED),
-	// otomatis selesaikan & hitung skor seluruh sesi siswa yang masih tertinggal di status IN_PROGRESS / LOCKED
-	// (misal HP mati, sinyal putus, atau lupa klik tombol Selesai Ujian).
+	// Otomatis selesaikan & hitung skor sesi siswa yang masih IN_PROGRESS / LOCKED apabila:
+	// 1. Jadwal ujian sudah berakhir (lewat EndTime atau status COMPLETED/CLOSED), ATAU
+	// 2. Durasi pengerjaan pribadi siswa (StartedAt + DurationMinutes + 2 menit toleransi jaringan) sudah habis
+	//    (misal HP mati, sinyal putus, layar terkunci, atau lupa klik tombol Selesai Ujian).
+	now := time.Now()
 	examStatusUpper := strings.ToUpper(strings.TrimSpace(exam.Status))
 	isExamEnded := examStatusUpper == "COMPLETED" || examStatusUpper == "CLOSED" ||
-		(exam.EndTime != nil && !time.Now().Before(*exam.EndTime))
-	if isExamEnded {
-		autoSubmittedAny := false
-		for _, s := range rawSessions {
-			st := strings.ToUpper(strings.TrimSpace(s.Status))
-			if st == "IN_PROGRESS" || st == "LOCKED" {
-				if fErr := h.useCase.FinishStudentExam(c.Context(), s.ID, s.Score, nil); fErr == nil {
-					autoSubmittedAny = true
-				}
+		(exam.EndTime != nil && !now.Before(*exam.EndTime))
+	autoSubmittedAny := false
+	for _, s := range rawSessions {
+		st := strings.ToUpper(strings.TrimSpace(s.Status))
+		if st != "IN_PROGRESS" && st != "LOCKED" {
+			continue
+		}
+		isStudentDurationExpired := exam.DurationMinutes > 0 && !s.StartedAt.IsZero() &&
+			now.After(s.StartedAt.Add(time.Duration(exam.DurationMinutes+2)*time.Minute))
+		if isExamEnded || isStudentDurationExpired {
+			if fErr := h.useCase.FinishStudentExam(c.Context(), s.ID, s.Score, nil); fErr == nil {
+				autoSubmittedAny = true
 			}
 		}
-		if autoSubmittedAny {
-			if refreshed, rErr := h.useCase.GetLiveProctoring(c.Context(), id); rErr == nil {
-				rawSessions, _ = refreshed["sessions"].([]domain.CBTLiveSession)
-			}
+	}
+	if autoSubmittedAny {
+		if refreshed, rErr := h.useCase.GetLiveProctoring(c.Context(), id); rErr == nil {
+			rawSessions, _ = refreshed["sessions"].([]domain.CBTLiveSession)
 		}
 	}
 

@@ -16,6 +16,7 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 	qrcode "github.com/skip2/go-qrcode"
+	"github.com/sso/sso-be/libraries/middleware"
 	"github.com/sso/sso-be/libraries/responses"
 	"github.com/sso/sso-be/sso/module/school_people/domain"
 	"github.com/xuri/excelize/v2"
@@ -40,17 +41,41 @@ func (h *Handler) invalidateListCache() {
 	h.cacheMu.Unlock()
 }
 
-func (h *Handler) RegisterRoutes(app *fiber.App) {
-	api := app.Group("/api/master/people")
-	api.Get("/", h.List)
-	api.Get("/barcodes/export-excel", h.ExportBarcodesExcel)
-	api.Get("/:id", h.Get)
-	api.Post("/", h.Create)
-	api.Put("/:id", h.Update)
-	api.Delete("/:id", h.Delete)
-	api.Post("/:id/revoke-barcode", h.Revoke)
+func requirePeopleAdmin(c *fiber.Ctx) error {
+	role, _ := c.Locals("user_role").(string)
+	switch strings.ToUpper(strings.TrimSpace(role)) {
+	case "SUPER_ADMIN", "ADMIN", "ADMIN_RAPOR", "ADMIN_PERPUS", "ADMIN_PROKTOR", "ADMIN_ABSENSI":
+		return c.Next()
+	default:
+		return c.Status(http.StatusForbidden).JSON(responses.Fail("FORBIDDEN", "akses ditolak: hanya administrator yang dapat mengubah data master civitas"))
+	}
+}
+
+func (h *Handler) RegisterRoutes(app *fiber.App, authMw *middleware.AuthorizationMiddleware) {
+	var api fiber.Router
+	if authMw != nil {
+		api = app.Group("/api/master/people", authMw.Authenticate())
+		api.Get("/", h.List)
+		api.Get("/barcodes/export-excel", requirePeopleAdmin, h.ExportBarcodesExcel)
+		api.Get("/:id", h.Get)
+		api.Post("/", requirePeopleAdmin, h.Create)
+		api.Put("/:id", requirePeopleAdmin, h.Update)
+		api.Delete("/:id", requirePeopleAdmin, h.Delete)
+		api.Post("/:id/revoke-barcode", requirePeopleAdmin, h.Revoke)
+		api.Get("/:id/barcode", h.Barcode)
+	} else {
+		api = app.Group("/api/master/people")
+		api.Get("/", h.List)
+		api.Get("/barcodes/export-excel", h.ExportBarcodesExcel)
+		api.Get("/:id", h.Get)
+		api.Post("/", h.Create)
+		api.Put("/:id", h.Update)
+		api.Delete("/:id", h.Delete)
+		api.Post("/:id/revoke-barcode", h.Revoke)
+		api.Get("/:id/barcode", h.Barcode)
+	}
+	// Endpoint scanner QR perpustakaan kiosk tetap terbuka
 	app.Post("/api/barcode/resolve", h.Resolve)
-	app.Get("/api/master/people/:id/barcode", h.Barcode)
 }
 
 func (h *Handler) List(c *fiber.Ctx) error {

@@ -1,4 +1,5 @@
 import { httpClient } from '@/lib/common/httpClient';
+import { tokenStorage } from '@/lib/common/tokenStorage';
 
 export function mapToDbRoleId(role) {
   const r = String(role || '').toUpperCase();
@@ -204,9 +205,13 @@ export const accountApiAdapter = {
         }).catch(() => null);
 
         if (!resp || !resp.ok) {
+          const token = tokenStorage.getToken();
           resp = await fetch('/api/email/send', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: {
+              'Content-Type': 'application/json',
+              ...(token ? { Authorization: `Bearer ${token}` } : {}),
+            },
             body: JSON.stringify({
               to: targetEmail,
               teacherName: t.full_name || t.fullName,
@@ -354,9 +359,13 @@ export const accountApiAdapter = {
 
     // 3. Fallback jika /api/email/send berhasil
     try {
+      const token = tokenStorage.getToken();
       const resp = await fetch('/api/email/send', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
         body: JSON.stringify({
           to: targetEmail,
           teacherName: targetName,

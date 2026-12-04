@@ -3,7 +3,9 @@ package http
 import (
 	"net/http"
 	"strconv"
+	"strings"
 
+	"github.com/sso/sso-be/libraries/middleware"
 	"github.com/sso/sso-be/sso/module/school_attendances/domain"
 	"github.com/sso/sso-be/libraries/responses"
 	"github.com/gofiber/fiber/v2"
@@ -17,31 +19,65 @@ func NewSchoolAttendanceHandler(useCase domain.UseCase) *SchoolAttendanceHandler
 	return &SchoolAttendanceHandler{useCase: useCase}
 }
 
-func (h *SchoolAttendanceHandler) RegisterRoutes(app *fiber.App) {
-	api := app.Group("/api/school")
+func requireAttendanceStaff(c *fiber.Ctx) error {
+	role, _ := c.Locals("user_role").(string)
+	r := strings.ToUpper(strings.TrimSpace(role))
+	if r == "" || r == "SISWA" || r == "STUDENT" {
+		return c.Status(http.StatusForbidden).JSON(responses.Fail("FORBIDDEN", "akses ditolak: hanya guru atau admin yang diizinkan"))
+	}
+	return c.Next()
+}
 
-	// Sesi Kelas
-	api.Post("/sessions/open", h.OpenSession)
-	api.Post("/sessions/:id/close", h.CloseSession)
-	api.Get("/sessions/:id", h.GetSessionDetail)
-	api.Get("/sessions", h.GetSessions)
+func verifiedAttendanceUserID(c *fiber.Ctx) string {
+	if v, ok := c.Locals(middleware.XUserIdKey).(string); ok && strings.TrimSpace(v) != "" {
+		return strings.Clone(strings.TrimSpace(v))
+	}
+	return ""
+}
 
-	// Pemindaian & Override Kehadiran
-	api.Post("/sessions/:id/scan", h.ScanQRCode)
-	api.Put("/sessions/:id/attendances/:student_id", h.ManualOverride)
+func (h *SchoolAttendanceHandler) RegisterRoutes(app *fiber.App, authMw *middleware.AuthorizationMiddleware) {
+	var api fiber.Router
+	if authMw != nil {
+		app.Get("/api/school/qrcode/:token", h.GetQRCodeImage)
+		api = app.Group("/api/school", authMw.Authenticate())
+		api.Post("/sessions/open", requireAttendanceStaff, h.OpenSession)
+		api.Post("/sessions/:id/close", requireAttendanceStaff, h.CloseSession)
+		api.Get("/sessions/:id", h.GetSessionDetail)
+		api.Get("/sessions", h.GetSessions)
 
-	// Monitoring Live & Tools
-	api.Get("/monitoring/live", h.GetLiveMonitoring)
-	api.Get("/qrcode/:token", h.GetQRCodeImage)
+		api.Post("/sessions/:id/scan", h.ScanQRCode)
+		api.Put("/sessions/:id/attendances/:student_id", requireAttendanceStaff, h.ManualOverride)
 
-	// Kelola Mata Pelajaran (1 Admin)
-	api.Get("/courses", h.GetCourses)
-	api.Post("/courses", h.CreateCourse)
-	api.Delete("/courses/:id", h.DeleteCourse)
-	api.Get("/classes", h.GetClasses)
-	api.Post("/classes", h.CreateClass)
-	api.Put("/classes/:id", h.UpdateClass)
-	api.Delete("/classes/:id", h.DeleteClass)
+		api.Get("/monitoring/live", requireAttendanceStaff, h.GetLiveMonitoring)
+
+		api.Get("/courses", h.GetCourses)
+		api.Post("/courses", requireAttendanceStaff, h.CreateCourse)
+		api.Delete("/courses/:id", requireAttendanceStaff, h.DeleteCourse)
+		api.Get("/classes", h.GetClasses)
+		api.Post("/classes", requireAttendanceStaff, h.CreateClass)
+		api.Put("/classes/:id", requireAttendanceStaff, h.UpdateClass)
+		api.Delete("/classes/:id", requireAttendanceStaff, h.DeleteClass)
+	} else {
+		api = app.Group("/api/school")
+		api.Post("/sessions/open", h.OpenSession)
+		api.Post("/sessions/:id/close", h.CloseSession)
+		api.Get("/sessions/:id", h.GetSessionDetail)
+		api.Get("/sessions", h.GetSessions)
+
+		api.Post("/sessions/:id/scan", h.ScanQRCode)
+		api.Put("/sessions/:id/attendances/:student_id", h.ManualOverride)
+
+		api.Get("/monitoring/live", h.GetLiveMonitoring)
+		api.Get("/qrcode/:token", h.GetQRCodeImage)
+
+		api.Get("/courses", h.GetCourses)
+		api.Post("/courses", h.CreateCourse)
+		api.Delete("/courses/:id", h.DeleteCourse)
+		api.Get("/classes", h.GetClasses)
+		api.Post("/classes", h.CreateClass)
+		api.Put("/classes/:id", h.UpdateClass)
+		api.Delete("/classes/:id", h.DeleteClass)
+	}
 }
 
 func (h *SchoolAttendanceHandler) OpenSession(c *fiber.Ctx) error {
@@ -50,10 +86,9 @@ func (h *SchoolAttendanceHandler) OpenSession(c *fiber.Ctx) error {
 		return c.Status(http.StatusBadRequest).JSON(responses.Fail("BAD_REQUEST", err.Error()))
 	}
 
-	// Ambil teacher_id dari query/header jika ada, atau default guru
-	teacherID := c.Query("teacher_id", "")
+	teacherID := verifiedAttendanceUserID(c)
 	if teacherID == "" {
-		teacherID = c.Get("X-User-Id", "user-guru-1")
+		teacherID = c.Query("teacher_id", "")
 	}
 
 	sess, err := h.useCase.OpenSession(c.Context(), teacherID, req)
@@ -66,7 +101,7 @@ func (h *SchoolAttendanceHandler) OpenSession(c *fiber.Ctx) error {
 
 func (h *SchoolAttendanceHandler) CloseSession(c *fiber.Ctx) error {
 	sessionID := c.Params("id")
-	teacherID := c.Get("X-User-Id", "")
+	teacherID := verifiedAttendanceUserID(c)
 
 	summary, err := h.useCase.CloseSession(c.Context(), teacherID, sessionID)
 	if err != nil {
@@ -115,7 +150,7 @@ func (h *SchoolAttendanceHandler) ScanQRCode(c *fiber.Ctx) error {
 func (h *SchoolAttendanceHandler) ManualOverride(c *fiber.Ctx) error {
 	sessionID := c.Params("id")
 	studentID := c.Params("student_id")
-	teacherID := c.Get("X-User-Id", "user-guru-1")
+	teacherID := verifiedAttendanceUserID(c)
 
 	var req domain.ManualOverrideRequest
 	if err := c.BodyParser(&req); err != nil {

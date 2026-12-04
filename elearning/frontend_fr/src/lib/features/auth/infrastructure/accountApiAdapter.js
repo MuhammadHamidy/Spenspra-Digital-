@@ -82,7 +82,10 @@ export const accountApiAdapter = {
     //    agar siswa yang baru dihapus/pindah kelas di SSO langsung hilang/terbarui di daftar ujian!
     try {
       const ssoApiBase = getSsoApiBaseUrl();
-      const resp = await fetch(`${ssoApiBase}/master/people?person_type=SISWA`);
+      const token = tokenStorage.getToken();
+      const resp = await fetch(`${ssoApiBase}/master/people?person_type=SISWA`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      });
       if (resp.ok) {
         const json = await resp.json();
         if (Array.isArray(json.data) && json.data.length > 0) {

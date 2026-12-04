@@ -30,12 +30,9 @@ type useCase struct {
 }
 
 func NewUseCase(repo domain.AuthRepository, jwtSecret string, mailer mailer.Mailer, cache redis.UniversalClient) domain.UseCase {
-	if jwtSecret == "" {
-		jwtSecret = "absensi-fr-secret-key-2026"
-	}
 	uc := &useCase{
 		repo:      repo,
-		jwtSecret: jwtSecret,
+		jwtSecret: strings.TrimSpace(jwtSecret),
 		mailer:    mailer,
 		cache:     cache,
 	}
@@ -249,9 +246,11 @@ func (u *useCase) Login(ctx context.Context, req domain.LoginRequest) (*domain.L
 	if u.rsaPrivate != nil {
 		token := jwt.NewWithClaims(jwt.SigningMethodRS256, claims)
 		tokenString, err = token.SignedString(u.rsaPrivate)
-	} else {
+	} else if u.jwtSecret != "" {
 		token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
 		tokenString, err = token.SignedString([]byte(u.jwtSecret))
+	} else {
+		return nil, errors.New("kunci signing JWT belum dikonfigurasi di server")
 	}
 	if err != nil {
 		return nil, err

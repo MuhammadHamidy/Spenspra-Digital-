@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/rapor/rapor-be/rapor/module/auth/domain"
@@ -19,12 +20,9 @@ type useCase struct {
 }
 
 func NewUseCase(repo domain.AuthRepository, jwtSecret string, mailer mailer.Mailer) domain.UseCase {
-	if jwtSecret == "" {
-		jwtSecret = "absensi-fr-secret-key-2026"
-	}
 	return &useCase{
 		repo:      repo,
-		jwtSecret: jwtSecret,
+		jwtSecret: strings.TrimSpace(jwtSecret),
 		mailer:    mailer,
 	}
 }
@@ -61,6 +59,10 @@ func (u *useCase) Login(ctx context.Context, req domain.LoginRequest) (*domain.L
 		"role_id":   account.RoleId,
 		"role_name": account.RoleName,
 		"exp":       expiresAt.Unix(),
+	}
+
+	if u.jwtSecret == "" {
+		return nil, errors.New("kunci signing JWT belum dikonfigurasi di server")
 	}
 
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)

@@ -95,7 +95,10 @@ export const accountApiAdapter = {
         : typeof window !== 'undefined' && window.location.hostname.includes('spenspra.sch.id')
         ? 'https://sso.spenspra.sch.id/api'
         : (process.env.NEXT_PUBLIC_SSO_API_URL || 'http://sso.localhost/api');
-      const resp = await fetch(`${ssoApiBase}/master/people?person_type=SISWA`);
+      const token = tokenStorage.getToken();
+      const resp = await fetch(`${ssoApiBase}/master/people?person_type=SISWA`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      });
       if (resp.ok) {
         const json = await resp.json();
         if (Array.isArray(json.data) && json.data.length > 0) {

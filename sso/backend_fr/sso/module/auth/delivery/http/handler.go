@@ -5,9 +5,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/sso/sso-be/sso/module/auth/domain"
-	"github.com/sso/sso-be/libraries/responses"
 	"github.com/gofiber/fiber/v2"
+	"github.com/sso/sso-be/libraries/middleware"
+	"github.com/sso/sso-be/libraries/responses"
+	"github.com/sso/sso-be/sso/module/auth/domain"
 )
 
 type AuthHandler struct {
@@ -18,7 +19,56 @@ func NewAuthHandler(useCase domain.UseCase) *AuthHandler {
 	return &AuthHandler{useCase: useCase}
 }
 
-func (h *AuthHandler) RegisterRoutes(app *fiber.App) {
+func authActorID(c *fiber.Ctx) string {
+	if v, ok := c.Locals(middleware.XUserIdKey).(string); ok {
+		return strings.Clone(strings.TrimSpace(v))
+	}
+	return ""
+}
+
+func authActorUsername(c *fiber.Ctx) string {
+	if v, ok := c.Locals("username").(string); ok {
+		return strings.Clone(strings.TrimSpace(v))
+	}
+	return ""
+}
+
+func authActorRole(c *fiber.Ctx) string {
+	if v, ok := c.Locals("user_role").(string); ok {
+		return strings.Clone(strings.ToUpper(strings.TrimSpace(v)))
+	}
+	return ""
+}
+
+func isSsoAdminRole(role string) bool {
+	switch strings.ToUpper(strings.TrimSpace(role)) {
+	case "SUPER_ADMIN", "ADMIN", "ADMIN_RAPOR", "ADMIN_PROKTOR", "ADMIN_PERPUS", "ADMIN_ABSENSI":
+		return true
+	default:
+		return false
+	}
+}
+
+func isSsoStaffRole(role string) bool {
+	r := strings.ToUpper(strings.TrimSpace(role))
+	return r != "" && r != "SISWA" && r != "STUDENT"
+}
+
+func requireSsoAdmin(c *fiber.Ctx) error {
+	if !isSsoAdminRole(authActorRole(c)) {
+		return c.Status(http.StatusForbidden).JSON(responses.Fail("FORBIDDEN", "akses ditolak: hanya administrator yang diizinkan"))
+	}
+	return c.Next()
+}
+
+func requireSsoStaff(c *fiber.Ctx) error {
+	if !isSsoStaffRole(authActorRole(c)) {
+		return c.Status(http.StatusForbidden).JSON(responses.Fail("FORBIDDEN", "akses ditolak: hanya guru atau staf sekolah yang diizinkan"))
+	}
+	return c.Next()
+}
+
+func (h *AuthHandler) RegisterRoutes(app *fiber.App, authMw *middleware.AuthorizationMiddleware) {
 	api := app.Group("/api")
 
 	auth := api.Group("/auth")
@@ -26,20 +76,38 @@ func (h *AuthHandler) RegisterRoutes(app *fiber.App) {
 	auth.Post("/logout", h.Logout)
 	auth.Get("/public-key", h.GetPublicKey)
 
-	accounts := api.Group("/accounts")
-	accounts.Get("/", h.GetAccountList)
-	accounts.Post("/", h.CreateAccount)
-	accounts.Put("/:id", h.UpdateAccount)
-	accounts.Delete("/:id", h.DeleteAccount)
-	accounts.Post("/:id/reset-password", h.ResetPassword)
-	accounts.Post("/:id/send-access-email", h.SendAccessEmail)
-	accounts.Put("/:id/profile", h.UpdateProfile)
+	var accounts fiber.Router
+	var roles fiber.Router
+	if authMw != nil {
+		accounts = api.Group("/accounts", authMw.Authenticate())
+		roles = api.Group("/roles", authMw.Authenticate())
+		accounts.Get("/", requireSsoStaff, h.GetAccountList)
+		accounts.Post("/", requireSsoAdmin, h.CreateAccount)
+		accounts.Put("/:id", requireSsoAdmin, h.UpdateAccount)
+		accounts.Delete("/:id", requireSsoAdmin, h.DeleteAccount)
+		accounts.Post("/:id/reset-password", requireSsoAdmin, h.ResetPassword)
+		accounts.Post("/:id/send-access-email", requireSsoAdmin, h.SendAccessEmail)
+		accounts.Put("/:id/profile", h.UpdateProfile)
 
-	roles := api.Group("/roles")
-	roles.Get("/", h.GetRoleList)
+		roles.Get("/", h.GetRoleList)
+		api.Get("/academic-period", h.GetAcademicPeriod)
+		api.Post("/academic-period", authMw.Authenticate(), requireSsoAdmin, h.SetAcademicPeriod)
+	} else {
+		accounts = api.Group("/accounts")
+		accounts.Get("/", h.GetAccountList)
+		accounts.Post("/", h.CreateAccount)
+		accounts.Put("/:id", h.UpdateAccount)
+		accounts.Delete("/:id", h.DeleteAccount)
+		accounts.Post("/:id/reset-password", h.ResetPassword)
+		accounts.Post("/:id/send-access-email", h.SendAccessEmail)
+		accounts.Put("/:id/profile", h.UpdateProfile)
 
-	api.Get("/academic-period", h.GetAcademicPeriod)
-	api.Post("/academic-period", h.SetAcademicPeriod)
+		roles = api.Group("/roles")
+		roles.Get("/", h.GetRoleList)
+
+		api.Get("/academic-period", h.GetAcademicPeriod)
+		api.Post("/academic-period", h.SetAcademicPeriod)
+	}
 
 	api.Get("/metadata/enums", h.GetMetadataEnums)
 }
@@ -180,7 +248,16 @@ func (h *AuthHandler) SendAccessEmail(c *fiber.Ctx) error {
 }
 
 func (h *AuthHandler) UpdateProfile(c *fiber.Ctx) error {
-	id := c.Params("id")
+	id := strings.Clone(c.Params("id"))
+	uid := authActorID(c)
+	uname := authActorUsername(c)
+	role := authActorRole(c)
+	isSuper := role == "SUPER_ADMIN" || role == "ADMIN"
+	isSelf := (uid != "" && strings.EqualFold(uid, id)) || (uname != "" && strings.EqualFold(uname, id))
+	if !isSuper && !isSelf {
+		return c.Status(http.StatusForbidden).JSON(responses.Fail("FORBIDDEN", "akses ditolak: Anda hanya dapat mengubah profil akun milik Anda sendiri"))
+	}
+
 	var req domain.UpdateProfileRequest
 	if err := c.BodyParser(&req); err != nil {
 		return c.Status(http.StatusBadRequest).JSON(responses.Fail("BAD_REQUEST", err.Error()))

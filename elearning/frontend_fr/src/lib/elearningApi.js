@@ -89,9 +89,13 @@ export function getRaporApiBase() {
 
 async function fetchPublicJson(url) {
   try {
+    const token = tokenStorage.getToken();
     const res = await fetch(url, {
       method: 'GET',
-      headers: { Accept: 'application/json' },
+      headers: {
+        Accept: 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
     });
     if (!res.ok) return null;
     const json = await res.json();
@@ -342,7 +346,10 @@ export async function ensureStudentClassSynced(currentUser) {
       ? 'https://sso.spenspra.sch.id/api'
       : (process.env.NEXT_PUBLIC_SSO_API_URL || 'http://sso.localhost/api');
 
-    const resp = await fetch(`${ssoApiBase}/master/people?person_type=SISWA`);
+    const token = tokenStorage.getToken();
+    const resp = await fetch(`${ssoApiBase}/master/people?person_type=SISWA`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    });
     if (!resp.ok) return u;
     const json = await resp.json();
     const people = Array.isArray(json?.data) ? json.data : [];
@@ -1385,9 +1392,24 @@ export const elearningApi = {
     try {
       const ssoBase = getSsoApiBase();
       const raporBase = getRaporApiBase();
-      const [ssoRes, raporRes, beRes] = await Promise.all([
-        fetchPublicJson(`${ssoBase}/school/classes`),
-        fetchPublicJson(`${raporBase}/school/classes`),
+      const token = tokenStorage.getToken();
+      const authHeaders = {
+        Accept: 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      };
+      const fetchWithAuth = async (url) => {
+        try {
+          const res = await fetch(url, { method: 'GET', headers: authHeaders });
+          if (!res.ok) return null;
+          const json = await res.json();
+          return json?.data || json;
+        } catch {
+          return null;
+        }
+      };
+      const [raporRes, ssoRes, beRes] = await Promise.all([
+        fetchWithAuth(`${raporBase}/school/classes`),
+        fetchWithAuth(`${ssoBase}/school/classes`),
         fetchJson('/school/classes').then((r) => r?.data || r).catch(() => null),
       ]);
       const list = [];
@@ -1397,8 +1419,9 @@ export const elearningApi = {
         else if (Array.isArray(res?.data)) list.push(...res.data);
         else if (Array.isArray(res?.classes)) list.push(...res.classes);
       };
-      appendList(ssoRes);
+      // Prioritaskan plotting guru pengampu terbaru dari e-Rapor terlebih dahulu, baru SSO & lokal
       appendList(raporRes);
+      appendList(ssoRes);
       appendList(beRes);
       return list;
     } catch {
@@ -1714,6 +1737,7 @@ export const elearningApi = {
       nisn: studentNisn,
     };
     for (let attempt = 1; attempt <= 3; attempt += 1) {
+      let authoritativeError = null;
       try {
         const res = await fetchJson(`/exams/${examId}/start`, {
           method: 'POST',
@@ -1724,12 +1748,31 @@ export const elearningApi = {
           serverSessionId = res.data.id || res.data.sessionId;
           break;
         }
+        if (res && res.success === false) {
+          const errCode = String(res?.error?.code || '').toUpperCase();
+          if (
+            ['AUTH_ERROR', 'EXAM_CLOSED', 'EXAM_NOT_STARTED', 'FORBIDDEN', 'NOT_FOUND', '401', '403', '404'].includes(
+              errCode
+            )
+          ) {
+            authoritativeError = new Error(
+              res?.error?.message || res?.message || 'Token ujian tidak valid! Periksa token yang diberikan pengawas.'
+            );
+          }
+        }
       } catch (e) {
         console.warn(`Sync sesi ujian ke backend (percobaan ${attempt}/3):`, e);
+      }
+      if (authoritativeError) {
+        throw authoritativeError;
       }
       if (attempt < 3) {
         await new Promise((r) => setTimeout(r, attempt * 600));
       }
+    }
+
+    if (!serverSessionData && !exam.token) {
+      throw new Error('Gagal memverifikasi token ujian ke server. Periksa koneksi internet Anda lalu coba lagi.');
     }
 
     // Jika server menyatakan siswa SUDAH SELESAI (SUBMITTED), JANGAN buat sesi baru!
@@ -2475,7 +2518,20 @@ export const elearningApi = {
   },
 
 
-  unlockStudentSession: async (examId, sessionId, { keepCount = false } = {}) => {
+  unlockStudentSession: async (examId, sessionId, { keepCount = false, pin = '' } = {}) => {
+    if (sessionId) {
+      const qs = keepCount ? '?keep_count=1' : '';
+      const cleanPin = String(pin || '').trim().toUpperCase();
+      const res = await fetchJson(`/sessions/${sessionId}/unlock${qs}`, {
+        method: 'POST',
+        ...(cleanPin ? { body: JSON.stringify({ pin: cleanPin }) } : {}),
+      });
+      if (res && res.success === false && res.error) {
+        const errMsg = typeof res.error === 'string' ? res.error : (res.error.message || 'Gagal membuka kunci sesi di server');
+        throw new Error(errMsg);
+      }
+    }
+
     const monitorKey = `proctoring_${examId}`;
     const liveSessions = getLocal(monitorKey, []);
     const idx = liveSessions.findIndex((s) => s.sessionId === sessionId || s.id === sessionId);
@@ -2499,14 +2555,6 @@ export const elearningApi = {
       }
     }
 
-    if (sessionId) {
-      const qs = keepCount ? '?keep_count=1' : '';
-      const res = await fetchJson(`/sessions/${sessionId}/unlock${qs}`, { method: 'POST' });
-      if (res && res.success === false && res.error) {
-        const errMsg = typeof res.error === 'string' ? res.error : (res.error.message || 'Gagal membuka kunci sesi di server');
-        throw new Error(errMsg);
-      }
-    }
     return true;
   },
 

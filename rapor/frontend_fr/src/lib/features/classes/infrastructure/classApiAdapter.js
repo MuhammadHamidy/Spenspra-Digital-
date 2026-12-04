@@ -117,8 +117,12 @@ export const classApiAdapter = {
         ? 'https://sso.spenspra.sch.id/api'
         : (process.env.NEXT_PUBLIC_SSO_API_URL || 'http://sso.localhost/api');
 
+      const token = tokenStorage.getToken();
       const res = await fetch(`${ssoApiBase}/school/classes`, {
-        headers: { Accept: 'application/json' },
+        headers: {
+          Accept: 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
       });
       if (res.ok) {
         const json = await res.json();

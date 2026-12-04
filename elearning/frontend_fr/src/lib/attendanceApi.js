@@ -103,10 +103,11 @@ export const attendanceApi = {
   importStudents: async (file) => {
     const formData = new FormData();
     formData.append('file', file);
+    const token = tokenStorage.getToken();
     try {
       const res = await fetch(`${BASE_URL}/school/import/students`, {
         method: 'POST',
-        headers: { 'X-User-Id': 'user-admin-1' },
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
         body: formData,
       });
       return await res.json();
@@ -118,10 +119,11 @@ export const attendanceApi = {
   importTeachers: async (file) => {
     const formData = new FormData();
     formData.append('file', file);
+    const token = tokenStorage.getToken();
     try {
       const res = await fetch(`${BASE_URL}/school/import/teachers`, {
         method: 'POST',
-        headers: { 'X-User-Id': 'user-admin-1' },
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
         body: formData,
       });
       return await res.json();

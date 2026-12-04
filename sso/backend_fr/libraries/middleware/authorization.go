@@ -134,12 +134,14 @@ func (a *AuthorizationMiddleware) Authenticate(scopes ...string) fiber.Handler {
 				}
 				roleName, _ := claims["role_name"].(string)
 				fullName, _ := claims["full_name"].(string)
+				username, _ := claims["username"].(string)
 
 				c.Locals(XUserIdKey, sub)
 				c.Locals(XTokenKey, token)
 				c.Locals(XExternalSubject, sub)
 				c.Locals("user_role", roleName)
 				c.Locals("full_name", fullName)
+				c.Locals("username", username)
 				c.Locals(XGroupKey, []string{})
 				return c.Next()
 			}

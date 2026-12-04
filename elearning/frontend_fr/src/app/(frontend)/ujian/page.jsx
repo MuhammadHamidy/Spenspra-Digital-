@@ -116,15 +116,18 @@ export default function StudentExamsHubPage() {
     if (!exam) return 'Guru Mapel';
     if (studentClassNorm && Array.isArray(classAssignments) && classAssignments.length > 0) {
       const examSubjName = String(exam.subject || exam.course_name || '').trim().toLowerCase();
-      const examSubjCode = String(exam.subjectCode || exam.course_id || '').trim().toUpperCase();
+      const examSubjCode = String(exam.subjectCode || exam.course_id || '').trim().toUpperCase().replace(/^CRS[-_]/i, '');
 
       const matched = classAssignments.find((a) => {
         if (!a) return false;
+        const tName = String(a.teacher_name || a.dosen_name || a.teacherName || '').trim();
+        if (!tName) return false; // Abaikan baris yang belum ada nama gurunya agar lanjut ke data e-Rapor
+
         const aClass = normalizeClass(a.class_code || a.className || a.class_name || '');
         if (!aClass || aClass !== studentClassNorm) return false;
 
         const aSubjName = String(a.course_name || a.subject_name || a.subject || '').trim().toLowerCase();
-        const aSubjCode = String(a.course_code || a.subject_code || '').trim().toUpperCase();
+        const aSubjCode = String(a.course_code || a.subject_code || a.course_id || '').trim().toUpperCase().replace(/^CRS[-_]/i, '');
 
         if (examSubjCode && examSubjCode !== 'MAPEL' && aSubjCode && aSubjCode === examSubjCode) return true;
         if (examSubjName && aSubjName && (aSubjName === examSubjName || aSubjName.includes(examSubjName) || examSubjName.includes(aSubjName))) return true;
@@ -133,6 +136,10 @@ export default function StudentExamsHubPage() {
 
       const assignedTeacher = matched?.teacher_name || matched?.dosen_name || matched?.teacherName || '';
       if (assignedTeacher.trim()) return assignedTeacher.trim();
+    }
+    const isCoordExam = exam.isCoordinatorExam || ['SEMESTER_UAS', 'SEMESTER_UTS', 'TKA'].includes(String(exam.examCategory || '').toUpperCase()) || Boolean(exam.targetGradeLevel);
+    if (isCoordExam) {
+      return exam.subject ? `Guru Mapel ${exam.subject}` : 'Tim Guru Mapel';
     }
     return exam.teacherName || 'Guru Mapel';
   };

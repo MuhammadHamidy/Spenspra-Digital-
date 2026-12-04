@@ -1,9 +1,28 @@
 import { NextResponse } from 'next/server';
+import { verifyServerApiAuth } from '@/lib/common/serverAuth';
 
 const WA_API_URL = process.env.WA_API_URL || 'https://api.fonnte.com/send';
 const WA_API_KEY = process.env.WA_API_KEY;
 
 export async function POST(request) {
+  const authCheck = await verifyServerApiAuth(request, [
+    'SUPER_ADMIN',
+    'ADMIN',
+    'ADMIN_RAPOR',
+    'ADMIN_PROKTOR',
+    'ADMIN_PERPUS',
+    'PROKTOR',
+    'GURU_PROKTOR',
+    'KOORDINATOR_UAS',
+    'GURU',
+    'WALI_KELAS',
+    'KEPALA_SEKOLAH',
+    'TENAGA_KEPENDIDIKAN',
+  ]);
+  if (!authCheck.ok) {
+    return NextResponse.json({ success: false, error: authCheck.error }, { status: authCheck.status });
+  }
+
   if (!WA_API_KEY) {
     return NextResponse.json(
       { success: false, error: 'WA_API_KEY belum dikonfigurasi di server' },

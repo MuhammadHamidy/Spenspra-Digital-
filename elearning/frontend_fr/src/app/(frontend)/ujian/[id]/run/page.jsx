@@ -279,9 +279,9 @@ export default function CBTExamRunnerPage({ params }) {
     maxViolations: 1, // Solusi 2: Zero-Tolerance (1x pelanggaran langsung terkunci)
     zeroTolerance: true,
     enabled: !loading && !finishResult && Boolean(session),
-    // Jika ujian memiliki PIN Pengawas khusus, HANYA terima PIN Pengawas (jangan terima Token Ujian siswa!)
-    unlockPin: exam?.supervisorPin || exam?.token || '',
-    altUnlockPins: exam?.supervisorPin ? [exam.supervisorPin] : [exam?.token].filter(Boolean),
+    // Validasi PIN Pengawas dilakukan otoritatif di backend (PIN tidak dikirim ke browser siswa)
+    unlockPin: '',
+    altUnlockPins: [],
     onLock: handleLockSession,
     onViolation: handleViolationRecorded,
     onUnlock: async (unlockInfo) => {
@@ -422,37 +422,33 @@ export default function CBTExamRunnerPage({ params }) {
       setSupervisorPinError('Harap masukkan PIN Pengawas!');
       return;
     }
+    if (!session?.sessionId) {
+      setSupervisorPinError('Sesi ujian belum tersedia di server. Silakan hubungi Pengawas.');
+      return;
+    }
     setIsUnlocking(true);
     setSupervisorPinError('');
 
-    const examToken = String(exam?.token || '').trim().toUpperCase();
-    const officialSupervisorPin = String(exam?.supervisorPin || '').trim().toUpperCase();
-
-    // Tolak tegas jika siswa mencoba memasukkan Token Ujian padahal ujian memiliki PIN Pengawas khusus
-    if (officialSupervisorPin && examToken && officialSupervisorPin !== examToken && entered === examToken) {
-      setSupervisorPinError('Token ujian tidak dapat digunakan untuk membuka kunci! Minta PIN Pengawas ruangan.');
-      setIsUnlocking(false);
-      return;
-    }
-
-    const expectedPin = officialSupervisorPin || examToken;
-    const isValidPin = Boolean(expectedPin && entered === expectedPin);
-
-    const res = unlockSession(entered);
-    if (!res.success || !isValidPin) {
-      setSupervisorPinError(res.message || 'PIN Pengawas tidak cocok! Hubungi Pengawas di kelas.');
-      setIsUnlocking(false);
-      return;
-    }
-
-    // Beritahukan ke server backend agar status sesi kembali IN_PROGRESS (tetap pertahankan hitungan violation_count!)
+    // Validasi PIN Pengawas 100% di backend (POST /sessions/:id/unlock) agar PIN tidak pernah terekspos ke browser siswa
     try {
-      if (session?.sessionId) {
-        await elearningApi.unlockStudentSession(examId, session.sessionId, { keepCount: true });
-      }
-      setSession((prev) => (prev ? { ...prev, status: 'IN_PROGRESS' } : prev));
+      await elearningApi.unlockStudentSession(examId, session.sessionId, {
+        keepCount: true,
+        pin: entered,
+      });
     } catch (err) {
-      console.warn('Gagal sinkronisasi unlock ke backend:', err);
+      setSupervisorPinError(err?.message || 'PIN Pengawas tidak cocok! Hubungi Pengawas di kelas.');
+      setIsUnlocking(false);
+      return;
+    }
+
+    resetViolations();
+    setSession((prev) => (prev ? { ...prev, status: 'IN_PROGRESS' } : prev));
+    if (user) {
+      elearningApi.recordViolationLog(session.sessionId, examId, user.id, {
+        type: 'SUPERVISOR_UNLOCK',
+        description: 'Kunci ujian berhasil dibuka kembali oleh pengawas (terverifikasi PIN server).',
+        timestamp: new Date().toISOString(),
+      }).catch(() => {});
     }
 
     setSupervisorPinInput('');

@@ -1,5 +1,6 @@
 import tls from 'node:tls';
 import { NextResponse } from 'next/server';
+import { verifyServerApiAuth } from '@/lib/common/serverAuth';
 
 function sendSmtpEmail({ host, port, user, pass, from, to, subject, body }) {
   return new Promise((resolve, reject) => {
@@ -90,6 +91,17 @@ function sendSmtpEmail({ host, port, user, pass, from, to, subject, body }) {
 }
 
 export async function POST(req) {
+  const authCheck = await verifyServerApiAuth(req, [
+    'SUPER_ADMIN',
+    'ADMIN',
+    'ADMIN_RAPOR',
+    'ADMIN_PROKTOR',
+    'ADMIN_PERPUS',
+  ]);
+  if (!authCheck.ok) {
+    return NextResponse.json({ success: false, error: authCheck.error }, { status: authCheck.status });
+  }
+
   try {
     const data = await req.json();
     const { to, teacherName, username, password, courseNames, classCodes, type, newPassword } = data;

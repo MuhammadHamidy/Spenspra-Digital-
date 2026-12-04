@@ -234,7 +234,7 @@ func (r *repository) SaveQuestion(ctx context.Context, q *domain.CBTQuestion) er
 }
 
 func (r *repository) SaveQuestions(ctx context.Context, examID string, questions []domain.CBTQuestion) error {
-	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if len(questions) == 0 {
 			return tx.Table("cbt_questions").Where("exam_id = ?", examID).Delete(&domain.CBTQuestion{}).Error
 		}
@@ -286,6 +286,31 @@ func (r *repository) SaveQuestions(ctx context.Context, examID string, questions
 				}),
 			}).Create(&questions).Error
 	})
+	if err != nil {
+		return err
+	}
+	// Otomatis hitung ulang skor seluruh sesi SUBMITTED jika guru memperbaiki kunci jawaban atau bobot poin
+	if len(questions) > 0 {
+		r.recalculateSubmittedScoresForExam(ctx, examID)
+	}
+	return nil
+}
+
+func (r *repository) recalculateSubmittedScoresForExam(ctx context.Context, examID string) {
+	var submittedIDs []string
+	if err := r.db.WithContext(ctx).Table("cbt_student_sessions").
+		Select("id").
+		Where("exam_id = ? AND status = ?", examID, "SUBMITTED").
+		Pluck("id", &submittedIDs).Error; err != nil || len(submittedIDs) == 0 {
+		return
+	}
+	for _, sID := range submittedIDs {
+		if newScore, ok := r.calculateSessionScoreFromDB(ctx, sID); ok {
+			_ = r.db.WithContext(ctx).Table("cbt_student_sessions").
+				Where("id = ?", sID).
+				Update("score", newScore).Error
+		}
+	}
 }
 
 // ================= CBT SESSIONS & PROCTORING =================

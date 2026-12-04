@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/rapor/rapor-be/libraries/middleware"
 	"github.com/rapor/rapor-be/rapor/module/school_imports/domain"
 	"github.com/rapor/rapor-be/libraries/responses"
 	"github.com/gofiber/fiber/v2"
@@ -18,11 +19,25 @@ func NewSchoolImportHandler(useCase domain.UseCase) *SchoolImportHandler {
 	return &SchoolImportHandler{useCase: useCase}
 }
 
-func (h *SchoolImportHandler) RegisterRoutes(app *fiber.App) {
+func requireRaporImportStaff(c *fiber.Ctx) error {
+	role, _ := c.Locals("user_role").(string)
+	r := strings.ToUpper(strings.TrimSpace(role))
+	if r == "" || r == "SISWA" || r == "STUDENT" {
+		return c.Status(http.StatusForbidden).JSON(responses.Fail("FORBIDDEN", "akses ditolak: hanya staf atau admin e-Rapor yang dapat mengimpor data"))
+	}
+	return c.Next()
+}
+
+func (h *SchoolImportHandler) RegisterRoutes(app *fiber.App, authMw *middleware.AuthorizationMiddleware) {
 	api := app.Group("/api/school/import")
 
-	api.Post("/students", h.ImportStudents)
-	api.Post("/teachers", h.ImportTeachers)
+	if authMw != nil {
+		api.Post("/students", authMw.Authenticate(), requireRaporImportStaff, h.ImportStudents)
+		api.Post("/teachers", authMw.Authenticate(), requireRaporImportStaff, h.ImportTeachers)
+	} else {
+		api.Post("/students", h.ImportStudents)
+		api.Post("/teachers", h.ImportTeachers)
+	}
 	api.Get("/template/students", h.DownloadStudentTemplate)
 	api.Get("/template/teachers", h.DownloadTeacherTemplate)
 }

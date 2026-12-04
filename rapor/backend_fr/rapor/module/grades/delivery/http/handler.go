@@ -3,8 +3,10 @@ package http
 import (
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/gofiber/fiber/v2"
+	"github.com/rapor/rapor-be/libraries/middleware"
 	"github.com/rapor/rapor-be/libraries/responses"
 	"github.com/rapor/rapor-be/rapor/module/grades/domain"
 )
@@ -17,32 +19,102 @@ func NewGradeHandler(useCase domain.UseCase) *GradeHandler {
 	return &GradeHandler{useCase: useCase}
 }
 
-func (h *GradeHandler) RegisterRoutes(app *fiber.App) {
-	app.Get("/api/grades", h.List)
-	app.Post("/api/grades/bulk", h.SaveBulk)
-	app.Get("/api/monitoring/summary", h.GetSummary)
-	app.Get("/api/grades/deadlines", h.GetDeadlines)
-	app.Post("/api/grades/deadlines", h.SaveDeadline)
+func raporActorID(c *fiber.Ctx) string {
+	if v, ok := c.Locals(middleware.XUserIdKey).(string); ok && strings.TrimSpace(v) != "" {
+		return strings.Clone(strings.TrimSpace(v))
+	}
+	return ""
+}
 
-	// Kunci Nilai & Log
-	app.Get("/api/grades/locks", h.GetLocks)
-	app.Post("/api/grades/locks", h.SetLock)
-	app.Get("/api/grades/logs", h.GetLogs)
+func raporActorRole(c *fiber.Ctx) string {
+	if v, ok := c.Locals("user_role").(string); ok && strings.TrimSpace(v) != "" {
+		return strings.Clone(strings.ToUpper(strings.TrimSpace(v)))
+	}
+	return ""
+}
 
-	// Pengesahan Rapor Kepala Sekolah
-	app.Get("/api/endorsements", h.GetEndorsements)
-	app.Post("/api/endorsements", h.SaveEndorsement)
+func isRaporAdminRole(role string) bool {
+	switch strings.ToUpper(strings.TrimSpace(role)) {
+	case "ADMIN_RAPOR", "SUPER_ADMIN", "ADMIN":
+		return true
+	default:
+		return false
+	}
+}
 
-	// Rekap Kehadiran Rapor
-	app.Get("/api/grades/attendance", h.GetRaporAttendances)
-	app.Post("/api/grades/attendance", h.SaveRaporAttendances)
+func isRaporStaffRole(role string) bool {
+	r := strings.ToUpper(strings.TrimSpace(role))
+	return r != "" && r != "SISWA" && r != "STUDENT"
+}
 
-	// Backup & Restore
-	app.Get("/api/backup", h.ExportBackup)
-	app.Post("/api/restore", h.RestoreBackup)
+func requireRaporStaff(c *fiber.Ctx) error {
+	if !isRaporStaffRole(raporActorRole(c)) {
+		return c.Status(http.StatusForbidden).JSON(responses.Fail("FORBIDDEN", "akses ditolak: hanya guru, wali kelas, kepala sekolah, atau admin e-Rapor yang diizinkan"))
+	}
+	return c.Next()
+}
 
-	// Hapus / Reset Nilai
-	app.Delete("/api/grades", h.DeleteGrades)
+func requireRaporAdmin(c *fiber.Ctx) error {
+	if !isRaporAdminRole(raporActorRole(c)) {
+		return c.Status(http.StatusForbidden).JSON(responses.Fail("FORBIDDEN", "akses ditolak: hanya Admin e-Rapor yang diizinkan"))
+	}
+	return c.Next()
+}
+
+func requireRaporPrincipalOrAdmin(c *fiber.Ctx) error {
+	role := raporActorRole(c)
+	if isRaporAdminRole(role) || role == "KEPALA_SEKOLAH" {
+		return c.Next()
+	}
+	return c.Status(http.StatusForbidden).JSON(responses.Fail("FORBIDDEN", "akses ditolak: hanya Kepala Sekolah atau Admin e-Rapor yang diizinkan"))
+}
+
+func (h *GradeHandler) RegisterRoutes(app *fiber.App, authMw *middleware.AuthorizationMiddleware) {
+	var api fiber.Router
+	if authMw != nil {
+		api = app.Group("/api", authMw.Authenticate())
+		api.Get("/grades", h.List)
+		api.Post("/grades/bulk", h.SaveBulk)
+		api.Get("/monitoring/summary", requireRaporStaff, h.GetSummary)
+		api.Get("/grades/deadlines", h.GetDeadlines)
+		api.Post("/grades/deadlines", requireRaporAdmin, h.SaveDeadline)
+
+		// Kunci Nilai & Log
+		api.Get("/grades/locks", h.GetLocks)
+		api.Post("/grades/locks", requireRaporStaff, h.SetLock)
+		api.Get("/grades/logs", requireRaporStaff, h.GetLogs)
+
+		// Pengesahan Rapor Kepala Sekolah
+		api.Get("/endorsements", h.GetEndorsements)
+		api.Post("/endorsements", requireRaporPrincipalOrAdmin, h.SaveEndorsement)
+
+		// Rekap Kehadiran Rapor
+		api.Get("/grades/attendance", h.GetRaporAttendances)
+		api.Post("/grades/attendance", requireRaporStaff, h.SaveRaporAttendances)
+
+		// Backup & Restore
+		api.Get("/backup", requireRaporPrincipalOrAdmin, h.ExportBackup)
+		api.Post("/restore", requireRaporAdmin, h.RestoreBackup)
+
+		// Hapus / Reset Nilai
+		api.Delete("/grades", requireRaporStaff, h.DeleteGrades)
+	} else {
+		app.Get("/api/grades", h.List)
+		app.Post("/api/grades/bulk", h.SaveBulk)
+		app.Get("/api/monitoring/summary", h.GetSummary)
+		app.Get("/api/grades/deadlines", h.GetDeadlines)
+		app.Post("/api/grades/deadlines", h.SaveDeadline)
+		app.Get("/api/grades/locks", h.GetLocks)
+		app.Post("/api/grades/locks", h.SetLock)
+		app.Get("/api/grades/logs", h.GetLogs)
+		app.Get("/api/endorsements", h.GetEndorsements)
+		app.Post("/api/endorsements", h.SaveEndorsement)
+		app.Get("/api/grades/attendance", h.GetRaporAttendances)
+		app.Post("/api/grades/attendance", h.SaveRaporAttendances)
+		app.Get("/api/backup", h.ExportBackup)
+		app.Post("/api/restore", h.RestoreBackup)
+		app.Delete("/api/grades", h.DeleteGrades)
+	}
 }
 
 func (h *GradeHandler) List(c *fiber.Ctx) error {
@@ -64,8 +136,22 @@ func (h *GradeHandler) SaveBulk(c *fiber.Ctx) error {
 	if err := c.BodyParser(&req); err != nil {
 		return c.Status(http.StatusBadRequest).JSON(responses.Fail("BAD_REQUEST", err.Error()))
 	}
+	role := raporActorRole(c)
+	uid := raporActorID(c)
+	if role == "SISWA" || role == "STUDENT" {
+		assType := strings.ToUpper(strings.TrimSpace(req.AssessmentType))
+		allowedSelfCBT := (assType == "PAS" || assType == "TKA") &&
+			len(req.Grades) == 1 &&
+			uid != "" &&
+			strings.EqualFold(strings.TrimSpace(req.Grades[0].StudentID), uid)
+		if !allowedSelfCBT {
+			return c.Status(http.StatusForbidden).JSON(responses.Fail("FORBIDDEN", "akses ditolak: siswa tidak diizinkan mengubah nilai e-Rapor"))
+		}
+	} else if !isRaporStaffRole(role) {
+		return c.Status(http.StatusForbidden).JSON(responses.Fail("FORBIDDEN", "akses ditolak: peran tidak memiliki izin menyimpan nilai"))
+	}
 	if req.TeacherID == "" {
-		req.TeacherID = c.Get("X-User-Id", "")
+		req.TeacherID = uid
 	}
 	reason := c.Query("reason", c.Get("X-Change-Reason", ""))
 	saved, err := h.useCase.SaveBulk(c.Context(), req, reason)
@@ -146,7 +232,7 @@ func (h *GradeHandler) SetLock(c *fiber.Ctx) error {
 		return c.Status(http.StatusBadRequest).JSON(responses.Fail("BAD_REQUEST", "Format request penguncian tidak valid"))
 	}
 	if req.LockedByID == "" {
-		req.LockedByID = c.Get("X-User-Id", "")
+		req.LockedByID = raporActorID(c)
 	}
 	lock, err := h.useCase.SetLock(c.Context(), req)
 	if err != nil {
@@ -193,7 +279,7 @@ func (h *GradeHandler) SaveEndorsement(c *fiber.Ctx) error {
 		return c.Status(http.StatusBadRequest).JSON(responses.Fail("BAD_REQUEST", "Format data pengesahan tidak valid"))
 	}
 	if end.PrincipalID == "" {
-		end.PrincipalID = c.Get("X-User-Id", "")
+		end.PrincipalID = raporActorID(c)
 	}
 	if err := h.useCase.SaveEndorsement(c.Context(), &end); err != nil {
 		return c.Status(http.StatusBadRequest).JSON(responses.Fail("ENDORSEMENT_ERROR", err.Error()))
