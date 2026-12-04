@@ -535,24 +535,50 @@ function TeacherPortalContent() {
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="rounded-[10px] border border-[#E5E7EB] bg-[#F8F9FC] p-5 space-y-2">
-                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#E4F1F8] text-[#183A4B]">
-                    Guru BK (Plotting per Rombel)
-                  </span>
-                  <h3 className="text-sm font-bold text-[#172033]">Konseling BK &amp; Katalog Poin</h3>
-                  <p className="text-xs text-[#667085] leading-relaxed">
-                    Kelola katalog jenis &amp; bobot poin pelanggaran secara mandiri, tanggapi booking konseling per rombel binaan, serta pisahkan catatan rahasia internal BK dari feedback siswa (Fase 4).
-                  </p>
+                <div className="rounded-[10px] border border-[#E5E7EB] bg-[#F8F9FC] p-5 flex flex-col justify-between gap-3">
+                  <div className="space-y-2">
+                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#E4F1F8] text-[#183A4B]">
+                      Guru BK (Plotting per Rombel)
+                    </span>
+                    <h3 className="text-sm font-bold text-[#172033]">Konseling BK &amp; Katalog Poin</h3>
+                    <p className="text-xs text-[#667085] leading-relaxed">
+                      Kelola katalog jenis &amp; bobot poin pelanggaran secara mandiri, tanggapi booking konseling per rombel binaan, serta pisahkan catatan rahasia internal BK dari feedback siswa.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <Link
+                      href="/kesiswaan/tatib?tab=katalog"
+                      className="px-3.5 py-2 rounded-[8px] bg-[#4B3B78] text-xs font-bold text-white hover:bg-[#3D2E66]"
+                    >
+                      Kelola Katalog Poin BK →
+                    </Link>
+                  </div>
                 </div>
 
-                <div className="rounded-[10px] border border-[#E5E7EB] bg-[#F8F9FC] p-5 space-y-2">
-                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#FFF6D6] text-[#5C4305]">
-                    Tim Tata Tertib
-                  </span>
-                  <h3 className="text-sm font-bold text-[#172033]">Input Poin Pelanggaran (Nama/NISN/QR)</h3>
-                  <p className="text-xs text-[#667085] leading-relaxed">
-                    Catat pelanggaran siswa dengan cepat melalui pencarian NISN atau scan Kartu Barcode QR siswa dan sinkron otomatis ke Portal Siswa serta Wali Kelas (Fase 4).
-                  </p>
+                <div className="rounded-[10px] border border-[#E5E7EB] bg-[#F8F9FC] p-5 flex flex-col justify-between gap-3">
+                  <div className="space-y-2">
+                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#FFF6D6] text-[#5C4305]">
+                      Tim Tata Tertib &amp; Prestasi
+                    </span>
+                    <h3 className="text-sm font-bold text-[#172033]">Input Poin Pelanggaran &amp; Prestasi (Nama/NISN/QR)</h3>
+                    <p className="text-xs text-[#667085] leading-relaxed">
+                      Catat pelanggaran atau prestasi siswa dengan cepat melalui pencarian NISN atau scan Kartu Barcode QR siswa dan sinkron otomatis ke Portal Siswa serta Wali Kelas.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <Link
+                      href="/kesiswaan/tatib"
+                      className="px-3.5 py-2 rounded-[8px] bg-[#4B3B78] text-xs font-bold text-white hover:bg-[#3D2E66]"
+                    >
+                      Input Tatib →
+                    </Link>
+                    <Link
+                      href="/kesiswaan/tatib?tab=prestasi"
+                      className="px-3.5 py-2 rounded-[8px] border border-[#B9B0D2] bg-white text-xs font-bold text-[#4B3B78] hover:bg-[#EDEAF5]"
+                    >
+                      Catat Prestasi →
+                    </Link>
+                  </div>
                 </div>
               </div>
 

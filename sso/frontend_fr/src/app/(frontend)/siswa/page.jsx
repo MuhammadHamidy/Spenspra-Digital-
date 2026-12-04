@@ -15,6 +15,7 @@ import {
   fetchMyStudentGradeRecap,
   fetchClassLessonSchedules,
 } from '@/lib/features/studentPortal/studentPortalConfig';
+import { kesiswaanApi } from '@/lib/features/kesiswaan/kesiswaanApi';
 
 const DAYS = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 const DAY_NAME_TO_NUM = {
@@ -234,6 +235,9 @@ function StudentPortalContent() {
   const [gradeLoading, setGradeLoading] = useState(false);
   const [classSchedules, setClassSchedules] = useState([]);
   const [schedulesLoading, setSchedulesLoading] = useState(false);
+  const [violationRecap, setViolationRecap] = useState({ total_points: 0, total_count: 0, violations: [] });
+  const [achievements, setAchievements] = useState([]);
+  const [kesiswaanLoading, setKesiswaanLoading] = useState(false);
 
   const role = getRole(user);
   const isSiswa = isStudentRole(role);
@@ -340,6 +344,37 @@ function StudentPortalContent() {
       })
       .finally(() => {
         if (active) setSchedulesLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [user, isSiswa, studentRecord, period]);
+
+  useEffect(() => {
+    if (!user || !isSiswa) return;
+    let active = true;
+    setKesiswaanLoading(true);
+    const nisn = studentRecord?.nisn || user?.nisn || user?.nimNip || '';
+    Promise.all([
+      kesiswaanApi.getMyViolations({
+        nisn,
+        academicYear: period?.year || '',
+        semester: period?.semester || '',
+      }),
+      kesiswaanApi.getMyAchievements({ nisn }),
+    ])
+      .then(([vRes, aRes]) => {
+        if (!active) return;
+        if (vRes?.success && vRes.data) {
+          setViolationRecap(vRes.data);
+        }
+        if (aRes?.success && Array.isArray(aRes.data)) {
+          setAchievements(aRes.data);
+        }
+      })
+      .finally(() => {
+        if (active) setKesiswaanLoading(false);
       });
 
     return () => {
@@ -880,18 +915,74 @@ function StudentPortalContent() {
                     Transparansi catatan pelanggaran tata tertib dan bobot poin yang diinputkan Guru BK / Tim Tata Tertib.
                   </p>
                 </div>
-                <div className="rounded-[10px] border border-[#A9D8BC] bg-[#F7FCF9] px-4 py-2.5 text-right shrink-0">
-                  <p className="text-[10px] font-bold uppercase text-[#1C5038]">Akumulasi Poin</p>
-                  <p className="text-xl font-bold text-[#2E7D5B]">0 Poin</p>
+                <div
+                  className={`rounded-[10px] border px-4 py-2.5 text-right shrink-0 ${
+                    (violationRecap?.total_points || 0) >= 25
+                      ? 'border-[#E6B8B3] bg-[#FFF9F8]'
+                      : 'border-[#A9D8BC] bg-[#F7FCF9]'
+                  }`}
+                >
+                  <p
+                    className={`text-[10px] font-bold uppercase ${
+                      (violationRecap?.total_points || 0) >= 25 ? 'text-[#C0392B]' : 'text-[#1C5038]'
+                    }`}
+                  >
+                    Akumulasi Poin
+                  </p>
+                  <p
+                    className={`text-xl font-bold ${
+                      (violationRecap?.total_points || 0) >= 25 ? 'text-[#C0392B]' : 'text-[#2E7D5B]'
+                    }`}
+                  >
+                    {violationRecap?.total_points || 0} Poin
+                  </p>
                 </div>
               </div>
 
-              <div className="rounded-[10px] border border-dashed border-[#E5E7EB] bg-[#F8F9FC] p-8 text-center space-y-2">
-                <p className="text-sm font-bold text-[#172033]">Tidak Ada Catatan Pelanggaran</p>
-                <p className="text-xs text-[#667085] max-w-md mx-auto">
-                  Pertahankan kedisiplinan dan etika belajar. Setiap input pelanggaran dari Guru BK / Tim Tata Tertib akan tampil otomatis di sini.
-                </p>
-              </div>
+              {kesiswaanLoading ? (
+                <div className="rounded-[10px] border border-[#E5E7EB] bg-[#F8F9FC] p-6 text-center text-xs text-[#667085]">
+                  Memuat catatan kedisiplinan siswa...
+                </div>
+              ) : !violationRecap?.violations || violationRecap.violations.length === 0 ? (
+                <div className="rounded-[10px] border border-dashed border-[#E5E7EB] bg-[#F8F9FC] p-8 text-center space-y-2">
+                  <p className="text-sm font-bold text-[#172033]">Tidak Ada Catatan Pelanggaran</p>
+                  <p className="text-xs text-[#667085] max-w-md mx-auto">
+                    Pertahankan kedisiplinan dan etika belajar. Setiap input pelanggaran dari Guru BK / Tim Tata Tertib akan tampil otomatis di sini.
+                  </p>
+                </div>
+              ) : (
+                <div className="overflow-x-auto rounded-[10px] border border-[#E5E7EB]">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead className="bg-[#F8F9FC] text-[#667085] border-b border-[#E5E7EB]">
+                      <tr>
+                        <th className="px-4 py-3 font-bold">Tanggal</th>
+                        <th className="px-3 py-3 font-bold">Jenis Pelanggaran</th>
+                        <th className="px-3 py-3 font-bold text-center">Kategori</th>
+                        <th className="px-3 py-3 font-bold text-center">Poin</th>
+                        <th className="px-4 py-3 font-bold">Tindak Lanjut</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#E5E7EB]">
+                      {violationRecap.violations.map((v) => (
+                        <tr key={v.id} className="hover:bg-[#FAF9FD]">
+                          <td className="px-4 py-3 font-mono text-[#667085]">{v.incident_date}</td>
+                          <td className="px-3 py-3">
+                            <div className="font-bold text-[#172033]">{v.category_name}</div>
+                            {v.description && <p className="text-[11px] text-[#667085]">{v.description}</p>}
+                          </td>
+                          <td className="px-3 py-3 text-center">
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#FFF6D6] text-[#5C4305] border border-[#F9DD82]">
+                              {v.level}
+                            </span>
+                          </td>
+                          <td className="px-3 py-3 text-center font-bold text-[#C0392B]">+{v.points}</td>
+                          <td className="px-4 py-3 text-[#667085]">{v.action_taken || '-'}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </div>
           )}
 
@@ -906,16 +997,39 @@ function StudentPortalContent() {
                   </p>
                 </div>
                 <span className="px-3 py-1 rounded-full text-[11px] font-bold bg-[#FFF6D6] text-[#5C4305] border border-[#F9DD82]">
-                  Portofolio Prestasi
+                  {achievements.length} Prestasi
                 </span>
               </div>
 
-              <div className="rounded-[10px] border border-dashed border-[#F9DD82] bg-[#FFFDF4] p-8 text-center space-y-2">
-                <p className="text-sm font-bold text-[#172033]">Belum Ada Catatan Prestasi Terdaftar</p>
-                <p className="text-xs text-[#667085] max-w-md mx-auto">
-                  Prestasi yang diverifikasi oleh Guru / Kesiswaan akan otomatis masuk ke portofolio ini.
-                </p>
-              </div>
+              {kesiswaanLoading ? (
+                <div className="rounded-[10px] border border-[#E5E7EB] bg-[#F8F9FC] p-6 text-center text-xs text-[#667085]">
+                  Memuat portofolio prestasi siswa...
+                </div>
+              ) : achievements.length === 0 ? (
+                <div className="rounded-[10px] border border-dashed border-[#F9DD82] bg-[#FFFDF4] p-8 text-center space-y-2">
+                  <p className="text-sm font-bold text-[#172033]">Belum Ada Catatan Prestasi Terdaftar</p>
+                  <p className="text-xs text-[#667085] max-w-md mx-auto">
+                    Prestasi yang diverifikasi oleh Guru / Kesiswaan akan otomatis masuk ke portofolio ini.
+                  </p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                  {achievements.map((a) => (
+                    <div key={a.id} className="rounded-[10px] border border-[#E5E7EB] bg-[#F8F9FC] p-4 space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#FFF6D6] text-[#5C4305] border border-[#F9DD82]">
+                          {a.level} {a.rank_or_predicate ? `· ${a.rank_or_predicate}` : ''}
+                        </span>
+                        <span className="text-[11px] font-mono text-[#667085]">{a.achieved_date}</span>
+                      </div>
+                      <h3 className="text-sm font-bold text-[#172033]">{a.title}</h3>
+                      <p className="text-[11px] text-[#667085]">
+                        Penyelenggara: {a.organizer || '-'} · Diverifikasi oleh {a.verified_by_name || 'Guru'}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           )}
 

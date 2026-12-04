@@ -8,7 +8,7 @@ services:
       POSTGRES_USER: ${DB_USER:-user}
       POSTGRES_PASSWORD: ${DB_PASSWORD:-change-me}
       POSTGRES_DB: ${SSO_DB_NAME:-presdig_sso}
-      POSTGRES_MULTIPLE_DATABASES: "${SSO_DB_NAME:-presdig_sso},${RAPOR_DB_NAME:-presdig_rapor},${PERPUS_DB_NAME:-perpusdig},${ELEARNING_DB_NAME:-presdig_elearning}"
+      POSTGRES_MULTIPLE_DATABASES: "${SSO_DB_NAME:-presdig_sso},${RAPOR_DB_NAME:-presdig_rapor},${PERPUS_DB_NAME:-perpusdig},${ELEARNING_DB_NAME:-presdig_elearning},${KESISWAAN_DB_NAME:-presdig_kesiswaan}"
     volumes:
       - postgres-data:/var/lib/postgresql/data
       - ./docker/postgres/init-multiple-databases.sh:/docker-entrypoint-initdb.d/init-multiple-databases.sh:ro
@@ -467,6 +467,68 @@ services:
       resources:
         limits:
           cpus: '1.0'
+          memory: 256M
+    networks: [spenspra]
+
+  kesiswaan-db-init:
+    image: postgres:15-alpine
+    container_name: spenspra-kesiswaan-db-init
+    environment:
+      PGPASSWORD: ${DB_PASSWORD:-change-me}
+    command:
+      - "sh"
+      - "-c"
+      - >
+        psql -h postgres -U ${DB_USER:-user} -d postgres -tc "SELECT 1 FROM pg_database WHERE datname = '${KESISWAAN_DB_NAME:-presdig_kesiswaan}'" | grep -q 1 ||
+        psql -h postgres -U ${DB_USER:-user} -d postgres -c "CREATE DATABASE ${KESISWAAN_DB_NAME:-presdig_kesiswaan};"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [spenspra]
+
+  kesiswaan-migrate:
+    image: migrate/migrate
+    container_name: spenspra-kesiswaan-migrate
+    volumes:
+      - ./kesiswaan/backend_fr/migrations:/migrations:ro
+    command: ["-path=/migrations", "-database", "postgres://${DB_USER:-user}:${DB_PASSWORD:-change-me}@postgres:5432/${KESISWAAN_DB_NAME:-presdig_kesiswaan}?sslmode=disable", "up"]
+    depends_on:
+      kesiswaan-db-init:
+        condition: service_completed_successfully
+    networks: [spenspra]
+
+  kesiswaan-api:
+    build:
+      context: ./kesiswaan/backend_fr
+      dockerfile: Dockerfile
+    container_name: spenspra-kesiswaan-api
+    restart: unless-stopped
+    environment:
+      APP_NAME: kesiswaan
+      APP_ENV: production
+      APP_PORT: 8080
+      APP_POSTGRES_URL: postgres://${DB_USER:-user}:${DB_PASSWORD:-change-me}@postgres:5432/${KESISWAAN_DB_NAME:-presdig_kesiswaan}?sslmode=disable
+      APP_REDIS_ADDRESS: redis:6379
+      APP_REDIS_PASSWORD: "${REDIS_PASSWORD:-}"
+      APP_REDIS_DB: 4
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET wajib diisi di .env.docker}
+      SSO_API_URL: http://sso-api:8080
+      JWT_PUBLIC_KEY_PATH: /keys/jwt_public.pem
+    ports:
+      - "127.0.0.1:${KESISWAAN_API_PORT:-8085}:8080"
+    volumes:
+      - ./shared/keys/jwt_public.pem:/keys/jwt_public.pem:ro
+    depends_on:
+      kesiswaan-migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+      sso-api:
+        condition: service_started
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
           memory: 256M
     networks: [spenspra]
 
