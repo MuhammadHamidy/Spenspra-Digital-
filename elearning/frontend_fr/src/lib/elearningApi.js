@@ -2455,17 +2455,39 @@ export const elearningApi = {
     return {};
   },
 
-  updateSessionScore: async (sessionId, score) => {
-    if (!sessionId) return false;
-    try {
-      const res = await fetchJson(`/sessions/${sessionId}/finish`, {
-        method: 'POST',
-        body: JSON.stringify({ score: Number(score) || 0 }),
-      });
-      return Boolean(res?.success);
-    } catch (_) {
-      return false;
+  updateSessionScore: async (sessionId, score, essayScores = null) => {
+    if (!sessionId) throw new Error('ID sesi siswa tidak ditemukan');
+    const payload = {
+      score: Number(score) || 0,
+      ...(essayScores && Object.keys(essayScores).length > 0 ? { essay_scores: essayScores } : {}),
+    };
+    const res = await fetchJson(`/sessions/${sessionId}/finish`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    if (!res?.success) {
+      const errMsg =
+        typeof res?.error === 'string'
+          ? res.error
+          : res?.error?.message || 'Gagal menyimpan koreksi nilai ke server';
+      throw new Error(errMsg);
     }
+    return true;
+  },
+
+  regradeExamSessions: async (examId) => {
+    if (!examId) throw new Error('ID ujian tidak ditemukan');
+    const res = await fetchJson(`/exams/${examId}/regrade`, {
+      method: 'POST',
+    });
+    if (!res?.success) {
+      const errMsg =
+        typeof res?.error === 'string'
+          ? res.error
+          : res?.error?.message || 'Gagal menghitung ulang nilai siswa di server';
+      throw new Error(errMsg);
+    }
+    return res?.data || { regraded_count: 0 };
   },
 
 

@@ -244,4 +244,12 @@ func (u *useCase) DeleteAllExamSessions(ctx context.Context, examID string, clas
 	return u.repo.DeleteExamSessions(ctx, examID, className)
 }
 
+func (u *useCase) RegradeExamSessions(ctx context.Context, examID string) (int, error) {
+	return u.repo.RegradeExamSessions(ctx, examID)
+}
+
+func (u *useCase) SaveEssayScores(ctx context.Context, sessionID string, essayScores map[string]float64) error {
+	return u.repo.SaveEssayScores(ctx, sessionID, essayScores)
+}
+
 

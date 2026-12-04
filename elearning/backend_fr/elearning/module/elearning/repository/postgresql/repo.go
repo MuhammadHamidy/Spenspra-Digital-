@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"math"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -291,26 +292,61 @@ func (r *repository) SaveQuestions(ctx context.Context, examID string, questions
 	}
 	// Otomatis hitung ulang skor seluruh sesi SUBMITTED jika guru memperbaiki kunci jawaban atau bobot poin
 	if len(questions) > 0 {
-		r.recalculateSubmittedScoresForExam(ctx, examID)
+		_, _ = r.RegradeExamSessions(ctx, examID)
 	}
 	return nil
 }
 
-func (r *repository) recalculateSubmittedScoresForExam(ctx context.Context, examID string) {
+func (r *repository) RegradeExamSessions(ctx context.Context, examID string) (int, error) {
 	var submittedIDs []string
 	if err := r.db.WithContext(ctx).Table("cbt_student_sessions").
 		Select("id").
 		Where("exam_id = ? AND status = ?", examID, "SUBMITTED").
-		Pluck("id", &submittedIDs).Error; err != nil || len(submittedIDs) == 0 {
-		return
+		Pluck("id", &submittedIDs).Error; err != nil {
+		return 0, err
 	}
+	updatedCount := 0
 	for _, sID := range submittedIDs {
 		if newScore, ok := r.calculateSessionScoreFromDB(ctx, sID); ok {
-			_ = r.db.WithContext(ctx).Table("cbt_student_sessions").
+			if uErr := r.db.WithContext(ctx).Table("cbt_student_sessions").
 				Where("id = ?", sID).
-				Update("score", newScore).Error
+				Update("score", newScore).Error; uErr == nil {
+				updatedCount++
+			}
 		}
 	}
+	return updatedCount, nil
+}
+
+func (r *repository) SaveEssayScores(ctx context.Context, sessionID string, essayScores map[string]float64) error {
+	for qID, val := range essayScores {
+		cleanQID := strings.TrimSpace(qID)
+		if cleanQID == "" {
+			continue
+		}
+		if val < 0 {
+			val = 0
+		}
+		res := r.db.WithContext(ctx).Table("cbt_student_answers").
+			Where("session_id = ? AND question_id = ?", sessionID, cleanQID).
+			Update("score_obtained", val)
+		if res.Error != nil {
+			return res.Error
+		}
+		if res.RowsAffected == 0 && val > 0 {
+			ans := domain.CBTStudentAnswer{
+				ID:            "ans-" + uuid.NewString()[:8],
+				SessionID:     sessionID,
+				QuestionID:    cleanQID,
+				ScoreObtained: val,
+				AnsweredAt:    time.Now(),
+			}
+			if err := r.db.WithContext(ctx).Table("cbt_student_answers").Create(&ans).Error; err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 // ================= CBT SESSIONS & PROCTORING =================
@@ -632,7 +668,7 @@ func (r *repository) calculateSessionScoreFromDB(ctx context.Context, sessionID 
 					idKey = v
 				}
 				var rawStudentVal interface{}
-				for _, k := range []string{idKey, strings.TrimSpace(pair.Left), "idx_" + string(rune('0'+pIdx)), string(rune('1' + pIdx))} {
+				for _, k := range []string{idKey, strings.TrimSpace(pair.Left), "idx_" + strconv.Itoa(pIdx), strconv.Itoa(pIdx+1)} {
 					if k != "" {
 						if val, ok := mAns[k]; ok && val != nil {
 							rawStudentVal = val

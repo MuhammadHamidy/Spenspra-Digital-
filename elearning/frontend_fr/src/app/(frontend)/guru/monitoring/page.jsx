@@ -177,6 +177,7 @@ export default function LiveProctoringMonitoringPage() {
   const [examQuestions, setExamQuestions] = useState([]);
   const [essayScores, setEssayScores] = useState({});
   const [savingGrade, setSavingGrade] = useState(false);
+  const [regrading, setRegrading] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedClassFilter, setSelectedClassFilter] = useState('ALL');
   const [activeFilter, setActiveFilter] = useState('ALL'); // ALL, VIOLATION, LOCKED, IN_PROGRESS, SUBMITTED, NOT_STARTED
@@ -335,6 +336,23 @@ export default function LiveProctoringMonitoringPage() {
     });
   };
 
+  const handleRegradeAllScores = async () => {
+    if (!selectedExamId || regrading) return;
+    setRegrading(true);
+    try {
+      const res = await elearningApi.regradeExamSessions(selectedExamId);
+      const count = res?.regraded_count ?? 0;
+      await loadProctoringData();
+      setNotice(`Berhasil menghitung ulang nilai ${count} siswa sesuai kunci jawaban & bobot poin terbaru!`);
+      setTimeout(() => setNotice(null), 5000);
+    } catch (e) {
+      setNotice(`Gagal menghitung ulang nilai: ${e.message}`);
+      setTimeout(() => setNotice(null), 5000);
+    } finally {
+      setRegrading(false);
+    }
+  };
+
   const handleResetAllExamAnswers = () => {
     if (!selectedExamId) return;
     const isFilteredClass = selectedClassFilter && selectedClassFilter !== 'ALL';
@@ -376,25 +394,40 @@ export default function LiveProctoringMonitoringPage() {
       setExamQuestions(qs || []);
 
       // Ambil lembar jawaban segar langsung dari database server PostgreSQL
+      let mergedAnswersMap = { ...(studentItem.answers || {}) };
       const effSessionId = studentItem.sessionId || studentItem.id;
       if (effSessionId && !String(effSessionId).startsWith('not-joined')) {
         const freshAnswers = await elearningApi.getSessionAnswers(effSessionId);
         if (freshAnswers && Object.keys(freshAnswers).length > 0) {
-          const merged = { ...(studentItem.answers || {}), ...freshAnswers };
-          studentItem.answers = merged;
-          setActiveStudentAnswers({ ...studentItem, answers: merged });
+          mergedAnswersMap = { ...mergedAnswersMap, ...freshAnswers };
+          studentItem.answers = mergedAnswersMap;
+          setActiveStudentAnswers({ ...studentItem, answers: mergedAnswersMap });
         }
       }
 
+      const dbEssayScores = {};
+      Object.entries(mergedAnswersMap).forEach(([qKey, ansObj]) => {
+        if (ansObj && typeof ansObj === 'object') {
+          const val = Number(ansObj.scoreObtained ?? ansObj.score_obtained ?? 0);
+          if (!Number.isNaN(val) && val > 0) {
+            dbEssayScores[ansObj.questionId || ansObj.question_id || qKey] = val;
+          }
+        }
+      });
+
       const sId = studentItem.studentId || studentItem.student_id;
-      let initialScores = studentItem.essayGrades || {};
+      let localScores = {};
       if (typeof window !== 'undefined' && selectedExamId && sId) {
         try {
           const raw = localStorage.getItem(`essay_grades_${selectedExamId}_${sId}`);
-          if (raw) initialScores = JSON.parse(raw);
+          if (raw) localScores = JSON.parse(raw);
         } catch (_) {}
       }
-      setEssayScores(initialScores);
+      setEssayScores({
+        ...localScores,
+        ...(studentItem.essayGrades || {}),
+        ...dbEssayScores,
+      });
     } catch (err) {
       console.error('Gagal memuat butir soal:', err);
     }
@@ -603,40 +636,34 @@ export default function LiveProctoringMonitoringPage() {
     setSavingGrade(true);
     try {
       const sId = activeStudentAnswers.studentId || activeStudentAnswers.student_id;
-      if (typeof window !== 'undefined' && selectedExamId && sId) {
-        localStorage.setItem(`essay_grades_${selectedExamId}_${sId}`, JSON.stringify(essayScores));
-      }
-
       const { finalScore } = scoreBreakdown;
-
-      const sessionKey = `exam_session_${selectedExamId}_${sId}`;
-      const existing = elearningApi.getStudentExamSession(selectedExamId, sId);
-      if (existing) {
-        existing.score = finalScore;
-        existing.essayGrades = essayScores;
-        localStorage.setItem(sessionKey, JSON.stringify(existing));
-      }
-
-      const monitorKey = `proctoring_${selectedExamId}`;
-      const liveSessions = JSON.parse(localStorage.getItem(monitorKey) || '[]');
-      const idx = liveSessions.findIndex((s) => s.studentId === sId || s.sessionId === activeStudentAnswers.sessionId);
-      if (idx >= 0) {
-        liveSessions[idx].score = finalScore;
-        liveSessions[idx].essayGrades = essayScores;
-        localStorage.setItem(monitorKey, JSON.stringify(liveSessions));
-      }
-
-      // Sinkronkan nilai hasil koreksi ke database backend jika ada sessionId
       const effSessionId = activeStudentAnswers.sessionId || activeStudentAnswers.id;
+
+      // 1. Wajib simpan koreksi esai & nilai akhir ke database backend terlebih dahulu
       if (effSessionId && !String(effSessionId).startsWith('not-joined')) {
+        await elearningApi.updateSessionScore(effSessionId, finalScore, essayScores);
+      }
+
+      // 2. Perbarui cache lokal setelah server mengonfirmasi sukses
+      if (typeof window !== 'undefined' && selectedExamId && sId) {
         try {
-          await elearningApi.updateSessionScore(effSessionId, finalScore);
+          localStorage.setItem(`essay_grades_${selectedExamId}_${sId}`, JSON.stringify(essayScores));
+          const monitorKey = `spenspra_elearning_proctoring_${selectedExamId}`;
+          const liveSessions = JSON.parse(localStorage.getItem(monitorKey) || '[]');
+          const idx = Array.isArray(liveSessions)
+            ? liveSessions.findIndex((s) => s.studentId === sId || s.sessionId === effSessionId)
+            : -1;
+          if (idx >= 0) {
+            liveSessions[idx].score = finalScore;
+            liveSessions[idx].essayGrades = essayScores;
+            localStorage.setItem(monitorKey, JSON.stringify(liveSessions));
+          }
         } catch (_) {}
       }
 
+      await loadProctoringData();
       setNotice(`Koreksi nilai akhir (${finalScore}) untuk ${activeStudentAnswers.studentName} berhasil disimpan!`);
       setTimeout(() => setNotice(null), 4000);
-      loadProctoringData();
       setActiveStudentAnswers(null);
     } catch (err) {
       alert('Gagal menyimpan nilai: ' + err.message);
@@ -2033,22 +2060,36 @@ export default function LiveProctoringMonitoringPage() {
             </div>
 
             {selectedExamId && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={classScopedRoster.filter((s) => s.status !== 'NOT_STARTED').length === 0}
-                onClick={handleResetAllExamAnswers}
-                className="cursor-pointer text-xs font-bold border-2 border-rose-200 text-rose-700 hover:bg-rose-50 hover:border-rose-300 disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 rounded-xl py-2 px-3"
-                title="Hapus seluruh sesi, jawaban, dan log pelanggaran siswa pada ujian/kelas yang dipilih agar mulai dari 0"
-              >
-                <AppIcon name="delete" color="red" size={14} />
-                <span>
-                  {selectedClassFilter !== 'ALL'
-                    ? `Reset Jawaban ${selectedClassFilter}`
-                    : 'Reset Semua Jawaban'}
-                </span>
-              </Button>
+              <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={regrading || submittedCount === 0}
+                  onClick={handleRegradeAllScores}
+                  className="cursor-pointer text-xs font-bold border-2 border-emerald-200 text-emerald-700 hover:bg-emerald-50 hover:border-emerald-300 disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 rounded-xl py-2 px-3"
+                  title="Hitung ulang nilai seluruh siswa yang sudah selesai berdasarkan kunci jawaban & bobot poin terbaru di server"
+                >
+                  <AppIcon name="refresh" color="emerald" size={14} />
+                  <span>{regrading ? 'Menghitung...' : 'Hitung Ulang Nilai'}</span>
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={classScopedRoster.filter((s) => s.status !== 'NOT_STARTED').length === 0}
+                  onClick={handleResetAllExamAnswers}
+                  className="cursor-pointer text-xs font-bold border-2 border-rose-200 text-rose-700 hover:bg-rose-50 hover:border-rose-300 disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 rounded-xl py-2 px-3"
+                  title="Hapus seluruh sesi, jawaban, dan log pelanggaran siswa pada ujian/kelas yang dipilih agar mulai dari 0"
+                >
+                  <AppIcon name="delete" color="red" size={14} />
+                  <span>
+                    {selectedClassFilter !== 'ALL'
+                      ? `Reset Jawaban ${selectedClassFilter}`
+                      : 'Reset Semua Jawaban'}
+                  </span>
+                </Button>
+              </div>
             )}
           </div>
         </div>
