@@ -19,7 +19,7 @@ export default function KesiswaanHomePage() {
   return (
     <AppShell>
       <div className="space-y-6">
-        <section className="rounded-[16px] border border-[#E5E7EB] bg-white p-6 sm:p-8 shadow-xs space-y-4">
+        <section className="rounded-2xl border border-[#E5E7EB] bg-white p-6 sm:p-8 shadow-xs space-y-4">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#EDEAF5] text-[#30264F] border border-[#B9B0D2] text-[11px] font-bold">
             <span className="w-2 h-2 rounded-full bg-[#4B3B78]" />
             <span>Microservice Standalone · kesiswaan.spenspra.com</span>
@@ -36,7 +36,7 @@ export default function KesiswaanHomePage() {
             <div className="pt-2">
               <a
                 href={buildSsoLoginUrl('/')}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-[8px] bg-[#4B3B78] text-xs font-bold text-white hover:bg-[#3D2E66]"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#4B3B78] text-xs font-bold text-white hover:bg-[#3D2E66]"
               >
                 Masuk dengan Akun SSO Spenspra →
               </a>
@@ -45,7 +45,7 @@ export default function KesiswaanHomePage() {
         </section>
 
         {isKepsek && (
-          <section className="rounded-[12px] border border-[#F9DD82] bg-[#FFF6D6] p-4 text-xs text-[#5C4305]">
+          <section className="rounded-xl border border-[#F9DD82] bg-[#FFF6D6] p-4 text-xs text-[#5C4305]">
             <p className="font-bold mb-1">Kebijakan Privasi Konseling BK Aktif</p>
             <p>
               Sebagai Kepala Sekolah, Anda memiliki akses penuh memantau katalog &amp; rekapitulasi Tata Tertib serta Prestasi siswa. Demi menjaga kerahasiaan kode etik Bimbingan Konseling, percakapan AI siswa, jadwal booking, dan catatan konseling individu dibatasi khusus untuk Guru BK pembina dan siswa bersangkutan.
@@ -67,14 +67,14 @@ export default function KesiswaanHomePage() {
             {user ? (
               <Link
                 href="/tatib"
-                className="inline-flex justify-center px-4 py-2 rounded-[8px] bg-[#4B3B78] text-xs font-bold text-white hover:bg-[#3D2E66]"
+                className="inline-flex justify-center px-4 py-2 rounded-lg bg-[#4B3B78] text-xs font-bold text-white hover:bg-[#3D2E66]"
               >
                 Buka Tata Tertib &amp; Prestasi →
               </Link>
             ) : (
               <a
                 href={buildSsoLoginUrl('/tatib')}
-                className="inline-flex justify-center px-4 py-2 rounded-[8px] border border-[#E5E7EB] text-xs font-semibold text-[#172033] hover:bg-[#F8F9FC]"
+                className="inline-flex justify-center px-4 py-2 rounded-lg border border-[#E5E7EB] text-xs font-semibold text-[#172033] hover:bg-[#F8F9FC]"
               >
                 Masuk untuk Mengakses
               </a>
@@ -95,14 +95,14 @@ export default function KesiswaanHomePage() {
               {user ? (
                 <Link
                   href="/bk/konseling"
-                  className="inline-flex justify-center px-4 py-2 rounded-[8px] bg-[#4F8FBB] text-xs font-bold text-white hover:bg-[#3A759E]"
+                  className="inline-flex justify-center px-4 py-2 rounded-lg bg-[#4F8FBB] text-xs font-bold text-white hover:bg-[#3A759E]"
                 >
                   {isSiswa ? 'Mulai Konseling Sekarang →' : 'Buka Ruang Konseling →'}
                 </Link>
               ) : (
                 <a
                   href={buildSsoLoginUrl('/bk/konseling')}
-                  className="inline-flex justify-center px-4 py-2 rounded-[8px] border border-[#E5E7EB] text-xs font-semibold text-[#172033] hover:bg-[#F8F9FC]"
+                  className="inline-flex justify-center px-4 py-2 rounded-lg border border-[#E5E7EB] text-xs font-semibold text-[#172033] hover:bg-[#F8F9FC]"
                 >
                   Masuk sebagai Siswa / Guru BK
                 </a>
@@ -124,14 +124,14 @@ export default function KesiswaanHomePage() {
               {user ? (
                 <Link
                   href="/bk/panel"
-                  className="inline-flex justify-center px-4 py-2 rounded-[8px] bg-[#2E7D5B] text-xs font-bold text-white hover:bg-[#236348]"
+                  className="inline-flex justify-center px-4 py-2 rounded-lg bg-[#2E7D5B] text-xs font-bold text-white hover:bg-[#236348]"
                 >
                   Buka Panel Guru BK →
                 </Link>
               ) : (
                 <a
                   href={buildSsoLoginUrl('/bk/panel')}
-                  className="inline-flex justify-center px-4 py-2 rounded-[8px] border border-[#E5E7EB] text-xs font-semibold text-[#172033] hover:bg-[#F8F9FC]"
+                  className="inline-flex justify-center px-4 py-2 rounded-lg border border-[#E5E7EB] text-xs font-semibold text-[#172033] hover:bg-[#F8F9FC]"
                 >
                   Masuk sebagai Guru BK / Admin
                 </a>

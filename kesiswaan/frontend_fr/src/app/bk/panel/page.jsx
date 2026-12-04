@@ -206,9 +206,9 @@ export default function BKCounselorPanelPage() {
   if (!user) {
     return (
       <AppShell>
-        <div className="max-w-lg mx-auto rounded-[16px] border border-[#E5E7EB] bg-white p-6 text-center space-y-3">
+        <div className="max-w-lg mx-auto rounded-2xl border border-[#E5E7EB] bg-white p-6 text-center space-y-3">
           <h2 className="text-base font-bold text-[#172033]">Autentikasi Diperlukan</h2>
-          <a href={buildSsoLoginUrl('/bk/panel')} className="inline-block px-4 py-2 rounded-[8px] bg-[#4B3B78] text-xs font-bold text-white">
+          <a href={buildSsoLoginUrl('/bk/panel')} className="inline-block px-4 py-2 rounded-lg bg-[#4B3B78] text-xs font-bold text-white">
             Masuk dengan Akun SSO →
           </a>
         </div>
@@ -219,7 +219,7 @@ export default function BKCounselorPanelPage() {
   if (isKepsek || !canPlot) {
     return (
       <AppShell>
-        <div className="max-w-xl mx-auto rounded-[16px] border border-[#E6B8B3] bg-[#FFF9F8] p-6 space-y-2 text-[#C0392B]">
+        <div className="max-w-xl mx-auto rounded-2xl border border-[#E6B8B3] bg-[#FFF9F8] p-6 space-y-2 text-[#C0392B]">
           <h2 className="text-base font-bold">403 — Akses Dibatasi</h2>
           <p className="text-xs leading-relaxed">
             Panel kerja Guru BK, catatan rahasia konseling, dan alert siswa hanya dapat diakses oleh Guru BK / Konselor &amp; Admin Kesiswaan yang berwenang.
@@ -234,7 +234,7 @@ export default function BKCounselorPanelPage() {
   return (
     <AppShell>
       <div className="space-y-6 pb-8">
-      <section className="rounded-[16px] border border-[#E5E7EB] bg-white p-5 sm:p-6 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <section className="rounded-2xl border border-[#E5E7EB] bg-white p-5 sm:p-6 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="space-y-1">
           <span className="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#F7FCF9] text-[#2E7D5B] border border-[#B8DEC9]">
             Ruang Kerja Konselor &amp; Admin BK
@@ -251,7 +251,7 @@ export default function BKCounselorPanelPage() {
               <button
                 type="button"
                 onClick={() => setActiveTab('antrian')}
-                className={`px-3.5 py-2 rounded-[8px] text-xs font-bold ${
+                className={`px-3.5 py-2 rounded-lg text-xs font-bold ${
                   activeTab === 'antrian' ? 'bg-[#4B3B78] text-white' : 'bg-[#F8F9FC] border border-[#E5E7EB]'
                 }`}
               >
@@ -260,7 +260,7 @@ export default function BKCounselorPanelPage() {
               <button
                 type="button"
                 onClick={() => setActiveTab('catatan')}
-                className={`px-3.5 py-2 rounded-[8px] text-xs font-bold ${
+                className={`px-3.5 py-2 rounded-lg text-xs font-bold ${
                   activeTab === 'catatan' ? 'bg-[#4B3B78] text-white' : 'bg-[#F8F9FC] border border-[#E5E7EB]'
                 }`}
               >
@@ -271,7 +271,7 @@ export default function BKCounselorPanelPage() {
           <button
             type="button"
             onClick={() => setActiveTab('plotting')}
-            className={`px-3.5 py-2 rounded-[8px] text-xs font-bold ${
+            className={`px-3.5 py-2 rounded-lg text-xs font-bold ${
               activeTab === 'plotting' ? 'bg-[#4B3B78] text-white' : 'bg-[#F8F9FC] border border-[#E5E7EB]'
             }`}
           >
@@ -319,7 +319,7 @@ export default function BKCounselorPanelPage() {
                 <select
                   value={replyEdit.status}
                   onChange={(e) => setReplyEdit((p) => ({ ...p, status: e.target.value }))}
-                  className="px-3 py-2 rounded-[8px] border border-[#E5E7EB] bg-white text-xs"
+                  className="px-3 py-2 rounded-lg border border-[#E5E7EB] bg-white text-xs"
                 >
                   {APPOINTMENT_STATUSES.map((st) => (
                     <option key={st} value={st}>{st}</option>
@@ -329,20 +329,20 @@ export default function BKCounselorPanelPage() {
                   type="date"
                   value={replyEdit.scheduled_date}
                   onChange={(e) => setReplyEdit((p) => ({ ...p, scheduled_date: e.target.value }))}
-                  className="px-3 py-2 rounded-[8px] border border-[#E5E7EB] bg-white text-xs"
+                  className="px-3 py-2 rounded-lg border border-[#E5E7EB] bg-white text-xs"
                 />
                 <input
                   type="time"
                   value={replyEdit.scheduled_time}
                   onChange={(e) => setReplyEdit((p) => ({ ...p, scheduled_time: e.target.value }))}
-                  className="px-3 py-2 rounded-[8px] border border-[#E5E7EB] bg-white text-xs"
+                  className="px-3 py-2 rounded-lg border border-[#E5E7EB] bg-white text-xs"
                 />
                 <input
                   type="text"
                   value={replyEdit.location}
                   onChange={(e) => setReplyEdit((p) => ({ ...p, location: e.target.value }))}
                   placeholder="Lokasi"
-                  className="px-3 py-2 rounded-[8px] border border-[#E5E7EB] bg-white text-xs"
+                  className="px-3 py-2 rounded-lg border border-[#E5E7EB] bg-white text-xs"
                 />
               </div>
               <input
@@ -350,16 +350,16 @@ export default function BKCounselorPanelPage() {
                 value={replyEdit.counselor_reply}
                 onChange={(e) => setReplyEdit((p) => ({ ...p, counselor_reply: e.target.value }))}
                 placeholder="Pesan konfirmasi untuk siswa..."
-                className="w-full px-3 py-2 rounded-[8px] border border-[#E5E7EB] bg-white text-xs"
+                className="w-full px-3 py-2 rounded-lg border border-[#E5E7EB] bg-white text-xs"
               />
               <div className="flex gap-2">
-                <button type="submit" className="px-4 py-2 rounded-[8px] bg-[#4B3B78] text-xs font-bold text-white">
+                <button type="submit" className="px-4 py-2 rounded-lg bg-[#4B3B78] text-xs font-bold text-white">
                   Simpan Konfirmasi
                 </button>
                 <button
                   type="button"
                   onClick={() => setReplyEdit(null)}
-                  className="px-4 py-2 rounded-[8px] bg-white border border-[#E5E7EB] text-xs font-semibold"
+                  className="px-4 py-2 rounded-lg bg-white border border-[#E5E7EB] text-xs font-semibold"
                 >
                   Batal
                 </button>
@@ -401,14 +401,14 @@ export default function BKCounselorPanelPage() {
                             counselor_reply: a.counselor_reply || '',
                           })
                         }
-                        className="px-3 py-1.5 rounded-[8px] border border-[#E5E7EB] text-[11px] font-semibold hover:bg-[#EDEAF5]"
+                        className="px-3 py-1.5 rounded-lg border border-[#E5E7EB] text-[11px] font-semibold hover:bg-[#EDEAF5]"
                       >
                         Atur Jadwal
                       </button>
                       <button
                         type="button"
                         onClick={() => handleOpenRecordFromAppt(a)}
-                        className="px-3 py-1.5 rounded-[8px] bg-[#2E7D5B] text-[11px] font-bold text-white hover:bg-[#236348]"
+                        className="px-3 py-1.5 rounded-lg bg-[#2E7D5B] text-[11px] font-bold text-white hover:bg-[#236348]"
                       >
                         Tulis Catatan Sesi →
                       </button>
@@ -434,7 +434,7 @@ export default function BKCounselorPanelPage() {
                 placeholder="Nama Siswa *"
                 value={recForm.student_name}
                 onChange={(e) => setRecForm((p) => ({ ...p, student_name: e.target.value }))}
-                className="px-3 py-2 rounded-[8px] border border-[#E5E7EB] text-xs"
+                className="px-3 py-2 rounded-lg border border-[#E5E7EB] text-xs"
               />
               <input
                 type="text"
@@ -442,19 +442,19 @@ export default function BKCounselorPanelPage() {
                 placeholder="NISN / ID SSO *"
                 value={recForm.student_nisn}
                 onChange={(e) => setRecForm((p) => ({ ...p, student_nisn: e.target.value }))}
-                className="px-3 py-2 rounded-[8px] border border-[#E5E7EB] text-xs"
+                className="px-3 py-2 rounded-lg border border-[#E5E7EB] text-xs"
               />
               <input
                 type="text"
                 placeholder="Kelas (cth: 8B)"
                 value={recForm.class_name}
                 onChange={(e) => setRecForm((p) => ({ ...p, class_name: e.target.value }))}
-                className="px-3 py-2 rounded-[8px] border border-[#E5E7EB] text-xs"
+                className="px-3 py-2 rounded-lg border border-[#E5E7EB] text-xs"
               />
               <select
                 value={recForm.category}
                 onChange={(e) => setRecForm((p) => ({ ...p, category: e.target.value }))}
-                className="px-3 py-2 rounded-[8px] border border-[#E5E7EB] text-xs"
+                className="px-3 py-2 rounded-lg border border-[#E5E7EB] text-xs"
               >
                 {BK_CATEGORIES.map((c) => (
                   <option key={c} value={c}>{c}</option>
@@ -464,12 +464,12 @@ export default function BKCounselorPanelPage() {
                 type="date"
                 value={recForm.session_date}
                 onChange={(e) => setRecForm((p) => ({ ...p, session_date: e.target.value }))}
-                className="px-3 py-2 rounded-[8px] border border-[#E5E7EB] text-xs"
+                className="px-3 py-2 rounded-lg border border-[#E5E7EB] text-xs"
               />
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-              <div className="rounded-[12px] border border-[#E6B8B3] bg-[#FFF9F8] p-4 space-y-2">
+              <div className="rounded-xl border border-[#E6B8B3] bg-[#FFF9F8] p-4 space-y-2">
                 <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-white text-[#C0392B] border border-[#E6B8B3]">
                   RAHASIA KHUSUS GURU BK · PRIVATE
                 </span>
@@ -481,11 +481,11 @@ export default function BKCounselorPanelPage() {
                   value={recForm.private_counselor_notes}
                   onChange={(e) => setRecForm((p) => ({ ...p, private_counselor_notes: e.target.value }))}
                   placeholder="Catatan observasi rahasia khusus konselor BK..."
-                  className="w-full px-3 py-2 rounded-[8px] border border-[#E6B8B3] bg-white text-xs"
+                  className="w-full px-3 py-2 rounded-lg border border-[#E6B8B3] bg-white text-xs"
                 />
               </div>
 
-              <div className="rounded-[12px] border border-[#B8DEC9] bg-[#F7FCF9] p-4 space-y-2">
+              <div className="rounded-xl border border-[#B8DEC9] bg-[#F7FCF9] p-4 space-y-2">
                 <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-white text-[#2E7D5B] border border-[#B8DEC9]">
                   TERBUKA UNTUK SISWA · RESUME &amp; FEEDBACK
                 </span>
@@ -494,26 +494,26 @@ export default function BKCounselorPanelPage() {
                   value={recForm.student_resume}
                   onChange={(e) => setRecForm((p) => ({ ...p, student_resume: e.target.value }))}
                   placeholder="Resume sesi yang dapat dibaca siswa..."
-                  className="w-full px-3 py-2 rounded-[8px] border border-[#B8DEC9] bg-white text-xs"
+                  className="w-full px-3 py-2 rounded-lg border border-[#B8DEC9] bg-white text-xs"
                 />
                 <input
                   type="text"
                   value={recForm.student_feedback}
                   onChange={(e) => setRecForm((p) => ({ ...p, student_feedback: e.target.value }))}
                   placeholder="Feedback / pesan dukungan untuk siswa..."
-                  className="w-full px-3 py-2 rounded-[8px] border border-[#B8DEC9] bg-white text-xs"
+                  className="w-full px-3 py-2 rounded-lg border border-[#B8DEC9] bg-white text-xs"
                 />
                 <input
                   type="text"
                   value={recForm.follow_up_plan}
                   onChange={(e) => setRecForm((p) => ({ ...p, follow_up_plan: e.target.value }))}
                   placeholder="Rencana tindak lanjut bersama..."
-                  className="w-full px-3 py-2 rounded-[8px] border border-[#B8DEC9] bg-white text-xs"
+                  className="w-full px-3 py-2 rounded-lg border border-[#B8DEC9] bg-white text-xs"
                 />
               </div>
             </div>
 
-            <button type="submit" className="px-4 py-2 rounded-[8px] bg-[#4B3B78] text-xs font-bold text-white hover:bg-[#3D2E66]">
+            <button type="submit" className="px-4 py-2 rounded-lg bg-[#4B3B78] text-xs font-bold text-white hover:bg-[#3D2E66]">
               Simpan Catatan Sesi Konseling
             </button>
           </form>
@@ -531,11 +531,11 @@ export default function BKCounselorPanelPage() {
                       <span className="text-[#667085]">{r.session_date}</span>
                     </div>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-[11px]">
-                      <div className="rounded-[8px] bg-[#FFF9F8] border border-[#E6B8B3] p-2.5">
+                      <div className="rounded-lg bg-[#FFF9F8] border border-[#E6B8B3] p-2.5">
                         <strong className="text-[#C0392B]">Private Notes BK:</strong>
                         <p className="text-[#172033] mt-0.5 whitespace-pre-line">{r.private_counselor_notes || '-'}</p>
                       </div>
-                      <div className="rounded-[8px] bg-[#F7FCF9] border border-[#B8DEC9] p-2.5">
+                      <div className="rounded-lg bg-[#F7FCF9] border border-[#B8DEC9] p-2.5">
                         <strong className="text-[#2E7D5B]">Resume Siswa:</strong>
                         <p className="text-[#172033] mt-0.5 whitespace-pre-line">{r.student_resume || '-'}</p>
                         {r.student_feedback && <p className="text-[#4B3B78] mt-1">Feedback: {r.student_feedback}</p>}
@@ -567,7 +567,7 @@ export default function BKCounselorPanelPage() {
                   placeholder="cth: 7A"
                   value={plotForm.class_name}
                   onChange={(e) => setPlotForm((p) => ({ ...p, class_name: e.target.value }))}
-                  className="w-full px-3 py-2 rounded-[8px] border border-[#E5E7EB] text-xs"
+                  className="w-full px-3 py-2 rounded-lg border border-[#E5E7EB] text-xs"
                 />
                 <datalist id="spenspra-classes">
                   {uniqueClasses.map((c) => (
@@ -588,7 +588,7 @@ export default function BKCounselorPanelPage() {
                       counselor_nip: g ? g.nip || '' : p.counselor_nip,
                     }));
                   }}
-                  className="w-full px-3 py-2 rounded-[8px] border border-[#E5E7EB] text-xs"
+                  className="w-full px-3 py-2 rounded-lg border border-[#E5E7EB] text-xs"
                 >
                   <option value="">-- Pilih Guru / Isi Manual --</option>
                   {teachers.map((t) => (
@@ -612,7 +612,7 @@ export default function BKCounselorPanelPage() {
                       counselor_sso_id: p.counselor_sso_id || `manual:${e.target.value}`,
                     }))
                   }
-                  className="w-full px-3 py-2 rounded-[8px] border border-[#E5E7EB] text-xs"
+                  className="w-full px-3 py-2 rounded-lg border border-[#E5E7EB] text-xs"
                 />
               </div>
               <div>
@@ -622,11 +622,11 @@ export default function BKCounselorPanelPage() {
                   placeholder="NIP"
                   value={plotForm.counselor_nip}
                   onChange={(e) => setPlotForm((p) => ({ ...p, counselor_nip: e.target.value }))}
-                  className="w-full px-3 py-2 rounded-[8px] border border-[#E5E7EB] text-xs"
+                  className="w-full px-3 py-2 rounded-lg border border-[#E5E7EB] text-xs"
                 />
               </div>
             </div>
-            <button type="submit" className="px-4 py-2 rounded-[8px] bg-[#2E7D5B] text-xs font-bold text-white hover:bg-[#236348]">
+            <button type="submit" className="px-4 py-2 rounded-lg bg-[#2E7D5B] text-xs font-bold text-white hover:bg-[#236348]">
               Simpan Plotting Rombel
             </button>
           </form>

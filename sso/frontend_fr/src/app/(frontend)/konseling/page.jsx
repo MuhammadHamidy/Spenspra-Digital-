@@ -13,29 +13,29 @@ function CounselingGatewayContent() {
   const isGuru = isTeacherPortalRole(role);
 
   return (
-    <div className="min-h-screen bg-[#F8F9FC] text-[#172033]">
+    <div className="min-h-screen bg-neutral-100 text-neutral-1000">
       {!user && (
-        <header className="bg-white border-b border-[#E5E7EB]">
+        <header className="bg-white border-b border-neutral-300">
           <div className="max-w-6xl mx-auto px-5 py-4 flex items-center justify-between gap-4">
             <Link href="/" className="flex items-center gap-3">
-              <div className="h-10 w-10 rounded-[8px] border border-[#E5E7EB] bg-white p-1 flex items-center justify-center">
+              <div className="h-10 w-10 rounded-md border border-neutral-300 bg-white p-1 flex items-center justify-center">
                 <img src="/image/new_logo_prambon.png" alt="Logo SMPN 1 Prambon" className="h-full w-full object-contain" />
               </div>
               <div>
-                <p className="text-sm font-bold text-[#4B3B78]">SMP NEGERI 1 PRAMBON</p>
-                <p className="text-[11px] text-[#667085]">Layanan Bimbingan Konseling (BK)</p>
+                <p className="text-sm font-bold text-primary-500">SMP NEGERI 1 PRAMBON</p>
+                <p className="text-[11px] text-neutral-700">Layanan Bimbingan Konseling (BK)</p>
               </div>
             </Link>
             <div className="flex items-center gap-2">
               <Link
                 href="/"
-                className="px-3.5 py-2 rounded-[8px] border border-[#E5E7EB] bg-white text-xs font-semibold text-[#172033] hover:bg-[#F8F9FC]"
+                className="px-3.5 py-2 rounded-md border border-neutral-300 bg-white text-xs font-semibold text-neutral-1000 hover:bg-neutral-100"
               >
                 ← Beranda
               </Link>
               <Link
                 href="/login?app=konseling"
-                className="px-4 py-2 rounded-[8px] bg-[#4B3B78] text-xs font-bold text-white hover:bg-[#3D2E66]"
+                className="px-4 py-2 rounded-md bg-primary-500 text-xs font-bold text-white hover:bg-primary-700"
               >
                 Masuk Akun SSO
               </Link>
@@ -45,46 +45,46 @@ function CounselingGatewayContent() {
       )}
 
       <main className="max-w-5xl mx-auto px-5 py-8 sm:py-12 space-y-8">
-        <section className="rounded-[16px] border border-[#E5E7EB] bg-white p-6 sm:p-8 shadow-xs space-y-4">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#E4F1F8] text-[#183A4B] border border-[#A8CBDD] text-[11px] font-bold">
-            <span className="w-2 h-2 rounded-full bg-[#4F8FBB]" />
+        <section className="rounded-xl border border-neutral-300 bg-white p-6 sm:p-8 shadow-xs space-y-4">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-secondary-100 text-secondary-1000 border border-secondary-300 text-[11px] font-bold">
+            <span className="w-2 h-2 rounded-full bg-secondary-500" />
             <span>Zona Umum · Bimbingan Konseling Sekolah</span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-[#172033] tracking-tight">
+          <h1 className="text-2xl sm:text-3xl font-bold text-neutral-1000 tracking-tight">
             Layanan Konseling Siswa &amp; Asisten Bot AI BK
           </h1>
-          <p className="text-xs sm:text-sm text-[#667085] leading-relaxed max-w-3xl">
+          <p className="text-xs sm:text-sm text-neutral-700 leading-relaxed max-w-3xl">
             Siswa dapat berkonsultasi awal bersama Bot AI untuk memperoleh pencerahan dan langkah positif, lalu menjadwalkan pertemuan tatap muka secara otomatis bersama Guru BK pembina rombel masing-masing.
           </p>
 
           <div className="pt-2 flex flex-wrap items-center gap-3">
             {loading ? (
-              <span className="text-xs text-[#667085]">Memeriksa sesi login SSO...</span>
+              <span className="text-xs text-neutral-700">Memeriksa sesi login SSO...</span>
             ) : !user ? (
               <Link
                 href="/login?app=konseling"
-                className="px-5 py-2.5 rounded-[8px] bg-[#4B3B78] text-xs font-bold text-white hover:bg-[#3D2E66]"
+                className="px-5 py-2.5 rounded-md bg-primary-500 text-xs font-bold text-white hover:bg-primary-700"
               >
                 Masuk Akun SSO untuk Memulai Konseling →
               </Link>
             ) : isSiswa ? (
               <a
                 href={buildPortalAppUrl('kesiswaan', '/bk/konseling', user)}
-                className="px-5 py-2.5 rounded-[8px] bg-[#4B3B78] text-xs font-bold text-white hover:bg-[#3D2E66]"
+                className="px-5 py-2.5 rounded-md bg-primary-500 text-xs font-bold text-white hover:bg-primary-700"
               >
                 Buka Layanan Bot AI &amp; Booking BK →
               </a>
             ) : isGuru ? (
               <a
                 href={buildPortalAppUrl('kesiswaan', role === 'KEPALA_SEKOLAH' ? '/tatib' : '/bk/panel', user)}
-                className="px-5 py-2.5 rounded-[8px] bg-[#4F8FBB] text-xs font-bold text-white hover:bg-[#3A759E]"
+                className="px-5 py-2.5 rounded-md bg-secondary-500 text-xs font-bold text-white hover:bg-[#3A759E]"
               >
                 Buka Layanan Kesiswaan &amp; Panel BK →
               </a>
             ) : (
               <a
                 href={buildPortalAppUrl('kesiswaan', '/bk/panel', user)}
-                className="px-5 py-2.5 rounded-[8px] bg-[#4B3B78] text-xs font-bold text-white hover:bg-[#3D2E66]"
+                className="px-5 py-2.5 rounded-md bg-primary-500 text-xs font-bold text-white hover:bg-primary-700"
               >
                 Kelola Plotting &amp; Panel BK →
               </a>
@@ -110,12 +110,12 @@ function CounselingGatewayContent() {
               desc: 'Catatan rahasia internal BK tersimpan terisolasi khusus untuk Guru BK pembuat, sementara resume & feedback resmi tampil rapi di Portal Khusus Siswa.',
             },
           ].map((item) => (
-            <div key={item.step} className="rounded-[12px] border border-[#E5E7EB] bg-white p-5 shadow-xs space-y-2">
-              <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#EDEAF5] text-[#30264F]">
+            <div key={item.step} className="rounded-lg border border-neutral-300 bg-white p-5 shadow-xs space-y-2">
+              <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-primary-100 text-primary-800">
                 {item.step}
               </span>
-              <h2 className="text-base font-bold text-[#172033]">{item.title}</h2>
-              <p className="text-xs text-[#667085] leading-relaxed">{item.desc}</p>
+              <h2 className="text-base font-bold text-neutral-1000">{item.title}</h2>
+              <p className="text-xs text-neutral-700 leading-relaxed">{item.desc}</p>
             </div>
           ))}
         </section>
@@ -126,7 +126,7 @@ function CounselingGatewayContent() {
 
 export default function CounselingGatewayPage() {
   return (
-    <Suspense fallback={<div className="p-6 text-xs text-[#667085]">Memuat layanan Konseling BK...</div>}>
+    <Suspense fallback={<div className="p-6 text-xs text-neutral-700">Memuat layanan Konseling BK...</div>}>
       <CounselingGatewayContent />
     </Suspense>
   );

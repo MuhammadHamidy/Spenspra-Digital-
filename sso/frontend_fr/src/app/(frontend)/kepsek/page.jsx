@@ -41,17 +41,17 @@ function KepsekDashboardContent() {
   }, [loadAll]);
 
   if (loading || !user) {
-    return <div className="p-8 text-center text-xs text-[#667085]">Memuat Dashboard Eksekutif Kepala Sekolah...</div>;
+    return <div className="p-8 text-center text-xs text-neutral-700">Memuat Dashboard Eksekutif Kepala Sekolah...</div>;
   }
 
   if (!allowed) {
     return (
-      <div className="max-w-lg mx-auto rounded-[16px] border border-[#E6B8B3] bg-[#FFF9F8] p-6 text-center space-y-3">
-        <h1 className="text-base font-bold text-[#C0392B]">Akses Eksekutif Kepala Sekolah</h1>
-        <p className="text-xs text-[#667085]">
+      <div className="max-w-lg mx-auto rounded-xl border border-[#E6B8B3] bg-danger-50 p-6 text-center space-y-3">
+        <h1 className="text-base font-bold text-danger-500">Akses Eksekutif Kepala Sekolah</h1>
+        <p className="text-xs text-neutral-700">
           Halaman pemantauan terpadu 5 pilar ini dikhususkan untuk akun Kepala Sekolah atau Super Admin.
         </p>
-        <Link href="/" className="inline-block px-4 py-2 rounded-[8px] bg-[#4B3B78] text-xs font-bold text-white">
+        <Link href="/" className="inline-block px-4 py-2 rounded-md bg-primary-500 text-xs font-bold text-white">
           Kembali ke Beranda
         </Link>
       </div>
@@ -70,21 +70,21 @@ function KepsekDashboardContent() {
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6 pb-12">
       {/* Header */}
-      <section className="rounded-[16px] border border-[#E5E7EB] bg-white p-6 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <section className="rounded-xl border border-neutral-300 bg-white p-6 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="space-y-1.5">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#EDEAF5] text-[#30264F] border border-[#B9B0D2]">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#4B3B78]" />
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-primary-100 text-primary-800 border border-primary-300">
+              <span className="w-1.5 h-1.5 rounded-full bg-primary-500" />
               <span>Dashboard Eksekutif Kepala Sekolah · Read-Only 5 Pilar</span>
             </span>
-            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#F7FCF9] text-[#2E7D5B] border border-[#B8DEC9]">
+            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-success-50 text-success-500 border border-[#B8DEC9]">
               Privasi BK Terjaga (Non-Individual)
             </span>
           </div>
-          <h1 className="text-xl sm:text-2xl font-bold text-[#172033]">
+          <h1 className="text-xl sm:text-2xl font-bold text-neutral-1000">
             Selamat Bertugas, {user.fullName || user.full_name || user.name || 'Kepala Sekolah'}
           </h1>
-          <p className="text-xs text-[#667085]">
+          <p className="text-xs text-neutral-700">
             Pemantauan terpadu Perangkat Ajar Guru, Jurnal &amp; Guru Piket, Kunjungan e-Perpus, Evaluasi CBT &amp; Tatib, serta Karya Tulis Terkurasi SMP Negeri 1 Prambon.
           </p>
         </div>
@@ -94,13 +94,13 @@ function KepsekDashboardContent() {
             type="button"
             onClick={loadAll}
             disabled={fetching}
-            className="px-3.5 py-2 rounded-[8px] border border-[#E5E7EB] bg-white text-xs font-bold text-[#172033] hover:bg-[#F8F9FC]"
+            className="px-3.5 py-2 rounded-md border border-neutral-300 bg-white text-xs font-bold text-neutral-1000 hover:bg-neutral-100"
           >
             {fetching ? 'Menyegarkan...' : '↻ Segarkan 5 Pilar'}
           </button>
           <a
             href={buildPortalAppUrl('kesiswaan', '/tatib', user)}
-            className="px-3.5 py-2 rounded-[8px] bg-[#4B3B78] text-xs font-bold text-white hover:bg-[#3D2E66]"
+            className="px-3.5 py-2 rounded-md bg-primary-500 text-xs font-bold text-white hover:bg-primary-700"
           >
             Pantau Tatib &amp; Prestasi ↗
           </a>
@@ -109,32 +109,32 @@ function KepsekDashboardContent() {
 
       {/* Top 5 KPI Cards */}
       <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
-        <div className="rounded-[12px] border border-[#E5E7EB] bg-white p-4 space-y-1">
-          <p className="text-[11px] font-semibold text-[#667085]">1. Perangkat Ajar Guru</p>
-          <p className="text-2xl font-bold text-[#4B3B78]">{p1.documents.length}</p>
-          <p className="text-[11px] text-[#2E7D5B]">{publishedDocsCount} Terpublikasi</p>
+        <div className="rounded-lg border border-neutral-300 bg-white p-4 space-y-1">
+          <p className="text-[11px] font-semibold text-neutral-700">1. Perangkat Ajar Guru</p>
+          <p className="text-2xl font-bold text-primary-500">{p1.documents.length}</p>
+          <p className="text-[11px] text-success-500">{publishedDocsCount} Terpublikasi</p>
         </div>
-        <div className="rounded-[12px] border border-[#E5E7EB] bg-white p-4 space-y-1">
-          <p className="text-[11px] font-semibold text-[#667085]">2. Jurnal &amp; WA Pulang</p>
-          <p className="text-2xl font-bold text-[#172033]">{p2.journals.length}</p>
-          <p className="text-[11px] text-[#667085]">{p2.dutySchedules.length} Piket · {waSentCount} WA terkirim</p>
+        <div className="rounded-lg border border-neutral-300 bg-white p-4 space-y-1">
+          <p className="text-[11px] font-semibold text-neutral-700">2. Jurnal &amp; WA Pulang</p>
+          <p className="text-2xl font-bold text-neutral-1000">{p2.journals.length}</p>
+          <p className="text-[11px] text-neutral-700">{p2.dutySchedules.length} Piket · {waSentCount} WA terkirim</p>
         </div>
-        <div className="rounded-[12px] border border-[#E5E7EB] bg-white p-4 space-y-1">
-          <p className="text-[11px] font-semibold text-[#667085]">3. Literasi e-Perpus</p>
-          <p className="text-2xl font-bold text-[#4F8FBB]">{p3.total_all_visits || 0}</p>
-          <p className="text-[11px] text-[#667085]">Hari ini: {p3.today_visitors || 0} · Pinjam: {p3.total_active_loans || 0}</p>
+        <div className="rounded-lg border border-neutral-300 bg-white p-4 space-y-1">
+          <p className="text-[11px] font-semibold text-neutral-700">3. Literasi e-Perpus</p>
+          <p className="text-2xl font-bold text-secondary-500">{p3.total_all_visits || 0}</p>
+          <p className="text-[11px] text-neutral-700">Hari ini: {p3.today_visitors || 0} · Pinjam: {p3.total_active_loans || 0}</p>
         </div>
-        <div className="rounded-[12px] border border-[#E5E7EB] bg-white p-4 space-y-1">
-          <p className="text-[11px] font-semibold text-[#667085]">4. CBT &amp; Kesiswaan</p>
-          <p className="text-2xl font-bold text-[#5C4305]">{p4.exams.length}</p>
-          <p className="text-[11px] text-[#667085]">
+        <div className="rounded-lg border border-neutral-300 bg-white p-4 space-y-1">
+          <p className="text-[11px] font-semibold text-neutral-700">4. CBT &amp; Kesiswaan</p>
+          <p className="text-2xl font-bold text-accent-1000">{p4.exams.length}</p>
+          <p className="text-[11px] text-neutral-700">
             Prestasi: {p4.tatibSummary?.total_achievements || 0} · Kasus: {p4.tatibSummary?.total_violations || 0}
           </p>
         </div>
-        <div className="rounded-[12px] border border-[#B8DEC9] bg-[#F7FCF9] p-4 space-y-1">
-          <p className="text-[11px] font-semibold text-[#2E7D5B]">5. Karya Tulis Terkurasi</p>
-          <p className="text-2xl font-bold text-[#2E7D5B]">{p5.published.length}</p>
-          <p className="text-[11px] text-[#2E7D5B]">Lolos Kurasi · {p5.summary?.total_reads || 0}x dibaca</p>
+        <div className="rounded-lg border border-[#B8DEC9] bg-success-50 p-4 space-y-1">
+          <p className="text-[11px] font-semibold text-success-500">5. Karya Tulis Terkurasi</p>
+          <p className="text-2xl font-bold text-success-500">{p5.published.length}</p>
+          <p className="text-[11px] text-success-500">Lolos Kurasi · {p5.summary?.total_reads || 0}x dibaca</p>
         </div>
       </section>
 
@@ -152,10 +152,10 @@ function KepsekDashboardContent() {
             key={tab.id}
             type="button"
             onClick={() => setActivePillar(tab.id)}
-            className={`px-3.5 py-2 rounded-[8px] text-xs font-bold transition-colors ${
+            className={`px-3.5 py-2 rounded-md text-xs font-bold transition-colors ${
               activePillar === tab.id
-                ? 'bg-[#4B3B78] text-white'
-                : 'bg-white border border-[#E5E7EB] text-[#172033] hover:bg-[#EDEAF5]'
+                ? 'bg-primary-500 text-white'
+                : 'bg-white border border-neutral-300 text-neutral-1000 hover:bg-primary-100'
             }`}
           >
             {tab.label}
@@ -165,17 +165,17 @@ function KepsekDashboardContent() {
 
       {/* PILAR 1: PERANGKAT AJAR */}
       {(activePillar === 'all' || activePillar === 'p1') && (
-        <section className="rounded-[14px] border border-[#E5E7EB] bg-white p-5 space-y-3">
+        <section className="rounded-[14px] border border-neutral-300 bg-white p-5 space-y-3">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-bold text-[#172033]">Pilar 1 — Perangkat Ajar Guru (RPP, RPE, Modul Ajar, CP/TP)</h2>
-            <span className="text-[11px] text-[#667085]">{p1.folders.length} Folder Mapel</span>
+            <h2 className="text-sm font-bold text-neutral-1000">Pilar 1 — Perangkat Ajar Guru (RPP, RPE, Modul Ajar, CP/TP)</h2>
+            <span className="text-[11px] text-neutral-700">{p1.folders.length} Folder Mapel</span>
           </div>
           {p1.documents.length === 0 ? (
-            <p className="text-xs text-[#667085]">Belum ada dokumen perangkat ajar terdata.</p>
+            <p className="text-xs text-neutral-700">Belum ada dokumen perangkat ajar terdata.</p>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-xs text-left">
-                <thead className="border-b border-[#E5E7EB] text-[#667085]">
+                <thead className="border-b border-neutral-300 text-neutral-700">
                   <tr>
                     <th className="py-2 pr-3">Judul Dokumen</th>
                     <th className="py-2 pr-3">Jenis</th>
@@ -184,14 +184,14 @@ function KepsekDashboardContent() {
                     <th className="py-2">Pratinjau</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#E5E7EB]">
+                <tbody className="divide-y divide-neutral-300">
                   {p1.documents.slice(0, activePillar === 'all' ? 5 : 30).map((doc) => (
                     <tr key={doc.id}>
-                      <td className="py-2.5 pr-3 font-semibold text-[#172033]">{doc.title}</td>
+                      <td className="py-2.5 pr-3 font-semibold text-neutral-1000">{doc.title}</td>
                       <td className="py-2.5 pr-3">{doc.doc_type}</td>
                       <td className="py-2.5 pr-3">{doc.subject_name || doc.subject_code} · Kelas {doc.grade_level}</td>
                       <td className="py-2.5 pr-3">
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#EDEAF5] text-[#30264F]">
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-primary-100 text-primary-800">
                           {doc.status}
                         </span>
                       </td>
@@ -206,7 +206,7 @@ function KepsekDashboardContent() {
                               body: JSON.stringify(doc.content_json || {}, null, 2),
                             })
                           }
-                          className="text-[11px] font-bold text-[#4B3B78] hover:underline"
+                          className="text-[11px] font-bold text-primary-500 hover:underline"
                         >
                           Baca Ringkas
                         </button>
@@ -222,24 +222,24 @@ function KepsekDashboardContent() {
 
       {/* PILAR 2: JURNAL MENGAJAR, PIKET, & WA ORANG TUA */}
       {(activePillar === 'all' || activePillar === 'p2') && (
-        <section className="rounded-[14px] border border-[#E5E7EB] bg-white p-5 space-y-3">
+        <section className="rounded-[14px] border border-neutral-300 bg-white p-5 space-y-3">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-bold text-[#172033]">Pilar 2 — Jurnal Mengajar, Guru Piket &amp; Pengiriman WA Jam Pulang</h2>
-            <span className="text-[11px] text-[#667085]">{waSentCount} / {p2.waLogs.length} WA Terkirim</span>
+            <h2 className="text-sm font-bold text-neutral-1000">Pilar 2 — Jurnal Mengajar, Guru Piket &amp; Pengiriman WA Jam Pulang</h2>
+            <span className="text-[11px] text-neutral-700">{waSentCount} / {p2.waLogs.length} WA Terkirim</span>
           </div>
           {p2.journals.length === 0 ? (
-            <p className="text-xs text-[#667085]">Belum ada jurnal presensi mengajar pada periode ini.</p>
+            <p className="text-xs text-neutral-700">Belum ada jurnal presensi mengajar pada periode ini.</p>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               {p2.journals.slice(0, activePillar === 'all' ? 4 : 20).map((j) => (
-                <div key={j.id} className="rounded-[10px] border border-[#E5E7EB] p-3.5 space-y-1 text-xs">
+                <div key={j.id} className="rounded-[10px] border border-neutral-300 p-3.5 space-y-1 text-xs">
                   <div className="flex justify-between">
                     <strong>{j.class_name} · {j.subject_code}</strong>
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#E4F1F8] text-[#183A4B]">
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-secondary-100 text-secondary-1000">
                       {j.is_substitute ? 'Guru Piket/Pengganti' : 'Sesuai Jadwal'}
                     </span>
                   </div>
-                  <p className="text-[11px] text-[#667085]">{j.session_date} · Materi: {j.topic_summary || '-'}</p>
+                  <p className="text-[11px] text-neutral-700">{j.session_date} · Materi: {j.topic_summary || '-'}</p>
                 </div>
               ))}
             </div>
@@ -249,44 +249,44 @@ function KepsekDashboardContent() {
 
       {/* PILAR 3: KUNJUNGAN & LITERASI PERPUS */}
       {(activePillar === 'all' || activePillar === 'p3') && (
-        <section className="rounded-[14px] border border-[#E5E7EB] bg-white p-5 space-y-3">
+        <section className="rounded-[14px] border border-neutral-300 bg-white p-5 space-y-3">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-bold text-[#172033]">Pilar 3 — Kunjungan Barcode &amp; Peminjaman e-Perpustakaan</h2>
+            <h2 className="text-sm font-bold text-neutral-1000">Pilar 3 — Kunjungan Barcode &amp; Peminjaman e-Perpustakaan</h2>
             <a
               href={buildPortalAppUrl('perpus', '/', user)}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-[11px] font-bold text-[#4B3B78] hover:underline"
+              className="text-[11px] font-bold text-primary-500 hover:underline"
             >
               Buka e-Perpus ↗
             </a>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-            <div className="rounded-[8px] bg-[#F8F9FC] p-3">
-              <p className="text-[#667085]">Koleksi Buku</p>
-              <p className="text-lg font-bold text-[#172033]">{p3.total_books || 0}</p>
+            <div className="rounded-md bg-neutral-100 p-3">
+              <p className="text-neutral-700">Koleksi Buku</p>
+              <p className="text-lg font-bold text-neutral-1000">{p3.total_books || 0}</p>
             </div>
-            <div className="rounded-[8px] bg-[#F8F9FC] p-3">
-              <p className="text-[#667085]">Anggota Terdaftar</p>
-              <p className="text-lg font-bold text-[#172033]">{p3.total_members || 0}</p>
+            <div className="rounded-md bg-neutral-100 p-3">
+              <p className="text-neutral-700">Anggota Terdaftar</p>
+              <p className="text-lg font-bold text-neutral-1000">{p3.total_members || 0}</p>
             </div>
-            <div className="rounded-[8px] bg-[#F8F9FC] p-3">
-              <p className="text-[#667085]">Pinjaman Aktif</p>
-              <p className="text-lg font-bold text-[#4F8FBB]">{p3.total_active_loans || 0}</p>
+            <div className="rounded-md bg-neutral-100 p-3">
+              <p className="text-neutral-700">Pinjaman Aktif</p>
+              <p className="text-lg font-bold text-secondary-500">{p3.total_active_loans || 0}</p>
             </div>
-            <div className="rounded-[8px] bg-[#FFF9F8] p-3">
-              <p className="text-[#C0392B]">Pinjaman Terlambat</p>
-              <p className="text-lg font-bold text-[#C0392B]">{p3.total_overdue_loans || 0}</p>
+            <div className="rounded-md bg-danger-50 p-3">
+              <p className="text-danger-500">Pinjaman Terlambat</p>
+              <p className="text-lg font-bold text-danger-500">{p3.total_overdue_loans || 0}</p>
             </div>
           </div>
           {Array.isArray(p3.top_borrowed_books) && p3.top_borrowed_books.length > 0 && (
             <div className="pt-2 space-y-1.5">
-              <p className="text-[11px] font-bold text-[#667085]">Buku Paling Sering Dipinjam:</p>
+              <p className="text-[11px] font-bold text-neutral-700">Buku Paling Sering Dipinjam:</p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {p3.top_borrowed_books.slice(0, 4).map((b, idx) => (
-                  <div key={idx} className="rounded-[8px] border border-[#E5E7EB] px-3 py-2 text-xs flex justify-between">
+                  <div key={idx} className="rounded-md border border-neutral-300 px-3 py-2 text-xs flex justify-between">
                     <span className="truncate">{b.title}</span>
-                    <strong className="text-[#4B3B78] shrink-0">{b.count}x</strong>
+                    <strong className="text-primary-500 shrink-0">{b.count}x</strong>
                   </div>
                 ))}
               </div>
@@ -297,31 +297,31 @@ function KepsekDashboardContent() {
 
       {/* PILAR 4: CBT & KESISWAAN */}
       {(activePillar === 'all' || activePillar === 'p4') && (
-        <section className="rounded-[14px] border border-[#E5E7EB] bg-white p-5 space-y-3">
+        <section className="rounded-[14px] border border-neutral-300 bg-white p-5 space-y-3">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-bold text-[#172033]">Pilar 4 — Evaluasi CBT (UH, UTS, UAS, TKA) &amp; Rekap Tatib/Prestasi</h2>
+            <h2 className="text-sm font-bold text-neutral-1000">Pilar 4 — Evaluasi CBT (UH, UTS, UAS, TKA) &amp; Rekap Tatib/Prestasi</h2>
             <a
               href={buildPortalAppUrl('elearning', '/guru/ujian', user)}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-[11px] font-bold text-[#4B3B78] hover:underline"
+              className="text-[11px] font-bold text-primary-500 hover:underline"
             >
               Pantau Kanal CBT ↗
             </a>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-2">
-              <p className="text-[11px] font-bold text-[#667085]">Daftar Ujian CBT Aktif ({p4.exams.length})</p>
+              <p className="text-[11px] font-bold text-neutral-700">Daftar Ujian CBT Aktif ({p4.exams.length})</p>
               {p4.exams.length === 0 ? (
-                <p className="text-xs text-[#667085]">Belum ada jadwal ujian CBT.</p>
+                <p className="text-xs text-neutral-700">Belum ada jadwal ujian CBT.</p>
               ) : (
                 p4.exams.slice(0, activePillar === 'all' ? 4 : 15).map((ex) => (
-                  <div key={ex.id} className="rounded-[8px] border border-[#E5E7EB] p-3 text-xs flex justify-between gap-2">
+                  <div key={ex.id} className="rounded-md border border-neutral-300 p-3 text-xs flex justify-between gap-2">
                     <div>
-                      <p className="font-bold text-[#172033]">{ex.title}</p>
-                      <p className="text-[11px] text-[#667085]">{ex.channel || 'UH'} · {ex.subject_code || '-'}</p>
+                      <p className="font-bold text-neutral-1000">{ex.title}</p>
+                      <p className="text-[11px] text-neutral-700">{ex.channel || 'UH'} · {ex.subject_code || '-'}</p>
                     </div>
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#FFF6D6] text-[#5C4305] h-fit">
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-accent-100 text-accent-1000 h-fit">
                       {ex.status || 'PUBLISHED'}
                     </span>
                   </div>
@@ -329,14 +329,14 @@ function KepsekDashboardContent() {
               )}
             </div>
             <div className="space-y-2">
-              <p className="text-[11px] font-bold text-[#667085]">Prestasi Terbaru &amp; Ambang Kedisiplinan</p>
-              <div className="rounded-[8px] bg-[#FFF6D6] border border-[#F9DD82] p-3 text-xs text-[#5C4305]">
+              <p className="text-[11px] font-bold text-neutral-700">Prestasi Terbaru &amp; Ambang Kedisiplinan</p>
+              <div className="rounded-md bg-accent-100 border border-accent-300 p-3 text-xs text-accent-1000">
                 Siswa Poin Pelanggaran &gt;= 25: <strong>{p4.tatibSummary?.warning_students_count || 0} siswa</strong> (Total kasus: {p4.tatibSummary?.total_violations || 0})
               </div>
               {p4.achievements.slice(0, 3).map((a) => (
-                <div key={a.id} className="rounded-[8px] border border-[#B8DEC9] bg-[#F7FCF9] p-3 text-xs">
-                  <strong className="text-[#2E7D5B]">[{a.level}] {a.title}</strong>
-                  <p className="text-[11px] text-[#667085]">{a.student_name} ({a.class_name || '-'})</p>
+                <div key={a.id} className="rounded-md border border-[#B8DEC9] bg-success-50 p-3 text-xs">
+                  <strong className="text-success-500">[{a.level}] {a.title}</strong>
+                  <p className="text-[11px] text-neutral-700">{a.student_name} ({a.class_name || '-'})</p>
                 </div>
               ))}
             </div>
@@ -348,31 +348,31 @@ function KepsekDashboardContent() {
       {(activePillar === 'all' || activePillar === 'p5') && (
         <section className="rounded-[14px] border border-[#B8DEC9] bg-white p-5 space-y-3">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-bold text-[#172033]">Pilar 5 — Karya Tulis Siswa &amp; Guru Lolos Kurasi (PUBLISHED Only)</h2>
+            <h2 className="text-sm font-bold text-neutral-1000">Pilar 5 — Karya Tulis Siswa &amp; Guru Lolos Kurasi (PUBLISHED Only)</h2>
             <a
               href={buildPortalAppUrl('perpus', '/karya-tulis', user)}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-[11px] font-bold text-[#2E7D5B] hover:underline"
+              className="text-[11px] font-bold text-success-500 hover:underline"
             >
               Buka Galeri e-Perpus ↗
             </a>
           </div>
           {p5.published.length === 0 ? (
-            <p className="text-xs text-[#667085]">Belum ada karya tulis yang lolos kurasi oleh Guru/Pustakawan.</p>
+            <p className="text-xs text-neutral-700">Belum ada karya tulis yang lolos kurasi oleh Guru/Pustakawan.</p>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
               {p5.published.slice(0, activePillar === 'all' ? 6 : 30).map((w) => (
-                <div key={w.id} className="rounded-[10px] border border-[#B8DEC9] bg-[#F7FCF9] p-4 flex flex-col justify-between gap-3">
+                <div key={w.id} className="rounded-[10px] border border-[#B8DEC9] bg-success-50 p-4 flex flex-col justify-between gap-3">
                   <div className="space-y-1">
                     <div className="flex justify-between items-center">
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-white text-[#2E7D5B] border border-[#B8DEC9]">
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-white text-success-500 border border-[#B8DEC9]">
                         {w.category}
                       </span>
-                      <span className="text-[10px] text-[#667085]">{w.read_count || 0}x dibaca</span>
+                      <span className="text-[10px] text-neutral-700">{w.read_count || 0}x dibaca</span>
                     </div>
-                    <p className="text-xs font-bold text-[#172033]">{w.title}</p>
-                    <p className="text-[11px] text-[#667085]">
+                    <p className="text-xs font-bold text-neutral-1000">{w.title}</p>
+                    <p className="text-[11px] text-neutral-700">
                       {w.author_name} {w.author_class ? `(${w.author_class})` : ''} · Kurator: {w.curator_name || 'Guru/Pustakawan'}
                     </p>
                   </div>
@@ -386,7 +386,7 @@ function KepsekDashboardContent() {
                         body: w.content_text || w.synopsis || '',
                       })
                     }
-                    className="text-left text-[11px] font-bold text-[#4B3B78] hover:underline"
+                    className="text-left text-[11px] font-bold text-primary-500 hover:underline"
                   >
                     Baca Naskah →
                   </button>
@@ -400,30 +400,30 @@ function KepsekDashboardContent() {
       {/* Read-Only Preview Modal */}
       {previewItem && (
         <div
-          className="fixed inset-0 z-50 bg-[#172033]/60 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-neutral-1000/60 flex items-center justify-center p-4"
           onClick={() => setPreviewItem(null)}
         >
           <div
-            className="bg-white rounded-[16px] max-w-2xl w-full max-h-[85vh] overflow-y-auto p-6 space-y-3 shadow-lg"
+            className="bg-white rounded-xl max-w-2xl w-full max-h-[85vh] overflow-y-auto p-6 space-y-3 shadow-lg"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex justify-between items-start gap-3">
               <div>
-                <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#EDEAF5] text-[#30264F]">
+                <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-primary-100 text-primary-800">
                   {previewItem.kind}
                 </span>
-                <h3 className="text-base font-bold text-[#172033] mt-1">{previewItem.title}</h3>
-                <p className="text-xs text-[#667085]">{previewItem.subtitle}</p>
+                <h3 className="text-base font-bold text-neutral-1000 mt-1">{previewItem.title}</h3>
+                <p className="text-xs text-neutral-700">{previewItem.subtitle}</p>
               </div>
               <button
                 type="button"
                 onClick={() => setPreviewItem(null)}
-                className="px-3 py-1 rounded-[8px] border border-[#E5E7EB] text-xs font-semibold"
+                className="px-3 py-1 rounded-md border border-neutral-300 text-xs font-semibold"
               >
                 Tutup
               </button>
             </div>
-            <pre className="text-xs text-[#172033] whitespace-pre-wrap font-sans leading-relaxed bg-[#F8F9FC] p-4 rounded-[10px] border border-[#E5E7EB]">
+            <pre className="text-xs text-neutral-1000 whitespace-pre-wrap font-sans leading-relaxed bg-neutral-100 p-4 rounded-[10px] border border-neutral-300">
               {previewItem.body}
             </pre>
           </div>
@@ -435,7 +435,7 @@ function KepsekDashboardContent() {
 
 export default function KepsekDashboardPage() {
   return (
-    <Suspense fallback={<div className="p-8 text-center text-xs text-[#667085]">Memuat Dashboard Eksekutif...</div>}>
+    <Suspense fallback={<div className="p-8 text-center text-xs text-neutral-700">Memuat Dashboard Eksekutif...</div>}>
       <KepsekDashboardContent />
     </Suspense>
   );

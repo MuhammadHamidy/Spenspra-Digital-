@@ -113,7 +113,7 @@ function SsoCallbackHandler() {
 
   return (
     <div className="min-h-screen bg-[#F8F9FC] flex items-center justify-center p-6">
-      <div className="max-w-md w-full rounded-[16px] border border-[#E5E7EB] bg-white p-6 text-center space-y-3 shadow-xs">
+      <div className="max-w-md w-full rounded-2xl border border-[#E5E7EB] bg-white p-6 text-center space-y-3 shadow-xs">
         <div className="mx-auto h-12 w-12 rounded-[10px] border border-[#E5E7EB] p-1.5 flex items-center justify-center">
           <img src="/image/new_logo_prambon.png" alt="SMPN 1 Prambon" className="h-full w-full object-contain" />
         </div>

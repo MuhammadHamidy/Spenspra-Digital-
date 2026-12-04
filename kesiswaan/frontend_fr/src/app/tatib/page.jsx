@@ -287,12 +287,12 @@ function TatibDanPrestasiContent() {
 
   if (!user) {
     return (
-      <div className="max-w-lg mx-auto rounded-[16px] border border-[#E5E7EB] bg-white p-6 text-center space-y-3">
+      <div className="max-w-lg mx-auto rounded-2xl border border-[#E5E7EB] bg-white p-6 text-center space-y-3">
         <h2 className="text-base font-bold text-[#172033]">Autentikasi Diperlukan</h2>
         <p className="text-xs text-[#667085]">Silakan masuk melalui SSO Spenspra untuk mengakses layanan Tata Tertib &amp; Prestasi.</p>
         <a
           href={buildSsoLoginUrl('/tatib')}
-          className="inline-block px-4 py-2 rounded-[8px] bg-[#4B3B78] text-xs font-bold text-white"
+          className="inline-block px-4 py-2 rounded-lg bg-[#4B3B78] text-xs font-bold text-white"
         >
           Masuk dengan Akun SSO →
         </a>
@@ -304,7 +304,7 @@ function TatibDanPrestasiContent() {
     const alert = myViolations.threshold_alert;
     return (
       <div className="space-y-6">
-        <section className="rounded-[16px] border border-[#E5E7EB] bg-white p-6 space-y-3">
+        <section className="rounded-2xl border border-[#E5E7EB] bg-white p-6 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <span className="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#EDEAF5] text-[#30264F] border border-[#B9B0D2] mb-1">
@@ -317,7 +317,7 @@ function TatibDanPrestasiContent() {
             </div>
             <Link
               href="/bk/konseling"
-              className="px-4 py-2 rounded-[8px] bg-[#4F8FBB] text-xs font-bold text-white hover:bg-[#3A759E]"
+              className="px-4 py-2 rounded-lg bg-[#4F8FBB] text-xs font-bold text-white hover:bg-[#3A759E]"
             >
               Butuh Bimbingan? Chat AI / Booking BK →
             </Link>
@@ -341,7 +341,7 @@ function TatibDanPrestasiContent() {
         <section className="rounded-[14px] border border-[#E5E7EB] bg-white p-5 space-y-3">
           <h2 className="text-sm font-bold text-[#172033]">Riwayat Pelanggaran Saya</h2>
           {(myViolations.violations || []).length === 0 ? (
-            <p className="text-xs text-[#2E7D5B] bg-[#F7FCF9] border border-[#B8DEC9] rounded-[8px] p-3">
+            <p className="text-xs text-[#2E7D5B] bg-[#F7FCF9] border border-[#B8DEC9] rounded-lg p-3">
               Belum ada catatan pelanggaran pada semester ini. Pertahankan sikap tertibmu!
             </p>
           ) : (
@@ -387,7 +387,7 @@ function TatibDanPrestasiContent() {
 
   return (
     <div className="space-y-6 pb-8">
-      <section className="rounded-[16px] border border-[#E5E7EB] bg-white p-5 sm:p-6 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <section className="rounded-2xl border border-[#E5E7EB] bg-white p-5 sm:p-6 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="space-y-1">
           <h1 className="text-xl sm:text-2xl font-bold text-[#172033]">
             Tata Tertib, Katalog Poin, &amp; Prestasi Siswa
@@ -440,7 +440,7 @@ function TatibDanPrestasiContent() {
               key={tab.id}
               type="button"
               onClick={() => setActiveTab(tab.id)}
-              className={`px-4 py-2 rounded-[8px] text-xs font-bold transition-colors ${
+              className={`px-4 py-2 rounded-lg text-xs font-bold transition-colors ${
                 activeTab === tab.id
                   ? 'bg-[#4B3B78] text-white'
                   : 'bg-white border border-[#E5E7EB] text-[#172033] hover:bg-[#EDEAF5]'
@@ -454,7 +454,7 @@ function TatibDanPrestasiContent() {
         <select
           value={classFilter}
           onChange={(e) => setClassFilter(e.target.value)}
-          className="px-3 py-2 rounded-[8px] border border-[#E5E7EB] bg-white text-xs text-[#172033]"
+          className="px-3 py-2 rounded-lg border border-[#E5E7EB] bg-white text-xs text-[#172033]"
         >
           <option value="">Semua Kelas / Rombel</option>
           {classOptions.map((c) => (
@@ -478,10 +478,10 @@ function TatibDanPrestasiContent() {
                   setSelectedStudent(null);
                 }}
                 placeholder="Ketik nama siswa atau NISN..."
-                className="w-full px-3 py-2 rounded-[8px] border border-[#E5E7EB] text-xs"
+                className="w-full px-3 py-2 rounded-lg border border-[#E5E7EB] text-xs"
               />
               {matchedStudents.length > 0 && !selectedStudent && (
-                <div className="max-h-40 overflow-y-auto rounded-[8px] border border-[#E5E7EB] divide-y divide-[#E5E7EB]">
+                <div className="max-h-40 overflow-y-auto rounded-lg border border-[#E5E7EB] divide-y divide-[#E5E7EB]">
                   {matchedStudents.map((st) => (
                     <button
                       key={st.id}
@@ -506,7 +506,7 @@ function TatibDanPrestasiContent() {
                   value={selectedStudent ? selectedStudent.full_name : manualStudent.name}
                   onChange={(e) => setManualStudent((p) => ({ ...p, name: e.target.value }))}
                   placeholder="Nama siswa"
-                  className="w-full px-2.5 py-2 rounded-[8px] border border-[#E5E7EB] text-xs disabled:bg-[#F8F9FC]"
+                  className="w-full px-2.5 py-2 rounded-lg border border-[#E5E7EB] text-xs disabled:bg-[#F8F9FC]"
                 />
               </div>
               <div>
@@ -517,7 +517,7 @@ function TatibDanPrestasiContent() {
                   value={selectedStudent ? selectedStudent.nisn || '' : manualStudent.nisn}
                   onChange={(e) => setManualStudent((p) => ({ ...p, nisn: e.target.value }))}
                   placeholder="NISN"
-                  className="w-full px-2.5 py-2 rounded-[8px] border border-[#E5E7EB] text-xs disabled:bg-[#F8F9FC]"
+                  className="w-full px-2.5 py-2 rounded-lg border border-[#E5E7EB] text-xs disabled:bg-[#F8F9FC]"
                 />
               </div>
               <div>
@@ -528,7 +528,7 @@ function TatibDanPrestasiContent() {
                   value={selectedStudent ? selectedStudent.class_name || '' : manualStudent.class_name}
                   onChange={(e) => setManualStudent((p) => ({ ...p, class_name: e.target.value }))}
                   placeholder="cth: 7A"
-                  className="w-full px-2.5 py-2 rounded-[8px] border border-[#E5E7EB] text-xs disabled:bg-[#F8F9FC]"
+                  className="w-full px-2.5 py-2 rounded-lg border border-[#E5E7EB] text-xs disabled:bg-[#F8F9FC]"
                 />
               </div>
             </div>
@@ -555,7 +555,7 @@ function TatibDanPrestasiContent() {
                         points: found ? String(found.default_points) : p.points,
                       }));
                     }}
-                    className="w-full px-3 py-2 rounded-[8px] border border-[#E5E7EB] text-xs"
+                    className="w-full px-3 py-2 rounded-lg border border-[#E5E7EB] text-xs"
                   >
                     {categories.map((c) => (
                       <option key={c.id} value={c.id}>
@@ -571,7 +571,7 @@ function TatibDanPrestasiContent() {
                     min="0"
                     value={violForm.points}
                     onChange={(e) => setViolForm((p) => ({ ...p, points: e.target.value }))}
-                    className="w-full px-3 py-2 rounded-[8px] border border-[#E5E7EB] text-xs"
+                    className="w-full px-3 py-2 rounded-lg border border-[#E5E7EB] text-xs"
                   />
                 </div>
                 <div>
@@ -580,7 +580,7 @@ function TatibDanPrestasiContent() {
                     type="date"
                     value={violForm.incident_date}
                     onChange={(e) => setViolForm((p) => ({ ...p, incident_date: e.target.value }))}
-                    className="w-full px-3 py-2 rounded-[8px] border border-[#E5E7EB] text-xs"
+                    className="w-full px-3 py-2 rounded-lg border border-[#E5E7EB] text-xs"
                   />
                 </div>
               </div>
@@ -590,20 +590,20 @@ function TatibDanPrestasiContent() {
                   placeholder="Kronologi / Keterangan singkat..."
                   value={violForm.description}
                   onChange={(e) => setViolForm((p) => ({ ...p, description: e.target.value }))}
-                  className="w-full px-3 py-2 rounded-[8px] border border-[#E5E7EB] text-xs"
+                  className="w-full px-3 py-2 rounded-lg border border-[#E5E7EB] text-xs"
                 />
                 <input
                   type="text"
                   placeholder="Tindakan pembinaan awal..."
                   value={violForm.action_taken}
                   onChange={(e) => setViolForm((p) => ({ ...p, action_taken: e.target.value }))}
-                  className="w-full px-3 py-2 rounded-[8px] border border-[#E5E7EB] text-xs"
+                  className="w-full px-3 py-2 rounded-lg border border-[#E5E7EB] text-xs"
                 />
               </div>
               <button
                 type="submit"
                 disabled={!effectiveStudent || !violForm.category_id}
-                className="px-4 py-2 rounded-[8px] bg-[#4B3B78] text-xs font-bold text-white hover:bg-[#3D2E66] disabled:opacity-50"
+                className="px-4 py-2 rounded-lg bg-[#4B3B78] text-xs font-bold text-white hover:bg-[#3D2E66] disabled:opacity-50"
               >
                 Simpan Catatan Pelanggaran
               </button>
@@ -675,12 +675,12 @@ function TatibDanPrestasiContent() {
                   placeholder="Nama Lomba / Prestasi *"
                   value={achForm.title}
                   onChange={(e) => setAchForm((p) => ({ ...p, title: e.target.value }))}
-                  className="px-3 py-2 rounded-[8px] border border-[#E5E7EB] text-xs"
+                  className="px-3 py-2 rounded-lg border border-[#E5E7EB] text-xs"
                 />
                 <select
                   value={achForm.level}
                   onChange={(e) => setAchForm((p) => ({ ...p, level: e.target.value }))}
-                  className="px-3 py-2 rounded-[8px] border border-[#E5E7EB] text-xs"
+                  className="px-3 py-2 rounded-lg border border-[#E5E7EB] text-xs"
                 >
                   {ACHIEVEMENT_LEVELS.map((lv) => (
                     <option key={lv} value={lv}>{lv}</option>
@@ -691,7 +691,7 @@ function TatibDanPrestasiContent() {
                   placeholder="Peringkat / Predikat (cth: Juara 1)"
                   value={achForm.rank_or_predicate}
                   onChange={(e) => setAchForm((p) => ({ ...p, rank_or_predicate: e.target.value }))}
-                  className="px-3 py-2 rounded-[8px] border border-[#E5E7EB] text-xs"
+                  className="px-3 py-2 rounded-lg border border-[#E5E7EB] text-xs"
                 />
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -699,27 +699,27 @@ function TatibDanPrestasiContent() {
                   type="date"
                   value={achForm.achieved_date}
                   onChange={(e) => setAchForm((p) => ({ ...p, achieved_date: e.target.value }))}
-                  className="px-3 py-2 rounded-[8px] border border-[#E5E7EB] text-xs"
+                  className="px-3 py-2 rounded-lg border border-[#E5E7EB] text-xs"
                 />
                 <input
                   type="text"
                   placeholder="Penyelenggara (cth: Dinas Pendidikan)"
                   value={achForm.organizer}
                   onChange={(e) => setAchForm((p) => ({ ...p, organizer: e.target.value }))}
-                  className="px-3 py-2 rounded-[8px] border border-[#E5E7EB] text-xs"
+                  className="px-3 py-2 rounded-lg border border-[#E5E7EB] text-xs"
                 />
                 <input
                   type="text"
                   placeholder="Catatan tambahan"
                   value={achForm.notes}
                   onChange={(e) => setAchForm((p) => ({ ...p, notes: e.target.value }))}
-                  className="px-3 py-2 rounded-[8px] border border-[#E5E7EB] text-xs"
+                  className="px-3 py-2 rounded-lg border border-[#E5E7EB] text-xs"
                 />
               </div>
               <button
                 type="submit"
                 disabled={!effectiveStudent}
-                className="px-4 py-2 rounded-[8px] bg-[#2E7D5B] text-xs font-bold text-white hover:bg-[#236348] disabled:opacity-50"
+                className="px-4 py-2 rounded-lg bg-[#2E7D5B] text-xs font-bold text-white hover:bg-[#236348] disabled:opacity-50"
               >
                 Terbitkan Prestasi Siswa
               </button>
@@ -773,7 +773,7 @@ function TatibDanPrestasiContent() {
                   placeholder="Kode (cth: TTB-09)"
                   value={catForm.code}
                   onChange={(e) => setCatForm((p) => ({ ...p, code: e.target.value }))}
-                  className="px-3 py-2 rounded-[8px] border border-[#E5E7EB] text-xs"
+                  className="px-3 py-2 rounded-lg border border-[#E5E7EB] text-xs"
                 />
                 <input
                   type="text"
@@ -781,12 +781,12 @@ function TatibDanPrestasiContent() {
                   placeholder="Nama Pelanggaran"
                   value={catForm.category_name}
                   onChange={(e) => setCatForm((p) => ({ ...p, category_name: e.target.value }))}
-                  className="px-3 py-2 rounded-[8px] border border-[#E5E7EB] text-xs"
+                  className="px-3 py-2 rounded-lg border border-[#E5E7EB] text-xs"
                 />
                 <select
                   value={catForm.level}
                   onChange={(e) => setCatForm((p) => ({ ...p, level: e.target.value }))}
-                  className="px-3 py-2 rounded-[8px] border border-[#E5E7EB] text-xs"
+                  className="px-3 py-2 rounded-lg border border-[#E5E7EB] text-xs"
                 >
                   {VIOLATION_LEVELS.map((l) => (
                     <option key={l.code} value={l.code}>{l.label}</option>
@@ -798,12 +798,12 @@ function TatibDanPrestasiContent() {
                   required
                   value={catForm.default_points}
                   onChange={(e) => setCatForm((p) => ({ ...p, default_points: e.target.value }))}
-                  className="px-3 py-2 rounded-[8px] border border-[#E5E7EB] text-xs"
+                  className="px-3 py-2 rounded-lg border border-[#E5E7EB] text-xs"
                 />
               </div>
               <button
                 type="submit"
-                className="px-4 py-2 rounded-[8px] bg-[#4B3B78] text-xs font-bold text-white hover:bg-[#3D2E66]"
+                className="px-4 py-2 rounded-lg bg-[#4B3B78] text-xs font-bold text-white hover:bg-[#3D2E66]"
               >
                 Simpan Katalog Baru
               </button>

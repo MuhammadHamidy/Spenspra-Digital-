@@ -60,7 +60,7 @@ export default function AppShell({ children }) {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <Link href="/" className="flex items-center gap-2.5">
-              <div className="h-9 w-9 rounded-[8px] border border-[#E5E7EB] bg-white p-1 flex items-center justify-center shrink-0">
+              <div className="h-9 w-9 rounded-lg border border-[#E5E7EB] bg-white p-1 flex items-center justify-center shrink-0">
                 <img src="/image/new_logo_prambon.png" alt="Logo SMPN 1 Prambon" className="h-full w-full object-contain" />
               </div>
               <div>
@@ -81,7 +81,7 @@ export default function AppShell({ children }) {
                 <Link
                   key={item.href}
                   href={item.href}
-                  className={`px-3 py-1.5 rounded-[8px] text-xs font-semibold transition-colors ${
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
                     active
                       ? 'bg-[#4B3B78] text-white'
                       : 'text-[#172033] hover:bg-[#EDEAF5] hover:text-[#30264F]'
@@ -96,7 +96,7 @@ export default function AppShell({ children }) {
           <div className="flex items-center gap-2">
             <a
               href={ssoHomeUrl}
-              className="px-3 py-1.5 rounded-[8px] border border-[#E5E7EB] bg-white text-[11px] font-semibold text-[#172033] hover:bg-[#F8F9FC]"
+              className="px-3 py-1.5 rounded-lg border border-[#E5E7EB] bg-white text-[11px] font-semibold text-[#172033] hover:bg-[#F8F9FC]"
             >
               ← Portal SSO
             </a>
@@ -110,7 +110,7 @@ export default function AppShell({ children }) {
                 <button
                   type="button"
                   onClick={logout}
-                  className="px-3 py-1.5 rounded-[8px] border border-[#E6B8B3] bg-[#FFF9F8] text-[11px] font-bold text-[#C0392B] hover:bg-[#FDECEB]"
+                  className="px-3 py-1.5 rounded-lg border border-[#E6B8B3] bg-[#FFF9F8] text-[11px] font-bold text-[#C0392B] hover:bg-[#FDECEB]"
                 >
                   Keluar
                 </button>
@@ -118,7 +118,7 @@ export default function AppShell({ children }) {
             ) : !loading ? (
               <a
                 href={buildSsoLoginUrl(pathname || '/')}
-                className="px-3.5 py-1.5 rounded-[8px] bg-[#4B3B78] text-[11px] font-bold text-white hover:bg-[#3D2E66]"
+                className="px-3.5 py-1.5 rounded-lg bg-[#4B3B78] text-[11px] font-bold text-white hover:bg-[#3D2E66]"
               >
                 Masuk SSO
               </a>

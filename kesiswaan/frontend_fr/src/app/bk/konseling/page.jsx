@@ -214,10 +214,10 @@ export default function StudentKonselingPage() {
   if (!user) {
     return (
       <AppShell>
-        <div className="max-w-lg mx-auto rounded-[16px] border border-[#E5E7EB] bg-white p-6 text-center space-y-3">
+        <div className="max-w-lg mx-auto rounded-2xl border border-[#E5E7EB] bg-white p-6 text-center space-y-3">
           <h2 className="text-base font-bold text-[#172033]">Masuk untuk Memulai Konseling BK</h2>
           <p className="text-xs text-[#667085]">Percakapanmu bersama Bot AI BK dan Guru BK pembina kelas terlindungi privasi SSO.</p>
-          <a href={buildSsoLoginUrl('/bk/konseling')} className="inline-block px-4 py-2 rounded-[8px] bg-[#4B3B78] text-xs font-bold text-white">
+          <a href={buildSsoLoginUrl('/bk/konseling')} className="inline-block px-4 py-2 rounded-lg bg-[#4B3B78] text-xs font-bold text-white">
             Masuk dengan Akun SSO →
           </a>
         </div>
@@ -228,7 +228,7 @@ export default function StudentKonselingPage() {
   if (isKepsek) {
     return (
       <AppShell>
-        <div className="max-w-xl mx-auto rounded-[16px] border border-[#E6B8B3] bg-[#FFF9F8] p-6 space-y-2 text-[#C0392B]">
+        <div className="max-w-xl mx-auto rounded-2xl border border-[#E6B8B3] bg-[#FFF9F8] p-6 space-y-2 text-[#C0392B]">
           <h2 className="text-base font-bold">403 — Akses Privasi Bimbingan Konseling Dibatasi</h2>
           <p className="text-xs leading-relaxed">
             Sesuai kode etik kerahasiaan konseling siswa SMP Negeri 1 Prambon, akun Kepala Sekolah tidak diperkenankan membuka isi percakapan Bot AI BK, booking pribadi, maupun catatan privat konseling individu.
@@ -242,7 +242,7 @@ export default function StudentKonselingPage() {
     <AppShell>
       <div className="space-y-6">
       {/* Header & Rombel BK Info */}
-      <section className="rounded-[16px] border border-[#E5E7EB] bg-white p-5 sm:p-6 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <section className="rounded-2xl border border-[#E5E7EB] bg-white p-5 sm:p-6 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="space-y-1">
           <span className="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#E4F1F8] text-[#183A4B] border border-[#A8CBDD]">
             Bimbingan Konseling &amp; Asisten AI BK
@@ -268,7 +268,7 @@ export default function StudentKonselingPage() {
               key={t.id}
               type="button"
               onClick={() => setActiveTab(t.id)}
-              className={`px-3.5 py-2 rounded-[8px] text-xs font-bold ${
+              className={`px-3.5 py-2 rounded-lg text-xs font-bold ${
                 activeTab === t.id
                   ? 'bg-[#4B3B78] text-white'
                   : 'bg-[#F8F9FC] border border-[#E5E7EB] text-[#172033] hover:bg-[#EDEAF5]'
@@ -303,7 +303,7 @@ export default function StudentKonselingPage() {
           <button
             type="button"
             onClick={handleEmergencyEscalation}
-            className="px-4 py-2 rounded-[8px] bg-[#C0392B] text-xs font-bold text-white shrink-0 hover:bg-[#A32E22]"
+            className="px-4 py-2 rounded-lg bg-[#C0392B] text-xs font-bold text-white shrink-0 hover:bg-[#A32E22]"
           >
             Booking Darurat Sekarang →
           </button>
@@ -317,7 +317,7 @@ export default function StudentKonselingPage() {
             <button
               type="button"
               onClick={handleStartNewSession}
-              className="w-full px-3 py-2 rounded-[8px] bg-[#4B3B78] text-xs font-bold text-white hover:bg-[#3D2E66]"
+              className="w-full px-3 py-2 rounded-lg bg-[#4B3B78] text-xs font-bold text-white hover:bg-[#3D2E66]"
             >
               + Mulai Sesi Curhat Baru
             </button>
@@ -330,7 +330,7 @@ export default function StudentKonselingPage() {
                     key={s.id}
                     type="button"
                     onClick={() => setActiveSessionId(s.id)}
-                    className={`w-full text-left p-2.5 rounded-[8px] border text-xs ${
+                    className={`w-full text-left p-2.5 rounded-lg border text-xs ${
                       activeSessionId === s.id
                         ? 'bg-[#EDEAF5] border-[#B9B0D2] text-[#30264F] font-semibold'
                         : 'bg-white border-[#E5E7EB] hover:bg-[#F8F9FC]'
@@ -347,7 +347,7 @@ export default function StudentKonselingPage() {
             </div>
           </aside>
 
-          <section className="lg:col-span-3 rounded-[14px] border border-[#E5E7EB] bg-white flex flex-col min-h-[460px]">
+          <section className="lg:col-span-3 rounded-[14px] border border-[#E5E7EB] bg-white flex flex-col min-h-115">
             <div className="border-b border-[#E5E7EB] px-5 py-3 flex items-center justify-between">
               <div>
                 <h2 className="text-sm font-bold text-[#172033]">Asisten Pendamping Awal Bot AI BK</h2>
@@ -356,15 +356,15 @@ export default function StudentKonselingPage() {
               <button
                 type="button"
                 onClick={() => setActiveTab('booking')}
-                className="px-3 py-1.5 rounded-[8px] border border-[#A8CBDD] bg-[#E4F1F8] text-[11px] font-bold text-[#183A4B]"
+                className="px-3 py-1.5 rounded-lg border border-[#A8CBDD] bg-[#E4F1F8] text-[11px] font-bold text-[#183A4B]"
               >
                 Lanjut Booking Tatap Muka
               </button>
             </div>
 
-            <div className="flex-1 p-5 space-y-3 overflow-y-auto max-h-[420px]">
+            <div className="flex-1 p-5 space-y-3 overflow-y-auto max-h-105">
               {messages.length === 0 ? (
-                <div className="rounded-[12px] bg-[#F8F9FC] border border-[#E5E7EB] p-4 text-xs text-[#667085] leading-relaxed">
+                <div className="rounded-xl bg-[#F8F9FC] border border-[#E5E7EB] p-4 text-xs text-[#667085] leading-relaxed">
                   Halo! Kamu bisa menceritakan hal seputar belajar, pertemanan, keluarga, atau rencana masa depan di sini dengan aman. Ceritamu terjaga kerahasiaannya.
                 </div>
               ) : (
@@ -374,7 +374,7 @@ export default function StudentKonselingPage() {
                   return (
                     <div key={m.id} className={`flex ${isUser ? 'justify-end' : 'justify-start'}`}>
                       <div
-                        className={`max-w-[85%] rounded-[12px] px-4 py-3 text-xs whitespace-pre-line leading-relaxed ${
+                        className={`max-w-[85%] rounded-xl px-4 py-3 text-xs whitespace-pre-line leading-relaxed ${
                           isUser
                             ? 'bg-[#4B3B78] text-white'
                             : isCrisis
@@ -399,12 +399,12 @@ export default function StudentKonselingPage() {
                 value={chatInput}
                 onChange={(e) => setChatInput(e.target.value)}
                 placeholder="Ceritakan apa yang sedang kamu pikirkan..."
-                className="flex-1 px-3.5 py-2.5 rounded-[8px] border border-[#E5E7EB] text-xs"
+                className="flex-1 px-3.5 py-2.5 rounded-lg border border-[#E5E7EB] text-xs"
               />
               <button
                 type="submit"
                 disabled={sendingChat || !chatInput.trim()}
-                className="px-4 py-2.5 rounded-[8px] bg-[#4B3B78] text-xs font-bold text-white hover:bg-[#3D2E66] disabled:opacity-50"
+                className="px-4 py-2.5 rounded-lg bg-[#4B3B78] text-xs font-bold text-white hover:bg-[#3D2E66] disabled:opacity-50"
               >
                 {sendingChat ? 'Mengirim...' : 'Kirim'}
               </button>
@@ -430,7 +430,7 @@ export default function StudentKonselingPage() {
                 value={bookingForm.topic}
                 onChange={(e) => setBookingForm((p) => ({ ...p, topic: e.target.value }))}
                 placeholder="cth: Bingung mengatur waktu belajar / masalah teman"
-                className="w-full px-3 py-2 rounded-[8px] border border-[#E5E7EB] text-xs"
+                className="w-full px-3 py-2 rounded-lg border border-[#E5E7EB] text-xs"
               />
             </div>
             <div>
@@ -439,7 +439,7 @@ export default function StudentKonselingPage() {
                 rows={3}
                 value={bookingForm.description}
                 onChange={(e) => setBookingForm((p) => ({ ...p, description: e.target.value }))}
-                className="w-full px-3 py-2 rounded-[8px] border border-[#E5E7EB] text-xs"
+                className="w-full px-3 py-2 rounded-lg border border-[#E5E7EB] text-xs"
               />
             </div>
             <div className="grid grid-cols-3 gap-2">
@@ -450,7 +450,7 @@ export default function StudentKonselingPage() {
                   required
                   value={bookingForm.preferred_date}
                   onChange={(e) => setBookingForm((p) => ({ ...p, preferred_date: e.target.value }))}
-                  className="w-full px-2.5 py-2 rounded-[8px] border border-[#E5E7EB] text-xs"
+                  className="w-full px-2.5 py-2 rounded-lg border border-[#E5E7EB] text-xs"
                 />
               </div>
               <div>
@@ -459,7 +459,7 @@ export default function StudentKonselingPage() {
                   type="time"
                   value={bookingForm.preferred_time}
                   onChange={(e) => setBookingForm((p) => ({ ...p, preferred_time: e.target.value }))}
-                  className="w-full px-2.5 py-2 rounded-[8px] border border-[#E5E7EB] text-xs"
+                  className="w-full px-2.5 py-2 rounded-lg border border-[#E5E7EB] text-xs"
                 />
               </div>
               <div>
@@ -467,7 +467,7 @@ export default function StudentKonselingPage() {
                 <select
                   value={bookingForm.urgency}
                   onChange={(e) => setBookingForm((p) => ({ ...p, urgency: e.target.value }))}
-                  className="w-full px-2.5 py-2 rounded-[8px] border border-[#E5E7EB] text-xs"
+                  className="w-full px-2.5 py-2 rounded-lg border border-[#E5E7EB] text-xs"
                 >
                   <option value="NORMAL">Normal</option>
                   <option value="URGENT">Segera</option>
@@ -475,7 +475,7 @@ export default function StudentKonselingPage() {
                 </select>
               </div>
             </div>
-            <button type="submit" className="px-4 py-2 rounded-[8px] bg-[#4B3B78] text-xs font-bold text-white hover:bg-[#3D2E66]">
+            <button type="submit" className="px-4 py-2 rounded-lg bg-[#4B3B78] text-xs font-bold text-white hover:bg-[#3D2E66]">
               Kirim Permintaan Jadwal Konseling
             </button>
           </form>
@@ -499,7 +499,7 @@ export default function StudentKonselingPage() {
                     </p>
                     <p className="text-[11px] text-[#667085]">Guru BK: {a.counselor_name || 'Tim BK Sekolah'}</p>
                     {a.counselor_reply && (
-                      <div className="rounded-[8px] bg-[#E4F1F8] border border-[#A8CBDD] p-2 text-[11px] text-[#183A4B]">
+                      <div className="rounded-lg bg-[#E4F1F8] border border-[#A8CBDD] p-2 text-[11px] text-[#183A4B]">
                         Pesan Guru BK: {a.counselor_reply}
                       </div>
                     )}
@@ -532,7 +532,7 @@ export default function StudentKonselingPage() {
           ) : (
             <div className="space-y-3">
               {records.map((r) => (
-                <div key={r.id} className="rounded-[12px] border border-[#B8DEC9] bg-[#F7FCF9] p-4 space-y-2">
+                <div key={r.id} className="rounded-xl border border-[#B8DEC9] bg-[#F7FCF9] p-4 space-y-2">
                   <div className="flex flex-wrap justify-between gap-2">
                     <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-white text-[#2E7D5B] border border-[#B8DEC9]">
                       Bidang {r.category}
