@@ -367,23 +367,43 @@ function TeacherPortalContent() {
                 </p>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="rounded-[10px] border border-[#E5E7EB] bg-[#F8F9FC] p-5 space-y-2">
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#EDEAF5] text-[#30264F]">
-                    Presensi Mapel (Fase 2B)
-                  </span>
-                  <h3 className="text-sm font-bold text-[#172033]">Buka Pertemuan &amp; Jurnal Mengajar</h3>
-                  <p className="text-xs text-[#667085] leading-relaxed">
-                    Catat materi CP/TP hari ini, status kehadiran per jam pelajaran, dan kirim rekap harian ke WA orang tua otomatis pada jam pulang sekolah.
-                  </p>
+                <div className="rounded-[10px] border border-[#E5E7EB] bg-[#F8F9FC] p-5 flex flex-col justify-between gap-4">
+                  <div className="space-y-2">
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#EDEAF5] text-[#30264F]">
+                      Presensi Mapel &amp; Jurnal JP
+                    </span>
+                    <h3 className="text-sm font-bold text-[#172033]">Buka Pertemuan &amp; Jurnal Mengajar</h3>
+                    <p className="text-xs text-[#667085] leading-relaxed">
+                      Catat materi CP/TP hari ini, status kehadiran 7 kategori per jam pelajaran (Hadir, Sakit, Izin, Alpha, Terlambat, Bolos, Dispensasi), scan QR siswa, serta sinkronkan usulan S/I/A ke Wali Kelas.
+                    </p>
+                  </div>
+                  <a
+                    href={buildPortalAppUrl('rapor', '/presensi/jurnal', user)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center justify-center px-4 py-2 rounded-[8px] bg-[#4B3B78] text-xs font-bold text-white hover:bg-[#3D2E66] self-start"
+                  >
+                    Buka Presensi &amp; Jurnal Piket ↗
+                  </a>
                 </div>
-                <div className="rounded-[10px] border border-[#A8CBDD] bg-[#E4F1F8]/50 p-5 space-y-2">
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-white text-[#183A4B] border border-[#A8CBDD]">
-                    Penjadwalan Guru Piket (Fase 2B)
-                  </span>
-                  <h3 className="text-sm font-bold text-[#172033]">Mode Guru Piket / Pengganti</h3>
-                  <p className="text-xs text-[#183A4B]/80 leading-relaxed">
-                    Guru yang dijadwalkan piket dapat membuka kelas dan mengisi jurnal/presensi sebagai guru pengganti dengan pencatatan audit yang jelas.
-                  </p>
+                <div className="rounded-[10px] border border-[#A8CBDD] bg-[#E4F1F8]/50 p-5 flex flex-col justify-between gap-4">
+                  <div className="space-y-2">
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-white text-[#183A4B] border border-[#A8CBDD]">
+                      Penjadwalan Mapel &amp; Guru Piket
+                    </span>
+                    <h3 className="text-sm font-bold text-[#172033]">Jadwal Mengajar &amp; Mode Guru Piket</h3>
+                    <p className="text-xs text-[#183A4B]/80 leading-relaxed">
+                      Lihat jadwal pelajaran Senin–Sabtu serta daftar penjadwalan Guru Piket harian yang berhak membuka pertemuan sebagai guru pengganti.
+                    </p>
+                  </div>
+                  <a
+                    href={buildPortalAppUrl('rapor', '/presensi/jadwal-piket', user)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center justify-center px-4 py-2 rounded-[8px] border border-[#4F8FBB] bg-white text-xs font-bold text-[#183A4B] hover:bg-[#E4F1F8] self-start"
+                  >
+                    Lihat / Kelola Jadwal &amp; Piket ↗
+                  </a>
                 </div>
               </div>
             </div>

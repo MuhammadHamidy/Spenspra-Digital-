@@ -30,6 +30,7 @@ import (
 	// Penilaian & Monitoring Kepala Sekolah
 	"github.com/rapor/rapor-be/rapor/module/grade_components"
 	"github.com/rapor/rapor-be/rapor/module/grades"
+	"github.com/rapor/rapor-be/rapor/module/lesson_presensi"
 )
 
 // @title           School QR Barcode Attendance API
@@ -109,6 +110,7 @@ func serveE(cmd *cobra.Command, args []string) error {
 		school_imports.Module,
 		grades.Module,
 		grade_components.Module,
+		lesson_presensi.Module,
 
 		fx.Provide(
 			fx.Annotate(
