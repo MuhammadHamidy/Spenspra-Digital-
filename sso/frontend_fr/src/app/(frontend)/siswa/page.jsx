@@ -13,9 +13,18 @@ import {
   fetchMyStudentRecord,
   fetchProtectedBarcodeBlobUrl,
   fetchMyStudentGradeRecap,
+  fetchClassLessonSchedules,
 } from '@/lib/features/studentPortal/studentPortalConfig';
 
 const DAYS = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+const DAY_NAME_TO_NUM = {
+  Senin: 1,
+  Selasa: 2,
+  Rabu: 3,
+  Kamis: 4,
+  Jumat: 5,
+  Sabtu: 6,
+};
 const GRADE_FILTERS = ['Semua', 'Tugas', 'Keaktifan', 'UH', 'UTS', 'UAS', 'TKA'];
 const GRADE_FILTER_KEY_MAP = {
   Tugas: 'TUGAS',
@@ -223,6 +232,8 @@ function StudentPortalContent() {
   const [selectedGradeFilter, setSelectedGradeFilter] = useState('Semua');
   const [gradeRecap, setGradeRecap] = useState({ subjects: [], trend: [], summary: null, kkm: 75 });
   const [gradeLoading, setGradeLoading] = useState(false);
+  const [classSchedules, setClassSchedules] = useState([]);
+  const [schedulesLoading, setSchedulesLoading] = useState(false);
 
   const role = getRole(user);
   const isSiswa = isStudentRole(role);
@@ -305,6 +316,30 @@ function StudentPortalContent() {
       })
       .finally(() => {
         if (active) setGradeLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [user, isSiswa, studentRecord, period]);
+
+  useEffect(() => {
+    if (!user || !isSiswa) return;
+    const cls = studentRecord?.class_name || user?.className || user?.class_name || user?.kelas || '';
+    if (!cls || cls === '-') return;
+    let active = true;
+    setSchedulesLoading(true);
+
+    fetchClassLessonSchedules({
+      className: cls,
+      academicYear: period?.year || '',
+      semester: period?.semester || '',
+    })
+      .then((res) => {
+        if (active) setClassSchedules(Array.isArray(res?.schedules) ? res.schedules : []);
+      })
+      .finally(() => {
+        if (active) setSchedulesLoading(false);
       });
 
     return () => {
@@ -568,14 +603,63 @@ function StudentPortalContent() {
                 </div>
               </div>
 
-              <div className="rounded-[10px] border border-dashed border-[#B9B0D2] bg-[#FAF9FD] p-8 text-center space-y-2">
-                <p className="text-sm font-bold text-[#172033]">
-                  Jadwal Hari {selectedDay} Belum Diterbitkan
-                </p>
-                <p className="text-xs text-[#667085] max-w-lg mx-auto leading-relaxed">
-                  Jadwal pelajaran resmi untuk Kelas <strong>{displayClass}</strong> akan tampil otomatis setelah Kurikulum mem-plotting jam pelajaran pada modul Presensi &amp; Jadwal Mapel (Fase 2B).
-                </p>
-              </div>
+              {(() => {
+                const selectedDayNum = DAY_NAME_TO_NUM[selectedDay] || 1;
+                const daySchedules = (classSchedules || []).filter(
+                  (s) => Number(s.day_of_week) === selectedDayNum
+                );
+                if (schedulesLoading) {
+                  return (
+                    <div className="rounded-[10px] border border-[#E5E7EB] bg-[#F8F9FC] p-8 text-center text-xs text-[#667085]">
+                      Memuat jadwal pelajaran Kelas {displayClass}...
+                    </div>
+                  );
+                }
+                if (daySchedules.length === 0) {
+                  return (
+                    <div className="rounded-[10px] border border-dashed border-[#B9B0D2] bg-[#FAF9FD] p-8 text-center space-y-2">
+                      <p className="text-sm font-bold text-[#172033]">
+                        Jadwal Hari {selectedDay} Belum Diterbitkan
+                      </p>
+                      <p className="text-xs text-[#667085] max-w-lg mx-auto leading-relaxed">
+                        Jadwal pelajaran resmi untuk Kelas <strong>{displayClass}</strong> pada hari {selectedDay} akan tampil otomatis begitu Kurikulum mem-plotting jam pelajaran.
+                      </p>
+                    </div>
+                  );
+                }
+                return (
+                  <div className="overflow-x-auto rounded-[10px] border border-[#E5E7EB]">
+                    <table className="w-full text-left border-collapse text-xs">
+                      <thead className="bg-[#F8F9FC] text-[#667085] border-b border-[#E5E7EB]">
+                        <tr>
+                          <th className="px-4 py-3 font-bold">Jam Ke</th>
+                          <th className="px-4 py-3 font-bold">Waktu</th>
+                          <th className="px-4 py-3 font-bold">Mata Pelajaran</th>
+                          <th className="px-4 py-3 font-bold">Guru Pengampu</th>
+                          <th className="px-4 py-3 font-bold">Ruang</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#E5E7EB]">
+                        {daySchedules.map((sch) => (
+                          <tr key={sch.id} className="hover:bg-[#FAF9FD]">
+                            <td className="px-4 py-3 font-bold text-[#4B3B78]">JP {sch.period_number}</td>
+                            <td className="px-4 py-3 font-mono text-[#667085]">
+                              {sch.start_time} - {sch.end_time}
+                            </td>
+                            <td className="px-4 py-3 font-bold text-[#172033]">
+                              {sch.subject_name || sch.subject_code}
+                            </td>
+                            <td className="px-4 py-3 text-[#172033]">
+                              {sch.teacher_name || sch.teacher_sso_id || '-'}
+                            </td>
+                            <td className="px-4 py-3 text-[#667085]">{sch.room_name || '-'}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                );
+              })()}
             </div>
           )}
 

@@ -87,6 +87,8 @@ export default function Navbar({ onToggleMobileSidebar = () => {} }) {
     if (pathname.startsWith('/penilaian/uas')) return { section: 'Penilaian', sub: 'Input Nilai UAS / ASAS' };
     if (pathname.startsWith('/penilaian/tka')) return { section: 'Penilaian', sub: 'Hasil Ujian TKA' };
     if (pathname.startsWith('/penilaian/komponen')) return { section: 'Penilaian', sub: 'Nilai Akhir Komponen & Bobot' };
+    if (pathname.startsWith('/presensi/jurnal')) return { section: 'Presensi', sub: 'Jurnal Mengajar & Guru Piket' };
+    if (pathname.startsWith('/presensi/jadwal-piket')) return { section: 'Presensi', sub: 'Jadwal Mapel & Piket Harian' };
     if (pathname.startsWith('/admin/monitoring')) return { section: 'Monitoring', sub: 'Supervisi & Pengesahan' };
     if (pathname.startsWith('/wali-kelas')) return { section: 'Penilaian', sub: 'Wali Kelas' };
     if (pathname.includes('/attendance/session/')) return { section: 'Presensi', sub: 'Pemindai QR Kelas' };

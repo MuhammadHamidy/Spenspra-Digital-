@@ -189,3 +189,45 @@ export async function fetchMyStudentGradeRecap({
   return { subjects: [], trend: [], summary: null, kkm: Number(kkm) || 75, unavailable: true };
 }
 
+/**
+ * Mengambil jadwal pelajaran kelas aktif siswa dari backend e-Rapor schema presensi.
+ */
+export async function fetchClassLessonSchedules({
+  className = '',
+  academicYear = '',
+  semester = '',
+} = {}) {
+  const token = tokenStorage.getToken();
+  if (!token || !className || className === '-') {
+    return { schedules: [], unavailable: false };
+  }
+
+  const qs = new URLSearchParams();
+  qs.set('class_name', className);
+  if (academicYear) qs.set('academic_year', academicYear);
+  if (semester) qs.set('semester', semester);
+  const query = qs.toString();
+
+  for (const base of getRaporApiBases()) {
+    try {
+      const res = await fetch(`${base}/presensi/schedules?${query}`, {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+      });
+      if (!res.ok) continue;
+      const json = await res.json();
+      if (json?.success && Array.isArray(json.data)) {
+        return { schedules: json.data, unavailable: false };
+      }
+    } catch {
+      // Coba kandidat API e-Rapor berikutnya
+    }
+  }
+
+  return { schedules: [], unavailable: true };
+}
+
+
