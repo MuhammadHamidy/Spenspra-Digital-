@@ -65,9 +65,18 @@ func (u *useCase) Create(ctx context.Context, req domain.CreatePersonRequest) (*
 	if err != nil {
 		return nil, err
 	}
+	parentPhone := strings.TrimSpace(req.ParentPhone)
+	if parentPhone == "" && req.PersonType == "SISWA" {
+		parentPhone = strings.TrimSpace(req.Phone)
+	}
+	studentStatus := strings.ToUpper(strings.TrimSpace(req.StudentStatus))
+	if studentStatus == "" {
+		studentStatus = "ACTIVE"
+	}
 	person := &domain.Person{
 		PersonType: req.PersonType, FullName: req.FullName, NISN: req.NISN, NIP: req.NIP,
-		Email: req.Email, Phone: req.Phone, ClassName: req.ClassName, Position: req.Position,
+		Email: req.Email, Phone: req.Phone, ParentPhone: parentPhone, ParentName: strings.TrimSpace(req.ParentName),
+		ClassName: req.ClassName, Position: req.Position, StudentStatus: studentStatus, GraduationYear: req.GraduationYear,
 		BarcodeToken: token, BarcodeStatus: "ACTIVE", IsActive: true,
 	}
 	if err := u.repo.Create(ctx, person); err != nil {

@@ -17,6 +17,7 @@ const FALLBACK_SUPERADMIN_MENUS = [
       { code: 'master_siswa', label: 'Data Siswa', href: '/admin/master-data?tab=siswa', target_app: 'sso' },
       { code: 'master_guru', label: 'Guru & GTK', href: '/admin/master-data?tab=guru_staf', target_app: 'sso' },
       { code: 'master_semester', label: 'T.A & Semester', href: '/admin/master-data?tab=semester', target_app: 'sso' },
+      { code: 'class_promotion', label: 'Kenaikan Kelas & Mutasi', href: '/admin/promotions', target_app: 'sso' },
       { code: 'app_access', label: 'Akses Aplikasi', href: '/admin/app-access', target_app: 'sso' },
       { code: 'sub_admin', label: 'Delegasi Sub-Admin', href: '/admin/sub-admin', target_app: 'sso' },
       { code: 'barcodes', label: 'Kartu QR / Barcode', href: '/students', target_app: 'sso' },

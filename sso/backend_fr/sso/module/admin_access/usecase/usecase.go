@@ -29,6 +29,7 @@ func (u *useCase) GetModuleCatalog() []domain.AdminModuleDefinition {
 				{Code: "master_siswa", Label: "Data Siswa", Href: "/admin/master-data?tab=siswa", TargetApp: "sso"},
 				{Code: "master_guru", Label: "Guru & GTK", Href: "/admin/master-data?tab=guru_staf", TargetApp: "sso"},
 				{Code: "master_semester", Label: "T.A & Semester", Href: "/admin/master-data?tab=semester", TargetApp: "sso"},
+				{Code: "class_promotion", Label: "Kenaikan Kelas & Mutasi", Href: "/admin/promotions", TargetApp: "sso"},
 				{Code: "app_access", Label: "Akses Aplikasi", Href: "/admin/app-access", TargetApp: "sso"},
 				{Code: "sub_admin", Label: "Delegasi Sub-Admin", Href: "/admin/sub-admin", TargetApp: "sso"},
 				{Code: "barcodes", Label: "Kartu QR / Barcode", Href: "/students", TargetApp: "sso"},
