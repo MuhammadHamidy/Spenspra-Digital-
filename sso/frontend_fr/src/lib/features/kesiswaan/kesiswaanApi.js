@@ -1,0 +1,132 @@
+import { tokenStorage } from '@/lib/common/tokenStorage';
+
+function getKesiswaanApiBases() {
+  const bases = [];
+  if (process.env.NEXT_PUBLIC_KESISWAAN_API_URL) {
+    bases.push(process.env.NEXT_PUBLIC_KESISWAAN_API_URL);
+  }
+  if (typeof window !== 'undefined') {
+    const { origin, hostname } = window.location;
+    bases.push(`${origin}/api/kesiswaan`);
+    if (hostname.includes('localhost') || hostname === '127.0.0.1') {
+      bases.push('http://localhost:8085/api/kesiswaan');
+    }
+  }
+  bases.push('http://localhost:8085/api/kesiswaan');
+  return [...new Set(bases.map((b) => String(b || '').replace(/\/+$/, '')).filter(Boolean))];
+}
+
+async function fetchKesiswaanJson(endpoint, options = {}) {
+  const token = tokenStorage.getToken();
+  const cleanEndpoint = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
+  const headers = {
+    'Content-Type': 'application/json',
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...(options.headers || {}),
+  };
+
+  for (const base of getKesiswaanApiBases()) {
+    try {
+      const res = await fetch(`${base}${cleanEndpoint}`, { ...options, headers });
+      const json = await res.json();
+      if (res.status !== 404 || json?.error) {
+        return json;
+      }
+    } catch {
+      // Coba kandidat URL berikutnya
+    }
+  }
+
+  return {
+    success: false,
+    error: { code: 'NETWORK_ERROR', message: 'Layanan Kesiswaan API belum dapat dijangkau.' },
+  };
+}
+
+export const VIOLATION_LEVELS = [
+  { code: 'RINGAN', label: 'Ringan', badgeClass: 'bg-[#FFF6D6] text-[#5C4305] border-[#F9DD82]' },
+  { code: 'SEDANG', label: 'Sedang', badgeClass: 'bg-[#E4F1F8] text-[#183A4B] border-[#A8CBDD]' },
+  { code: 'BERAT', label: 'Berat', badgeClass: 'bg-[#FFF9F8] text-[#C0392B] border-[#E6B8B3]' },
+];
+
+export const ACHIEVEMENT_LEVELS = ['SEKOLAH', 'KECAMATAN', 'KABUPATEN', 'PROVINSI', 'NASIONAL'];
+
+export const kesiswaanApi = {
+  listCategories: async (activeOnly = false) =>
+    fetchKesiswaanJson(`/discipline/categories${activeOnly ? '?active_only=true' : ''}`),
+
+  createCategory: async (payload) =>
+    fetchKesiswaanJson('/discipline/categories', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  updateCategory: async (id, payload) =>
+    fetchKesiswaanJson(`/discipline/categories/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+
+  deleteCategory: async (id) =>
+    fetchKesiswaanJson(`/discipline/categories/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    }),
+
+  listViolations: async (params = {}) => {
+    const q = new URLSearchParams();
+    if (params.className) q.set('class_name', params.className);
+    if (params.level) q.set('level', params.level);
+    if (params.studentId) q.set('student_id', params.studentId);
+    if (params.nisn) q.set('nisn', params.nisn);
+    const qs = q.toString();
+    return fetchKesiswaanJson(`/discipline/violations${qs ? `?${qs}` : ''}`);
+  },
+
+  recordViolation: async (payload) =>
+    fetchKesiswaanJson('/discipline/violations', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  deleteViolation: async (id) =>
+    fetchKesiswaanJson(`/discipline/violations/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    }),
+
+  getMyViolations: async ({ nisn = '', academicYear = '', semester = '' } = {}) => {
+    const q = new URLSearchParams();
+    if (nisn && nisn !== '-') q.set('nisn', nisn);
+    if (academicYear) q.set('academic_year', academicYear);
+    if (semester) q.set('semester', semester);
+    const qs = q.toString();
+    return fetchKesiswaanJson(`/discipline/me${qs ? `?${qs}` : ''}`);
+  },
+
+  getDisciplineSummary: async () => fetchKesiswaanJson('/discipline/summary'),
+
+  listAchievements: async (params = {}) => {
+    const q = new URLSearchParams();
+    if (params.className) q.set('class_name', params.className);
+    if (params.level) q.set('level', params.level);
+    const qs = q.toString();
+    return fetchKesiswaanJson(`/achievements${qs ? `?${qs}` : ''}`);
+  },
+
+  recordAchievement: async (payload) =>
+    fetchKesiswaanJson('/achievements', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  deleteAchievement: async (id) =>
+    fetchKesiswaanJson(`/achievements/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    }),
+
+  getMyAchievements: async ({ nisn = '' } = {}) => {
+    const q = new URLSearchParams();
+    if (nisn && nisn !== '-') q.set('nisn', nisn);
+    const qs = q.toString();
+    return fetchKesiswaanJson(`/achievements/me${qs ? `?${qs}` : ''}`);
+  },
+};

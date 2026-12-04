@@ -29,6 +29,7 @@ services:
         NEXT_PUBLIC_RAPOR_API_URL: ${RAPOR_PUBLIC_API_URL:-http://localhost:8082/api}
         NEXT_PUBLIC_PERPUS_API_URL: ${PERPUS_PUBLIC_API_URL:-http://localhost:8083/api}
         NEXT_PUBLIC_ELEARNING_API_URL: ${ELEARNING_PUBLIC_API_URL:-http://localhost:8084/api}
+        NEXT_PUBLIC_KESISWAAN_API_URL: ${KESISWAAN_PUBLIC_API_URL:-http://localhost:8085/api/kesiswaan}
         NEXT_PUBLIC_RAPOR_URL: ${RAPOR_PUBLIC_URL:-http://localhost:3001}
         NEXT_PUBLIC_PERPUS_URL: ${PERPUS_PUBLIC_URL:-http://localhost:3002}
         NEXT_PUBLIC_ELEARNING_URL: ${ELEARNING_PUBLIC_URL:-http://localhost:3004}
@@ -37,6 +38,7 @@ services:
       NEXT_PUBLIC_RAPOR_API_URL: ${RAPOR_PUBLIC_API_URL:-http://localhost:8082/api}
       NEXT_PUBLIC_PERPUS_API_URL: ${PERPUS_PUBLIC_API_URL:-http://localhost:8083/api}
       NEXT_PUBLIC_ELEARNING_API_URL: ${ELEARNING_PUBLIC_API_URL:-http://localhost:8084/api}
+      NEXT_PUBLIC_KESISWAAN_API_URL: ${KESISWAAN_PUBLIC_API_URL:-http://localhost:8085/api/kesiswaan}
       NEXT_PUBLIC_RAPOR_URL: ${RAPOR_PUBLIC_URL:-http://localhost:3001}
       NEXT_PUBLIC_PERPUS_URL: ${PERPUS_PUBLIC_URL:-http://localhost:3002}
       NEXT_PUBLIC_ELEARNING_URL: ${ELEARNING_PUBLIC_URL:-http://localhost:3004}
@@ -94,6 +96,10 @@ services:
       NEXT_PUBLIC_ELEARNING_URL: ${ELEARNING_PUBLIC_URL:-http://localhost:3004}
     ports:
       - "${ELEARNING_PORT:-3004}:3000"
+
+  kesiswaan-api:
+    ports:
+      - "${KESISWAAN_API_PORT:-8085}:8080"
 
   nginx:
     profiles:
