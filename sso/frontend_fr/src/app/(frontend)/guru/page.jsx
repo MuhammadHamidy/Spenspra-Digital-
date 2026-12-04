@@ -546,12 +546,18 @@ function TeacherPortalContent() {
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-2">
-                    <Link
-                      href="/kesiswaan/tatib?tab=katalog"
+                    <a
+                      href={buildPortalAppUrl('kesiswaan', '/bk/panel', user)}
                       className="px-3.5 py-2 rounded-[8px] bg-[#4B3B78] text-xs font-bold text-white hover:bg-[#3D2E66]"
                     >
-                      Kelola Katalog Poin BK →
-                    </Link>
+                      Panel Konseling BK →
+                    </a>
+                    <a
+                      href={buildPortalAppUrl('kesiswaan', '/tatib?tab=katalog', user)}
+                      className="px-3.5 py-2 rounded-[8px] border border-[#B9B0D2] bg-white text-xs font-bold text-[#4B3B78] hover:bg-[#EDEAF5]"
+                    >
+                      Kelola Katalog Poin →
+                    </a>
                   </div>
                 </div>
 
@@ -566,18 +572,18 @@ function TeacherPortalContent() {
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-2">
-                    <Link
-                      href="/kesiswaan/tatib"
+                    <a
+                      href={buildPortalAppUrl('kesiswaan', '/tatib', user)}
                       className="px-3.5 py-2 rounded-[8px] bg-[#4B3B78] text-xs font-bold text-white hover:bg-[#3D2E66]"
                     >
                       Input Tatib →
-                    </Link>
-                    <Link
-                      href="/kesiswaan/tatib?tab=prestasi"
+                    </a>
+                    <a
+                      href={buildPortalAppUrl('kesiswaan', '/tatib?tab=prestasi', user)}
                       className="px-3.5 py-2 rounded-[8px] border border-[#B9B0D2] bg-white text-xs font-bold text-[#4B3B78] hover:bg-[#EDEAF5]"
                     >
                       Catat Prestasi →
-                    </Link>
+                    </a>
                   </div>
                 </div>
               </div>

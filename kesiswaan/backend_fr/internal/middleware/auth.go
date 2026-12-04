@@ -238,3 +238,21 @@ func CanRecordAchievement(role string) bool {
 		return false
 	}
 }
+
+func CanManageBK(role string) bool {
+	switch strings.ToUpper(strings.TrimSpace(role)) {
+	case "GURU_BK", "BK", "KONSELOR", "SUPER_ADMIN", "ADMIN":
+		return true
+	default:
+		return false
+	}
+}
+
+func IsAdminOrBK(role string) bool {
+	return CanManageBK(role) || strings.ToUpper(strings.TrimSpace(role)) == "KESISWAAN"
+}
+
+func IsPrincipalRole(role string) bool {
+	r := strings.ToUpper(strings.TrimSpace(role))
+	return r == "KEPALA_SEKOLAH" || strings.Contains(r, "KEPALA")
+}

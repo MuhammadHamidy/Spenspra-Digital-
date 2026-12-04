@@ -86,9 +86,9 @@ func (u *useCase) GetModuleCatalog() []domain.AdminModuleDefinition {
 			Category:    "Kesiswaan",
 			Tone:        "accent",
 			SubMenus: []domain.AdminSubMenuItem{
-				{Code: "kesiswaan_tatib", Label: "Katalog Poin & Pelanggaran", Href: "/kesiswaan/tatib", TargetApp: "sso"},
-				{Code: "kesiswaan_prestasi", Label: "Catatan Prestasi Siswa", Href: "/kesiswaan/tatib?tab=prestasi", TargetApp: "sso"},
-				{Code: "kesiswaan_bk_panel", Label: "Plotting & Konseling BK", Href: "/admin/hub?section=kesiswaan_bk", TargetApp: "sso", Badge: "Fase 4B"},
+				{Code: "kesiswaan_tatib", Label: "Katalog Poin & Pelanggaran", Href: "/tatib", TargetApp: "kesiswaan"},
+				{Code: "kesiswaan_prestasi", Label: "Catatan Prestasi Siswa", Href: "/tatib?tab=prestasi", TargetApp: "kesiswaan"},
+				{Code: "kesiswaan_bk_panel", Label: "Plotting & Konseling BK", Href: "/bk/panel", TargetApp: "kesiswaan"},
 			},
 		},
 		{

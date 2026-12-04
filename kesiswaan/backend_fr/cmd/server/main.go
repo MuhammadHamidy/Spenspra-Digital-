@@ -10,6 +10,7 @@ import (
 	"github.com/gofiber/fiber/v2"
 	"github.com/gofiber/fiber/v2/middleware/cors"
 	"github.com/redis/go-redis/v9"
+	"github.com/spenspra/kesiswaan-be/internal/bk"
 	"github.com/spenspra/kesiswaan-be/internal/middleware"
 	"github.com/spenspra/kesiswaan-be/internal/tatib"
 	"gorm.io/driver/postgres"
@@ -65,6 +66,11 @@ func main() {
 	tatibUC := tatib.NewUseCase(tatibRepo)
 	tatibHandler := tatib.NewHandler(tatibUC)
 	tatibHandler.RegisterRoutes(app, authMw)
+
+	bkRepo := bk.NewRepository(db)
+	bkUC := bk.NewUseCase(bkRepo, bk.NewGeminiClientFromEnv())
+	bkHandler := bk.NewHandler(bkUC)
+	bkHandler.RegisterRoutes(app, authMw)
 
 	port := strings.TrimSpace(os.Getenv("APP_PORT"))
 	if port == "" {

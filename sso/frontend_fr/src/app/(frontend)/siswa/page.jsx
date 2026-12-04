@@ -237,6 +237,9 @@ function StudentPortalContent() {
   const [schedulesLoading, setSchedulesLoading] = useState(false);
   const [violationRecap, setViolationRecap] = useState({ total_points: 0, total_count: 0, violations: [] });
   const [achievements, setAchievements] = useState([]);
+  const [bkPlot, setBkPlot] = useState(null);
+  const [bkAppointments, setBkAppointments] = useState([]);
+  const [bkRecords, setBkRecords] = useState([]);
   const [kesiswaanLoading, setKesiswaanLoading] = useState(false);
 
   const role = getRole(user);
@@ -356,6 +359,7 @@ function StudentPortalContent() {
     let active = true;
     setKesiswaanLoading(true);
     const nisn = studentRecord?.nisn || user?.nisn || user?.nimNip || '';
+    const cls = studentRecord?.class_name || user?.className || user?.class_name || user?.kelas || '';
     Promise.all([
       kesiswaanApi.getMyViolations({
         nisn,
@@ -363,14 +367,32 @@ function StudentPortalContent() {
         semester: period?.semester || '',
       }),
       kesiswaanApi.getMyAchievements({ nisn }),
+      cls && cls !== '-'
+        ? kesiswaanApi.findMyClassPlot({
+            className: cls,
+            academicYear: period?.year || '',
+            semester: period?.semester || '',
+          })
+        : Promise.resolve(null),
+      kesiswaanApi.listMyAppointments(),
+      kesiswaanApi.listMyPublicRecords({ nisn }),
     ])
-      .then(([vRes, aRes]) => {
+      .then(([vRes, aRes, plotRes, apptRes, recRes]) => {
         if (!active) return;
         if (vRes?.success && vRes.data) {
           setViolationRecap(vRes.data);
         }
         if (aRes?.success && Array.isArray(aRes.data)) {
           setAchievements(aRes.data);
+        }
+        if (plotRes?.success) {
+          setBkPlot(plotRes.data || null);
+        }
+        if (apptRes?.success) {
+          setBkAppointments(apptRes.data?.items || []);
+        }
+        if (recRes?.success) {
+          setBkRecords(recRes.data?.items || []);
         }
       })
       .finally(() => {
@@ -1042,30 +1064,75 @@ function StudentPortalContent() {
                     Bimbingan Konseling (BK) — Kelas {displayClass}
                   </h2>
                   <p className="text-xs text-[#667085]">
-                    Jadwal booking konseling Anda dan Resume + Feedback resmi dari Guru BK pembina rombel.
+                    Guru BK Pembina Kelas:{' '}
+                    <strong className="text-[#4B3B78]">
+                      {bkPlot?.counselor_name || 'Tim Guru BK Sekolah'}
+                    </strong>
+                    {' '}· Jadwal booking &amp; Resume resmi konseling Anda.
                   </p>
                 </div>
-                <Link
-                  href="/konseling"
+                <a
+                  href={buildPortalAppUrl('kesiswaan', '/bk/konseling', user)}
                   className="px-4 py-2 rounded-[8px] bg-[#4B3B78] text-xs font-bold text-white hover:bg-[#3D2E66] shrink-0"
                 >
                   Konsultasi Bot AI &amp; Booking BK →
-                </Link>
+                </a>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="rounded-[10px] border border-[#E5E7EB] bg-[#F8F9FC] p-5 space-y-2">
-                  <p className="text-xs font-bold text-[#172033]">Jadwal Booking Aktif</p>
-                  <p className="text-xs text-[#667085] leading-relaxed">
-                    Belum ada jadwal konseling aktif saat ini. Gunakan asisten Bot AI BK terlebih dahulu jika membutuhkan arahan awal atau booking tatap muka bersama Guru BK rombelmu.
-                  </p>
+                <div className="rounded-[10px] border border-[#E5E7EB] bg-[#F8F9FC] p-5 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <p className="text-xs font-bold text-[#172033]">Jadwal Booking Aktif</p>
+                    <span className="text-[11px] font-semibold text-[#4B3B78]">{bkAppointments.length} pengajuan</span>
+                  </div>
+                  {bkAppointments.length === 0 ? (
+                    <p className="text-xs text-[#667085] leading-relaxed">
+                      Belum ada jadwal konseling aktif saat ini. Gunakan asisten Bot AI BK terlebih dahulu jika membutuhkan arahan awal atau booking tatap muka bersama Guru BK rombelmu.
+                    </p>
+                  ) : (
+                    <div className="space-y-2">
+                      {bkAppointments.slice(0, 3).map((appt) => (
+                        <div key={appt.id} className="rounded-[8px] border border-[#E5E7EB] bg-white p-3 space-y-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-bold text-[#172033] truncate">{appt.topic}</span>
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#EDEAF5] text-[#30264F]">
+                              {appt.status}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-[#667085]">
+                            {appt.scheduled_date || appt.preferred_date} ({appt.scheduled_time || appt.preferred_time || '-'}) · {appt.counselor_name || 'Guru BK'}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
 
-                <div className="rounded-[10px] border border-[#A8CBDD] bg-[#E4F1F8]/50 p-5 space-y-2">
-                  <p className="text-xs font-bold text-[#183A4B]">Resume &amp; Feedback Resmi Guru BK</p>
-                  <p className="text-xs text-[#183A4B]/80 leading-relaxed">
-                    Setelah sesi tatap muka bersama Guru BK selesai, rangkuman resmi dan langkah tindak lanjut akan diterbitkan di bagian ini (catatan internal BK tetap terjaga kerahasiaannya).
-                  </p>
+                <div className="rounded-[10px] border border-[#A8CBDD] bg-[#E4F1F8]/50 p-5 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <p className="text-xs font-bold text-[#183A4B]">Resume &amp; Feedback Resmi Guru BK</p>
+                    <span className="text-[11px] font-semibold text-[#183A4B]">{bkRecords.length} catatan</span>
+                  </div>
+                  {bkRecords.length === 0 ? (
+                    <p className="text-xs text-[#183A4B]/80 leading-relaxed">
+                      Setelah sesi tatap muka bersama Guru BK selesai, rangkuman resmi dan langkah tindak lanjut akan diterbitkan di bagian ini (catatan internal BK tetap terjaga kerahasiaannya).
+                    </p>
+                  ) : (
+                    <div className="space-y-2">
+                      {bkRecords.slice(0, 3).map((rec) => (
+                        <div key={rec.id} className="rounded-[8px] border border-[#A8CBDD] bg-white p-3 space-y-1">
+                          <div className="flex items-center justify-between text-[11px] text-[#667085]">
+                            <span className="font-bold text-[#2E7D5B]">{rec.category}</span>
+                            <span>{rec.session_date}</span>
+                          </div>
+                          <p className="text-xs text-[#172033]">{rec.student_resume || '-'}</p>
+                          {rec.student_feedback && (
+                            <p className="text-[11px] text-[#4B3B78]">Feedback: {rec.student_feedback}</p>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
               </div>
             </div>

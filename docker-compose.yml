@@ -104,8 +104,10 @@ services:
         NEXT_PUBLIC_API_URL: ${SSO_PUBLIC_API_URL:-https://sso.spenspra.com/api}
         NEXT_PUBLIC_RAPOR_API_URL: ${RAPOR_PUBLIC_API_URL:-https://rapor.spenspra.com/api}
         NEXT_PUBLIC_PERPUS_API_URL: ${PERPUS_PUBLIC_API_URL:-https://perpus.spenspra.com/api}
+        NEXT_PUBLIC_KESISWAAN_API_URL: ${KESISWAAN_PUBLIC_API_URL:-https://kesiswaan.spenspra.com/api/kesiswaan}
         NEXT_PUBLIC_RAPOR_URL: ${RAPOR_PUBLIC_URL:-https://rapor.spenspra.com}
         NEXT_PUBLIC_PERPUS_URL: ${PERPUS_PUBLIC_URL:-https://perpus.spenspra.com}
+        NEXT_PUBLIC_KESISWAAN_URL: ${KESISWAAN_PUBLIC_URL:-https://kesiswaan.spenspra.com}
     container_name: spenspra-sso-frontend
     environment:
       NODE_ENV: production
@@ -115,8 +117,10 @@ services:
       NEXT_PUBLIC_API_URL: ${SSO_PUBLIC_API_URL:-https://sso.spenspra.com/api}
       NEXT_PUBLIC_RAPOR_API_URL: ${RAPOR_PUBLIC_API_URL:-https://rapor.spenspra.com/api}
       NEXT_PUBLIC_PERPUS_API_URL: ${PERPUS_PUBLIC_API_URL:-https://perpus.spenspra.com/api}
+      NEXT_PUBLIC_KESISWAAN_API_URL: ${KESISWAAN_PUBLIC_API_URL:-https://kesiswaan.spenspra.com/api/kesiswaan}
       NEXT_PUBLIC_RAPOR_URL: ${RAPOR_PUBLIC_URL:-https://rapor.spenspra.com}
       NEXT_PUBLIC_PERPUS_URL: ${PERPUS_PUBLIC_URL:-https://perpus.spenspra.com}
+      NEXT_PUBLIC_KESISWAAN_URL: ${KESISWAAN_PUBLIC_URL:-https://kesiswaan.spenspra.com}
       DATABASE_URL: postgresql://${DB_USER:-user}:${DB_PASSWORD:-change-me}@postgres:5432/${SSO_DB_NAME:-presdig_sso}?schema=public
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET wajib diisi di .env.docker}
       WA_API_KEY: ${WA_API_KEY:-}
@@ -463,6 +467,7 @@ services:
     depends_on:
       - sso-frontend
       - elearning-frontend
+      - kesiswaan-frontend
     deploy:
       resources:
         limits:
@@ -514,6 +519,8 @@ services:
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET wajib diisi di .env.docker}
       SSO_API_URL: http://sso-api:8080
       JWT_PUBLIC_KEY_PATH: /keys/jwt_public.pem
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash-lite}
     ports:
       - "127.0.0.1:${KESISWAAN_API_PORT:-8085}:8080"
     volumes:
@@ -530,6 +537,41 @@ services:
         limits:
           cpus: '0.5'
           memory: 256M
+    networks: [spenspra]
+
+  kesiswaan-frontend:
+    build:
+      context: ./kesiswaan/frontend_fr
+      dockerfile: Dockerfile
+      target: final
+      args:
+        NEXT_PUBLIC_API_URL: ${SSO_PUBLIC_API_URL:-https://sso.spenspra.com/api}
+        NEXT_PUBLIC_SSO_URL: ${SSO_PUBLIC_URL:-https://sso.spenspra.com}
+        NEXT_PUBLIC_SSO_LOGIN_URL: ${SSO_LOGIN_URL:-https://sso.spenspra.com/login}
+        NEXT_PUBLIC_KESISWAAN_API_URL: ${KESISWAAN_PUBLIC_API_URL:-https://kesiswaan.spenspra.com/api/kesiswaan}
+        NEXT_PUBLIC_KESISWAAN_URL: ${KESISWAAN_PUBLIC_URL:-https://kesiswaan.spenspra.com}
+    container_name: spenspra-kesiswaan-frontend
+    environment:
+      NODE_ENV: production
+      NODE_OPTIONS: "--max-old-space-size=384"
+      HOSTNAME: "0.0.0.0"
+      PORT: 3000
+      NEXT_PUBLIC_API_URL: ${SSO_PUBLIC_API_URL:-https://sso.spenspra.com/api}
+      NEXT_PUBLIC_SSO_URL: ${SSO_PUBLIC_URL:-https://sso.spenspra.com}
+      NEXT_PUBLIC_SSO_LOGIN_URL: ${SSO_LOGIN_URL:-https://sso.spenspra.com/login}
+      NEXT_PUBLIC_KESISWAAN_API_URL: ${KESISWAAN_PUBLIC_API_URL:-https://kesiswaan.spenspra.com/api/kesiswaan}
+      NEXT_PUBLIC_KESISWAAN_URL: ${KESISWAAN_PUBLIC_URL:-https://kesiswaan.spenspra.com}
+    ports:
+      - "127.0.0.1:${KESISWAAN_PORT:-3005}:3000"
+    command: ["node", "server.js"]
+    depends_on:
+      kesiswaan-api:
+        condition: service_started
+    deploy:
+      resources:
+        limits:
+          cpus: '0.75'
+          memory: 512M
     networks: [spenspra]
 
 volumes:

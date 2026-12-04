@@ -129,4 +129,21 @@ export const kesiswaanApi = {
     const qs = q.toString();
     return fetchKesiswaanJson(`/achievements/me${qs ? `?${qs}` : ''}`);
   },
+
+  findMyClassPlot: async ({ className = '', academicYear = '', semester = '' } = {}) => {
+    const q = new URLSearchParams();
+    if (className) q.set('class_name', className);
+    if (academicYear) q.set('academic_year', academicYear);
+    if (semester) q.set('semester', semester);
+    return fetchKesiswaanJson(`/bk/plots/my-class?${q.toString()}`);
+  },
+
+  listMyAppointments: async () => fetchKesiswaanJson('/bk/appointments'),
+
+  listMyPublicRecords: async ({ nisn = '' } = {}) => {
+    const q = new URLSearchParams();
+    if (nisn && nisn !== '-') q.set('nisn', nisn);
+    const qs = q.toString();
+    return fetchKesiswaanJson(`/bk/records/me${qs ? `?${qs}` : ''}`);
+  },
 };
