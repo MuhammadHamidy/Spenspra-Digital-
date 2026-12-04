@@ -5,7 +5,8 @@ import Navbar from './Navbar';
 import Sidebar from './Sidebar';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '@/lib/features/auth/presentation/useAuth';
-import { getRole } from '@/lib/access/portalAccess';
+import { getRole, isUnifiedAdminUser } from '@/lib/access/portalAccess';
+import { useAdminAccess } from '@/lib/features/adminAccess/useAdminAccess';
 import Image from 'next/image';
 import { useInactivityTimeout } from '@/hooks/useInactivityTimeout';
 import ConfirmModal from './ConfirmModal';
@@ -14,7 +15,8 @@ export default function AppLayoutWrapper({ children }) {
   const pathname = usePathname();
   const { user, logout } = useAuth();
   const role = getRole(user);
-  const isSuperAdmin = role === 'SUPER_ADMIN';
+  const { access } = useAdminAccess(user);
+  const isUnifiedAdmin = isUnifiedAdminUser(user, access);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [isLogoutConfirmOpen, setIsLogoutConfirmOpen] = useState(false);
 
@@ -25,8 +27,8 @@ export default function AppLayoutWrapper({ children }) {
 
   if (pathname === '/login' || (pathname === '/' && !user)) return children;
 
-  // Untuk akun Guru dan Civitas Non-Super Admin: Tidak ada Sidebar dan tidak ada Navbar!
-  if (!isSuperAdmin) {
+  // Untuk akun Civitas non-admin (Guru biasa, Siswa, Kepala Sekolah): header minimalis bersih
+  if (!isUnifiedAdmin) {
     const isSiswa = role.includes('SISWA');
     const roleBadge = isSiswa
       ? 'Peserta Didik'
@@ -115,13 +117,14 @@ export default function AppLayoutWrapper({ children }) {
     );
   }
 
-  // Tampilan Super Admin tetap menggunakan Sidebar dan Navbar lengkap
+  // Tampilan Unified Admin Hub (Super Admin & Admin Sub-Bagian) memakai Sidebar dan Navbar terpadu
   return (
-    <div className="app-print-shell min-h-screen flex bg-slate-50 text-slate-800 font-sans relative print:block print:min-h-0 print:h-auto print:bg-white">
-      <Suspense fallback={<aside className="hidden md:block w-64 bg-white border-r border-slate-200 min-h-screen shrink-0 print:hidden" />}>
+    <div className="app-print-shell min-h-screen flex bg-[#F8F9FC] text-[#172033] font-sans relative print:block print:min-h-0 print:h-auto print:bg-white">
+      <Suspense fallback={<aside className="hidden md:block w-64 bg-white border-r border-[#E5E7EB] min-h-screen shrink-0 print:hidden" />}>
         <Sidebar
           mobileOpen={mobileSidebarOpen}
           onCloseMobile={() => setMobileSidebarOpen(false)}
+          access={access}
         />
       </Suspense>
       <div className="app-print-col flex-1 flex flex-col min-w-0 min-h-screen print:block print:min-h-0 print:h-auto print:overflow-visible">

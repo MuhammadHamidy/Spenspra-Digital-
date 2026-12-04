@@ -19,6 +19,7 @@ import (
 	"go.uber.org/fx"
 
 	// Core User & Auth Modules
+	"github.com/sso/sso-be/sso/module/admin_access"
 	"github.com/sso/sso-be/sso/module/auth"
 	"github.com/sso/sso-be/sso/module/roles"
 	"github.com/sso/sso-be/sso/module/users"
@@ -100,6 +101,7 @@ func serveE(cmd *cobra.Command, args []string) error {
 		roles.Module,
 		users.Module,
 		auth.Module,
+		admin_access.Module,
 
 		// School QR Attendance & Bulk Import Modules
 		school_attendances.Module,
