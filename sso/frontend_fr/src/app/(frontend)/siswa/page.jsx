@@ -12,45 +12,86 @@ import {
   VALID_STUDENT_TABS,
   fetchMyStudentRecord,
   fetchProtectedBarcodeBlobUrl,
+  fetchMyStudentGradeRecap,
 } from '@/lib/features/studentPortal/studentPortalConfig';
 
 const DAYS = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 const GRADE_FILTERS = ['Semua', 'Tugas', 'Keaktifan', 'UH', 'UTS', 'UAS', 'TKA'];
+const GRADE_FILTER_KEY_MAP = {
+  Tugas: 'TUGAS',
+  Keaktifan: 'KEAKTIFAN',
+  UH: 'UH',
+  UTS: 'UTS',
+  UAS: 'UAS',
+  TKA: 'TKA',
+};
 
-function PerformanceChartCard({ onOpenNilai, cbtUrl }) {
-  const milestones = ['Tugas', 'UH 1', 'UTS', 'UH 2', 'UAS', 'TKA'];
-  const kkmY = 55; // KKM 75 pada skala 0-100 (svg y=180 -> 0, y=20 -> 100)
+const DEFAULT_TREND_POINTS = [
+  { key: 'TUGAS', label: 'Tugas', score: null, count: 0 },
+  { key: 'KEAKTIFAN', label: 'Keaktifan', score: null, count: 0 },
+  { key: 'UH', label: 'UH', score: null, count: 0 },
+  { key: 'UTS', label: 'UTS', score: null, count: 0 },
+  { key: 'UAS', label: 'UAS', score: null, count: 0 },
+  { key: 'TKA', label: 'TKA', score: null, count: 0 },
+];
+
+function scoreToSvgY(score) {
+  const clamped = Math.max(0, Math.min(100, Number(score) || 0));
+  return Math.round((152 - (clamped / 100) * 132) * 100) / 100;
+}
+
+function PerformanceChartCard({ trend = [], summary = null, kkm = 75, loading = false, onOpenNilai, cbtUrl }) {
+  const pointsSource = Array.isArray(trend) && trend.length > 0 ? trend : DEFAULT_TREND_POINTS;
+  const effectiveKkm = Number(kkm || 75) || 75;
+  const kkmY = scoreToSvgY(effectiveKkm);
+
+  const plotted = pointsSource.map((item, idx) => {
+    const cx = 80 + idx * 92;
+    const hasScore = item.score !== null && item.score !== undefined && !Number.isNaN(Number(item.score));
+    return {
+      ...item,
+      cx,
+      hasScore,
+      cy: hasScore ? scoreToSvgY(item.score) : 150,
+    };
+  });
+
+  const activePoints = plotted.filter((p) => p.hasScore);
+  const hasRealScores = activePoints.length > 0;
+  const polylinePoints = activePoints.map((p) => `${p.cx},${p.cy}`).join(' ');
 
   return (
     <div className="rounded-[12px] border border-[#E5E7EB] bg-white p-5 shadow-xs space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div>
           <h3 className="text-base font-bold text-[#172033]">
-            Grafik Performa Belajar (Acuan KKM 75)
+            Grafik Performa Belajar (Acuan KKM {effectiveKkm})
           </h3>
           <p className="text-xs text-[#667085]">
-            Tren perkembangan nilai dari Tugas, Ulangan Harian, UTS, UAS, hingga TKA.
+            Tren perkembangan rata-rata nilai siswa dari Tugas, Keaktifan, UH, UTS, UAS, hingga TKA.
           </p>
         </div>
         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#F7FCF9] text-[#1C5038] border border-[#A9D8BC] self-start sm:self-center">
           <span className="w-2 h-2 rounded-full bg-[#2E7D5B]" />
-          <span>Garis Ketuntasan: 75</span>
+          <span>Garis Ketuntasan: {effectiveKkm}</span>
         </span>
       </div>
 
-      {/* SVG Empty-State Chart Canvas sesuai DESIGN fix.md */}
+      {/* SVG Chart Canvas sesuai DESIGN fix.md */}
       <div className="rounded-[10px] border border-[#E5E7EB] bg-[#F8F9FC] p-4 space-y-3">
         <div className="w-full overflow-x-auto">
           <svg viewBox="0 0 600 180" className="w-full min-w-[440px] h-44" role="img" aria-label="Grafik Performa Belajar Siswa">
-            {[20, 60, 100, 140].map((y, idx) => (
-              <line key={y} x1="44" y1={y} x2="576" y2={y} stroke="#E5E7EB" strokeWidth="1" />
-            ))}
-            <text x="8" y="24" fontSize="10" fill="#98A2B3">100</text>
-            <text x="14" y="64" fontSize="10" fill="#98A2B3">75</text>
-            <text x="14" y="104" fontSize="10" fill="#98A2B3">50</text>
-            <text x="14" y="144" fontSize="10" fill="#98A2B3">25</text>
+            {[100, 75, 50, 25].map((tick) => {
+              const y = scoreToSvgY(tick);
+              return (
+                <g key={tick}>
+                  <line x1="44" y1={y} x2="576" y2={y} stroke="#E5E7EB" strokeWidth="1" />
+                  <text x="8" y={y + 4} fontSize="10" fill="#98A2B3">{tick}</text>
+                </g>
+              );
+            })}
 
-            {/* Garis KKM 75 */}
+            {/* Garis KKM */}
             <line
               x1="44"
               y1={kkmY}
@@ -61,26 +102,87 @@ function PerformanceChartCard({ onOpenNilai, cbtUrl }) {
               strokeDasharray="6 4"
             />
             <text x="480" y={kkmY - 6} fontSize="10" fontWeight="bold" fill="#2E7D5B">
-              KKM = 75
+              KKM = {effectiveKkm}
             </text>
 
-            {milestones.map((m, idx) => {
-              const cx = 80 + idx * 92;
-              return (
-                <g key={m}>
-                  <circle cx={cx} cy="150" r="4" fill="#B9B0D2" />
-                  <text x={cx} y="168" fontSize="10" textAnchor="middle" fill="#667085">
-                    {m}
+            {/* Garis Tren Nilai Nyata */}
+            {activePoints.length >= 2 && (
+              <polyline
+                fill="none"
+                stroke="#4B3B78"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                points={polylinePoints}
+              />
+            )}
+
+            {plotted.map((p) => (
+              <g key={p.key || p.label}>
+                <circle
+                  cx={p.cx}
+                  cy={p.cy}
+                  r={p.hasScore ? 5 : 4}
+                  fill={
+                    !p.hasScore
+                      ? '#B9B0D2'
+                      : Number(p.score) >= effectiveKkm
+                      ? '#4B3B78'
+                      : '#C0392B'
+                  }
+                  stroke="#FFFFFF"
+                  strokeWidth="1.5"
+                />
+                {p.hasScore && (
+                  <text
+                    x={p.cx}
+                    y={Math.max(14, p.cy - 9)}
+                    fontSize="10"
+                    fontWeight="bold"
+                    textAnchor="middle"
+                    fill="#172033"
+                  >
+                    {p.score}
                   </text>
-                </g>
-              );
-            })}
+                )}
+                <text x={p.cx} y="168" fontSize="10" textAnchor="middle" fill="#667085">
+                  {p.label}
+                </text>
+              </g>
+            ))}
           </svg>
         </div>
 
+        {hasRealScores && summary && (
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div className="rounded-[8px] border border-[#E5E7EB] bg-white px-3.5 py-2.5 flex items-center justify-between">
+              <span className="text-[11px] font-semibold text-[#667085]">Rata-Rata Nilai Akhir</span>
+              <span className="text-sm font-bold text-[#4B3B78]">
+                {summary.overall_average !== null && summary.overall_average !== undefined ? summary.overall_average : '-'}
+              </span>
+            </div>
+            <div className="rounded-[8px] border border-[#A9D8BC] bg-[#F7FCF9] px-3.5 py-2.5 flex items-center justify-between">
+              <span className="text-[11px] font-semibold text-[#1C5038]">Mapel Tuntas KKM</span>
+              <span className="text-sm font-bold text-[#2E7D5B]">
+                {summary.passed_count || 0} / {summary.graded_subject_count || summary.subject_count || 0}
+              </span>
+            </div>
+            <div className="rounded-[8px] border border-[#E5E7EB] bg-white px-3.5 py-2.5 flex items-center justify-between">
+              <span className="text-[11px] font-semibold text-[#667085]">Nilai Tertinggi</span>
+              <span className="text-sm font-bold text-[#172033]">
+                {summary.highest_score !== null && summary.highest_score !== undefined ? summary.highest_score : '-'}
+              </span>
+            </div>
+          </div>
+        )}
+
         <div className="rounded-[8px] border border-[#E5E7EB] bg-white p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <p className="text-xs text-[#667085] leading-relaxed">
-            Belum ada data nilai komponen yang disinkronkan oleh guru mapel untuk periode berjalan. Grafik akan terisi otomatis begitu nilai Tugas, UH, UTS, UAS, atau TKA diinputkan.
+            {loading
+              ? 'Sedang menyinkronkan data nilai terbaru dari server e-Rapor...'
+              : hasRealScores
+              ? `Data grafik diperbarui langsung dari e-Rapor (${activePoints.map((p) => `${p.label}: ${p.score}`).join(' · ')}).`
+              : 'Belum ada data nilai komponen yang disinkronkan oleh guru mapel untuk periode berjalan. Grafik akan terisi otomatis begitu nilai Tugas, UH, UTS, UAS, atau TKA diinputkan.'}
           </p>
           <div className="flex items-center gap-2 shrink-0">
             <button
@@ -119,6 +221,8 @@ function StudentPortalContent() {
   const [isBarcodeZoomOpen, setIsBarcodeZoomOpen] = useState(false);
   const [selectedDay, setSelectedDay] = useState('Senin');
   const [selectedGradeFilter, setSelectedGradeFilter] = useState('Semua');
+  const [gradeRecap, setGradeRecap] = useState({ subjects: [], trend: [], summary: null, kkm: 75 });
+  const [gradeLoading, setGradeLoading] = useState(false);
 
   const role = getRole(user);
   const isSiswa = isStudentRole(role);
@@ -180,6 +284,33 @@ function StudentPortalContent() {
       if (currentBlobUrl) URL.revokeObjectURL(currentBlobUrl);
     };
   }, [user, isSiswa]);
+
+  useEffect(() => {
+    if (!user || !isSiswa) return;
+    let active = true;
+    setGradeLoading(true);
+    const nisn = studentRecord?.nisn || user?.nisn || user?.nimNip || '';
+    const cls = studentRecord?.class_name || user?.className || user?.class_name || '';
+
+    fetchMyStudentGradeRecap({
+      academicYear: period?.year || '',
+      semester: period?.semester || '',
+      nisn,
+      className: cls,
+      kkm: Number(period?.kkm || 75),
+    })
+      .then((recap) => {
+        if (!active) return;
+        setGradeRecap(recap);
+      })
+      .finally(() => {
+        if (active) setGradeLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [user, isSiswa, studentRecord, period]);
 
   const handleSelectTab = (tabKey) => {
     setActiveTab(tabKey);
@@ -364,6 +495,10 @@ function StudentPortalContent() {
               </div>
 
               <PerformanceChartCard
+                trend={gradeRecap?.trend}
+                summary={gradeRecap?.summary}
+                kkm={gradeRecap?.kkm || period?.kkm || 75}
+                loading={gradeLoading}
                 onOpenNilai={() => handleSelectTab('nilai')}
                 cbtUrl={cbtBelajarUrl}
               />
@@ -562,21 +697,87 @@ function StudentPortalContent() {
                   <thead className="bg-[#F8F9FC] text-[#667085] border-b border-[#E5E7EB]">
                     <tr>
                       <th className="px-4 py-3 font-bold">Mata Pelajaran</th>
-                      <th className="px-3 py-3 font-bold">Tugas</th>
-                      <th className="px-3 py-3 font-bold">Keaktifan</th>
-                      <th className="px-3 py-3 font-bold">UH</th>
-                      <th className="px-3 py-3 font-bold">UTS</th>
-                      <th className="px-3 py-3 font-bold">UAS</th>
-                      <th className="px-3 py-3 font-bold">TKA</th>
-                      <th className="px-3 py-3 font-bold">Nilai Akhir</th>
+                      {selectedGradeFilter === 'Semua' ? (
+                        <>
+                          <th className="px-3 py-3 font-bold text-center">Tugas</th>
+                          <th className="px-3 py-3 font-bold text-center">Keaktifan</th>
+                          <th className="px-3 py-3 font-bold text-center">UH</th>
+                          <th className="px-3 py-3 font-bold text-center">UTS</th>
+                          <th className="px-3 py-3 font-bold text-center">UAS</th>
+                          <th className="px-3 py-3 font-bold text-center">TKA</th>
+                        </>
+                      ) : (
+                        <th className="px-3 py-3 font-bold text-center text-[#4B3B78]">
+                          Nilai {selectedGradeFilter}
+                        </th>
+                      )}
+                      <th className="px-3 py-3 font-bold text-center">Nilai Akhir</th>
+                      <th className="px-3 py-3 font-bold text-center">Predikat</th>
                     </tr>
                   </thead>
-                  <tbody>
-                    <tr>
-                      <td colSpan={8} className="px-4 py-10 text-center text-[#667085]">
-                        Belum ada rincian nilai komponen ({selectedGradeFilter}) yang disinkronkan oleh guru pengampu pada semester ini.
-                      </td>
-                    </tr>
+                  <tbody className="divide-y divide-[#E5E7EB]">
+                    {gradeLoading ? (
+                      <tr>
+                        <td colSpan={selectedGradeFilter === 'Semua' ? 9 : 4} className="px-4 py-10 text-center text-[#667085]">
+                          Memuat rincian nilai komponen dari e-Rapor...
+                        </td>
+                      </tr>
+                    ) : !gradeRecap?.subjects || gradeRecap.subjects.length === 0 ? (
+                      <tr>
+                        <td colSpan={selectedGradeFilter === 'Semua' ? 9 : 4} className="px-4 py-10 text-center text-[#667085]">
+                          Belum ada rincian nilai komponen ({selectedGradeFilter}) yang disinkronkan oleh guru pengampu pada semester ini.
+                        </td>
+                      </tr>
+                    ) : (
+                      gradeRecap.subjects.map((subj) => {
+                        const comps = subj.components || {};
+                        const activeKey = GRADE_FILTER_KEY_MAP[selectedGradeFilter];
+                        const renderScore = (val) =>
+                          val !== null && val !== undefined ? (
+                            <span className="font-semibold text-[#172033]">{val}</span>
+                          ) : (
+                            <span className="text-[#98A2B3]">-</span>
+                          );
+                        return (
+                          <tr key={`${subj.subject_code}-${subj.academic_year}-${subj.semester}`} className="hover:bg-[#FAF9FD]">
+                            <td className="px-4 py-3">
+                              <div className="font-bold text-[#172033]">{subj.subject_name || subj.subject_code}</div>
+                              <div className="text-[10px] font-mono text-[#667085]">{subj.subject_code}</div>
+                            </td>
+                            {selectedGradeFilter === 'Semua' ? (
+                              <>
+                                <td className="px-3 py-3 text-center">{renderScore(comps.TUGAS)}</td>
+                                <td className="px-3 py-3 text-center">{renderScore(comps.KEAKTIFAN)}</td>
+                                <td className="px-3 py-3 text-center">{renderScore(comps.UH)}</td>
+                                <td className="px-3 py-3 text-center">{renderScore(comps.UTS)}</td>
+                                <td className="px-3 py-3 text-center">{renderScore(comps.UAS)}</td>
+                                <td className="px-3 py-3 text-center">{renderScore(comps.TKA)}</td>
+                              </>
+                            ) : (
+                              <td className="px-3 py-3 text-center font-bold text-[#4B3B78]">
+                                {renderScore(activeKey ? comps[activeKey] : null)}
+                              </td>
+                            )}
+                            <td className="px-3 py-3 text-center font-bold text-[#172033]">
+                              {subj.final_score !== null && subj.final_score !== undefined ? subj.final_score : '-'}
+                            </td>
+                            <td className="px-3 py-3 text-center">
+                              <span
+                                className={`inline-flex items-center justify-center px-2 py-0.5 rounded-full text-[11px] font-bold border ${
+                                  subj.final_score === null || subj.final_score === undefined
+                                    ? 'bg-[#F8F9FC] text-[#667085] border-[#E5E7EB]'
+                                    : subj.is_passed
+                                    ? 'bg-[#F7FCF9] text-[#1C5038] border-[#A9D8BC]'
+                                    : 'bg-[#FFF9F8] text-[#C0392B] border-[#E6B8B3]'
+                                }`}
+                              >
+                                {subj.predicate || '-'}
+                              </span>
+                            </td>
+                          </tr>
+                        );
+                      })
+                    )}
                   </tbody>
                 </table>
               </div>

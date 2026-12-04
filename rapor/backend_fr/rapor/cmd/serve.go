@@ -28,6 +28,7 @@ import (
 	"github.com/rapor/rapor-be/rapor/module/school_imports"
 
 	// Penilaian & Monitoring Kepala Sekolah
+	"github.com/rapor/rapor-be/rapor/module/grade_components"
 	"github.com/rapor/rapor-be/rapor/module/grades"
 )
 
@@ -107,6 +108,7 @@ func serveE(cmd *cobra.Command, args []string) error {
 		school_attendances.Module,
 		school_imports.Module,
 		grades.Module,
+		grade_components.Module,
 
 		fx.Provide(
 			fx.Annotate(
