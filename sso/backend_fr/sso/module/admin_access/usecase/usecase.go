@@ -44,10 +44,11 @@ func (u *useCase) GetModuleCatalog() []domain.AdminModuleDefinition {
 			Category:    "Akademik",
 			Tone:        "primary",
 			SubMenus: []domain.AdminSubMenuItem{
-				{Code: "rapor_courses", Label: "Mata Pelajaran", Href: "/courses", TargetApp: "rapor"},
-				{Code: "rapor_classes", Label: "Plotting Guru & Kelas", Href: "/classes", TargetApp: "rapor"},
-				{Code: "rapor_teachers", Label: "Wali Kelas & Pengampu", Href: "/teachers", TargetApp: "rapor"},
-				{Code: "rapor_monitoring", Label: "Progres & Kunci Rapor", Href: "/monitoring", TargetApp: "rapor"},
+				{Code: "rapor_courses", Label: "Mata Pelajaran", Href: "/admin/subjects", TargetApp: "rapor"},
+				{Code: "rapor_classes", Label: "Plotting Guru & Kelas", Href: "/admin/schedule", TargetApp: "rapor"},
+				{Code: "rapor_komponen", Label: "Nilai Akhir Komponen", Href: "/penilaian/komponen", TargetApp: "rapor"},
+				{Code: "rapor_teachers", Label: "Wali Kelas & Pengampu", Href: "/admin/teachers", TargetApp: "rapor"},
+				{Code: "rapor_monitoring", Label: "Progres & Kunci Rapor", Href: "/admin/monitoring", TargetApp: "rapor"},
 			},
 		},
 		{
@@ -57,8 +58,9 @@ func (u *useCase) GetModuleCatalog() []domain.AdminModuleDefinition {
 			Category:    "Kurikulum",
 			Tone:        "secondary",
 			SubMenus: []domain.AdminSubMenuItem{
-				{Code: "rapor_attendance", Label: "Rekap Presensi & Jadwal", Href: "/attendance", TargetApp: "rapor"},
-				{Code: "kurikulum_config", Label: "Pengaturan Presensi & WA", Href: "/admin/hub?section=kurikulum_presensi", TargetApp: "sso", Badge: "Fase 2"},
+				{Code: "rapor_presensi_jurnal", Label: "Presensi JP & Jurnal Piket", Href: "/presensi/jurnal", TargetApp: "rapor"},
+				{Code: "rapor_jadwal_piket", Label: "Jadwal Mapel & Guru Piket", Href: "/presensi/jadwal-piket", TargetApp: "rapor"},
+				{Code: "rapor_wa_ortu", Label: "WA Orang Tua Pulang", Href: "/presensi/wa-ortu", TargetApp: "rapor"},
 			},
 		},
 		{
