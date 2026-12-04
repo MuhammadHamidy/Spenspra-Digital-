@@ -15,6 +15,67 @@ export function isAdminRole(role) {
   ].includes(r);
 }
 
+export function isStudentRole(role) {
+  const r = String(role || '').toUpperCase();
+  return r === 'SISWA' || r === 'STUDENT' || r === 'ROLE-SISWA' || r.includes('SISWA');
+}
+
+export function isTeacherPortalRole(role) {
+  const r = String(role || '').toUpperCase();
+  if (!r || isStudentRole(r) || r === 'SUPER_ADMIN') return false;
+  return (
+    [
+      'GURU',
+      'WALI_KELAS',
+      'PENDIDIK',
+      'PROKTOR',
+      'GURU_PROKTOR',
+      'KOORDINATOR_UAS',
+      'GURU_BK',
+      'GURU_TATIB',
+      'KEPALA_SEKOLAH',
+      'TENDIK',
+      'TENAGA_KEPENDIDIKAN',
+    ].includes(r) ||
+    r.includes('GURU') ||
+    r.includes('WALI') ||
+    r.includes('PROKTOR') ||
+    r.includes('KEPALA')
+  );
+}
+
+export function getTeacherCapabilities(user, access = null) {
+  const role = getRole(user);
+  const courseList = Array.isArray(user?.courseNames || user?.course_names || user?.courses)
+    ? user?.courseNames || user?.course_names || user?.courses
+    : [];
+  const classList = Array.isArray(user?.classCodes || user?.class_codes || user?.classes)
+    ? user?.classCodes || user?.class_codes || user?.classes
+    : [];
+
+  return {
+    role,
+    isProctor: ['PROKTOR', 'ADMIN_PROKTOR', 'KOORDINATOR_UAS', 'GURU_PROKTOR'].includes(role),
+    isWaliKelas: role === 'WALI_KELAS' || Boolean(user?.waliKelas || user?.homeroom_class),
+    isGuruBK: role === 'GURU_BK' || role.includes('BK'),
+    isGuruTatib: role === 'GURU_TATIB' || role.includes('TATIB'),
+    isKepalaSekolah: role === 'KEPALA_SEKOLAH' || role.includes('KEPALA'),
+    isUnifiedAdmin: isUnifiedAdminUser(user, access),
+    subjectCount: courseList.length,
+    classCount: classList.length,
+  };
+}
+
+export function getDefaultLandingPath(user, access = null) {
+  const role = getRole(user);
+  if (role === 'SUPER_ADMIN') return '/superadmin';
+  if (isAdminRole(role)) return '/admin/hub';
+  if (isStudentRole(role)) return '/siswa';
+  if (isTeacherPortalRole(role)) return '/guru';
+  if (access?.is_unified_admin) return '/admin/hub';
+  return '/';
+}
+
 export function isUnifiedAdminUser(user, access = null) {
   const role = getRole(user);
   if (role === 'SUPER_ADMIN') return true;
