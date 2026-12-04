@@ -327,9 +327,14 @@ function TeacherPortalContent() {
                     RPP, RPE, Modul Ajar, Capaian Pembelajaran (CP), Tujuan Pembelajaran (TP), &amp; AI Generator hemat token.
                   </p>
                 </div>
-                <span className="px-3 py-1 rounded-full text-[11px] font-bold bg-[#EDEAF5] text-[#30264F] border border-[#B9B0D2] self-start">
-                  AI Siap di Fase 3 (Gemini Flash)
-                </span>
+                <a
+                  href={buildPortalAppUrl('rapor', '/kurikulum/perangkat', user)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-4 py-2 rounded-[8px] bg-[#4B3B78] text-xs font-bold text-white hover:bg-[#3D2E66] self-start"
+                >
+                  Buka Perangkat Ajar &amp; AI ↗
+                </a>
               </div>
 
               {courseList.length === 0 ? (

@@ -1,0 +1,330 @@
+package domain
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"math"
+	"strings"
+	"time"
+	"unicode"
+)
+
+const (
+	DocTypeRPP       = "RPP"
+	DocTypeModulAjar = "MODUL_AJAR"
+	DocTypeRPE       = "RPE"
+	DocTypeCP        = "CP"
+	DocTypeTP        = "TP"
+	DocTypeATP       = "ATP"
+	DocTypeProta     = "PROTA"
+	DocTypePromes    = "PROMES"
+
+	StatusDraft     = "DRAFT"
+	StatusPublished = "PUBLISHED"
+
+	SectionCPTP         = "CP_TP"
+	SectionATP          = "ATP"
+	SectionKegiatanInti = "KEGIATAN_INTI"
+	SectionAsesmen      = "ASESMEN_RUBRIK"
+	SectionBobotNilai   = "BOBOT_NILAI"
+	SectionRPEProta     = "RPE_PROTA_PROMES"
+)
+
+type TeachingDocument struct {
+	ID                string          `json:"id" gorm:"column:id;primaryKey"`
+	AcademicYear      string          `json:"academic_year" gorm:"column:academic_year"`
+	Semester          string          `json:"semester" gorm:"column:semester"`
+	SubjectCode       string          `json:"subject_code" gorm:"column:subject_code"`
+	SubjectName       string          `json:"subject_name" gorm:"column:subject_name"`
+	GradeLevel        string          `json:"grade_level" gorm:"column:grade_level"`
+	ClassTargets      string          `json:"class_targets" gorm:"column:class_targets"`
+	TeacherSsoID      string          `json:"teacher_sso_id" gorm:"column:teacher_sso_id"`
+	TeacherName       string          `json:"teacher_name" gorm:"column:teacher_name"`
+	DocType           string          `json:"doc_type" gorm:"column:doc_type"`
+	Title             string          `json:"title" gorm:"column:title"`
+	ContentJSON       json.RawMessage `json:"content_json" gorm:"column:content_json;type:jsonb"`
+	ExportedFilePath  string          `json:"exported_file_path" gorm:"column:exported_file_path"`
+	Status            string          `json:"status" gorm:"column:status"`
+	IsSharedReference bool            `json:"is_shared_reference" gorm:"column:is_shared_reference"`
+	AIGenerated       bool            `json:"ai_generated" gorm:"column:ai_generated"`
+	AIProvider        string          `json:"ai_provider" gorm:"column:ai_provider"`
+	AITokensUsed      int             `json:"ai_tokens_used" gorm:"column:ai_tokens_used"`
+	Version           int             `json:"version" gorm:"column:version"`
+	ParentDocID       *string         `json:"parent_doc_id,omitempty" gorm:"column:parent_doc_id"`
+	CreatedAt         time.Time       `json:"created_at" gorm:"column:created_at"`
+	UpdatedAt         time.Time       `json:"updated_at" gorm:"column:updated_at"`
+}
+
+func (TeachingDocument) TableName() string { return "kurikulum.teaching_documents" }
+
+type DocumentIdentity struct {
+	Fase         string `json:"fase"`
+	AlokasiWaktu string `json:"alokasi_waktu"`
+	PertemuanKe  string `json:"pertemuan_ke"`
+	MateriPokok  string `json:"materi_pokok"`
+	ProfilP5     string `json:"profil_p5"`
+}
+
+type RubricRow struct {
+	Aspek       string `json:"aspek"`
+	BaikSekali  string `json:"baik_sekali"`
+	Baik        string `json:"baik"`
+	Cukup       string `json:"cukup"`
+	PerluBimbingan string `json:"perlu_bimbingan"`
+}
+
+type WeightSchemeItem struct {
+	ComponentCode  string  `json:"component_code"`
+	ComponentLabel string  `json:"component_label"`
+	WeightPct      float64 `json:"weight_pct"`
+	SourceType     string  `json:"source_type"`
+}
+
+type TeachingDocumentContent struct {
+	Identitas           DocumentIdentity   `json:"identitas"`
+	CapaianPembelajaran string             `json:"capaian_pembelajaran"`
+	TujuanPembelajaran  []string           `json:"tujuan_pembelajaran"`
+	AlurTujuan          []string           `json:"alur_tujuan"`
+	KegiatanAwal        []string           `json:"kegiatan_awal"`
+	KegiatanInti        []string           `json:"kegiatan_inti"`
+	KegiatanPenutup     []string           `json:"kegiatan_penutup"`
+	AsesmenFormatif     string             `json:"asesmen_formatif"`
+	AsesmenSumatif      string             `json:"asesmen_sumatif"`
+	Rubrik              []RubricRow        `json:"rubrik"`
+	RpeRingkasan        string             `json:"rpe_ringkasan"`
+	ProtaRingkasan      string             `json:"prota_ringkasan"`
+	PromesRingkasan     string             `json:"promes_ringkasan"`
+	BobotPenilaian      []WeightSchemeItem `json:"bobot_penilaian"`
+	CatatanGuru         string             `json:"catatan_guru"`
+}
+
+type DocumentFilter struct {
+	AcademicYear string
+	Semester     string
+	SubjectCode  string
+	GradeLevel   string
+	DocType      string
+	Status       string
+	Scope        string // "mine" | "shared" | "all"
+	TeacherID    string
+	Search       string
+}
+
+type SubjectFolderSummary struct {
+	AcademicYear   string `json:"academic_year"`
+	Semester       string `json:"semester"`
+	SubjectCode    string `json:"subject_code"`
+	SubjectName    string `json:"subject_name"`
+	GradeLevel     string `json:"grade_level"`
+	TotalDocs      int64  `json:"total_docs"`
+	PublishedDocs  int64  `json:"published_docs"`
+	DraftDocs      int64  `json:"draft_docs"`
+	MyDocs         int64  `json:"my_docs"`
+	SharedDocs     int64  `json:"shared_docs"`
+}
+
+type AIQuotaInfo struct {
+	Date      string `json:"date"`
+	Used      int    `json:"used"`
+	Limit     int    `json:"limit"`
+	Remaining int    `json:"remaining"`
+	Provider  string `json:"provider"`
+	Model     string `json:"model"`
+	Configured bool  `json:"configured"`
+}
+
+type GenerateSectionRequest struct {
+	DocType     string `json:"doc_type"`
+	Section     string `json:"section"`
+	SubjectCode string `json:"subject_code"`
+	SubjectName string `json:"subject_name"`
+	GradeLevel  string `json:"grade_level"`
+	Semester    string `json:"semester"`
+	Topic       string `json:"topic"`
+	ContextNote string `json:"context_note"`
+}
+
+type GenerateSectionResponse struct {
+	Section    string                 `json:"section"`
+	Provider   string                 `json:"provider"`
+	Model      string                 `json:"model"`
+	TokensUsed int                    `json:"tokens_used"`
+	FromAI     bool                   `json:"from_ai"`
+	Notice     string                 `json:"notice,omitempty"`
+	Data       map[string]interface{} `json:"data"`
+	Quota      *AIQuotaInfo           `json:"quota,omitempty"`
+}
+
+type SaveDocumentRequest struct {
+	AcademicYear      string                  `json:"academic_year"`
+	Semester          string                  `json:"semester"`
+	SubjectCode       string                  `json:"subject_code"`
+	SubjectName       string                  `json:"subject_name"`
+	GradeLevel        string                  `json:"grade_level"`
+	ClassTargets      string                  `json:"class_targets"`
+	DocType           string                  `json:"doc_type"`
+	Title             string                  `json:"title"`
+	Content           TeachingDocumentContent `json:"content"`
+	Status            string                  `json:"status"`
+	IsSharedReference *bool                   `json:"is_shared_reference"`
+	AIGenerated       bool                    `json:"ai_generated"`
+	AIProvider        string                  `json:"ai_provider"`
+	AITokensUsed      int                     `json:"ai_tokens_used"`
+}
+
+type CloneDocumentRequest struct {
+	TargetGradeLevel   string `json:"target_grade_level"`
+	TargetClassTargets string `json:"target_class_targets"`
+	TargetTitle        string `json:"target_title"`
+	AcademicYear       string `json:"academic_year"`
+	Semester           string `json:"semester"`
+}
+
+type SyncWeightsRequest struct {
+	ClassNames []string `json:"class_names"`
+}
+
+type AIProvider interface {
+	ProviderInfo() (provider string, model string, configured bool)
+	GenerateSection(ctx context.Context, req GenerateSectionRequest) (data map[string]interface{}, tokensUsed int, fromAI bool, notice string, err error)
+}
+
+type Repository interface {
+	ListDocuments(ctx context.Context, f DocumentFilter) ([]TeachingDocument, error)
+	ListFolders(ctx context.Context, academicYear, semester, teacherID string) ([]SubjectFolderSummary, error)
+	GetByID(ctx context.Context, id string) (*TeachingDocument, error)
+	Create(ctx context.Context, doc *TeachingDocument) error
+	Update(ctx context.Context, doc *TeachingDocument) error
+	Delete(ctx context.Context, id string) error
+	UpdateExportedFilePath(ctx context.Context, id, filePath string) error
+}
+
+type UseCase interface {
+	ListFolders(ctx context.Context, academicYear, semester, teacherID string) ([]SubjectFolderSummary, error)
+	ListDocuments(ctx context.Context, f DocumentFilter) ([]TeachingDocument, error)
+	GetDocument(ctx context.Context, id string) (*TeachingDocument, error)
+	CreateDocument(ctx context.Context, actorID, actorName string, req SaveDocumentRequest) (*TeachingDocument, error)
+	UpdateDocument(ctx context.Context, actorID, actorRole, id string, req SaveDocumentRequest) (*TeachingDocument, error)
+	DeleteDocument(ctx context.Context, actorID, actorRole, id string) error
+	CloneDocument(ctx context.Context, actorID, actorName, id string, req CloneDocumentRequest) (*TeachingDocument, error)
+	SyncWeightsToRapor(ctx context.Context, actorID, docID string, req SyncWeightsRequest) (int, error)
+	ExportDocument(ctx context.Context, docID, format string) (fileName, contentType string, payload []byte, savedPath string, err error)
+	GetAIQuota(ctx context.Context, actorID string) (*AIQuotaInfo, error)
+	GenerateSection(ctx context.Context, actorID string, req GenerateSectionRequest) (*GenerateSectionResponse, error)
+}
+
+func NormalizeDocType(raw string) (string, error) {
+	s := strings.ToUpper(strings.TrimSpace(raw))
+	if s == "" {
+		return DocTypeRPP, nil
+	}
+	switch s {
+	case DocTypeRPP, DocTypeModulAjar, DocTypeRPE, DocTypeCP, DocTypeTP, DocTypeATP, DocTypeProta, DocTypePromes:
+		return s, nil
+	default:
+		return "", fmt.Errorf("jenis perangkat ajar '%s' tidak valid (gunakan RPP, MODUL_AJAR, RPE, CP, TP, ATP, PROTA, atau PROMES)", raw)
+	}
+}
+
+func NormalizeGenerateSection(raw string) (string, error) {
+	s := strings.ToUpper(strings.TrimSpace(raw))
+	switch s {
+	case SectionCPTP, SectionATP, SectionKegiatanInti, SectionAsesmen, SectionBobotNilai, SectionRPEProta:
+		return s, nil
+	default:
+		return "", fmt.Errorf("bagian generate AI '%s' tidak valid", raw)
+	}
+}
+
+func NormalizeCode(code string) string {
+	trimmed := strings.ToUpper(strings.TrimSpace(code))
+	if trimmed == "" {
+		return ""
+	}
+	var b strings.Builder
+	lastUnderscore := false
+	for _, r := range trimmed {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) {
+			b.WriteRune(r)
+			lastUnderscore = false
+		} else if !lastUnderscore && b.Len() > 0 {
+			b.WriteRune('_')
+			lastUnderscore = true
+		}
+	}
+	return strings.Trim(b.String(), "_")
+}
+
+func ValidateWeightScheme(items []WeightSchemeItem) error {
+	if len(items) == 0 {
+		return nil
+	}
+	seen := make(map[string]bool, len(items))
+	sum := 0.0
+	for i, it := range items {
+		code := NormalizeCode(it.ComponentCode)
+		if code == "" {
+			return fmt.Errorf("kode komponen bobot ke-%d wajib diisi", i+1)
+		}
+		if seen[code] {
+			return fmt.Errorf("kode komponen bobot '%s' duplikat", code)
+		}
+		seen[code] = true
+		if strings.TrimSpace(it.ComponentLabel) == "" {
+			return fmt.Errorf("label komponen '%s' wajib diisi", code)
+		}
+		if it.WeightPct < 0 || it.WeightPct > 100 || math.IsNaN(it.WeightPct) {
+			return fmt.Errorf("bobot komponen '%s' harus 0-100", code)
+		}
+		sum += it.WeightPct
+	}
+	if math.Abs(sum-100.0) > 0.01 {
+		return fmt.Errorf("total bobot penilaian RPP harus 100%% (saat ini %.2f%%)", sum)
+	}
+	return nil
+}
+
+// BuildModularPrompt menyusun prompt ultra-ringkas dalam format JSON terstruktur untuk menghemat token LLM.
+func BuildModularPrompt(req GenerateSectionRequest) (string, int) {
+	subj := strings.TrimSpace(req.SubjectName)
+	if subj == "" {
+		subj = strings.TrimSpace(req.SubjectCode)
+	}
+	grade := strings.TrimSpace(req.GradeLevel)
+	if grade == "" {
+		grade = "7"
+	}
+	sem := strings.ToUpper(strings.TrimSpace(req.Semester))
+	if sem == "" {
+		sem = "GANJIL"
+	}
+	topic := strings.TrimSpace(req.Topic)
+	if topic == "" {
+		topic = "Topik Inti Semester " + sem
+	}
+	note := strings.TrimSpace(req.ContextNote)
+
+	header := fmt.Sprintf("Kurikulum Merdeka SMP Kelas %s Semester %s, Mapel: %s, Topik: %s.", grade, sem, subj, topic)
+	if note != "" {
+		header += " Catatan guru: " + note + "."
+	}
+
+	section, _ := NormalizeGenerateSection(req.Section)
+	switch section {
+	case SectionCPTP:
+		return header + ` Hasilkan JSON ringkas berbahasa Indonesia: {"capaian_pembelajaran":"string maksimal 2 kalimat","tujuan_pembelajaran":["TP 1...","TP 2...","TP 3..."]}.`, 480
+	case SectionATP:
+		return header + ` Hasilkan JSON ringkas berbahasa Indonesia: {"alur_tujuan":["Pertemuan 1: ...","Pertemuan 2: ...","Pertemuan 3: ...","Pertemuan 4: ..."]}.`, 480
+	case SectionKegiatanInti:
+		return header + ` Hasilkan JSON langkah pembelajaran ringkas: {"kegiatan_awal":["1...","2..."],"kegiatan_inti":["1...","2...","3...","4..."],"kegiatan_penutup":["1...","2..."]}.`, 720
+	case SectionAsesmen:
+		return header + ` Hasilkan JSON asesmen & rubrik ringkas: {"asesmen_formatif":"string","asesmen_sumatif":"string","rubrik":[{"aspek":"Pemahaman Konsep","baik_sekali":"...","baik":"...","cukup":"...","perlu_bimbingan":"..."}]}.`, 720
+	case SectionBobotNilai:
+		return header + ` Hasilkan JSON rekomendasi bobot komponen penilaian berjumlah TEPAT 100%: {"bobot_penilaian":[{"component_code":"TUGAS","component_label":"Tugas Harian","weight_pct":20,"source_type":"MANUAL"},{"component_code":"KEAKTIFAN","component_label":"Keaktifan","weight_pct":10,"source_type":"MANUAL"},{"component_code":"UH","component_label":"Ulangan Harian","weight_pct":20,"source_type":"CBT_UH"},{"component_code":"UTS","component_label":"UTS / ASTS","weight_pct":20,"source_type":"CBT_UTS"},{"component_code":"UAS","component_label":"UAS / ASAS","weight_pct":30,"source_type":"CBT_UAS"}]}.`, 520
+	case SectionRPEProta:
+		return header + ` Hasilkan JSON ringkas RPE/Prota/Promes SMP: {"rpe_ringkasan":"string rincian pekan efektif","prota_ringkasan":"string alokasi JP setahun","promes_ringkasan":"string distribusi materi semester"}.`, 640
+	default:
+		return header + ` Hasilkan JSON ringkas sesuai konteks.`, 480
+	}
+}

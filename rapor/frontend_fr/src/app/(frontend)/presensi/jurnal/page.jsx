@@ -10,6 +10,7 @@ import {
   dayNameFromNumber,
   lessonPresensiApi,
 } from '@/lib/features/lessonPresensi/lessonPresensiApi';
+import { kurikulumApi, parseDocumentContent } from '@/lib/features/kurikulum/kurikulumApi';
 
 function todayIso() {
   const now = new Date();
@@ -48,6 +49,7 @@ function PresensiJurnalContent() {
   const [activeDetail, setActiveDetail] = useState(null);
   const [topicSummary, setTopicSummary] = useState('');
   const [cpTpRef, setCpTpRef] = useState('');
+  const [publishedModules, setPublishedModules] = useState([]);
   const [attendanceRows, setAttendanceRows] = useState([]);
   const [qrInput, setQrInput] = useState('');
   const [isSavingJournal, setIsSavingJournal] = useState(false);
@@ -152,6 +154,22 @@ function PresensiJurnalContent() {
     setTopicSummary(detail.journal.topic_summary || '');
     setCpTpRef(detail.journal.cp_tp_ref || '');
     setAttendanceRows(Array.isArray(detail.attendances) ? detail.attendances : []);
+    if (detail.journal.subject_code) {
+      kurikulumApi
+        .listDocuments({
+          academicYear: detail.journal.academic_year || academicYear,
+          semester: detail.journal.semester || semester,
+          subjectCode: detail.journal.subject_code,
+          status: 'PUBLISHED',
+          scope: 'all',
+        })
+        .then((res) => {
+          setPublishedModules(res?.success && Array.isArray(res.data) ? res.data : []);
+        })
+        .catch(() => setPublishedModules([]));
+    } else {
+      setPublishedModules([]);
+    }
   };
 
   const handleOpenScheduleJournal = async (sched) => {
@@ -706,6 +724,39 @@ function PresensiJurnalContent() {
                       </button>
                     )}
                   </div>
+
+                  {/* Selektor Modul Ajar / RPP Terbit (FR-02 -> FR-03) */}
+                  {!isReadOnlyRole && publishedModules.length > 0 && (
+                    <div className="rounded-[10px] border border-[#B9B0D2] bg-[#FAF9FD] p-3 space-y-1.5">
+                      <label className="block text-[11px] font-bold text-[#30264F] uppercase">
+                        Tautkan Modul Ajar / CP-TP Terbit (Opsional)
+                      </label>
+                      <select
+                        defaultValue=""
+                        onChange={(e) => {
+                          const doc = publishedModules.find((d) => d.id === e.target.value);
+                          if (!doc) return;
+                          const parsed = parseDocumentContent(doc.content_json);
+                          const tpText =
+                            Array.isArray(parsed.tujuan_pembelajaran) && parsed.tujuan_pembelajaran.length > 0
+                              ? parsed.tujuan_pembelajaran[0]
+                              : parsed.capaian_pembelajaran || '';
+                          setCpTpRef(`${doc.doc_type}: ${doc.title}`);
+                          if (!topicSummary.trim() && (parsed.identitas?.materi_pokok || tpText)) {
+                            setTopicSummary(parsed.identitas?.materi_pokok || tpText);
+                          }
+                        }}
+                        className="w-full rounded-[8px] border border-[#E5E7EB] bg-white px-3 py-1.5 text-xs font-semibold text-[#172033]"
+                      >
+                        <option value="">-- Pilih Modul Ajar / RPP / CP-TP PUBLISHED --</option>
+                        {publishedModules.map((doc) => (
+                          <option key={doc.id} value={doc.id}>
+                            [{doc.doc_type} Kls {doc.grade_level}] {doc.title} ({doc.teacher_name || 'Guru'})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
 
                   {/* Jurnal Materi & CP/TP */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

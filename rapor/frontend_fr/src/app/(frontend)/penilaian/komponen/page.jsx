@@ -11,6 +11,7 @@ import {
   computeClientWeightedScore,
   gradeComponentsApi,
 } from '@/lib/features/gradeComponents/gradeComponentsApi';
+import { kurikulumApi, parseDocumentContent } from '@/lib/features/kurikulum/kurikulumApi';
 
 const formatCleanNisn = (val) => {
   const cleaned = String(val || '')
@@ -68,8 +69,10 @@ function PenilaianKomponenContent() {
   const [dirtyCells, setDirtyCells] = useState({});
   const [statusBanner, setStatusBanner] = useState(null);
 
-  // Referensi RPP Modal (siap terhubung Fase 3)
+  // Referensi RPP Modal (terhubung Kurikulum & Perangkat Ajar Fase 3)
   const [isRppModalOpen, setIsRppModalOpen] = useState(false);
+  const [rppDocs, setRppDocs] = useState([]);
+  const [loadingRppDocs, setLoadingRppDocs] = useState(false);
 
   // Tarik Nilai CBT Modal
   const [isCbtModalOpen, setIsCbtModalOpen] = useState(false);
@@ -476,6 +479,49 @@ function PenilaianKomponenContent() {
     } finally {
       setIsSavingGrades(false);
     }
+  };
+
+  useEffect(() => {
+    if (!isRppModalOpen || !subject) return;
+    setLoadingRppDocs(true);
+    kurikulumApi
+      .listDocuments({
+        academicYear,
+        semester,
+        subjectCode: subject,
+        scope: 'all',
+      })
+      .then((res) => {
+        if (res?.success && Array.isArray(res.data)) {
+          setRppDocs(res.data);
+        } else {
+          setRppDocs([]);
+        }
+      })
+      .finally(() => setLoadingRppDocs(false));
+  }, [isRppModalOpen, subject, academicYear, semester]);
+
+  const handleApplyWeightsFromRpp = (doc, parsedContent) => {
+    const weights = Array.isArray(parsedContent?.bobot_penilaian)
+      ? parsedContent.bobot_penilaian
+      : [];
+    if (weights.length === 0) return;
+    setDraftConfigs(
+      weights.map((w, idx) => ({
+        component_code: w.component_code,
+        component_label: w.component_label,
+        weight_pct: Number(w.weight_pct || 0),
+        source_type: w.source_type || 'MANUAL',
+        display_order: idx + 1,
+      }))
+    );
+    setSourceDocId(doc.id);
+    setIsConfigOpen(true);
+    setIsRppModalOpen(false);
+    setStatusBanner({
+      type: 'success',
+      message: `Bobot penilaian dari "${doc.title}" telah dimuat ke tabel konfigurasi. Klik "Simpan Konfigurasi Bobot" untuk menerapkannya ke kelas ${className}.`,
+    });
   };
 
   // Buka modal CBT dan muat ujian yang tersedia
@@ -1048,15 +1094,18 @@ function PenilaianKomponenContent() {
       {/* Modal Referensi RPP / Perangkat Ajar */}
       {isRppModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
-          <div className="w-full max-w-lg rounded-[16px] border border-[#E5E7EB] bg-white p-6 shadow-xl space-y-4">
-            <div className="flex items-start justify-between gap-3">
+          <div className="w-full max-w-2xl rounded-[16px] border border-[#E5E7EB] bg-white p-6 shadow-xl space-y-4 max-h-[85vh] flex flex-col">
+            <div className="flex items-start justify-between gap-3 shrink-0">
               <div>
                 <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#EDEAF5] text-[#30264F] mb-1">
-                  Tautan RPP &amp; Perangkat Pembelajaran
+                  Referensi RPP &amp; Perangkat Pembelajaran ({selectedSubjectObj.name || subject})
                 </span>
                 <h3 className="text-base font-bold text-[#172033]">
-                  Referensi Dokumen Perencanaan Guru
+                  Lihat RPP / Modul Ajar &amp; Samakan Bobot Penilaian
                 </h3>
+                <p className="text-[11px] text-[#667085] mt-0.5">
+                  Tautan aktif: {sourceDocId ? <span className="font-mono font-bold text-[#2E7D5B]">{sourceDocId}</span> : 'Belum ditautkan'}
+                </p>
               </div>
               <button
                 type="button"
@@ -1067,27 +1116,90 @@ function PenilaianKomponenContent() {
               </button>
             </div>
 
-            <div className="rounded-[12px] border border-[#E5E7EB] bg-[#F8F9FC] p-4 space-y-2 text-xs text-[#667085]">
-              <p>
-                <span className="font-bold text-[#172033]">Status Tautan Dokumen:</span>{' '}
-                {sourceDocId ? (
-                  <span className="font-mono text-[#2E7D5B] font-bold">Terhubung ({sourceDocId})</span>
-                ) : (
-                  <span>Belum ditautkan ke dokumen RPP spesifik</span>
-                )}
-              </p>
-              <p>
-                Saat modul <span className="font-semibold text-[#172033]">Perangkat Pembelajaran Guru &amp; Kurikulum (Fase 3)</span> aktif, guru dapat langsung meninjau RPP/Modul Ajar unggahan pribadi maupun referensi bersama kurikulum untuk menyelaraskan persentase bobot nilai pada tabel ini.
-              </p>
+            <div className="overflow-y-auto space-y-3 pr-1 flex-1">
+              {loadingRppDocs ? (
+                <p className="text-xs text-[#667085] py-6 text-center">
+                  Memuat RPP &amp; perangkat pembelajaran untuk mapel ini...
+                </p>
+              ) : rppDocs.length === 0 ? (
+                <div className="rounded-[12px] border border-dashed border-[#E5E7EB] bg-[#F8F9FC] p-6 text-center space-y-2 text-xs text-[#667085]">
+                  <p className="font-bold text-[#172033]">Belum Ada RPP / Perangkat Ajar Terimpan</p>
+                  <p>
+                    Buat RPP atau Modul Ajar terlebih dahulu pada menu <strong>Perangkat Ajar &amp; AI</strong> agar dapat dijadikan referensi bobot dan capaian saat menilai.
+                  </p>
+                </div>
+              ) : (
+                rppDocs.map((doc) => {
+                  const parsed = parseDocumentContent(doc.content_json);
+                  const weights = parsed.bobot_penilaian || [];
+                  const isLinked = sourceDocId === doc.id;
+                  return (
+                    <div
+                      key={doc.id}
+                      className={`rounded-[12px] border p-4 space-y-2.5 ${
+                        isLinked ? 'border-[#4B3B78] bg-[#EDEAF5]/30' : 'border-[#E5E7EB] bg-[#F8F9FC]'
+                      }`}
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <span className="px-2 py-0.5 rounded-[6px] text-[10px] font-bold bg-[#EDEAF5] text-[#30264F]">
+                            {doc.doc_type} · Kelas {doc.grade_level}
+                          </span>
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-white border border-[#E5E7EB] text-[#667085]">
+                            {doc.status}
+                          </span>
+                        </div>
+                        <span className="text-[11px] text-[#667085]">Oleh: {doc.teacher_name || 'Guru Mapel'}</span>
+                      </div>
+
+                      <h4 className="text-xs font-bold text-[#172033]">{doc.title}</h4>
+                      {parsed.capaian_pembelajaran && (
+                        <p className="text-[11px] text-[#667085] line-clamp-2">
+                          <strong>CP:</strong> {parsed.capaian_pembelajaran}
+                        </p>
+                      )}
+                      {Array.isArray(parsed.tujuan_pembelajaran) && parsed.tujuan_pembelajaran.length > 0 && (
+                        <p className="text-[11px] text-[#667085] line-clamp-2">
+                          <strong>TP:</strong> {parsed.tujuan_pembelajaran.join(' · ')}
+                        </p>
+                      )}
+
+                      {weights.length > 0 && (
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                          <div className="flex flex-wrap gap-1.5">
+                            {weights.map((w) => (
+                              <span
+                                key={w.component_code}
+                                className="px-2 py-0.5 rounded-[6px] text-[10px] font-bold bg-white border border-[#E5E7EB] text-[#172033]"
+                              >
+                                {w.component_code}: {w.weight_pct}%
+                              </span>
+                            ))}
+                          </div>
+                          {!isReadOnlyRole && (
+                            <button
+                              type="button"
+                              onClick={() => handleApplyWeightsFromRpp(doc, parsed)}
+                              className="px-3 py-1.5 rounded-[8px] bg-[#4B3B78] text-[11px] font-bold text-white hover:bg-[#3D2E66] cursor-pointer"
+                            >
+                              {isLinked ? 'Terapkan Ulang Bobot Ini' : 'Terapkan Bobot dari RPP Ini'}
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })
+              )}
             </div>
 
-            <div className="flex justify-end">
+            <div className="flex justify-end shrink-0">
               <button
                 type="button"
                 onClick={() => setIsRppModalOpen(false)}
                 className="px-4 py-2 rounded-[8px] bg-[#4B3B78] text-xs font-bold text-white hover:bg-[#3D2E66] cursor-pointer"
               >
-                Mengerti
+                Tutup
               </button>
             </div>
           </div>
