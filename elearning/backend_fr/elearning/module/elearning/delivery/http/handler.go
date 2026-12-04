@@ -17,10 +17,19 @@ import (
 )
 
 type ELearningHandler struct {
-	useCase       domain.UseCase
-	qCacheMu      sync.RWMutex
-	studentQCache map[string][]byte
-	examQVersion  map[string]string
+	useCase          domain.UseCase
+	qCacheMu         sync.RWMutex
+	studentQCache    map[string][]byte
+	examQVersion     map[string]string
+	examsListCache   []byte
+	examsListExpires time.Time
+}
+
+func (h *ELearningHandler) invalidateExamsListCache() {
+	h.qCacheMu.Lock()
+	h.examsListCache = nil
+	h.examsListExpires = time.Time{}
+	h.qCacheMu.Unlock()
 }
 
 func (h *ELearningHandler) invalidateExamQuestionsCache(examID string) {
@@ -606,12 +615,27 @@ func (h *ELearningHandler) ListExams(c *fiber.Ctx) error {
 	if classCode == "" {
 		classCode = c.Query("class_code")
 	}
+	role := actorRole(c)
+	forRapor := c.Query("for_rapor") == "true"
+	isUnfilteredPublic := classCode == "" && (!isTeacherRole(role) || canManageAll(role) || forRapor)
+
+	// RAM cache 15 detik untuk daftar ujian agar 900 siswa yang membuka /ujian serentak = 0 query DB!
+	if isUnfilteredPublic {
+		now := time.Now()
+		h.qCacheMu.RLock()
+		if len(h.examsListCache) > 0 && now.Before(h.examsListExpires) {
+			cached := h.examsListCache
+			h.qCacheMu.RUnlock()
+			c.Set(fiber.HeaderContentType, fiber.MIMEApplicationJSONCharsetUTF8)
+			return c.Status(http.StatusOK).Send(cached)
+		}
+		h.qCacheMu.RUnlock()
+	}
+
 	list, err := h.useCase.GetExams(c.Context(), classCode)
 	if err != nil {
 		return c.Status(http.StatusInternalServerError).JSON(responses.Fail("SERVER_ERROR", err.Error()))
 	}
-	role := actorRole(c)
-	forRapor := c.Query("for_rapor") == "true"
 	if isTeacherRole(role) && !canManageAll(role) && !forRapor && (actorID(c) != "" || strings.TrimSpace(c.Get("X-User-Name")) != "") {
 		filtered := list[:0]
 		for _, exam := range list {
@@ -626,7 +650,18 @@ func (h *ELearningHandler) ListExams(c *fiber.Ctx) error {
 	for i, ex := range list {
 		formatted[i] = formatExamForFrontend(ex)
 	}
-	return c.Status(http.StatusOK).JSON(responses.Success(formatted, "Daftar ujian CBT berhasil dimuat"))
+	respObj := responses.Success(formatted, "Daftar ujian CBT berhasil dimuat")
+	if isUnfilteredPublic {
+		if rawBytes, mErr := json.Marshal(respObj); mErr == nil {
+			h.qCacheMu.Lock()
+			h.examsListCache = rawBytes
+			h.examsListExpires = time.Now().Add(15 * time.Second)
+			h.qCacheMu.Unlock()
+			c.Set(fiber.HeaderContentType, fiber.MIMEApplicationJSONCharsetUTF8)
+			return c.Status(http.StatusOK).Send(rawBytes)
+		}
+	}
+	return c.Status(http.StatusOK).JSON(respObj)
 }
 
 func (h *ELearningHandler) GetExamDetail(c *fiber.Ctx) error {
@@ -675,6 +710,7 @@ func (h *ELearningHandler) CreateExam(c *fiber.Ctx) error {
 	if err := h.useCase.AddExam(c.Context(), &req); err != nil {
 		return c.Status(http.StatusBadRequest).JSON(responses.Fail("VALIDATION_ERROR", err.Error()))
 	}
+	h.invalidateExamsListCache()
 	return c.Status(http.StatusCreated).JSON(responses.Success(formatExamForFrontend(req), "Ujian CBT berhasil dibuat"))
 }
 
@@ -838,6 +874,7 @@ func (h *ELearningHandler) UpdateExam(c *fiber.Ctx) error {
 	if err := h.useCase.UpdateExam(c.Context(), id, &req); err != nil {
 		return c.Status(http.StatusInternalServerError).JSON(responses.Fail("SERVER_ERROR", err.Error()))
 	}
+	h.invalidateExamsListCache()
 	return c.Status(http.StatusOK).JSON(responses.Success(formatExamForFrontend(req), "Ujian CBT berhasil diperbarui"))
 }
 
@@ -854,6 +891,7 @@ func (h *ELearningHandler) DeleteExam(c *fiber.Ctx) error {
 		return c.Status(http.StatusInternalServerError).JSON(responses.Fail("SERVER_ERROR", err.Error()))
 	}
 	h.invalidateExamQuestionsCache(id)
+	h.invalidateExamsListCache()
 	return c.Status(http.StatusOK).JSON(responses.Success(fiber.Map{"deleted": true}, "Ujian CBT berhasil dihapus"))
 }
 
@@ -1967,6 +2005,30 @@ func (h *ELearningHandler) GetLiveProctoring(c *fiber.Ctx) error {
 	}
 
 	rawSessions, _ := data["sessions"].([]domain.CBTLiveSession)
+
+	// Jika jadwal ujian sudah berakhir (lewat EndTime atau status COMPLETED/CLOSED),
+	// otomatis selesaikan & hitung skor seluruh sesi siswa yang masih tertinggal di status IN_PROGRESS / LOCKED
+	// (misal HP mati, sinyal putus, atau lupa klik tombol Selesai Ujian).
+	examStatusUpper := strings.ToUpper(strings.TrimSpace(exam.Status))
+	isExamEnded := examStatusUpper == "COMPLETED" || examStatusUpper == "CLOSED" ||
+		(exam.EndTime != nil && !time.Now().Before(*exam.EndTime))
+	if isExamEnded {
+		autoSubmittedAny := false
+		for _, s := range rawSessions {
+			st := strings.ToUpper(strings.TrimSpace(s.Status))
+			if st == "IN_PROGRESS" || st == "LOCKED" {
+				if fErr := h.useCase.FinishStudentExam(c.Context(), s.ID, s.Score, nil); fErr == nil {
+					autoSubmittedAny = true
+				}
+			}
+		}
+		if autoSubmittedAny {
+			if refreshed, rErr := h.useCase.GetLiveProctoring(c.Context(), id); rErr == nil {
+				rawSessions, _ = refreshed["sessions"].([]domain.CBTLiveSession)
+			}
+		}
+	}
+
 	formattedSessions := []fiber.Map{}
 
 	for _, s := range rawSessions {

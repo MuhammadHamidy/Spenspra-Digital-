@@ -104,5 +104,7 @@ func (r *Repository) Delete(ctx context.Context, id string) error {
 	if result.RowsAffected == 0 {
 		return errors.New("data master tidak ditemukan")
 	}
+	// Ikut hapus akun login SSO yang tertaut agar siswa/guru yang dihapus tidak menjadi akun hantu
+	_ = r.db.WithContext(ctx).Table("accounts").Where("person_id = ? OR id = ?", id, id).Delete(nil).Error
 	return nil
 }

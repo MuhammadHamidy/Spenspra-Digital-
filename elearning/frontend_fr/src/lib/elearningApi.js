@@ -771,10 +771,18 @@ export const elearningApi = {
   // =================== CBT E-UJIAN ===================
   getExams: async (params = {}) => {
     const query = params.className ? `?class_name=${encodeURIComponent(params.className)}` : '';
-    const res = await fetchJson(`/exams${query}`);
+    // Retry otomatis hingga 3x jika koneksi sibuk sesaat agar daftar ujian tidak pernah tampil kosong
+    let res = null;
+    for (let attempt = 1; attempt <= 3; attempt += 1) {
+      res = await fetchJson(`/exams${query}`);
+      if (res && res.success && Array.isArray(res.data)) break;
+      if (attempt < 3) {
+        await new Promise((r) => setTimeout(r, attempt * 600));
+      }
+    }
 
     let mapped = [];
-    if (res.success && Array.isArray(res.data)) {
+    if (res && res.success && Array.isArray(res.data)) {
       mapped = res.data.map(mapExamItem).filter(Boolean);
     } else {
       const local = getLocal('exams', INITIAL_EXAMS);

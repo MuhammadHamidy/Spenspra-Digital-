@@ -34,6 +34,11 @@ func NewRepository(db *gorm.DB) domain.Repository {
 		&domain.CBTViolationLog{},
 		&domain.CBTStudentAnswer{},
 	)
+	// Index performa tinggi untuk ujian serentak ratusan siswa
+	_ = db.Exec("CREATE INDEX IF NOT EXISTS idx_cbt_questions_exam_num ON cbt_questions (exam_id, question_number);").Error
+	_ = db.Exec("CREATE INDEX IF NOT EXISTS idx_cbt_sessions_exam_student ON cbt_student_sessions (exam_id, student_id);").Error
+	_ = db.Exec("CREATE INDEX IF NOT EXISTS idx_cbt_answers_session_question ON cbt_student_answers (session_id, question_id);").Error
+	_ = db.Exec("CREATE INDEX IF NOT EXISTS idx_cbt_violations_session ON cbt_violation_logs (session_id);").Error
 	return &repository{db: db}
 }
 

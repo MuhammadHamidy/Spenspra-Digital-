@@ -2,6 +2,8 @@ services:
   postgres:
     image: postgres:15-alpine
     container_name: spenspra-postgres
+    restart: unless-stopped
+    command: ["postgres", "-c", "max_connections=200", "-c", "shared_buffers=512MB", "-c", "effective_cache_size=1536MB", "-c", "work_mem=8MB"]
     environment:
       POSTGRES_USER: ${DB_USER:-user}
       POSTGRES_PASSWORD: ${DB_PASSWORD:-change-me}
@@ -19,10 +21,10 @@ services:
     deploy:
       resources:
         limits:
-          cpus: '1.0'
-          memory: 512M
+          cpus: '1.5'
+          memory: 2G
         reservations:
-          memory: 128M
+          memory: 512M
     networks: [spenspra]
 
   sso-migrate:
@@ -57,6 +59,7 @@ services:
       context: ./sso/backend_fr
       dockerfile: sso/Dockerfile
     container_name: spenspra-sso-api
+    restart: unless-stopped
     environment:
       APP_NAME: sso
       APP_ENV: production
@@ -88,8 +91,8 @@ services:
     deploy:
       resources:
         limits:
-          cpus: '1.0'
-          memory: 384M
+          cpus: '1.5'
+          memory: 768M
     networks: [spenspra]
 
   sso-frontend:
@@ -359,6 +362,7 @@ services:
       context: ./elearning/backend_fr
       dockerfile: elearning/Dockerfile
     container_name: spenspra-elearning-api
+    restart: unless-stopped
     environment:
       APP_NAME: elearning
       APP_ENV: production
@@ -385,8 +389,8 @@ services:
     deploy:
       resources:
         limits:
-          cpus: '1.0'
-          memory: 384M
+          cpus: '1.5'
+          memory: 768M
     networks: [spenspra]
 
   elearning-frontend:
@@ -448,6 +452,7 @@ services:
   nginx:
     image: nginx:1.27-alpine
     container_name: spenspra-nginx
+    restart: unless-stopped
     ports:
       - "${NGINX_PORT_BINDING:-80}:80"
       - "${NGINX_SSL_PORT_BINDING:-443}:443"
@@ -461,8 +466,8 @@ services:
     deploy:
       resources:
         limits:
-          cpus: '0.5'
-          memory: 64M
+          cpus: '1.0'
+          memory: 256M
     networks: [spenspra]
 
 volumes:

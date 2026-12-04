@@ -60,15 +60,27 @@ export default function StudentExamsHubPage() {
       const u = currentUser || tokenStorage.getUser();
       if (u && data) {
         const uId = u.id || u.nisn || 'guest';
+        const nowMs = Date.now();
         const sessionMap = {};
-        for (const ex of data) {
-          const sess = await elearningApi.getStudentExamSession(ex.id, uId);
-          if (sess) {
-            sessionMap[ex.id] = sess;
-          }
-        }
+        // Hanya cek sesi untuk ujian yang SUDAH mulai atau selesai (jangan tembak API untuk 10+ ujian masa depan!)
+        const relevantExams = data.filter((ex) => {
+          const st = String(ex.status || '').toUpperCase();
+          if (st === 'ACTIVE' || st === 'COMPLETED' || st === 'CLOSED') return true;
+          const startStr = ex.startDateTime || (ex.scheduledDate && ex.startTime ? `${ex.scheduledDate}T${ex.startTime}:00` : ex.start_time);
+          if (!startStr) return true;
+          const startMs = new Date(startStr).getTime();
+          return isNaN(startMs) || nowMs >= startMs;
+        });
+        const results = await Promise.all(
+          relevantExams.map(async (ex) => {
+            const sess = await elearningApi.getStudentExamSession(ex.id, uId);
+            return [ex.id, sess];
+          })
+        );
+        results.forEach(([exId, sess]) => {
+          if (sess) sessionMap[exId] = sess;
+        });
         setExamSessions(sessionMap);
-
       }
     } catch (e) {
       console.error('Failed to load exams:', e);

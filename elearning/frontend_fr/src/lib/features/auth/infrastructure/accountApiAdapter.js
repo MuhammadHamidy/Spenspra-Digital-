@@ -78,6 +78,44 @@ export const accountApiAdapter = {
   },
 
   getStudents: async (className = '') => {
+    // 1. Prioritaskan Master Data Siswa terbaru langsung dari SSO (sudah di-cache RAM 30 detik)
+    //    agar siswa yang baru dihapus/pindah kelas di SSO langsung hilang/terbarui di daftar ujian!
+    try {
+      const ssoApiBase = getSsoApiBaseUrl();
+      const resp = await fetch(`${ssoApiBase}/master/people?person_type=SISWA`);
+      if (resp.ok) {
+        const json = await resp.json();
+        if (Array.isArray(json.data) && json.data.length > 0) {
+          let list = json.data.map((p) => ({
+            id: p.id,
+            full_name: p.full_name,
+            nisn: p.nisn,
+            class_name: p.class_name,
+            phone: p.phone,
+            email: p.email,
+          }));
+          if (className) {
+            const norm = (c) =>
+              String(c || '')
+                .toLowerCase()
+                .trim()
+                .replace(/^kelas\s*/i, '')
+                .replace(/^rombel\s*/i, '')
+                .replace(/[^a-z0-9]/g, '')
+                .replace(/^viii/, '8')
+                .replace(/^vii/, '7')
+                .replace(/^ix/, '9');
+            const target = norm(className);
+            list = list.filter((s) => norm(s.class_name) === target);
+          }
+          return list;
+        }
+      }
+    } catch (errSso) {
+      console.warn('SSO master people tidak dapat diakses, fallback ke /school/students:', errSso.message);
+    }
+
+    // 2. Fallback ke /school/students jika SSO tidak dapat dijangkau
     try {
       const query = className ? `?class_name=${encodeURIComponent(className)}` : '';
       const res = await httpClient.get(`/school/students${query}`);
@@ -86,31 +124,6 @@ export const accountApiAdapter = {
       }
     } catch (err) {
       console.warn('Endpoint /school/students tidak dapat diakses:', err.message);
-    }
-
-    // Fallback: ambil data master siswa dari SSO jika rapor belum disinkronkan
-    try {
-      const ssoApiBase = typeof window !== 'undefined' && window.location.hostname.includes('spenspra.com')
-        ? 'https://sso.spenspra.com/api'
-        : typeof window !== 'undefined' && window.location.hostname.includes('spenspra.sch.id')
-        ? 'https://sso.spenspra.sch.id/api'
-        : (process.env.NEXT_PUBLIC_SSO_API_URL || 'http://sso.localhost/api');
-      const resp = await fetch(`${ssoApiBase}/master/people?person_type=SISWA`);
-      if (resp.ok) {
-        const json = await resp.json();
-        if (Array.isArray(json.data) && json.data.length > 0) {
-          return json.data.map((p) => ({
-            id: p.id,
-            full_name: p.full_name,
-            nisn: p.nisn,
-            class_name: p.class_name,
-            phone: p.phone,
-            email: p.email,
-          }));
-        }
-      }
-    } catch (errFallback) {
-      console.warn('Fallback SSO master people tidak dapat diakses:', errFallback.message);
     }
 
     return getLocalStudents();

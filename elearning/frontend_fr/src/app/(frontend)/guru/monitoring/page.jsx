@@ -272,7 +272,11 @@ export default function LiveProctoringMonitoringPage() {
       setSelectedClassFilter('ALL');
       setLoading(true);
       loadProctoringData();
-      const interval = setInterval(loadProctoringData, 4000);
+      // Polling tiap 8 detik & jeda otomatis jika tab tidak terlihat agar beban database jauh lebih ringan
+      const interval = setInterval(() => {
+        if (typeof document !== 'undefined' && document.hidden) return;
+        loadProctoringData();
+      }, 8000);
       return () => clearInterval(interval);
     }
   }, [selectedExamId, exams]);

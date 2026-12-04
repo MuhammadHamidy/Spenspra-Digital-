@@ -5,7 +5,7 @@ export async function httpRequest(endpoint, options = {}) {
   const url = `${API_BASE_URL}${endpoint.startsWith('/') ? endpoint : `/${endpoint}`}`;
   const token = tokenStorage.getToken();
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), options.timeout ?? 10000);
+  const timeoutId = setTimeout(() => controller.abort(), options.timeout ?? 25000);
   const headers = {
     'Content-Type': 'application/json',
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -39,7 +39,7 @@ export async function httpRequest(endpoint, options = {}) {
     return data;
   } catch (err) {
     const message = err instanceof Error
-      ? (err.name === 'AbortError' ? 'Waktu tunggu koneksi ke server habis.' : err.message)
+      ? (err.name === 'AbortError' ? 'Server sedang padat oleh antrean login. Silakan coba klik Masuk kembali dalam 5 detik.' : err.message)
       : 'Koneksi ke server backend terputus.';
     console.warn(`[HTTP Client Warning] Request to ${url} failed:`, message);
     throw new Error(message);

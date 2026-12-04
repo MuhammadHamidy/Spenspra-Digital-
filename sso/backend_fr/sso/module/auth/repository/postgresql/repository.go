@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/sso/sso-be/sso/module/auth/domain"
@@ -11,13 +12,28 @@ import (
 	"gorm.io/gorm"
 )
 
+type cachedSetting struct {
+	val       string
+	expiresAt time.Time
+}
+
 type Repository struct {
-	db *gorm.DB
+	db             *gorm.DB
+	settingCacheMu sync.RWMutex
+	settingCache   map[string]cachedSetting
 }
 
 func NewRepository(db *gorm.DB) domain.AuthRepository {
 	_ = db.Exec("ALTER TABLE accounts ADD COLUMN IF NOT EXISTS initial_password VARCHAR(100);").Error
 	_ = db.Exec("CREATE TABLE IF NOT EXISTS school_settings (key VARCHAR(64) PRIMARY KEY, value TEXT NOT NULL, updated_at TIMESTAMP NOT NULL DEFAULT NOW());").Error
+	// Functional indexes untuk mempercepat login serentak ratusan siswa (<2ms, bebas full table scan)
+	_ = db.Exec("CREATE INDEX IF NOT EXISTS idx_accounts_username_lower ON accounts (LOWER(TRIM(username)));").Error
+	_ = db.Exec("CREATE INDEX IF NOT EXISTS idx_accounts_nisn_lower ON accounts (LOWER(TRIM(nisn)));").Error
+	_ = db.Exec("CREATE INDEX IF NOT EXISTS idx_accounts_nim_nip_lower ON accounts (LOWER(TRIM(nim_nip)));").Error
+	_ = db.Exec("CREATE INDEX IF NOT EXISTS idx_accounts_email_lower ON accounts (LOWER(TRIM(email)));").Error
+	_ = db.Exec("CREATE INDEX IF NOT EXISTS idx_accounts_person_id ON accounts (person_id);").Error
+	_ = db.Exec("CREATE INDEX IF NOT EXISTS idx_school_people_type_name ON school_people (person_type, full_name);").Error
+	_ = db.Exec("CREATE INDEX IF NOT EXISTS idx_school_people_nisn ON school_people (nisn);").Error
 	return &Repository{db: db}
 }
 
@@ -422,19 +438,46 @@ func (r *Repository) UpdateProfile(ctx context.Context, id string, req domain.Up
 }
 
 func (r *Repository) GetSetting(ctx context.Context, key string) (string, error) {
+	k := strings.Clone(key)
+	now := time.Now()
+	r.settingCacheMu.RLock()
+	if r.settingCache != nil {
+		if entry, ok := r.settingCache[k]; ok && now.Before(entry.expiresAt) {
+			r.settingCacheMu.RUnlock()
+			return entry.val, nil
+		}
+	}
+	r.settingCacheMu.RUnlock()
+
 	var val struct {
 		Value string `gorm:"column:value"`
 	}
-	err := r.db.WithContext(ctx).Table("school_settings").Select("value").Where("key = ?", key).First(&val).Error
+	err := r.db.WithContext(ctx).Table("school_settings").Select("value").Where("key = ?", k).First(&val).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return "", nil
+	}
+	if err == nil {
+		r.settingCacheMu.Lock()
+		if r.settingCache == nil {
+			r.settingCache = make(map[string]cachedSetting)
+		}
+		r.settingCache[k] = cachedSetting{val: val.Value, expiresAt: now.Add(60 * time.Second)}
+		r.settingCacheMu.Unlock()
 	}
 	return val.Value, err
 }
 
 func (r *Repository) SetSetting(ctx context.Context, key string, value string) error {
-	return r.db.WithContext(ctx).Exec(
+	err := r.db.WithContext(ctx).Exec(
 		"INSERT INTO school_settings (key, value, updated_at) VALUES (?, ?, NOW()) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()",
 		key, value,
 	).Error
+	if err == nil {
+		r.settingCacheMu.Lock()
+		if r.settingCache != nil {
+			delete(r.settingCache, key)
+		}
+		r.settingCacheMu.Unlock()
+	}
+	return err
 }
