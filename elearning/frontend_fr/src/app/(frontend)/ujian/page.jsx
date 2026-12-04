@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
-import { useRouter } from 'next/navigation';
+import React, { useState, useEffect, useMemo, Suspense } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import Card from '@/components/Card';
 import Button from '@/components/Button';
 import StatusBadge from '@/components/StatusBadge';
@@ -10,14 +10,33 @@ import ConfirmModal from '@/components/ConfirmModal';
 import AppIcon from '@/components/AppIcon';
 import { elearningApi, isItemForStudent, ensureStudentClassSynced } from '@/lib/elearningApi';
 import { tokenStorage } from '@/lib/common/tokenStorage';
+import {
+  CBT_CHANNELS_LIST,
+  getChannelMeta,
+  normalizeChannel,
+  resolveExamChannel,
+} from '@/lib/features/cbtChannels/channelConfig';
 
-export default function StudentExamsHubPage() {
+function StudentExamsHubContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const queryChannel = normalizeChannel(searchParams?.get('channel') || '');
+  const [activeChannel, setActiveChannel] = useState(queryChannel || 'ALL');
   const [user, setUser] = useState(null);
   const [exams, setExams] = useState([]);
   const [examSessions, setExamSessions] = useState({});
   const [classAssignments, setClassAssignments] = useState([]);
   const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    setActiveChannel(queryChannel || 'ALL');
+  }, [queryChannel]);
+
+  const handleSelectChannel = (ch) => {
+    const next = ch === 'ALL' ? 'ALL' : (normalizeChannel(ch) || 'ALL');
+    setActiveChannel(next);
+    router.replace(next === 'ALL' ? '/ujian' : `/ujian?channel=${next}`, { scroll: false });
+  };
 
   // Modal Token & Kiosk Prep Lock
   const [selectedExam, setSelectedExam] = useState(null);
@@ -144,10 +163,26 @@ export default function StudentExamsHubPage() {
     return exam.teacherName || 'Guru Mapel';
   };
 
-  const filteredExams = useMemo(() => {
+  const studentScopedExams = useMemo(() => {
     if (!user) return [];
     return exams.filter((ex) => isItemForStudent(ex, user));
   }, [exams, user]);
+
+  const channelCounts = useMemo(() => {
+    const counts = { ALL: studentScopedExams.length, BELAJAR: 0, UTS: 0, UAS: 0, TKA: 0 };
+    studentScopedExams.forEach((ex) => {
+      const ch = resolveExamChannel(ex);
+      counts[ch] = (counts[ch] || 0) + 1;
+    });
+    return counts;
+  }, [studentScopedExams]);
+
+  const filteredExams = useMemo(() => {
+    if (activeChannel === 'ALL') return studentScopedExams;
+    return studentScopedExams.filter((ex) => resolveExamChannel(ex) === activeChannel);
+  }, [studentScopedExams, activeChannel]);
+
+  const activeChannelMeta = activeChannel !== 'ALL' ? getChannelMeta(activeChannel) : null;
 
   // Evaluasi jadwal pengerjaan sesuai jam ujian secara real-time
   const getExamLiveStatus = (exam) => {
@@ -280,33 +315,96 @@ export default function StudentExamsHubPage() {
   return (
     <div className="space-y-5 max-w-7xl mx-auto px-2 sm:px-0 pb-12">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-5 rounded-[12px] border border-neutral-200">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-5 rounded-[12px] border border-[#E5E7EB]">
         <div className="space-y-1">
-          <h1 className="text-xl sm:text-2xl font-bold text-neutral-900 tracking-tight">
-            Jadwal e-Ujian & Penilaian CBT
-          </h1>
-          <p className="text-xs sm:text-sm text-neutral-500">
-            Berikut jadwal ujian aktif khusus untuk <strong>Kelas {studentClass || 'Anda'}</strong>. Masukkan token pengawas untuk mulai.
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-xl sm:text-2xl font-bold text-[#172033] tracking-tight">
+              {activeChannelMeta ? activeChannelMeta.label : 'Jadwal e-Ujian & Penilaian CBT'}
+            </h1>
+            {activeChannelMeta?.requiresProctor && (
+              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#FFF6D6] text-[#5C4305] border border-[#F9DD82]">
+                Pengawasan Proktor &amp; PIN
+              </span>
+            )}
+          </div>
+          <p className="text-xs sm:text-sm text-[#667085]">
+            {activeChannelMeta
+              ? `${activeChannelMeta.description} Khusus Kelas ${studentClass || 'Anda'}.`
+              : `Berikut jadwal ujian aktif khusus untuk Kelas ${studentClass || 'Anda'}. Pilih kanal ujian lalu masukkan token untuk mulai.`}
           </p>
         </div>
 
         {studentClass && (
-          <div className="self-start sm:self-center px-3 py-1.5 rounded-[999px] bg-primary-50 border border-primary-200 text-primary-800 text-xs font-bold flex items-center gap-1.5">
-            <span>🎓</span>
+          <div className="self-start sm:self-center px-3 py-1.5 rounded-[999px] bg-[#EDEAF5] border border-[#B9B0D2] text-[#30264F] text-xs font-bold flex items-center gap-1.5 shrink-0">
             <span>Rombel: Kelas {studentClass}</span>
           </div>
         )}
       </div>
 
+      {/* 4-Channel Switcher Bar */}
+      <div className="max-w-full overflow-x-auto pb-1">
+        <div className="inline-flex items-center gap-1.5 bg-[#F8F9FC] p-1.5 rounded-[12px] border border-[#E5E7EB] min-w-max">
+          <button
+            type="button"
+            onClick={() => handleSelectChannel('ALL')}
+            className={`px-3.5 py-2 rounded-[8px] text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5 ${
+              activeChannel === 'ALL'
+                ? 'bg-[#4B3B78] text-white shadow-xs'
+                : 'text-[#667085] hover:text-[#172033] hover:bg-white'
+            }`}
+          >
+            <span>Semua Kanal</span>
+            <span className={`px-1.5 py-0.5 rounded-full text-[10px] ${activeChannel === 'ALL' ? 'bg-white/20 text-white' : 'bg-white text-[#667085] border border-[#E5E7EB]'}`}>
+              {channelCounts.ALL}
+            </span>
+          </button>
+          {CBT_CHANNELS_LIST.map((ch) => {
+            const isActive = activeChannel === ch.key;
+            return (
+              <button
+                key={ch.key}
+                type="button"
+                onClick={() => handleSelectChannel(ch.key)}
+                className={`px-3.5 py-2 rounded-[8px] text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5 ${
+                  isActive
+                    ? ch.activeTabClass
+                    : 'text-[#667085] hover:text-[#172033] hover:bg-white'
+                }`}
+              >
+                <span>{ch.label}</span>
+                {ch.requiresProctor && (
+                  <span className={`px-1.5 py-0.5 rounded-full text-[9px] font-bold ${isActive ? 'bg-white/20 text-white' : 'bg-[#FFF6D6] text-[#5C4305]'}`}>
+                    Proktor
+                  </span>
+                )}
+                <span className={`px-1.5 py-0.5 rounded-full text-[10px] ${isActive ? 'bg-white/20 text-white' : 'bg-white text-[#667085] border border-[#E5E7EB]'}`}>
+                  {channelCounts[ch.key] || 0}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
       {/* Petunjuk Anti-Cheat */}
-      <div className="p-4 rounded-[12px] bg-emerald-50/80 border border-emerald-200 text-emerald-950 flex items-start gap-3">
-        <span className="text-2xl shrink-0 mt-0.5">🛡️</span>
+      <div className="p-4 rounded-[12px] bg-[#F7FCF9] border border-[#A9D8BC] text-[#1C5038] flex items-start gap-3">
+        <span className="w-8 h-8 rounded-[8px] bg-[#2E7D5B] text-white flex items-center justify-center text-xs font-bold shrink-0 mt-0.5">
+          CBT
+        </span>
         <div className="space-y-1">
-          <p className="text-xs sm:text-sm font-bold text-emerald-950">
-            Petunjuk Keamanan Ujian Daring (Kiosk Anti-Cheat)
+          <p className="text-xs sm:text-sm font-bold text-[#1C5038]">
+            {activeChannel === 'BELAJAR'
+              ? 'Spenspra Belajar — Ulangan Harian (UH) Guru Mapel'
+              : activeChannelMeta?.requiresProctor
+              ? `Pengawasan Proktor Aktif — ${activeChannelMeta.label}`
+              : 'Petunjuk Keamanan Ujian Daring (Kiosk Anti-Cheat)'}
           </p>
-          <p className="text-[11px] sm:text-xs text-emerald-800 leading-relaxed">
-            Sistem dilengkapi pengawas otomatis. Dilarang membuka tab lain, berpindah aplikasi, atau menarik bilah notifikasi. Pelanggaran melebihi batas toleransi akan langsung mengunci layar ujian.
+          <p className="text-[11px] sm:text-xs text-[#1C5038]/90 leading-relaxed">
+            {activeChannel === 'BELAJAR'
+              ? 'Ulangan Harian dikelola langsung oleh guru mapel masing-masing kelas. Pastikan token dari guru sudah sesuai sebelum memulai.'
+              : activeChannelMeta?.requiresProctor
+              ? 'Ujian ini diawasi oleh Guru Proktor dengan Token Masuk dan PIN Pengawas ruangan. Dilarang berpindah tab, menarik bilah notifikasi, atau keluar dari layar penuh.'
+              : 'Sistem dilengkapi pengawas otomatis. Dilarang membuka tab lain, berpindah aplikasi, atau menarik bilah notifikasi. Pelanggaran melebihi batas toleransi akan mengunci layar ujian.'}
           </p>
         </div>
       </div>
@@ -353,12 +451,17 @@ export default function StudentExamsHubPage() {
                   {/* Top Badges */}
                   <div className="flex items-center justify-between gap-2 flex-wrap">
                     <div className="flex items-center gap-1.5 flex-wrap">
-                      {(exam.examCategory === 'SEMESTER_UAS' || exam.isCoordinatorExam || exam.targetGradeLevel) && (
-                        <span className="px-2.5 py-0.5 rounded-[999px] bg-primary-100 text-primary-800 border border-primary-200 text-[10px] font-black">
-                          🏆 ASAS Tingkat {exam.targetGradeLevel || 'Sekolah'}
-                        </span>
-                      )}
-                      <span className="px-2.5 py-0.5 rounded-[999px] bg-primary-100 text-primary-800 text-[10px] font-bold">
+                      {(() => {
+                        const chMeta = getChannelMeta(exam);
+                        return (
+                          <span className={`px-2.5 py-0.5 rounded-[999px] border text-[10px] font-bold ${chMeta.badgeStyle}`}>
+                            {chMeta.shortLabel}
+                            {exam.targetGradeLevel ? ` · Tk. ${exam.targetGradeLevel}` : ''}
+                            {chMeta.requiresProctor ? ' · Proktor' : ''}
+                          </span>
+                        );
+                      })()}
+                      <span className="px-2.5 py-0.5 rounded-[999px] bg-[#EDEAF5] text-[#30264F] text-[10px] font-bold">
                         {exam.subject}
                       </span>
                       <span className="px-2 py-0.5 rounded-[999px] bg-neutral-100 text-neutral-700 text-[10px] font-semibold">
@@ -651,5 +754,13 @@ export default function StudentExamsHubPage() {
         }}
       />
     </div>
+  );
+}
+
+export default function StudentExamsHubPage() {
+  return (
+    <Suspense fallback={<div className="p-6 text-xs text-[#667085]">Memuat jadwal kanal ujian CBT...</div>}>
+      <StudentExamsHubContent />
+    </Suspense>
   );
 }

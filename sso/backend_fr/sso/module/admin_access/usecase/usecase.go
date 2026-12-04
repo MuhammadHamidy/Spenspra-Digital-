@@ -67,9 +67,12 @@ func (u *useCase) GetModuleCatalog() []domain.AdminModuleDefinition {
 			Category:    "Asesmen CBT",
 			Tone:        "secondary",
 			SubMenus: []domain.AdminSubMenuItem{
-				{Code: "cbt_exams", Label: "Kelola Ujian CBT", Href: "/guru/ujian", TargetApp: "elearning"},
-				{Code: "cbt_monitoring", Label: "Live Monitoring Proktor", Href: "/guru/monitoring", TargetApp: "elearning"},
-				{Code: "cbt_rekap", Label: "Rekap Nilai UAS/TKA", Href: "/guru/rekap-uas", TargetApp: "elearning"},
+				{Code: "cbt_belajar", Label: "Spenspra Belajar (UH)", Href: "/guru/ujian?channel=BELAJAR", TargetApp: "elearning"},
+				{Code: "cbt_uts", Label: "Ujian UTS (ASTS)", Href: "/guru/ujian?channel=UTS", TargetApp: "elearning"},
+				{Code: "cbt_uas", Label: "Ujian UAS (ASAS)", Href: "/guru/ujian?channel=UAS", TargetApp: "elearning", Badge: "Proktor"},
+				{Code: "cbt_tka", Label: "Ujian TKA", Href: "/guru/ujian?channel=TKA", TargetApp: "elearning", Badge: "Proktor"},
+				{Code: "cbt_monitoring_uas", Label: "Proktor Live & Nilai UAS", Href: "/guru/monitoring?channel=UAS", TargetApp: "elearning", Badge: "Live"},
+				{Code: "cbt_monitoring_tka", Label: "Proktor Live & Nilai TKA", Href: "/guru/monitoring?channel=TKA", TargetApp: "elearning", Badge: "Live"},
 			},
 		},
 		{

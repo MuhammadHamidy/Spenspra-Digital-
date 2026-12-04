@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { tokenStorage } from '@/lib/common/tokenStorage';
 import { elearningApi } from '@/lib/elearningApi';
+import { CBT_CHANNELS_LIST, getChannelMeta, resolveExamChannel } from '@/lib/features/cbtChannels/channelConfig';
 import Card from '@/components/Card';
 import Button from '@/components/Button';
 import StatusBadge from '@/components/StatusBadge';
@@ -52,11 +53,26 @@ export default function LMSDashboardPage() {
 
   const role = String(user?.roleName || user?.role || user?.role_name || '').toUpperCase();
   const isSiswa = role.includes('SISWA') || role.includes('STUDENT');
-  const isAdmin = role.includes('ADMIN') || role === 'SUPER_ADMIN';
+  const isAdmin =
+    role.includes('ADMIN') ||
+    role === 'SUPER_ADMIN' ||
+    role === 'PROKTOR' ||
+    role === 'KOORDINATOR_UAS' ||
+    role === 'GURU_PROKTOR';
   const isGuru = !isAdmin && !isSiswa;
 
+  const channelCounts = React.useMemo(() => {
+    const counts = { BELAJAR: 0, UTS: 0, UAS: 0, TKA: 0 };
+    (exams || []).forEach((ex) => {
+      const ch = resolveExamChannel(ex);
+      counts[ch] = (counts[ch] || 0) + 1;
+    });
+    return counts;
+  }, [exams]);
+
   const handleOpenExamModal = (exam) => {
-    router.push('/ujian');
+    const ch = resolveExamChannel(exam);
+    router.push(`/ujian?channel=${ch}`);
   };
 
   const handleStartExam = async (e) => {
@@ -65,55 +81,110 @@ export default function LMSDashboardPage() {
   };
 
   return (
-    <div className="space-y-4 sm:space-y-6 max-w-7xl mx-auto px-2 sm:px-0">
-      {/* 1. HERO BANNER */}
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-emerald-700 via-emerald-800 to-teal-900 text-white p-5 sm:p-7 shadow-sm">
-        <div className="absolute top-0 right-0 -mt-8 -mr-8 w-64 h-64 rounded-full bg-white/10 blur-2xl pointer-events-none" />
+    <div className="space-y-5 sm:space-y-6 max-w-7xl mx-auto px-2 sm:px-0">
+      {/* 1. HERO BANNER (DESIGN fix.md tokens) */}
+      <div className="relative overflow-hidden rounded-[16px] bg-[#4B3B78] border border-[#3D2E66] text-white p-5 sm:p-7 shadow-sm">
         <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1.5">
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/15 text-[11px] font-semibold backdrop-blur-xs text-white border border-white/20">
-              <span className="w-2 h-2 rounded-full bg-amber-400 animate-ping"></span>
-              <span>Spenspra Belajar Digital</span>
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/15 text-[11px] font-semibold text-white border border-white/20">
+              <span className="w-2 h-2 rounded-full bg-[#F2C94C]"></span>
+              <span>Spenspra Belajar &amp; 4 Kanal CBT</span>
             </div>
             <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white">
               {isSiswa
-                ? `Halo, ${user?.fullName || user?.full_name || 'Siswa'}! 👋`
+                ? `Halo, ${user?.fullName || user?.full_name || 'Siswa'}!`
                 : `Selamat Datang, ${user?.fullName || user?.full_name || 'Bapak/Ibu Guru'}!`}
             </h1>
-            <p className="text-white/90 text-xs sm:text-sm max-w-2xl font-light">
+            <p className="text-white/90 text-xs sm:text-sm max-w-2xl font-normal">
               {isSiswa
-                ? `Kelas ${user?.className || user?.class_name || '7A'} • Akses modul pelajaran, tugas mandiri, dan jadwal ujian Anda.`
-                : 'Sistem pembelajaran terintegrasi: kelola materi ajar, penugasan siswa, dan pemantauan ujian.'}
+                ? `Kelas ${user?.className || user?.class_name || '7A'} • Akses Spenspra Belajar (Materi, Tugas, UH) serta kanal ujian UTS, UAS, dan TKA.`
+                : 'Kelola pembelajaran (Materi, Tugas, Ulangan Harian) serta jadwal dan proctoring ujian UTS, UAS, dan TKA.'}
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 shrink-0 pt-2 sm:pt-0">
             {isSiswa ? (
-              <Link href="/ujian" className="w-full sm:w-auto">
+              <Link href="/ujian?channel=BELAJAR" className="w-full sm:w-auto">
                 <Button variant="accent" size="lg" className="w-full sm:w-auto min-h-[44px] shadow-sm font-bold">
                   <svg className="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
                   </svg>
-                  Masuk e-Ujian
+                  Masuk Kanal Ujian
                 </Button>
               </Link>
             ) : (
               <>
-                <Link href="/guru/monitoring">
+                <Link href="/guru/monitoring?channel=UAS">
                   <Button variant="danger" size="lg" className="shadow-sm">
                     <span className="w-2 h-2 rounded-full bg-white animate-pulse mr-2" />
-                    Live Proctoring
+                    Live Proctoring &amp; Nilai
                   </Button>
                 </Link>
-                <Link href="/guru/ujian">
+                <Link href="/guru/ujian?channel=BELAJAR">
                   <Button variant="outline" size="lg" className="bg-white/10 text-white border-white/30 hover:bg-white/20">
-                    + Buat Ujian
+                    + Kelola Bank Ujian
                   </Button>
                 </Link>
               </>
             )}
           </div>
         </div>
+      </div>
+
+      {/* 1B. 4 KANAL PEMBELAJARAN & UJIAN CBT */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+        {CBT_CHANNELS_LIST.map((ch) => {
+          const count = channelCounts[ch.key] || 0;
+          const primaryHref = isSiswa ? `/ujian?channel=${ch.key}` : `/guru/ujian?channel=${ch.key}`;
+          const monitorHref = `/guru/monitoring?channel=${ch.key}`;
+          return (
+            <div
+              key={ch.key}
+              className="rounded-[12px] border border-[#E5E7EB] bg-white p-4 shadow-xs flex flex-col justify-between gap-3 hover:border-[#4B3B78] transition-colors"
+            >
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${ch.badgeStyle}`}>
+                    {ch.shortLabel}
+                  </span>
+                  {ch.requiresProctor ? (
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#FFF6D6] text-[#5C4305] border border-[#F9DD82]">
+                      Proktor
+                    </span>
+                  ) : (
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#F8F9FC] text-[#667085] border border-[#E5E7EB]">
+                      Mandiri / Mapel
+                    </span>
+                  )}
+                </div>
+                <h2 className="text-sm font-bold text-[#172033]">{ch.label}</h2>
+                <p className="text-[11px] text-[#667085] leading-relaxed">{ch.description}</p>
+              </div>
+
+              <div className="pt-2.5 border-t border-[#E5E7EB] flex items-center justify-between gap-2">
+                <span className="text-xs font-bold text-[#172033]">
+                  {count} <span className="font-normal text-[#667085]">Ujian</span>
+                </span>
+                <div className="flex items-center gap-2">
+                  {!isSiswa && ch.requiresProctor && (
+                    <Link
+                      href={monitorHref}
+                      className="text-[11px] font-semibold text-[#C0392B] hover:underline"
+                    >
+                      Proktor
+                    </Link>
+                  )}
+                  <Link
+                    href={primaryHref}
+                    className="text-xs font-bold text-[#4B3B78] hover:text-[#3D2E66] hover:underline"
+                  >
+                    Buka →
+                  </Link>
+                </div>
+              </div>
+            </div>
+          );
+        })}
       </div>
 
       {/* 2. STATS CARDS */}
@@ -239,18 +310,23 @@ export default function LMSDashboardPage() {
                 Belum ada jadwal ujian yang sedang aktif untuk kelas Anda.
               </Card>
             ) : (
-              exams.map((exam) => (
-                <Card key={exam.id} noPadding className="p-4 sm:p-5 hover:border-emerald-300 transition-colors">
+              exams.map((exam) => {
+                const chMeta = getChannelMeta(exam);
+                return (
+                <Card key={exam.id} noPadding className="p-4 sm:p-5 hover:border-[#4B3B78] transition-colors">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
                     <div className="space-y-1.5 flex-1 min-w-0">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${chMeta.badgeStyle}`}>
+                          {chMeta.shortLabel}{chMeta.requiresProctor ? ' · Proktor' : ''}
+                        </span>
+                        <span className="px-2 py-0.5 rounded-full bg-[#EDEAF5] text-[#30264F] text-[10px] font-bold">
                           {exam.subject}
                         </span>
                         <span className="px-2 py-0.5 rounded-full bg-neutral-100 text-neutral-700 text-[10px] font-semibold">
                           Kelas {exam.className}
                         </span>
-                        <span className="px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 text-[10px] font-bold">
+                        <span className="px-2 py-0.5 rounded-full bg-[#E4F1F8] text-[#183A4B] text-[10px] font-bold">
                           {exam.durationMinutes} Menit
                         </span>
                       </div>
@@ -280,7 +356,7 @@ export default function LMSDashboardPage() {
                           Mulai Ujian
                         </Button>
                       ) : (
-                        <Link href={`/guru/monitoring?examId=${exam.id}`} className="block w-full sm:w-auto">
+                        <Link href={`/guru/monitoring?channel=${chMeta.key}&examId=${exam.id}`} className="block w-full sm:w-auto">
                           <Button variant="outline" size="md" className="w-full sm:w-auto">
                             Pantau Sesi
                           </Button>
@@ -289,7 +365,8 @@ export default function LMSDashboardPage() {
                     </div>
                   </div>
                 </Card>
-              ))
+                );
+              })
             )}
           </div>
         </div>
