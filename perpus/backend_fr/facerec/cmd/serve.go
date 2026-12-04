@@ -29,6 +29,7 @@ import (
 	"github.com/facerec/facerec-be/facerec/module/books"
 	"github.com/facerec/facerec-be/facerec/module/library_attendances"
 	"github.com/facerec/facerec-be/facerec/module/library_members"
+	"github.com/facerec/facerec-be/facerec/module/literary_works"
 	"github.com/facerec/facerec-be/facerec/module/loans"
 	"github.com/facerec/facerec-be/facerec/module/monitoring"
 	"github.com/facerec/facerec-be/facerec/module/reading_resumes"
@@ -113,6 +114,7 @@ func serveE(cmd *cobra.Command, args []string) error {
 		books.Module,
 		loans.Module,
 		library_attendances.Module,
+		literary_works.Module,
 		reading_resumes.Module,
 		monitoring.Module,
 

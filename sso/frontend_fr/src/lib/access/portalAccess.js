@@ -20,6 +20,11 @@ export function isStudentRole(role) {
   return r === 'SISWA' || r === 'STUDENT' || r === 'ROLE-SISWA' || r.includes('SISWA');
 }
 
+export function isPrincipalRole(role) {
+  const r = String(role || '').toUpperCase();
+  return r === 'KEPALA_SEKOLAH' || r.includes('KEPALA');
+}
+
 export function isTeacherPortalRole(role) {
   const r = String(role || '').toUpperCase();
   if (!r || isStudentRole(r) || r === 'SUPER_ADMIN') return false;
@@ -69,6 +74,7 @@ export function getTeacherCapabilities(user, access = null) {
 export function getDefaultLandingPath(user, access = null) {
   const role = getRole(user);
   if (role === 'SUPER_ADMIN') return '/superadmin';
+  if (isPrincipalRole(role)) return '/kepsek';
   if (isAdminRole(role)) return '/admin/hub';
   if (isStudentRole(role)) return '/siswa';
   if (isTeacherPortalRole(role)) return '/guru';

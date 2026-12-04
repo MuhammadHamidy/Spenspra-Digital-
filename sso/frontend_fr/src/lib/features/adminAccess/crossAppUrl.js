@@ -118,9 +118,9 @@ export function resolveAdminMenuHref(subMenu, user) {
 
   if (targetApp === 'perpus') {
     const perpusBase = getDynamicAppUrl(process.env.NEXT_PUBLIC_PERPUS_URL, 'perpus');
-    const cleanPath = path.startsWith('/') ? path : `/${path}`;
+    const redirectParam = path ? `&redirect=${encodeURIComponent(path)}` : '';
     return {
-      href: `${perpusBase}${cleanPath === '/' ? '' : cleanPath}`,
+      href: `${perpusBase}/sso/callback?access_token=${encodeURIComponent(token)}&institution_id=smpn1prambon&sub=${encodeURIComponent(user?.id || '')}&user=${encodedUser}${redirectParam}`,
       external: true,
     };
   }
