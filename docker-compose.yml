@@ -187,6 +187,11 @@ services:
       WA_API_KEY: ${WA_API_KEY:-}
       SSO_API_URL: http://sso-api:8080
       JWT_PUBLIC_KEY_PATH: /keys/jwt_public.pem
+      AI_PROVIDER: ${AI_PROVIDER:-gemini}
+      AI_API_KEY: ${AI_API_KEY:-${GEMINI_API_KEY:-}}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-${AI_API_KEY:-}}
+      AI_MODEL: ${AI_MODEL_DOC:-gemini-2.5-flash}
+      UPLOAD_ROOT: ${UPLOAD_ROOT:-/var/spenspra/uploads}
     volumes:
       # Hanya kunci publik. Kunci privat TIDAK boleh ada di container satelit.
       - ./shared/keys/jwt_public.pem:/keys/jwt_public.pem:ro
@@ -283,6 +288,11 @@ services:
       WA_API_KEY: ${WA_API_KEY:-}
       SSO_API_URL: http://sso-api:8080
       JWT_PUBLIC_KEY_PATH: /keys/jwt_public.pem
+      AI_PROVIDER: ${AI_PROVIDER:-gemini}
+      AI_API_KEY: ${AI_API_KEY:-${GEMINI_API_KEY:-}}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-${AI_API_KEY:-}}
+      AI_MODEL: ${AI_MODEL_DOC:-gemini-2.5-flash}
+      UPLOAD_ROOT: ${UPLOAD_ROOT:-/var/spenspra/uploads}
     volumes:
       # Hanya kunci publik. Kunci privat TIDAK boleh ada di container satelit.
       - ./shared/keys/jwt_public.pem:/keys/jwt_public.pem:ro
@@ -519,8 +529,8 @@ services:
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET wajib diisi di .env.docker}
       SSO_API_URL: http://sso-api:8080
       JWT_PUBLIC_KEY_PATH: /keys/jwt_public.pem
-      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
-      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash-lite}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-${AI_API_KEY:-}}
+      GEMINI_MODEL: ${GEMINI_MODEL:-${AI_MODEL_BK:-gemini-2.5-flash-lite}}
     ports:
       - "127.0.0.1:${KESISWAAN_API_PORT:-8085}:8080"
     volumes:

@@ -99,6 +99,7 @@ func (u *useCase) GetModuleCatalog() []domain.AdminModuleDefinition {
 			Tone:        "success",
 			SubMenus: []domain.AdminSubMenuItem{
 				{Code: "perpus_pustakawan", Label: "Panel Pustakawan", Href: "/pustakawan", TargetApp: "perpus"},
+				{Code: "perpus_karya_tulis", Label: "Kurasi Karya Tulis", Href: "/karya-tulis", TargetApp: "perpus"},
 				{Code: "perpus_katalog", Label: "Katalog & Kunjungan", Href: "/", TargetApp: "perpus"},
 			},
 		},

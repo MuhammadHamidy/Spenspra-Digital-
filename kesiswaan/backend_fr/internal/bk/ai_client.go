@@ -25,7 +25,13 @@ type GeminiClient struct {
 
 func NewGeminiClientFromEnv() *GeminiClient {
 	key := strings.TrimSpace(os.Getenv("GEMINI_API_KEY"))
+	if key == "" {
+		key = strings.TrimSpace(os.Getenv("AI_API_KEY"))
+	}
 	model := strings.TrimSpace(os.Getenv("GEMINI_MODEL"))
+	if model == "" {
+		model = strings.TrimSpace(os.Getenv("AI_MODEL_BK"))
+	}
 	if model == "" {
 		model = defaultGeminiModel
 	}

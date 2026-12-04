@@ -146,6 +146,14 @@ function TeacherPortalContent() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {capabilities.isKepalaSekolah && (
+            <Link
+              href="/kepsek"
+              className="px-3.5 py-2 rounded-[8px] bg-[#2E7D5B] text-xs font-bold text-white hover:bg-[#236348]"
+            >
+              Dashboard Eksekutif 5 Pilar →
+            </Link>
+          )}
           {capabilities.isUnifiedAdmin && (
             <Link
               href="/admin/hub"
@@ -624,12 +632,12 @@ function TeacherPortalContent() {
                   </p>
                 </div>
                 <a
-                  href={perpusUrl}
+                  href={buildPortalAppUrl('perpus', '/karya-tulis', user)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="px-4 py-2 rounded-[8px] bg-[#2E7D5B] text-xs font-bold text-white shrink-0"
                 >
-                  Buka e-Perpustakaan ↗
+                  Buka Karya Tulis &amp; Panel Kurasi ↗
                 </a>
               </div>
 
