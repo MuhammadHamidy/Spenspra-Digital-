@@ -2,17 +2,45 @@ export function getRole(user) {
   return String(user?.roleName || user?.role || user?.role_id || '').toUpperCase();
 }
 
+export function isAdminRole(role) {
+  const r = String(role || '').toUpperCase();
+  return [
+    'SUPER_ADMIN',
+    'ADMIN',
+    'ADMIN_RAPOR',
+    'ADMIN_ABSENSI',
+    'ADMIN_PROKTOR',
+    'ADMIN_PERPUS',
+    'PUSTAKAWAN',
+  ].includes(r);
+}
+
+export function isUnifiedAdminUser(user, access = null) {
+  const role = getRole(user);
+  if (role === 'SUPER_ADMIN') return true;
+  if (access && typeof access.is_unified_admin === 'boolean') {
+    return access.is_unified_admin;
+  }
+  return isAdminRole(role);
+}
+
 /**
  * Layanan & Navigasi berdasarkan peran sesuai PRD Ekosistem Spenspra
- * Di SSO hanya ada SUPER_ADMIN (pengelola portal) dan pengguna civitas (Guru, Siswa, Tendik, Kepsek)
- * yang memegang session SSO untuk masuk ke e-Rapor dan e-Perpus.
  */
 export function getPortalServices(user) {
   const role = getRole(user);
 
-  // 1. SUPER_ADMIN: Kelola Pengguna, Rombel, Tahun Ajaran, Akses Aplikasi, Kartu QR, Audit
   if (role === 'SUPER_ADMIN') {
     return [
+      {
+        id: 'admin_hub',
+        title: 'Unified Admin Hub',
+        description: 'Pusat kendali terpadu seluruh modul administrasi sekolah & delegasi hak sub-admin.',
+        href: '/admin/hub',
+        tone: 'purple',
+        color: 'purple',
+        icon: '🏛️',
+      },
       {
         id: 'master_data',
         title: 'Data Master SSO',
@@ -30,6 +58,15 @@ export function getPortalServices(user) {
         tone: 'indigo',
         color: 'blue',
         icon: '🔐',
+      },
+      {
+        id: 'sub_admin',
+        title: 'Delegasi Sub-Admin',
+        description: 'Atur izin sub-menu spesifik (Rapor, Presensi, CBT, Kesiswaan) per guru/tendik.',
+        href: '/admin/sub-admin',
+        tone: 'indigo',
+        color: 'blue',
+        icon: '🛡️',
       },
       {
         id: 'barcodes',
@@ -61,7 +98,6 @@ export function getPortalServices(user) {
     ];
   }
 
-  // 2. Pengguna Civitas Biasa (Guru, Siswa, Tendik, Kepala Sekolah)
   return [
     {
       id: 'my_barcode',
@@ -87,5 +123,6 @@ export function getPortalServices(user) {
 export function getAdminLandingPath(user) {
   const role = getRole(user);
   if (role === 'SUPER_ADMIN') return '/';
+  if (isAdminRole(role)) return '/admin/hub';
   return null;
 }

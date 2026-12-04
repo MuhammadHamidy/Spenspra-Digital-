@@ -3,7 +3,7 @@
 import React, { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/features/auth/presentation/useAuth';
-import { getRole } from '@/lib/access/portalAccess';
+import { getRole, isAdminRole } from '@/lib/access/portalAccess';
 import SuperAdminDashboard from '@/components/SuperAdminDashboard';
 import { tokenStorage } from '@/lib/common/tokenStorage';
 import { getDynamicAppUrl } from '@/lib/common/urlHelper';
@@ -257,6 +257,10 @@ export default function MainPage() {
     }
     if (isSuperAdmin) {
       router.replace('/superadmin');
+      return;
+    }
+    if (isAdminRole(role)) {
+      router.replace('/admin/hub');
       return;
     }
 
