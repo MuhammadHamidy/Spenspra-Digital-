@@ -1,11 +1,12 @@
 'use client';
 
 import React, { useState, Suspense } from 'react';
+import Link from 'next/link';
 import Navbar from './Navbar';
 import Sidebar from './Sidebar';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '@/lib/features/auth/presentation/useAuth';
-import { getRole, isUnifiedAdminUser } from '@/lib/access/portalAccess';
+import { getRole, isStudentRole, isUnifiedAdminUser } from '@/lib/access/portalAccess';
 import { useAdminAccess } from '@/lib/features/adminAccess/useAdminAccess';
 import Image from 'next/image';
 import { useInactivityTimeout } from '@/hooks/useInactivityTimeout';
@@ -25,15 +26,36 @@ export default function AppLayoutWrapper({ children }) {
     logout();
   });
 
-  if (pathname === '/login' || (pathname === '/' && !user)) return children;
+  if (
+    pathname === '/login' ||
+    (pathname === '/' && !user) ||
+    (pathname.startsWith('/konseling') && !user)
+  ) {
+    return children;
+  }
 
-  // Untuk akun Civitas non-admin (Guru biasa, Siswa, Kepala Sekolah): header minimalis bersih
-  if (!isUnifiedAdmin) {
-    const isSiswa = role.includes('SISWA');
+  // Untuk Portal Siswa (/siswa), Portal Guru (/guru), Konseling (/konseling), atau Civitas non-admin:
+  // gunakan shell header Civitas yang bersih sesuai DESIGN fix.md
+  if (
+    !isUnifiedAdmin ||
+    pathname.startsWith('/siswa') ||
+    pathname.startsWith('/guru') ||
+    pathname.startsWith('/konseling')
+  ) {
+    const isSiswa = isStudentRole(role);
+    const homePortalHref = isSiswa ? '/siswa' : '/guru';
     const roleBadge = isSiswa
       ? 'Peserta Didik'
       : role.includes('KEPALA')
       ? 'Kepala Sekolah'
+      : role.includes('PROKTOR')
+      ? 'Guru Proktor'
+      : role === 'GURU_BK'
+      ? 'Guru BK'
+      : role === 'GURU_TATIB'
+      ? 'Tim Tata Tertib'
+      : role === 'WALI_KELAS'
+      ? 'Wali Kelas'
       : role === 'ADMIN_PERPUS' || role === 'PUSTAKAWAN'
       ? 'Admin Perpustakaan'
       : role === 'ADMIN_RAPOR'
@@ -41,43 +63,86 @@ export default function AppLayoutWrapper({ children }) {
       : 'Pendidik';
 
     return (
-      <div className="app-print-shell min-h-screen bg-neutral-100 text-neutral-1000 font-sans flex flex-col print:block print:min-h-0 print:h-auto print:bg-white">
+      <div className="app-print-shell min-h-screen bg-[#F8F9FC] text-[#172033] font-sans flex flex-col print:block print:min-h-0 print:h-auto print:bg-white">
         {/* Header Bersih & Minimalis Khusus Civitas Sesuai Design System */}
-        <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-neutral-300 px-4 sm:px-6 lg:px-8 py-3.5 shadow-2xs">
-          <div className="w-full max-w-7xl mx-auto flex items-center justify-between">
-            <div className="flex items-center gap-3.5">
-              <div className="h-11 w-11 rounded-xl bg-white p-1 border border-neutral-300 shadow-2xs flex items-center justify-center shrink-0">
+        <header className="sticky top-0 z-30 bg-white border-b border-[#E5E7EB] px-4 sm:px-6 lg:px-8 py-3.5 shadow-xs">
+          <div className="w-full max-w-7xl mx-auto flex items-center justify-between gap-3">
+            <Link href={homePortalHref} className="flex items-center gap-3.5 min-w-0">
+              <div className="h-11 w-11 rounded-[10px] bg-white p-1 border border-[#E5E7EB] shadow-xs flex items-center justify-center shrink-0">
                 <img
                   src="/image/new_logo_prambon.png"
                   alt="Logo SMPN 1 Prambon"
                   className="h-full w-full object-contain"
                 />
               </div>
-              <div>
+              <div className="min-w-0">
                 <div className="flex items-center gap-2">
-                  <h1 className="text-sm sm:text-base font-bold text-primary-500 leading-tight tracking-tight">
+                  <h1 className="text-sm sm:text-base font-bold text-[#4B3B78] leading-tight tracking-tight truncate">
                     SMP NEGERI 1 PRAMBON
                   </h1>
-                  <span className="hidden md:inline-block px-2 py-0.5 rounded-full text-[9px] font-bold bg-primary-50 text-primary-700 border border-primary-100">
-                    SSO PORTAL
+                  <span className="hidden md:inline-block px-2 py-0.5 rounded-full text-[9px] font-bold bg-[#EDEAF5] text-[#30264F] border border-[#B9B0D2]">
+                    {isSiswa ? 'PORTAL SISWA' : 'PORTAL GURU'}
                   </span>
                 </div>
-                <p className="text-[11px] font-medium text-neutral-500">
-                  Pusat Layanan Ekosistem Digital Sekolah
+                <p className="text-[11px] font-medium text-[#667085] truncate">
+                  {isSiswa
+                    ? 'Portal Pribadi Peserta Didik Terintegrasi SSO'
+                    : 'Ruang Kerja Pendidik & Jabatan Terpadu'}
                 </p>
               </div>
-            </div>
+            </Link>
 
-            <div className="flex items-center gap-3.5">
+            <div className="flex items-center gap-2.5 sm:gap-3.5 shrink-0">
+              <nav className="hidden lg:flex items-center gap-1.5 mr-1">
+                <Link
+                  href={homePortalHref}
+                  className={`px-3 py-1.5 rounded-[8px] text-xs font-semibold transition ${
+                    pathname === homePortalHref
+                      ? 'bg-[#EDEAF5] text-[#30264F]'
+                      : 'text-[#667085] hover:bg-[#F8F9FC] hover:text-[#172033]'
+                  }`}
+                >
+                  {isSiswa ? 'Portal Siswa' : 'Portal Guru'}
+                </Link>
+                <Link
+                  href="/konseling"
+                  className={`px-3 py-1.5 rounded-[8px] text-xs font-semibold transition ${
+                    pathname.startsWith('/konseling')
+                      ? 'bg-[#EDEAF5] text-[#30264F]'
+                      : 'text-[#667085] hover:bg-[#F8F9FC] hover:text-[#172033]'
+                  }`}
+                >
+                  Konseling BK
+                </Link>
+                <Link
+                  href="/profile"
+                  className={`px-3 py-1.5 rounded-[8px] text-xs font-semibold transition ${
+                    pathname.startsWith('/profile')
+                      ? 'bg-[#EDEAF5] text-[#30264F]'
+                      : 'text-[#667085] hover:bg-[#F8F9FC] hover:text-[#172033]'
+                  }`}
+                >
+                  Profil
+                </Link>
+                {isUnifiedAdmin && (
+                  <Link
+                    href="/admin/hub"
+                    className="px-3 py-1.5 rounded-[8px] text-xs font-bold bg-[#4B3B78] text-white hover:bg-[#3D2E66] transition"
+                  >
+                    Admin Hub
+                  </Link>
+                )}
+              </nav>
+
               <div className="hidden sm:block text-right">
-                <p className="text-xs font-bold text-neutral-1000 leading-tight">
+                <p className="text-xs font-bold text-[#172033] leading-tight">
                   {user?.fullName || user?.full_name || user?.username || 'Civitas Sekolah'}
                 </p>
                 <div className="flex items-center justify-end gap-1.5 mt-0.5">
-                  <span className="text-[10px] font-semibold text-primary-500 bg-primary-50 px-1.5 py-0.2 rounded">
+                  <span className="text-[10px] font-semibold text-[#30264F] bg-[#EDEAF5] px-1.5 py-0.5 rounded">
                     {roleBadge}
                   </span>
-                  <span className="text-[10px] text-neutral-500 font-mono">
+                  <span className="text-[10px] text-[#667085] font-mono">
                     {user?.nimNip || user?.nip || user?.nisn || 'Terverifikasi'}
                   </span>
                 </div>
@@ -86,7 +151,7 @@ export default function AppLayoutWrapper({ children }) {
               <button
                 type="button"
                 onClick={() => setIsLogoutConfirmOpen(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-danger-300/80 bg-white text-danger-500 hover:bg-danger-50 text-xs font-semibold transition shadow-2xs cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] border border-[#F1B4AC] bg-white text-[#C0392B] hover:bg-[#FFF9F8] text-xs font-semibold transition shadow-xs cursor-pointer"
                 title="Keluar dari sesi Single Sign-On"
               >
                 <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">

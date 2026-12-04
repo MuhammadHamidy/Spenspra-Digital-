@@ -43,6 +43,9 @@ export default function Navbar({ onToggleMobileSidebar = () => {} }) {
   const getBreadcrumb = () => {
     if (pathname === '/superadmin') return { section: 'Panel Super Admin', sub: 'Pusat Kendali Ekosistem' };
     if (pathname === '/dashboard') return { section: 'Portal Civitas', sub: 'Layanan Sekolah' };
+    if (pathname.startsWith('/siswa')) return { section: 'Portal Khusus Siswa', sub: 'Ruang Pribadi Peserta Didik' };
+    if (pathname.startsWith('/guru')) return { section: 'Portal Khusus Guru', sub: 'Ruang Kerja Pendidik Terpadu' };
+    if (pathname.startsWith('/konseling')) return { section: 'Bimbingan Konseling', sub: 'Layanan BK & Bot AI' };
     if (pathname === '/') return { section: 'SSO Spenspra', sub: 'Beranda' };
     if (pathname.startsWith('/admin/hub')) return { section: 'Admin Hub', sub: 'Beranda Terpadu' };
     if (pathname.startsWith('/admin/sub-admin')) return { section: 'Admin Hub', sub: 'Delegasi Sub-Admin' };

@@ -42,6 +42,9 @@ function LoginForm() {
   const redirectUriParam = searchParams.get('redirect_uri') || searchParams.get('redirect') || '';
 
   const getTargetAppName = () => {
+    if (appParam === 'portal_siswa' || appParam === 'siswa' || redirectUriParam.startsWith('/siswa')) return 'Portal Khusus Siswa';
+    if (appParam === 'portal_guru' || appParam === 'guru' || redirectUriParam.startsWith('/guru')) return 'Portal Khusus Guru';
+    if (appParam === 'konseling' || appParam === 'bk' || redirectUriParam.startsWith('/konseling')) return 'Layanan Bimbingan Konseling (BK)';
     if (appParam === 'rapor' || appParam === 'erapor') return 'e-Rapor Spenspra';
     if (appParam === 'elearning' || appParam === 'belajar') return 'Spenspra Belajar';
     if (appParam === 'perpus' || appParam === 'perpusdig') return 'e-Perpustakaan';
@@ -113,7 +116,43 @@ function LoginForm() {
       const isProctor = ['PROKTOR', 'ADMIN_PROKTOR', 'KOORDINATOR_UAS', 'GURU_PROKTOR'].includes(roleName);
       const isDualGuruProctor = ['PROKTOR', 'GURU_PROKTOR', 'KOORDINATOR_UAS'].includes(roleName);
       const isKepalaSekolah = roleName === 'KEPALA_SEKOLAH';
-      const isEducator = isProctor || ['GURU', 'WALI_KELAS', 'PENDIDIK', 'KEPALA_SEKOLAH', 'TENDIK', 'TENAGA_KEPENDIDIKAN'].includes(roleName);
+      const isSiswa = roleName.includes('SISWA') || roleName.includes('STUDENT');
+      const isEducator = isProctor || ['GURU', 'WALI_KELAS', 'PENDIDIK', 'GURU_BK', 'GURU_TATIB', 'KEPALA_SEKOLAH', 'TENDIK', 'TENAGA_KEPENDIDIKAN'].includes(roleName);
+      const isPureAdmin = ['ADMIN', 'ADMIN_RAPOR', 'ADMIN_ABSENSI', 'ADMIN_PROKTOR', 'ADMIN_PERPUS', 'PUSTAKAWAN'].includes(roleName);
+
+      // 0. PORTAL KHUSUS SISWA / PORTAL KHUSUS GURU / KONSELING
+      if (requestedApp === 'portal_siswa' || requestedApp === 'siswa' || requestedApp.startsWith('/siswa')) {
+        if (!isSiswa) {
+          setError('Portal Khusus Siswa hanya dapat diakses menggunakan akun Peserta Didik (NISN).');
+          setLoading(false);
+          return;
+        }
+        window.location.href = '/siswa';
+        return;
+      }
+
+      if (requestedApp === 'portal_guru' || requestedApp === 'guru' || requestedApp.startsWith('/guru')) {
+        if (!isEducator && !isPureAdmin) {
+          setError('Portal Khusus Guru hanya dapat diakses menggunakan akun Guru / Pendidik.');
+          setLoading(false);
+          return;
+        }
+        window.location.href = '/guru';
+        return;
+      }
+
+      if (requestedApp === 'konseling' || requestedApp === 'bk' || requestedApp.startsWith('/konseling')) {
+        if (isSiswa) {
+          window.location.href = '/siswa?tab=bk';
+          return;
+        }
+        if (isEducator) {
+          window.location.href = '/guru?tab=jabatan';
+          return;
+        }
+        window.location.href = '/konseling';
+        return;
+      }
 
       // Matriks izin akses aplikasi per peran
       const canAccessApp = (appKey) => {
@@ -242,8 +281,20 @@ function LoginForm() {
         }
       }
 
-      // 5. Default Civitas (Guru / Siswa / Tendik) jika tidak memilih aplikasi spesifik:
-      // Kembalikan ke Dashboard Awal / Menu Utama SSO ('/') agar pengguna dapat memilih aplikasi tujuan dengan tepat.
+      // 5. Default Civitas (Siswa / Guru / Admin) jika tidak memilih aplikasi satelit spesifik:
+      // Arahkan langsung ke Portal Khusus Siswa (/siswa), Portal Khusus Guru (/guru), atau Unified Admin Hub (/admin/hub).
+      if (isSiswa) {
+        window.location.href = '/siswa';
+        return;
+      }
+      if (isEducator) {
+        window.location.href = '/guru';
+        return;
+      }
+      if (isPureAdmin) {
+        window.location.href = '/admin/hub';
+        return;
+      }
       window.location.href = '/';
       return;
     } catch (err) {
