@@ -191,6 +191,7 @@ func (h *ELearningHandler) RegisterRoutes(app *fiber.App, authMiddleware *middle
 	api.Put("/submissions/:id/grade", h.GradeSubmission)
 
 	// 3. CBT Exams & Questions
+	api.Get("/exams/channels/summary", h.GetExamChannelsSummary)
 	api.Get("/exams", h.ListExams)
 	api.Post("/exams", h.CreateExam)
 	api.Get("/exams/:id", h.GetExamDetail)
@@ -429,6 +430,10 @@ type CBTExamInput struct {
 	Status                 string `json:"status"`
 	ExamCategory           string `json:"examCategory"`
 	ExamCategorySnake      string `json:"exam_category"`
+	ExamChannel            string `json:"examChannel"`
+	ExamChannelSnake       string `json:"exam_channel"`
+	RequiresProctor        *bool  `json:"requiresProctor"`
+	RequiresProctorSnake   *bool  `json:"requires_proctor"`
 	TargetGradeLevel       string `json:"targetGradeLevel"`
 	TargetGradeLevelSnake  string `json:"target_grade_level"`
 	SupervisorPin          string `json:"supervisorPin"`
@@ -530,6 +535,21 @@ func (in *CBTExamInput) ToDomain() domain.CBTExam {
 		}
 	}
 
+	rawChannel := firstNonEmpty(in.ExamChannelSnake, in.ExamChannel)
+	rawCategory := firstNonEmpty(in.ExamCategorySnake, in.ExamCategory)
+	resolvedChannel, resolvedCategory, requiresProctor := domain.NormalizeExamChannel(rawChannel, rawCategory)
+	if in.RequiresProctorSnake != nil {
+		requiresProctor = *in.RequiresProctorSnake
+	} else if in.RequiresProctor != nil {
+		requiresProctor = *in.RequiresProctor
+	}
+	isCoordinator := resolvedChannel == "UAS" || resolvedChannel == "UTS" || resolvedChannel == "TKA"
+	if in.IsCoordinatorExam || in.IsCoordinatorExamSnake {
+		if resolvedChannel != "BELAJAR" {
+			isCoordinator = true
+		}
+	}
+
 	return domain.CBTExam{
 		ID:                in.ID,
 		Title:             strings.TrimSpace(in.Title),
@@ -544,10 +564,12 @@ func (in *CBTExamInput) ToDomain() domain.CBTExam {
 		StartTime:         startT,
 		EndTime:           endT,
 		Description:       strings.TrimSpace(in.Description),
-		ExamCategory:      firstNonEmpty(in.ExamCategorySnake, in.ExamCategory, "REGULAR"),
+		ExamCategory:      resolvedCategory,
+		ExamChannel:       resolvedChannel,
+		RequiresProctor:   requiresProctor,
 		TargetGradeLevel:  firstNonEmpty(in.TargetGradeLevelSnake, in.TargetGradeLevel),
 		SupervisorPin:     strings.ToUpper(firstNonEmpty(in.SupervisorPinSnake, in.SupervisorPin)),
-		IsCoordinatorExam: in.IsCoordinatorExam || in.IsCoordinatorExamSnake,
+		IsCoordinatorExam: isCoordinator,
 		Status:            stat,
 	}
 }
@@ -630,6 +652,22 @@ func formatExamForFrontend(e domain.CBTExam, includeSecrets bool) fiber.Map {
 		outRawDesc = strings.TrimSpace(pinTagRe.ReplaceAllString(e.Description, ""))
 	}
 
+	resolvedChannel, resolvedCategory, requiresProctor := domain.ResolveExamChannelFromExam(e)
+	if resolvedChannel == "BELAJAR" && strings.TrimSpace(e.ExamChannel) == "" {
+		descUpper := strings.ToUpper(e.Description)
+		switch {
+		case strings.Contains(descUpper, "[CAT:TKA]"):
+			resolvedChannel, resolvedCategory, requiresProctor = "TKA", "TKA", true
+		case strings.Contains(descUpper, "[CAT:SEMESTER_UTS]"):
+			resolvedChannel, resolvedCategory, requiresProctor = "UTS", "SEMESTER_UTS", false
+		case strings.Contains(descUpper, "[CAT:SEMESTER_UAS]"):
+			resolvedChannel, resolvedCategory, requiresProctor = "UAS", "SEMESTER_UAS", true
+		}
+	}
+	if e.RequiresProctor {
+		requiresProctor = true
+	}
+
 	return fiber.Map{
 		"id":                      e.ID,
 		"title":                   e.Title,
@@ -647,8 +685,12 @@ func formatExamForFrontend(e domain.CBTExam, includeSecrets bool) fiber.Map {
 		"durationMinutes":         e.DurationMinutes,
 		"max_violations":          e.MaxViolations,
 		"maxViolations":           e.MaxViolations,
-		"examCategory":            e.ExamCategory,
-		"exam_category":           e.ExamCategory,
+		"examCategory":            resolvedCategory,
+		"exam_category":           resolvedCategory,
+		"examChannel":             resolvedChannel,
+		"exam_channel":            resolvedChannel,
+		"requiresProctor":         requiresProctor,
+		"requires_proctor":        requiresProctor,
 		"targetGradeLevel":        e.TargetGradeLevel,
 		"target_grade_level":      e.TargetGradeLevel,
 		"supervisorPin":           outPin,
@@ -681,15 +723,39 @@ func formatExamForFrontend(e domain.CBTExam, includeSecrets bool) fiber.Map {
 }
 
 // CBT Exams Handlers
+func resolveEffectiveExamChannel(e domain.CBTExam) (string, string, bool) {
+	ch, cat, req := domain.ResolveExamChannelFromExam(e)
+	if ch == "BELAJAR" && strings.TrimSpace(e.ExamChannel) == "" {
+		descUpper := strings.ToUpper(e.Description)
+		switch {
+		case strings.Contains(descUpper, "[CAT:TKA]"):
+			return "TKA", "TKA", true
+		case strings.Contains(descUpper, "[CAT:SEMESTER_UTS]"):
+			return "UTS", "SEMESTER_UTS", false
+		case strings.Contains(descUpper, "[CAT:SEMESTER_UAS]"):
+			return "UAS", "SEMESTER_UAS", true
+		}
+	}
+	if e.RequiresProctor {
+		req = true
+	}
+	return ch, cat, req
+}
+
 func (h *ELearningHandler) ListExams(c *fiber.Ctx) error {
-	classCode := c.Query("class_name")
+	classCode := strings.Clone(c.Query("class_name"))
 	if classCode == "" {
-		classCode = c.Query("class_code")
+		classCode = strings.Clone(c.Query("class_code"))
+	}
+	rawChannel := strings.Clone(firstNonEmpty(c.Query("channel"), c.Query("exam_channel"), c.Query("exam_category")))
+	channelFilter := ""
+	if rawChannel != "" && strings.ToUpper(rawChannel) != "ALL" {
+		channelFilter, _, _ = domain.NormalizeExamChannel(rawChannel, rawChannel)
 	}
 	role := actorRole(c)
 	isStaff := isStaffExamViewer(role)
 	forRapor := c.Query("for_rapor") == "true"
-	isUnfilteredPublic := classCode == "" && (!isTeacherRole(role) || canManageAll(role) || forRapor)
+	isUnfilteredPublic := classCode == "" && channelFilter == "" && (!isTeacherRole(role) || canManageAll(role) || forRapor)
 
 	// RAM cache 15 detik terpisah untuk staff (boleh melihat token/PIN) vs siswa (token/PIN disensor)
 	if isUnfilteredPublic {
@@ -715,12 +781,23 @@ func (h *ELearningHandler) ListExams(c *fiber.Ctx) error {
 	if isTeacherRole(role) && !canManageAll(role) && !forRapor && (actorID(c) != "" || actorName(c) != "") {
 		filtered := list[:0]
 		for _, exam := range list {
-			isParallelExam := exam.IsCoordinatorExam || exam.ExamCategory == "SEMESTER_UAS" || exam.ExamCategory == "SEMESTER_UTS" || exam.ExamCategory == "TKA" || exam.TargetGradeLevel != ""
+			ch, _, _ := resolveEffectiveExamChannel(exam)
+			isParallelExam := exam.IsCoordinatorExam || ch == "UAS" || ch == "UTS" || ch == "TKA" || exam.TargetGradeLevel != ""
 			if isParallelExam || isOwnedByActor(c, exam.TeacherID, exam.TeacherName) {
 				filtered = append(filtered, exam)
 			}
 		}
 		list = filtered
+	}
+	if channelFilter != "" {
+		byChannel := make([]domain.CBTExam, 0, len(list))
+		for _, exam := range list {
+			ch, _, _ := resolveEffectiveExamChannel(exam)
+			if ch == channelFilter {
+				byChannel = append(byChannel, exam)
+			}
+		}
+		list = byChannel
 	}
 	formatted := make([]fiber.Map, len(list))
 	for i, ex := range list {
@@ -743,6 +820,71 @@ func (h *ELearningHandler) ListExams(c *fiber.Ctx) error {
 		}
 	}
 	return c.Status(http.StatusOK).JSON(respObj)
+}
+
+func (h *ELearningHandler) GetExamChannelsSummary(c *fiber.Ctx) error {
+	list, err := h.useCase.GetExams(c.Context(), strings.Clone(c.Query("class_name")))
+	if err != nil {
+		return c.Status(http.StatusInternalServerError).JSON(responses.Fail("SERVER_ERROR", err.Error()))
+	}
+	role := actorRole(c)
+	if isTeacherRole(role) && !canManageAll(role) && (actorID(c) != "" || actorName(c) != "") {
+		filtered := list[:0]
+		for _, exam := range list {
+			ch, _, _ := resolveEffectiveExamChannel(exam)
+			isParallelExam := exam.IsCoordinatorExam || ch == "UAS" || ch == "UTS" || ch == "TKA" || exam.TargetGradeLevel != ""
+			if isParallelExam || isOwnedByActor(c, exam.TeacherID, exam.TeacherName) {
+				filtered = append(filtered, exam)
+			}
+		}
+		list = filtered
+	}
+
+	type channelBucket struct {
+		Channel         string `json:"channel"`
+		ExamCategory    string `json:"exam_category"`
+		RequiresProctor bool   `json:"requires_proctor"`
+		Total           int    `json:"total"`
+		Active          int    `json:"active"`
+		Upcoming        int    `json:"upcoming"`
+		Completed       int    `json:"completed"`
+	}
+	order := []string{"BELAJAR", "UTS", "UAS", "TKA"}
+	buckets := map[string]*channelBucket{
+		"BELAJAR": {Channel: "BELAJAR", ExamCategory: "REGULAR", RequiresProctor: false},
+		"UTS":     {Channel: "UTS", ExamCategory: "SEMESTER_UTS", RequiresProctor: false},
+		"UAS":     {Channel: "UAS", ExamCategory: "SEMESTER_UAS", RequiresProctor: true},
+		"TKA":     {Channel: "TKA", ExamCategory: "TKA", RequiresProctor: true},
+	}
+
+	now := time.Now().In(wibZone)
+	for _, ex := range list {
+		ch, _, _ := resolveEffectiveExamChannel(ex)
+		b, ok := buckets[ch]
+		if !ok {
+			b = buckets["BELAJAR"]
+		}
+		b.Total++
+		st := strings.ToUpper(strings.TrimSpace(ex.Status))
+		switch {
+		case st == "COMPLETED" || st == "CLOSED" || (ex.EndTime != nil && !now.Before(ex.EndTime.In(wibZone))):
+			b.Completed++
+		case st == "ACTIVE" || (ex.StartTime != nil && !now.Before(ex.StartTime.In(wibZone))):
+			b.Active++
+		default:
+			b.Upcoming++
+		}
+	}
+
+	channels := make([]channelBucket, 0, len(order))
+	for _, k := range order {
+		channels = append(channels, *buckets[k])
+	}
+	return c.Status(http.StatusOK).JSON(responses.Success(fiber.Map{
+		"channels":                channels,
+		"proctor_can_view_scores": true,
+		"role":                    role,
+	}, "Ringkasan 4 kanal ujian CBT berhasil dimuat"))
 }
 
 func (h *ELearningHandler) GetExamDetail(c *fiber.Ctx) error {
@@ -888,8 +1030,17 @@ func (h *ELearningHandler) UpdateExam(c *fiber.Ctx) error {
 		req.MaxViolations = maxV
 	}
 
-	if category := firstNonEmpty(input.ExamCategorySnake, input.ExamCategory); category != "" {
-		req.ExamCategory = strings.ToUpper(category)
+	if rawCh, rawCat := firstNonEmpty(input.ExamChannelSnake, input.ExamChannel), firstNonEmpty(input.ExamCategorySnake, input.ExamCategory); rawCh != "" || rawCat != "" {
+		ch, cat, reqProctor := domain.NormalizeExamChannel(rawCh, rawCat)
+		req.ExamChannel = ch
+		req.ExamCategory = cat
+		req.RequiresProctor = reqProctor
+		req.IsCoordinatorExam = ch == "UAS" || ch == "UTS" || ch == "TKA"
+	}
+	if input.RequiresProctorSnake != nil {
+		req.RequiresProctor = *input.RequiresProctorSnake
+	} else if input.RequiresProctor != nil {
+		req.RequiresProctor = *input.RequiresProctor
 	}
 	if level := firstNonEmpty(input.TargetGradeLevelSnake, input.TargetGradeLevel); level != "" {
 		req.TargetGradeLevel = level
@@ -898,7 +1049,9 @@ func (h *ELearningHandler) UpdateExam(c *fiber.Ctx) error {
 		req.SupervisorPin = strings.ToUpper(pin)
 	}
 	if input.IsCoordinatorExam || input.IsCoordinatorExamSnake {
-		req.IsCoordinatorExam = true
+		if req.ExamChannel != "BELAJAR" {
+			req.IsCoordinatorExam = true
+		}
 	}
 
 	if stat := strings.TrimSpace(input.Status); stat != "" {

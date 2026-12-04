@@ -2,6 +2,7 @@ package domain
 
 import (
 	"context"
+	"strings"
 	"time"
 )
 
@@ -78,12 +79,61 @@ type CBTExam struct {
 	RandomizeQuestions bool       `json:"randomize_questions"`
 	RandomizeOptions   bool       `json:"randomize_options"`
 	ExamCategory       string     `json:"exam_category"`
+	ExamChannel        string     `json:"exam_channel"`
+	RequiresProctor    bool       `json:"requires_proctor"`
 	TargetGradeLevel   string     `json:"target_grade_level"`
 	SupervisorPin      string     `json:"supervisor_pin"`
 	IsCoordinatorExam  bool       `json:"is_coordinator_exam"`
 	Status             string     `json:"status"` // ACTIVE | UPCOMING | CLOSED
 	CreatedAt          time.Time  `json:"created_at"`
 	UpdatedAt          time.Time  `json:"updated_at"`
+}
+
+// NormalizeExamChannel memetakan input kanal atau kategori ujian menjadi 4 kanal kanonik:
+// BELAJAR (UH), UTS (ASTS), UAS (ASAS + Proktor), dan TKA (TKA + Proktor).
+func NormalizeExamChannel(channel, category string) (resolvedChannel string, resolvedCategory string, requiresProctor bool) {
+	norm := func(raw string) string {
+		return strings.ToUpper(strings.TrimSpace(raw))
+	}
+	pick := func(v string) (string, string, bool, bool) {
+		switch v {
+		case "TKA":
+			return "TKA", "TKA", true, true
+		case "UAS", "SEMESTER_UAS", "ASAS", "PAS":
+			return "UAS", "SEMESTER_UAS", true, true
+		case "UTS", "SEMESTER_UTS", "ASTS", "PTS", "STS":
+			return "UTS", "SEMESTER_UTS", false, true
+		case "BELAJAR", "REGULAR", "UH", "HARIAN":
+			return "BELAJAR", "REGULAR", false, true
+		default:
+			return "", "", false, false
+		}
+	}
+	if ch := norm(channel); ch != "" {
+		if rc, rcat, req, ok := pick(ch); ok {
+			return rc, rcat, req
+		}
+	}
+	if cat := norm(category); cat != "" {
+		if rc, rcat, req, ok := pick(cat); ok {
+			return rc, rcat, req
+		}
+	}
+	return "BELAJAR", "REGULAR", false
+}
+
+// ResolveExamChannelFromExam menentukan kanal, kategori, dan status proktor dari entitas CBTExam.
+func ResolveExamChannelFromExam(e CBTExam) (resolvedChannel string, resolvedCategory string, requiresProctor bool) {
+	if strings.TrimSpace(e.ExamChannel) != "" || strings.TrimSpace(e.ExamCategory) != "" {
+		ch, cat, req := NormalizeExamChannel(e.ExamChannel, e.ExamCategory)
+		if ch != "BELAJAR" || (!e.IsCoordinatorExam && strings.TrimSpace(e.TargetGradeLevel) == "") {
+			return ch, cat, req
+		}
+	}
+	if e.IsCoordinatorExam || strings.TrimSpace(e.TargetGradeLevel) != "" {
+		return "UAS", "SEMESTER_UAS", true
+	}
+	return "BELAJAR", "REGULAR", false
 }
 
 // CBTQuestion represents an exam question (MCQ or Essay)

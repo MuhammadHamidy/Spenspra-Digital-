@@ -40,6 +40,30 @@ func NewRepository(db *gorm.DB) domain.Repository {
 	_ = db.Exec("CREATE INDEX IF NOT EXISTS idx_cbt_sessions_exam_student ON cbt_student_sessions (exam_id, student_id);").Error
 	_ = db.Exec("CREATE INDEX IF NOT EXISTS idx_cbt_answers_session_question ON cbt_student_answers (session_id, question_id);").Error
 	_ = db.Exec("CREATE INDEX IF NOT EXISTS idx_cbt_violations_session ON cbt_violation_logs (session_id);").Error
+	_ = db.Exec("CREATE INDEX IF NOT EXISTS idx_cbt_exams_channel_status ON cbt_exams (exam_channel, status);").Error
+	_ = db.Exec(`
+		UPDATE cbt_exams
+		SET
+			exam_channel = CASE
+				WHEN UPPER(COALESCE(exam_category, '')) = 'TKA' OR title ~* '\mtka\M' OR token ~* '^TKA' THEN 'TKA'
+				WHEN UPPER(COALESCE(exam_category, '')) = 'SEMESTER_UAS'
+					OR (COALESCE(is_coordinator_exam, FALSE) = TRUE AND UPPER(COALESCE(exam_category, '')) NOT IN ('SEMESTER_UTS', 'TKA'))
+					OR (COALESCE(target_grade_level, '') <> '' AND UPPER(COALESCE(exam_category, '')) NOT IN ('SEMESTER_UTS', 'TKA'))
+					THEN 'UAS'
+				WHEN UPPER(COALESCE(exam_category, '')) = 'SEMESTER_UTS' THEN 'UTS'
+				ELSE 'BELAJAR'
+			END,
+			requires_proctor = CASE
+				WHEN UPPER(COALESCE(exam_category, '')) IN ('TKA', 'SEMESTER_UAS')
+					OR title ~* '\mtka\M'
+					OR token ~* '^TKA'
+					OR (COALESCE(is_coordinator_exam, FALSE) = TRUE AND UPPER(COALESCE(exam_category, '')) <> 'SEMESTER_UTS')
+					OR (COALESCE(target_grade_level, '') <> '' AND UPPER(COALESCE(exam_category, '')) <> 'SEMESTER_UTS')
+					THEN TRUE
+				ELSE FALSE
+			END
+		WHERE exam_channel IS NULL OR exam_channel = '';
+	`).Error
 	return &repository{db: db}
 }
 
@@ -173,12 +197,20 @@ func (r *repository) CreateExam(ctx context.Context, e *domain.CBTExam) error {
 	if e.ID == "" {
 		e.ID = "cbt-" + uuid.NewString()[:8]
 	}
+	ch, cat, reqProctor := domain.ResolveExamChannelFromExam(*e)
+	e.ExamChannel = ch
+	e.ExamCategory = cat
+	e.RequiresProctor = reqProctor
 	e.CreatedAt = time.Now()
 	e.UpdatedAt = time.Now()
 	return r.db.WithContext(ctx).Table("cbt_exams").Create(e).Error
 }
 
 func (r *repository) UpdateExam(ctx context.Context, id string, e *domain.CBTExam) error {
+	ch, cat, reqProctor := domain.ResolveExamChannelFromExam(*e)
+	e.ExamChannel = ch
+	e.ExamCategory = cat
+	e.RequiresProctor = reqProctor
 	e.UpdatedAt = time.Now()
 	updates := map[string]interface{}{
 		"title":               e.Title,
@@ -191,6 +223,8 @@ func (r *repository) UpdateExam(ctx context.Context, id string, e *domain.CBTExa
 		"duration_minutes":    e.DurationMinutes,
 		"max_violations":      e.MaxViolations,
 		"exam_category":       e.ExamCategory,
+		"exam_channel":        e.ExamChannel,
+		"requires_proctor":    e.RequiresProctor,
 		"target_grade_level":  e.TargetGradeLevel,
 		"supervisor_pin":      e.SupervisorPin,
 		"is_coordinator_exam": e.IsCoordinatorExam,

@@ -1,4 +1,10 @@
 import { tokenStorage } from './common/tokenStorage';
+import {
+  normalizeChannel,
+  channelToCategory,
+  resolveExamChannel,
+  getChannelMeta,
+} from './features/cbtChannels/channelConfig';
 
 export function getElearningApiBase() {
   if (typeof window !== 'undefined') {
@@ -546,6 +552,18 @@ export function mapExamItem(e) {
     .replace(/\[SHUFFLE_OPT:[01]\]/gi, '')
     .trim();
 
+  const examChannel = resolveExamChannel({
+    ...e,
+    examCategory: resolvedCategory,
+    isCoordinatorExam: isCoordinator,
+    targetGradeLevel: gradeLevel,
+  });
+  const channelMeta = getChannelMeta(examChannel);
+  const resolvedFinalCategory = resolvedCategory || channelMeta.category;
+  const requiresProctor = Boolean(
+    e.requiresProctor ?? e.requires_proctor ?? channelMeta.requiresProctor
+  );
+
   return {
     ...e,
     className,
@@ -566,7 +584,11 @@ export function mapExamItem(e) {
     status: e.status || 'UPCOMING',
     description: cleanDesc,
     rawDescription: rawDesc,
-    examCategory: resolvedCategory,
+    examCategory: resolvedFinalCategory,
+    examChannel,
+    exam_channel: examChannel,
+    requiresProctor,
+    requires_proctor: requiresProctor,
     targetGradeLevel: isCoordinator ? (gradeLevel || '7') : '',
     targetClasses: Array.isArray(e.targetClasses) ? e.targetClasses : (Array.isArray(e.target_classes) ? e.target_classes : []),
     isCoordinatorExam: isCoordinator,
@@ -777,7 +799,15 @@ export const elearningApi = {
 
   // =================== CBT E-UJIAN ===================
   getExams: async (params = {}) => {
-    const query = params.className ? `?class_name=${encodeURIComponent(params.className)}` : '';
+    const queryParts = [];
+    if (params.className) {
+      queryParts.push(`class_name=${encodeURIComponent(params.className)}`);
+    }
+    const channelFilter = params.channel ? normalizeChannel(params.channel) : '';
+    if (channelFilter) {
+      queryParts.push(`channel=${encodeURIComponent(channelFilter)}`);
+    }
+    const query = queryParts.length > 0 ? `?${queryParts.join('&')}` : '';
     // Retry otomatis hingga 3x jika koneksi sibuk sesaat agar daftar ujian tidak pernah tampil kosong
     let res = null;
     for (let attempt = 1; attempt <= 3; attempt += 1) {
@@ -796,11 +826,22 @@ export const elearningApi = {
       mapped = local.map(mapExamItem).filter(Boolean);
     }
 
-    const scoped = filterItemsByCurrentUserScope(mapped, params);
+    let scoped = filterItemsByCurrentUserScope(mapped, params);
     if (params.className) {
-      return scoped.filter((e) => normalizeClassCode(e.className) === normalizeClassCode(params.className));
+      scoped = scoped.filter((e) => normalizeClassCode(e.className) === normalizeClassCode(params.className));
+    }
+    if (channelFilter) {
+      scoped = scoped.filter((e) => resolveExamChannel(e) === channelFilter);
     }
     return scoped;
+  },
+
+  getChannelSummary: async () => {
+    const res = await fetchJson('/exams/channels/summary');
+    if (res && res.success && res.data) {
+      return res.data;
+    }
+    return { channels: [], proctor_can_view_scores: true };
   },
 
   getExamById: async (id) => {
@@ -816,9 +857,12 @@ export const elearningApi = {
     const currentTeacherId = payload.teacherId || payload.teacher_id || currentUser?.id || currentUser?.nimNip || currentUser?.nip || currentUser?.username || '';
     const currentTeacherName = payload.teacherName || payload.teacher_name || currentUser?.fullName || currentUser?.full_name || currentUser?.name || 'Bapak/Ibu Guru';
     const rawCat = String(payload.examCategory || payload.exam_category || '').toUpperCase();
-    const isCoordCat = ['SEMESTER_UAS', 'SEMESTER_UTS', 'TKA'].includes(rawCat);
+    const explicitChannel = normalizeChannel(payload.examChannel || payload.exam_channel);
+    const resolvedChannel = explicitChannel || normalizeChannel(rawCat) || (payload.targetGradeLevel || payload.isCoordinatorExam ? 'UAS' : 'BELAJAR');
+    const resolvedCategory = channelToCategory(resolvedChannel);
+    const isCoordCat = ['SEMESTER_UAS', 'SEMESTER_UTS', 'TKA'].includes(resolvedCategory);
     const isUas = isCoordCat || Boolean(payload.targetGradeLevel) || Boolean(payload.isCoordinatorExam);
-    const resolvedCategory = isCoordCat ? rawCat : (isUas ? 'SEMESTER_UAS' : 'REGULAR');
+    const requiresProctor = resolvedChannel === 'UAS' || resolvedChannel === 'TKA';
     const generatedPin = payload.supervisorPin || (isUas ? generateRandomPin(6) : '');
     const showScore = payload.showScoreToStudent !== false ? 1 : 0;
     const showAnswers = payload.showAnswersToStudent ? 1 : 0;
@@ -857,6 +901,10 @@ export const elearningApi = {
       token: (payload.token || '').toUpperCase(),
       examCategory: resolvedCategory,
       exam_category: resolvedCategory,
+      examChannel: resolvedChannel,
+      exam_channel: resolvedChannel,
+      requiresProctor,
+      requires_proctor: requiresProctor,
       target_grade_level: isUas ? (payload.targetGradeLevel || '7') : '',
       target_classes: payload.targetClasses || [],
       is_coordinator_exam: isUas,
@@ -892,9 +940,12 @@ export const elearningApi = {
     const existingLocal = getLocal('exams', INITIAL_EXAMS).find((e) => e.id === id) || {};
     const payload = { ...existingLocal, ...rawPayload };
     const rawCat = String(payload.examCategory || payload.exam_category || '').toUpperCase();
-    const isCoordCat = ['SEMESTER_UAS', 'SEMESTER_UTS', 'TKA'].includes(rawCat);
+    const explicitChannel = normalizeChannel(payload.examChannel || payload.exam_channel);
+    const resolvedChannel = explicitChannel || normalizeChannel(rawCat) || (payload.targetGradeLevel || payload.isCoordinatorExam ? 'UAS' : 'BELAJAR');
+    const resolvedCategory = channelToCategory(resolvedChannel);
+    const isCoordCat = ['SEMESTER_UAS', 'SEMESTER_UTS', 'TKA'].includes(resolvedCategory);
     const isUas = isCoordCat || Boolean(payload.targetGradeLevel) || Boolean(payload.isCoordinatorExam);
-    const resolvedCategory = isCoordCat ? rawCat : (isUas ? 'SEMESTER_UAS' : 'REGULAR');
+    const requiresProctor = resolvedChannel === 'UAS' || resolvedChannel === 'TKA';
     const showScore = payload.showScoreToStudent !== undefined ? (payload.showScoreToStudent ? 1 : 0) : 1;
     const showAnswers = payload.showAnswersToStudent !== undefined ? (payload.showAnswersToStudent ? 1 : 0) : 0;
     const shuffleQ = payload.shuffleQuestions ? 1 : 0;
@@ -936,6 +987,10 @@ export const elearningApi = {
       ...(payload.token ? { token: payload.token.toUpperCase() } : {}),
       examCategory: resolvedCategory,
       exam_category: resolvedCategory,
+      examChannel: resolvedChannel,
+      exam_channel: resolvedChannel,
+      requiresProctor,
+      requires_proctor: requiresProctor,
       target_grade_level: isUas ? (payload.targetGradeLevel || '7') : '',
       supervisor_pin: isUas ? String(payload.supervisorPin || '').toUpperCase() : '',
       is_coordinator_exam: isUas,
@@ -964,7 +1019,9 @@ export const elearningApi = {
           subjectCode: enhancedPayload.course_id || payload.subjectCode || e.subjectCode,
           teacherName: enhancedPayload.teacher_name || payload.teacherName || e.teacherName,
           token: (enhancedPayload.token || e.token || '').toUpperCase(),
-          examCategory: isUas ? 'SEMESTER_UAS' : (payload.examCategory || e.examCategory),
+          examCategory: resolvedCategory,
+          examChannel: resolvedChannel,
+          requiresProctor,
           targetGradeLevel: payload.targetGradeLevel || e.targetGradeLevel,
           supervisorPin: payload.supervisorPin || e.supervisorPin,
           showScoreToStudent: showScore === 1,

@@ -1,15 +1,17 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, Suspense } from 'react';
 import Link from 'next/link';
-import { useRouter, usePathname } from 'next/navigation';
+import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import { tokenStorage } from '@/lib/common/tokenStorage';
+import { getChannelMeta, normalizeChannel } from '@/lib/features/cbtChannels/channelConfig';
 import ProfileModal from './ProfileModal';
 import ConfirmModal from './ConfirmModal';
 
-export default function Navbar({ onToggleMobileSidebar = () => {} }) {
+function NavbarContent({ onToggleMobileSidebar = () => {} }) {
   const router = useRouter();
   const pathname = usePathname();
+  const searchParams = useSearchParams();
   const [currentDateStr, setCurrentDateStr] = useState('');
   const [user, setUser] = useState(null);
 
@@ -80,17 +82,37 @@ export default function Navbar({ onToggleMobileSidebar = () => {} }) {
     };
   }, [isDropdownOpen]);
 
+  const activeChannel = normalizeChannel(searchParams?.get('channel') || '');
+  const activeChannelMeta = activeChannel ? getChannelMeta(activeChannel) : null;
+
   const getBreadcrumb = () => {
-    if (pathname === '/') return { section: 'Spenspra Belajar', sub: 'Ringkasan Utama' };
+    if (pathname === '/') return { section: 'Spenspra Belajar', sub: 'Ringkasan 4 Kanal CBT & LMS' };
     if (pathname.startsWith('/sso/callback')) return { section: 'Autentikasi SSO', sub: 'Menyelesaikan Autentikasi' };
-    if (pathname.startsWith('/materi')) return { section: 'Materi Belajar', sub: 'Daftar Materi Pembelajaran' };
-    if (pathname.startsWith('/tugas')) return { section: 'Tugas Siswa', sub: 'Daftar Penugasan & PR' };
+    if (pathname.startsWith('/materi')) return { section: 'Spenspra Belajar', sub: 'Daftar Materi Pembelajaran' };
+    if (pathname.startsWith('/tugas')) return { section: 'Spenspra Belajar', sub: 'Daftar Penugasan & PR' };
     if (pathname.includes('/ujian/') && pathname.includes('/run')) return { section: 'e-Ujian CBT', sub: 'Pengerjaan Ujian (Proctoring Aktif)' };
-    if (pathname.startsWith('/ujian')) return { section: 'e-Ujian CBT', sub: 'Jadwal & Token Ujian' };
-    if (pathname.startsWith('/guru/materi')) return { section: 'Manajemen Belajar', sub: 'Kelola Materi Kelas' };
-    if (pathname.startsWith('/guru/tugas')) return { section: 'Manajemen Belajar', sub: 'Bank Tugas & Penilaian' };
-    if (pathname.startsWith('/guru/ujian')) return { section: 'e-Ujian CBT', sub: 'Bank Soal & Pengaturan' };
-    if (pathname.startsWith('/guru/monitoring')) return { section: 'e-Ujian CBT', sub: 'Live Proctoring & Anti-Cheat' };
+    if (pathname.startsWith('/ujian')) {
+      return {
+        section: activeChannelMeta ? activeChannelMeta.label : 'e-Ujian CBT',
+        sub: activeChannelMeta?.requiresProctor ? 'Jadwal & Token Pengawas (Proktor)' : 'Jadwal & Token Ujian',
+      };
+    }
+    if (pathname.startsWith('/guru/materi')) return { section: 'Spenspra Belajar', sub: 'Kelola Materi Kelas' };
+    if (pathname.startsWith('/guru/tugas')) return { section: 'Spenspra Belajar', sub: 'Bank Tugas & Penilaian' };
+    if (pathname.startsWith('/guru/ujian')) {
+      return {
+        section: activeChannelMeta ? activeChannelMeta.label : 'Bank Soal & Jadwal CBT',
+        sub: activeChannelMeta?.requiresProctor ? 'Kanal Terawasi Proktor & PIN' : 'Kelola Soal & Jadwal',
+      };
+    }
+    if (pathname.startsWith('/guru/monitoring')) {
+      return {
+        section: activeChannelMeta
+          ? `${activeChannelMeta.label}${activeChannelMeta.requiresProctor ? ' (Proktor)' : ''}`
+          : 'e-Ujian CBT',
+        sub: 'Live Proctoring & Nilai',
+      };
+    }
     if (pathname.startsWith('/profile')) return { section: 'Pengaturan', sub: 'Profil Akun' };
     return { section: 'Spenspra Belajar', sub: 'SMP Negeri 1 Prambon' };
   };
@@ -319,5 +341,13 @@ export default function Navbar({ onToggleMobileSidebar = () => {} }) {
         onCancel={() => setIsLogoutConfirmOpen(false)}
       />
     </>
+  );
+}
+
+export default function Navbar({ onToggleMobileSidebar = () => {} }) {
+  return (
+    <Suspense fallback={<header className="h-16 bg-white border-b border-[#E5E7EB] px-4 sm:px-6 lg:px-8" />}>
+      <NavbarContent onToggleMobileSidebar={onToggleMobileSidebar} />
+    </Suspense>
   );
 }
