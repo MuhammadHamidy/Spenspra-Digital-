@@ -114,3 +114,78 @@ export async function fetchProtectedBarcodeBlobUrl(personId, size = 280) {
   const blob = await res.blob();
   return URL.createObjectURL(blob);
 }
+
+function getRaporApiBases() {
+  const bases = [];
+  if (process.env.NEXT_PUBLIC_RAPOR_API_URL) {
+    bases.push(process.env.NEXT_PUBLIC_RAPOR_API_URL);
+  }
+  if (typeof window !== 'undefined') {
+    const { hostname, protocol, origin } = window.location;
+    if (hostname.includes('spenspra.com')) {
+      bases.push(`${protocol}//rapor.spenspra.com/api`);
+    } else if (hostname.includes('spenspra.sch.id')) {
+      bases.push(`${protocol}//rapor.spenspra.sch.id/api`);
+    }
+    if (hostname.includes('localhost') || hostname === '127.0.0.1') {
+      bases.push('http://localhost:8080/api');
+      bases.push('http://rapor.localhost/api');
+      bases.push(`${origin}/api/rapor`);
+    }
+  }
+  bases.push('http://localhost:8080/api');
+  return [...new Set(bases.map((b) => String(b || '').replace(/\/+$/, '')).filter(Boolean))];
+}
+
+/**
+ * Mengambil rekap nilai komponen siswa (Tugas, Keaktifan, UH, UTS, UAS, TKA & Nilai Akhir)
+ * langsung dari backend e-Rapor menggunakan JWT SSO RS256.
+ */
+export async function fetchMyStudentGradeRecap({
+  academicYear = '',
+  semester = '',
+  nisn = '',
+  className = '',
+  kkm = 75,
+} = {}) {
+  const token = tokenStorage.getToken();
+  if (!token) {
+    return { subjects: [], trend: [], summary: null, kkm: Number(kkm) || 75, unavailable: true };
+  }
+
+  const qs = new URLSearchParams();
+  if (academicYear) qs.set('academic_year', academicYear);
+  if (semester) qs.set('semester', semester);
+  if (nisn && nisn !== '-') qs.set('nisn', nisn);
+  if (className && className !== '-') qs.set('class_name', className);
+  if (kkm) qs.set('kkm', String(kkm));
+  const query = qs.toString();
+
+  for (const base of getRaporApiBases()) {
+    try {
+      const res = await fetch(`${base}/grades/components/student/me${query ? `?${query}` : ''}`, {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+      });
+      if (!res.ok) continue;
+      const json = await res.json();
+      if (json?.success && json.data) {
+        return {
+          subjects: Array.isArray(json.data.subjects) ? json.data.subjects : [],
+          trend: Array.isArray(json.data.trend) ? json.data.trend : [],
+          summary: json.data.summary || null,
+          kkm: Number(json.data.kkm || kkm || 75),
+          unavailable: false,
+        };
+      }
+    } catch {
+      // Coba kandidat API e-Rapor berikutnya
+    }
+  }
+
+  return { subjects: [], trend: [], summary: null, kkm: Number(kkm) || 75, unavailable: true };
+}
+
