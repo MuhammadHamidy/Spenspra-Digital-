@@ -163,6 +163,8 @@ function MasterDataContent() {
     nip: '',
     email: '',
     phone: '',
+    parent_phone: '',
+    parent_name: '',
     class_name: '',
     password: '',
   });
@@ -649,6 +651,8 @@ function MasterDataContent() {
       nip: '',
       email: '',
       phone: '',
+      parent_phone: '',
+      parent_name: '',
       class_name: '',
       password: '',
     });
@@ -665,6 +669,8 @@ function MasterDataContent() {
       nip: p.nip || '',
       email: p.email || '',
       phone: p.phone || '',
+      parent_phone: p.parent_phone || p.phone || '',
+      parent_name: p.parent_name || '',
       class_name: p.class_name || '',
       password: pwd || '',
     });
@@ -731,7 +737,9 @@ const generateUsernameFromName = (name) => {
           nisn: isSiswa ? cleanNisn : '',
           nip: isSiswa ? '' : cleanNip,
           email: defaultEmail,
-          phone: personForm.phone?.trim() || '',
+          phone: (personForm.phone?.trim() || personForm.parent_phone?.trim() || ''),
+          parent_phone: personForm.parent_phone?.trim() || '',
+          parent_name: personForm.parent_name?.trim() || '',
           class_name: personForm.class_name?.trim() || '',
           person_type: personForm.person_type,
         });
@@ -745,7 +753,7 @@ const generateUsernameFromName = (name) => {
             await accountApiAdapter.update(matchingAcc.id, {
               full_name: rawFullName,
               email: defaultEmail,
-              phone: personForm.phone?.trim() || '',
+              phone: (personForm.phone?.trim() || personForm.parent_phone?.trim() || ''),
               class_name: personForm.class_name?.trim() || '',
               password: passToSave,
             });
@@ -2154,6 +2162,28 @@ const generateUsernameFromName = (name) => {
                         </option>
                       ))}
                     </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">No. WhatsApp Orang Tua (untuk Laporan Kehadiran)</label>
+                    <input
+                      type="tel"
+                      placeholder="081234567890"
+                      value={personForm.parent_phone || ''}
+                      onChange={(e) => setPersonForm({ ...personForm, parent_phone: e.target.value, phone: e.target.value })}
+                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Nama Orang Tua / Wali (Opsional)</label>
+                    <input
+                      type="text"
+                      placeholder="Nama orang tua / wali murid"
+                      value={personForm.parent_name || ''}
+                      onChange={(e) => setPersonForm({ ...personForm, parent_name: e.target.value })}
+                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    />
                   </div>
                 </>
               ) : (

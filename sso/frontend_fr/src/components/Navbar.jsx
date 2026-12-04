@@ -50,6 +50,7 @@ export default function Navbar({ onToggleMobileSidebar = () => {} }) {
     if (pathname.startsWith('/admin/hub')) return { section: 'Admin Hub', sub: 'Beranda Terpadu' };
     if (pathname.startsWith('/admin/sub-admin')) return { section: 'Admin Hub', sub: 'Delegasi Sub-Admin' };
     if (pathname.startsWith('/admin/master-data')) return { section: 'Panel Admin', sub: 'Data Master' };
+    if (pathname.startsWith('/admin/promotions')) return { section: 'Panel Admin', sub: 'Kenaikan Kelas & Mutasi' };
     if (pathname.startsWith('/admin/app-access')) return { section: 'Panel Admin', sub: 'Akses Aplikasi' };
     if (pathname.startsWith('/admin/import')) return { section: 'Panel Admin', sub: 'Import Excel' };
     if (pathname.startsWith('/admin/audit-log')) return { section: 'Panel Admin', sub: 'Audit Log' };

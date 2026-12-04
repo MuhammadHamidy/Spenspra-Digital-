@@ -25,6 +25,7 @@ import (
 	"github.com/sso/sso-be/sso/module/users"
 
 	// School QR Attendance & Import Modules
+	"github.com/sso/sso-be/sso/module/class_promotion"
 	"github.com/sso/sso-be/sso/module/school_attendances"
 	"github.com/sso/sso-be/sso/module/school_imports"
 	"github.com/sso/sso-be/sso/module/school_people"
@@ -104,6 +105,7 @@ func serveE(cmd *cobra.Command, args []string) error {
 		admin_access.Module,
 
 		// School QR Attendance & Bulk Import Modules
+		class_promotion.Module,
 		school_attendances.Module,
 		school_imports.Module,
 		school_people.Module,

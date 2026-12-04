@@ -54,10 +54,21 @@ func (r *Repository) Create(ctx context.Context, person *domain.Person) error {
 }
 
 func (r *Repository) Update(ctx context.Context, id string, req domain.UpdatePersonRequest) (*domain.Person, error) {
+	parentPhone := strings.TrimSpace(req.ParentPhone)
+	if parentPhone == "" && req.PersonType == "SISWA" {
+		parentPhone = strings.TrimSpace(req.Phone)
+	}
 	updates := map[string]interface{}{
 		"person_type": req.PersonType, "full_name": req.FullName, "nisn": req.NISN,
 		"nip": req.NIP, "email": req.Email, "phone": req.Phone,
+		"parent_phone": parentPhone, "parent_name": strings.TrimSpace(req.ParentName),
 		"class_name": req.ClassName, "position": req.Position, "updated_at": time.Now(),
+	}
+	if s := strings.ToUpper(strings.TrimSpace(req.StudentStatus)); s != "" {
+		updates["student_status"] = s
+	}
+	if req.GraduationYear != nil {
+		updates["graduation_year"] = *req.GraduationYear
 	}
 	if req.IsActive != nil {
 		updates["is_active"] = *req.IsActive
@@ -68,11 +79,15 @@ func (r *Repository) Update(ctx context.Context, id string, req domain.UpdatePer
 
 	// Sinkronkan perubahan profil & kelas (class_name) ke tabel accounts agar langsung terbaca saat login e-Learning/Rapor
 	accUpdates := map[string]interface{}{
-		"full_name":  req.FullName,
-		"class_name": req.ClassName,
-		"email":      req.Email,
-		"phone":      req.Phone,
-		"updated_at": time.Now(),
+		"full_name":    req.FullName,
+		"class_name":   req.ClassName,
+		"email":        req.Email,
+		"phone":        req.Phone,
+		"parent_phone": parentPhone,
+		"updated_at":   time.Now(),
+	}
+	if s := strings.ToUpper(strings.TrimSpace(req.StudentStatus)); s != "" {
+		accUpdates["student_status"] = s
 	}
 	if strings.TrimSpace(req.NISN) != "" {
 		accUpdates["nisn"] = strings.TrimSpace(req.NISN)
