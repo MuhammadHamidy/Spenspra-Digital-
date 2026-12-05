@@ -27,6 +27,19 @@ function LoginForm() {
     };
   }, []);
 
+  // Reset form loading state jika user menekan tombol Back browser (bfcache)
+  React.useEffect(() => {
+    const handlePageShow = (event) => {
+      if (event.persisted) {
+        setLoading(false);
+        setQueueState(null);
+        setStatusNote('');
+      }
+    };
+    window.addEventListener('pageshow', handlePageShow);
+    return () => window.removeEventListener('pageshow', handlePageShow);
+  }, []);
+
   const reason = searchParams.get('reason');
   const isLogout = searchParams.get('logout') === '1' || searchParams.get('logout') === 'true';
   const [showPassword, setShowPassword] = useState(false);
@@ -44,6 +57,7 @@ function LoginForm() {
         localStorage.removeItem('sso_auth_user');
         localStorage.removeItem('elearning_auth_token');
         localStorage.removeItem('elearning_auth_user');
+        sessionStorage.removeItem('sso_login_queue_ticket');
       } catch (e) {}
     }
   }, [isLogout]);
@@ -94,27 +108,56 @@ function LoginForm() {
     setLoading(true);
 
     const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    let redirecting = false;
+
+    const redirectTo = (url) => {
+      redirecting = true;
+      try {
+        sessionStorage.removeItem('sso_login_queue_ticket');
+      } catch {}
+      setQueueState(null);
+      setStatusNote('Login berhasil! Mengalihkan ke aplikasi...');
+      window.location.href = url;
+    };
 
     try {
-      // 1. Masuk ke Antrean Virtual Login (fail-open jika endpoint belum tersedia)
-      let qRes = await authApiAdapter.enterLoginQueue().catch(() => null);
-      const ticketId = qRes?.ticket_id || '';
-      let pollCount = 0;
+      // 1. Masuk ke Antrean Virtual Login sambil mempertahankan tiket lama jika ada
+      let savedTicket = '';
+      try {
+        savedTicket = sessionStorage.getItem('sso_login_queue_ticket') || '';
+      } catch {}
 
-      while (qRes && qRes.status === 'waiting' && pollCount < 60) {
+      let qRes = await authApiAdapter.enterLoginQueue(savedTicket).catch(() => null);
+      const ticketId = qRes?.ticket_id || savedTicket || '';
+      if (ticketId) {
+        try {
+          sessionStorage.setItem('sso_login_queue_ticket', ticketId);
+        } catch {}
+      }
+
+      let pollCount = 0;
+      let consecutivePollErrors = 0;
+
+      while (qRes && qRes.status === 'waiting' && pollCount < 120) {
         if (unmountedRef.current) return;
         pollCount += 1;
         setQueueState({
           ticketId,
           position: qRes.position || 1,
           queueLength: qRes.queue_length || 1,
-          estimatedWaitSec: qRes.estimated_wait_sec || 3,
+          estimatedWaitSec: qRes.estimated_wait_sec || 2,
         });
         await sleep((qRes.poll_after_ms || 2000) + Math.floor(Math.random() * 400));
         if (unmountedRef.current) return;
-        qRes = await authApiAdapter
-          .checkLoginQueue(ticketId)
-          .catch(() => ({ status: 'ready', ticket_id: ticketId }));
+        try {
+          qRes = await authApiAdapter.checkLoginQueue(ticketId);
+          consecutivePollErrors = 0;
+        } catch {
+          consecutivePollErrors += 1;
+          if (consecutivePollErrors >= 3) {
+            qRes = { status: 'ready', ticket_id: ticketId };
+          }
+        }
       }
 
       if (unmountedRef.current) return;
@@ -127,8 +170,16 @@ function LoginForm() {
       for (let attempt = 1; attempt <= maxAttempts; attempt++) {
         try {
           res = await login(username, password, ticketId);
+          try {
+            sessionStorage.removeItem('sso_login_queue_ticket');
+          } catch {}
           break;
         } catch (loginErr) {
+          if (Number(loginErr?.status) === 401) {
+            try {
+              sessionStorage.removeItem('sso_login_queue_ticket');
+            } catch {}
+          }
           const isTransient = [429, 502, 503, 504].includes(Number(loginErr?.status));
           if (!isTransient || attempt === maxAttempts) {
             throw loginErr;
@@ -184,7 +235,7 @@ function LoginForm() {
           setLoading(false);
           return;
         }
-        window.location.href = '/siswa';
+        redirectTo('/siswa');
         return;
       }
 
@@ -194,20 +245,20 @@ function LoginForm() {
           setLoading(false);
           return;
         }
-        window.location.href = '/guru';
+        redirectTo('/guru');
         return;
       }
 
       if (requestedApp === 'konseling' || requestedApp === 'bk' || requestedApp.startsWith('/konseling')) {
         if (isSiswa) {
-          window.location.href = '/siswa?tab=bk';
+          redirectTo('/siswa?tab=bk');
           return;
         }
         if (isEducator) {
-          window.location.href = '/guru?tab=jabatan';
+          redirectTo('/guru?tab=jabatan');
           return;
         }
-        window.location.href = '/konseling';
+        redirectTo('/konseling');
         return;
       }
 
@@ -233,21 +284,21 @@ function LoginForm() {
           setLoading(false);
           return;
         }
-        window.location.href = '/superadmin';
+        redirectTo('/superadmin');
         return;
       }
 
       // 2. ADMIN RAPOR MURNI: Jika tidak ada target spesifik, masuk ke halaman Administrasi e-Rapor
       if ((roleName === 'ADMIN_RAPOR' || roleName === 'ADMIN-RAPOR') && !requestedApp) {
         const raporBaseUrl = getDynamicAppUrl(process.env.NEXT_PUBLIC_RAPOR_URL, 'rapor');
-        window.location.href = `${raporBaseUrl}/sso/callback?access_token=${encodeURIComponent(token)}&institution_id=smpn1prambon&sub=${encodeURIComponent(user?.id || '')}&user=${encodedUser}&redirect=${encodeURIComponent('/admin/teachers')}`;
+        redirectTo(`${raporBaseUrl}/sso/callback?access_token=${encodeURIComponent(token)}&institution_id=smpn1prambon&sub=${encodeURIComponent(user?.id || '')}&user=${encodedUser}&redirect=${encodeURIComponent('/admin/teachers')}`);
         return;
       }
 
       // 3. ADMIN PERPUS (Pustakawan): Jika tidak ada target spesifik, langsung ke Meja Administrasi Pustakawan
       if ((roleName === 'ADMIN_PERPUS' || roleName === 'PUSTAKAWAN') && !requestedApp) {
         const perpusBaseUrl = getDynamicAppUrl(process.env.NEXT_PUBLIC_PERPUS_URL, 'perpus');
-        window.location.href = `${perpusBaseUrl}/sso/callback?access_token=${encodeURIComponent(token)}&institution_id=smpn1prambon&sub=${encodeURIComponent(user?.id || '')}&user=${encodedUser}&redirect=${encodeURIComponent('/pustakawan')}`;
+        redirectTo(`${perpusBaseUrl}/sso/callback?access_token=${encodeURIComponent(token)}&institution_id=smpn1prambon&sub=${encodeURIComponent(user?.id || '')}&user=${encodedUser}&redirect=${encodeURIComponent('/pustakawan')}`);
         return;
       }
 
@@ -255,7 +306,7 @@ function LoginForm() {
       // selalu arahkan kembali ke Dashboard Awal / Menu Utama SSO ('/') agar pengguna tidak nyasar ke menu lain.
       const isSessionReLogin = reason === 'inactivity' || reason === 'expired' || reason === 'session_expired';
       if (isSessionReLogin) {
-        window.location.href = '/';
+        redirectTo('/');
         return;
       }
 
@@ -280,7 +331,7 @@ function LoginForm() {
                 : 'SISWA';
           const rPayload = { ...userPayload, roleName: raporRole, peran: raporRole };
           const rEncoded = typeof window !== 'undefined' ? btoa(unescape(encodeURIComponent(JSON.stringify(rPayload)))) : '';
-          window.location.href = `${raporBaseUrl}/sso/callback?access_token=${encodeURIComponent(token)}&institution_id=smpn1prambon&sub=${encodeURIComponent(user?.id || '')}&user=${rEncoded}`;
+          redirectTo(`${raporBaseUrl}/sso/callback?access_token=${encodeURIComponent(token)}&institution_id=smpn1prambon&sub=${encodeURIComponent(user?.id || '')}&user=${rEncoded}`);
           return;
         }
 
@@ -295,7 +346,7 @@ function LoginForm() {
           const belajarRole = isProctor ? roleName : (isEducator ? 'GURU' : 'SISWA');
           const bPayload = { ...userPayload, roleName: belajarRole, peran: belajarRole };
           const bEncoded = typeof window !== 'undefined' ? btoa(unescape(encodeURIComponent(JSON.stringify(bPayload)))) : '';
-          window.location.href = `${belajarBaseUrl}/sso/callback?access_token=${encodeURIComponent(token)}&institution_id=smpn1prambon&sub=${encodeURIComponent(user?.id || '')}&user=${bEncoded}`;
+          redirectTo(`${belajarBaseUrl}/sso/callback?access_token=${encodeURIComponent(token)}&institution_id=smpn1prambon&sub=${encodeURIComponent(user?.id || '')}&user=${bEncoded}`);
           return;
         }
 
@@ -321,19 +372,19 @@ function LoginForm() {
             kelas_atau_jabatan: user?.className || user?.kelas || (isEducator ? 'Pendidik' : 'Peserta Didik'),
           };
           const pEncoded = typeof window !== 'undefined' ? btoa(unescape(encodeURIComponent(JSON.stringify(pPayload)))) : '';
-          window.location.href = `${perpusBaseUrl}/sso/callback?access_token=${encodeURIComponent(token)}&institution_id=smpn1prambon&sub=${encodeURIComponent(user?.id || '')}&user=${pEncoded}&redirect=${encodeURIComponent(destination)}`;
+          redirectTo(`${perpusBaseUrl}/sso/callback?access_token=${encodeURIComponent(token)}&institution_id=smpn1prambon&sub=${encodeURIComponent(user?.id || '')}&user=${pEncoded}&redirect=${encodeURIComponent(destination)}`);
           return;
         }
 
         // D. Presensi Digital QR
         if (requestedApp.includes('presensi')) {
-          window.location.href = '/presensi';
+          redirectTo('/presensi');
           return;
         }
 
         // E. Direct Web URL (misal redirect_uri external)
         if (requestedApp.startsWith('http://') || requestedApp.startsWith('https://')) {
-          window.location.href = requestedApp;
+          redirectTo(requestedApp);
           return;
         }
       }
@@ -341,25 +392,27 @@ function LoginForm() {
       // 5. Default Civitas (Siswa / Guru / Admin) jika tidak memilih aplikasi satelit spesifik:
       // Arahkan langsung ke Portal Khusus Siswa (/siswa), Portal Khusus Guru (/guru), atau Unified Admin Hub (/admin/hub).
       if (isSiswa) {
-        window.location.href = '/siswa';
+        redirectTo('/siswa');
         return;
       }
       if (isEducator) {
-        window.location.href = '/guru';
+        redirectTo('/guru');
         return;
       }
       if (isPureAdmin) {
-        window.location.href = '/admin/hub';
+        redirectTo('/admin/hub');
         return;
       }
-      window.location.href = '/';
+      redirectTo('/');
       return;
     } catch (err) {
       setError(err.message || 'Login gagal. Periksa kembali username/NIP dan kata sandi Anda.');
     } finally {
-      setQueueState(null);
-      setStatusNote('');
-      setLoading(false);
+      if (!redirecting) {
+        setQueueState(null);
+        setStatusNote('');
+        setLoading(false);
+      }
     }
   };
 
