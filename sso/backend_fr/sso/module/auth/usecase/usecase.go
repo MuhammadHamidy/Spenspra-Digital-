@@ -178,6 +178,19 @@ func generateRandomPassword() string {
 	return "Guru#" + string(b)
 }
 
+// Bounded concurrency for CPU-intensive bcrypt checks so KVM 2 (2 vCPU) queues smoothly without thrashing.
+var bcryptSem = make(chan struct{}, 4)
+
+func comparePasswordBounded(ctx context.Context, hash, password string) error {
+	select {
+	case bcryptSem <- struct{}{}:
+		defer func() { <-bcryptSem }()
+		return bcrypt.CompareHashAndPassword([]byte(hash), []byte(password))
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
 func (u *useCase) Login(ctx context.Context, req domain.LoginRequest) (*domain.LoginResponse, error) {
 	if req.Username == "" || req.Password == "" {
 		return nil, errors.New("username dan password wajib diisi")
@@ -188,7 +201,7 @@ func (u *useCase) Login(ctx context.Context, req domain.LoginRequest) (*domain.L
 		return nil, errors.New("username atau password salah")
 	}
 
-	err = bcrypt.CompareHashAndPassword([]byte(account.PasswordHash), []byte(req.Password))
+	err = comparePasswordBounded(ctx, account.PasswordHash, req.Password)
 	if err != nil {
 		return nil, errors.New("username atau password salah")
 	}

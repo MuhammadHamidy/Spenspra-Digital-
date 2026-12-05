@@ -21,6 +21,8 @@ type Repository struct {
 	db             *gorm.DB
 	settingCacheMu sync.RWMutex
 	settingCache   map[string]cachedSetting
+	roleCacheMu    sync.RWMutex
+	roleCache      map[string]cachedSetting
 }
 
 func NewRepository(db *gorm.DB) domain.AuthRepository {
@@ -32,9 +34,39 @@ func NewRepository(db *gorm.DB) domain.AuthRepository {
 	_ = db.Exec("CREATE INDEX IF NOT EXISTS idx_accounts_nim_nip_lower ON accounts (LOWER(TRIM(nim_nip)));").Error
 	_ = db.Exec("CREATE INDEX IF NOT EXISTS idx_accounts_email_lower ON accounts (LOWER(TRIM(email)));").Error
 	_ = db.Exec("CREATE INDEX IF NOT EXISTS idx_accounts_person_id ON accounts (person_id);").Error
+	_ = db.Exec("CREATE INDEX IF NOT EXISTS idx_student_faces_user_id ON student_faces (user_id);").Error
 	_ = db.Exec("CREATE INDEX IF NOT EXISTS idx_school_people_type_name ON school_people (person_type, full_name);").Error
 	_ = db.Exec("CREATE INDEX IF NOT EXISTS idx_school_people_nisn ON school_people (nisn);").Error
+	_ = db.Exec("CREATE INDEX IF NOT EXISTS idx_school_people_nip ON school_people (nip);").Error
 	return &Repository{db: db}
+}
+
+func (r *Repository) getRoleNameCached(ctx context.Context, roleID string) string {
+	key := strings.TrimSpace(roleID)
+	if key == "" {
+		return ""
+	}
+	now := time.Now()
+	r.roleCacheMu.RLock()
+	if r.roleCache != nil {
+		if c, ok := r.roleCache[key]; ok && now.Before(c.expiresAt) {
+			r.roleCacheMu.RUnlock()
+			return c.val
+		}
+	}
+	r.roleCacheMu.RUnlock()
+
+	var role domain.Role
+	if err := r.db.WithContext(ctx).Where("id = ?", key).First(&role).Error; err != nil {
+		return ""
+	}
+	r.roleCacheMu.Lock()
+	if r.roleCache == nil {
+		r.roleCache = make(map[string]cachedSetting)
+	}
+	r.roleCache[key] = cachedSetting{val: role.Name, expiresAt: now.Add(5 * time.Minute)}
+	r.roleCacheMu.Unlock()
+	return role.Name
 }
 
 func (r *Repository) FindByUsername(ctx context.Context, username string) (*domain.Account, error) {
@@ -63,9 +95,7 @@ func (r *Repository) FindByUsername(ctx context.Context, username string) (*doma
 		return nil, err
 	}
 
-	var role domain.Role
-	_ = r.db.WithContext(ctx).Where("id = ?", account.RoleId).First(&role).Error
-	account.RoleName = role.Name
+	account.RoleName = r.getRoleNameCached(ctx, account.RoleId)
 
 	var count int64
 	_ = r.db.WithContext(ctx).Table("student_faces").Where("user_id = ?", account.Id).Count(&count).Error
@@ -142,9 +172,7 @@ func (r *Repository) FindAccountByID(ctx context.Context, id string) (*domain.Ac
 		return nil, err
 	}
 
-	var role domain.Role
-	_ = r.db.WithContext(ctx).Where("id = ?", account.RoleId).First(&role).Error
-	account.RoleName = role.Name
+	account.RoleName = r.getRoleNameCached(ctx, account.RoleId)
 
 	var count int64
 	_ = r.db.WithContext(ctx).Table("student_faces").Where("user_id = ?", account.Id).Count(&count).Error
