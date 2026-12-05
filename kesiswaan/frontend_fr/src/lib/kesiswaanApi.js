@@ -11,8 +11,9 @@ function getKesiswaanApiBases() {
     if (hostname.includes('localhost') || hostname === '127.0.0.1') {
       bases.push('http://localhost:8085/api/kesiswaan');
     }
+  } else {
+    bases.push('http://localhost:8085/api/kesiswaan');
   }
-  bases.push('http://localhost:8085/api/kesiswaan');
   return [...new Set(bases.map((b) => String(b || '').replace(/\/+$/, '')).filter(Boolean))];
 }
 
@@ -46,9 +47,24 @@ async function fetchJsonWithFallback(bases, endpoint, options = {}) {
   for (const base of bases) {
     try {
       const res = await fetch(`${base}${cleanEndpoint}`, { ...options, headers });
-      const json = await res.json();
+      const rawText = await res.text();
+      let json = null;
+      try {
+        json = rawText ? JSON.parse(rawText) : null;
+      } catch {
+        json = null;
+      }
       if (res.status !== 404 || json?.error) {
-        return json;
+        if (json) return json;
+        return {
+          success: res.ok,
+          error: res.ok
+            ? undefined
+            : {
+                code: `HTTP_${res.status}`,
+                message: rawText || `Server merespons dengan status ${res.status}.`,
+              },
+        };
       }
     } catch {
       // Coba kandidat URL berikutnya

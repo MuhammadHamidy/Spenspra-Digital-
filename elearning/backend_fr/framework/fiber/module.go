@@ -68,13 +68,14 @@ func NewFiber(cfg *Config) *fiber.App {
 	}
 
 	app := fiber.New(fiber.Config{
-		AppName:      cfg.AppName,
-		ReadTimeout:  readTimeout,
-		WriteTimeout: writeTimeout,
-		BodyLimit:    bodyLimit,
-		JSONEncoder:  json.Marshal,
-		JSONDecoder:  json.Unmarshal,
-		ErrorHandler: CustomErrorHandler,
+		AppName:        cfg.AppName,
+		ReadTimeout:    readTimeout,
+		WriteTimeout:   writeTimeout,
+		ReadBufferSize: 32 * 1024,
+		BodyLimit:      bodyLimit,
+		JSONEncoder:    json.Marshal,
+		JSONDecoder:    json.Unmarshal,
+		ErrorHandler:   CustomErrorHandler,
 	})
 
 	// Middleware Stack

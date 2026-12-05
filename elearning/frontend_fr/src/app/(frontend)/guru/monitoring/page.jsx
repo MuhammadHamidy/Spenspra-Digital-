@@ -145,6 +145,11 @@ function LiveProctoringMonitoringContent() {
   );
   const [examPickerSearch, setExamPickerSearch] = useState('');
   const examPickerRef = React.useRef(null);
+  const queryChannelMeta = queryChannel ? getChannelMeta(queryChannel) : null;
+
+  useEffect(() => {
+    setExamPickerCategory(queryChannel ? channelToCategory(queryChannel) : 'ALL');
+  }, [queryChannel]);
 
   useEffect(() => {
     if (!isExamPickerOpen) return;
@@ -1827,7 +1832,7 @@ function LiveProctoringMonitoringContent() {
           <div className="space-y-1.5">
             <div className="flex items-center gap-2 flex-wrap">
               <h1 className="text-xl sm:text-2xl font-bold text-neutral-1000 tracking-tight">
-                Live Proctoring &amp; Rekap Nilai CBT
+                {queryChannelMeta ? `Pantau & Rekap Nilai — ${queryChannelMeta.label}` : 'Live Proctoring & Rekap Nilai CBT'}
               </h1>
               <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-danger-50 text-danger-500 border border-danger-300">
                 <span className="w-2 h-2 rounded-full bg-danger-500 animate-ping" />
@@ -1910,6 +1915,7 @@ function LiveProctoringMonitoringContent() {
                         placeholder="Cari judul ujian, mapel, tingkat, atau token..."
                         className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-primary-500"
                       />
+                      {!queryChannel && (
                       <div className="flex items-center gap-1 overflow-x-auto pb-0.5">
                         {[
                           { key: 'ALL', label: 'Semua' },
@@ -1941,6 +1947,7 @@ function LiveProctoringMonitoringContent() {
                           );
                         })}
                       </div>
+                      )}
                     </div>
 
                     {/* Exam List */}
@@ -2006,7 +2013,8 @@ function LiveProctoringMonitoringContent() {
           </div>
         </div>
 
-        {/* 4-Channel Filter Strip */}
+        {/* 4-Channel Filter Strip (hanya tampil bila tidak terkunci pada ?channel=) */}
+        {!queryChannel && (
         <div className="pt-3 border-t border-neutral-300 max-w-full overflow-x-auto">
           <div className="inline-flex items-center gap-1.5 min-w-max">
             <span className="text-[11px] font-bold text-neutral-600 mr-1">Kanal Ujian:</span>
@@ -2052,6 +2060,7 @@ function LiveProctoringMonitoringContent() {
             })}
           </div>
         </div>
+        )}
       </div>
 
       {/* KPI Stats Cards */}

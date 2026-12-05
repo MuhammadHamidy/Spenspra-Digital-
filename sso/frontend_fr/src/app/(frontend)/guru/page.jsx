@@ -153,21 +153,12 @@ function TeacherPortalContent() {
     {
       key: 'beranda',
       title: 'Beranda Hari Ini',
-      description: tabByKey.beranda?.description || 'Ringkasan pengajaran, notifikasi masuk, dan pintasan kerja.',
+      description: tabByKey.beranda?.description || 'Ringkasan pengajaran, notifikasi masuk, dan informasi periode aktif.',
       icon: 'dashboard',
       tone: 'primary',
       featured: true,
       badge: unreadNotifCount > 0 ? `${unreadNotifCount} Notifikasi` : '',
       onClick: () => handleSelectTab('beranda'),
-    },
-    {
-      key: 'kalender',
-      title: 'Kalender Pendidikan',
-      description: tabByKey.kalender?.description || 'Agenda kegiatan sekolah, rapat guru, jadwal ujian & hari libur.',
-      icon: 'calendar',
-      tone: 'accent',
-      badge: calendarEvents.length > 0 ? `${calendarEvents.length} Agenda` : '',
-      onClick: () => handleSelectTab('kalender'),
     },
     {
       key: 'perangkat',
@@ -262,12 +253,29 @@ function TeacherPortalContent() {
   return (
     <div className="space-y-6">
       {!activeTab ? (
-        <PortalLauncherGrid
-          greetingName={displayName}
-          roleLabel="Portal Khusus Guru"
-          metaBadges={teacherMetaBadges}
-          cards={teacherLauncherCards}
-        />
+        <>
+          <PortalLauncherGrid
+            greetingName={displayName}
+            roleLabel="Portal Khusus Guru"
+            metaBadges={teacherMetaBadges}
+            cards={teacherLauncherCards}
+          />
+          <section id="kalender" className="pt-2">
+            <TimeFrameCalendar
+              title="Kalender Pendidikan Sekolah"
+              subtitle="Agenda kegiatan sekolah, rapat dinas guru, jadwal ujian, dan hari libur SMPN 1 Prambon."
+              events={calendarEvents.map(toCalendarCardEvent)}
+              categories={CALENDAR_CATEGORIES}
+              initialView="weekly"
+              canCreate={capabilities.isUnifiedAdmin || capabilities.isKepalaSekolah}
+              createLabel="Kelola di Admin Kalender"
+              onCreateClick={() => router.push('/admin/kalender')}
+              onSelectEvent={(card) => setSelectedCalendarEvent(card.raw)}
+              loading={calendarLoading}
+              emptyMessage="Belum ada agenda kalender pada tanggal ini."
+            />
+          </section>
+        </>
       ) : (
         <>
           <PortalSubpageHeader
@@ -277,32 +285,26 @@ function TeacherPortalContent() {
             title={activeTabMeta.label}
             description={activeTabMeta.description}
             actions={
-              <>
-                {capabilities.isKepalaSekolah && (
-                  <Link
-                    href="/kepsek"
-                    className="px-3.5 py-2 rounded-md bg-success-500 text-xs font-semibold text-neutral-50 hover:bg-success-800"
-                  >
-                    Dashboard Eksekutif 5 Pilar →
-                  </Link>
-                )}
-                {capabilities.isUnifiedAdmin && (
-                  <Link
-                    href="/admin/hub"
-                    className="px-3.5 py-2 rounded-md border border-primary-300 bg-primary-50 text-xs font-semibold text-primary-500 hover:bg-primary-100"
-                  >
-                    Unified Admin Hub →
-                  </Link>
-                )}
-                <a
-                  href={cbtUhUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="px-4 py-2 rounded-md bg-primary-500 text-xs font-semibold text-neutral-50 hover:bg-primary-700"
-                >
-                  Spenspra Belajar ↗
-                </a>
-              </>
+              capabilities.isKepalaSekolah || capabilities.isUnifiedAdmin ? (
+                <>
+                  {capabilities.isKepalaSekolah && (
+                    <Link
+                      href="/kepsek"
+                      className="px-3.5 py-2 rounded-md bg-success-500 text-xs font-semibold text-neutral-50 hover:bg-success-800"
+                    >
+                      Dashboard Eksekutif 5 Pilar →
+                    </Link>
+                  )}
+                  {capabilities.isUnifiedAdmin && (
+                    <Link
+                      href="/admin/hub"
+                      className="px-3.5 py-2 rounded-md border border-primary-300 bg-primary-50 text-xs font-semibold text-primary-500 hover:bg-primary-100"
+                    >
+                      Unified Admin Hub →
+                    </Link>
+                  )}
+                </>
+              ) : null
             }
           />
 
@@ -348,29 +350,6 @@ function TeacherPortalContent() {
                     {notifications.filter((n) => !n.is_read).length}
                   </p>
                   <p className="text-[11px] text-neutral-700">Jadwal, tugas piket &amp; info sistem</p>
-                </div>
-              </div>
-
-              {/* Akses Cepat Lintas Modul */}
-              <div className="rounded-lg border border-neutral-300 bg-white p-5 shadow-xs space-y-3">
-                <h2 className="text-base font-bold text-neutral-1000">Pintasan Kerja Harian Guru</h2>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                  {[
-                    { label: 'Folder Perangkat Ajar', desc: 'RPP, RPE, Modul Ajar', action: () => handleSelectTab('perangkat') },
-                    { label: 'Presensi & Mode Piket', desc: 'Absensi Mapel / JP', action: () => handleSelectTab('presensi') },
-                    { label: 'e-Rapor & Penilaian', desc: 'Input nilai & Walas', action: () => handleSelectTab('rapor') },
-                    { label: '4 Kanal CBT & Proktor', desc: 'UH, UTS, UAS, TKA', action: () => handleSelectTab('cbt') },
-                  ].map((item) => (
-                    <button
-                      key={item.label}
-                      type="button"
-                      onClick={item.action}
-                      className="text-left rounded-[10px] border border-neutral-300 bg-neutral-100 p-4 hover:border-primary-500 hover:bg-primary-50 transition cursor-pointer space-y-1"
-                    >
-                      <p className="text-xs font-bold text-neutral-1000">{item.label}</p>
-                      <p className="text-[11px] text-neutral-700">{item.desc}</p>
-                    </button>
-                  ))}
                 </div>
               </div>
 
@@ -564,70 +543,115 @@ function TeacherPortalContent() {
             </div>
           )}
 
-          {/* TAB 5: SPENSPRA BELAJAR & 4 KANAL CBT */}
+          {/* TAB 5: SPENSPRA BELAJAR & GERBANG UJIAN SEKOLAH */}
           {activeTab === 'cbt' && (
-            <div className="rounded-lg border border-neutral-300 bg-white p-6 shadow-xs space-y-5">
-              <div>
-                <h2 className="text-lg font-bold text-neutral-1000">Spenspra Belajar &amp; 4 Kanal Ujian CBT</h2>
-                <p className="text-xs text-neutral-700">
-                  Kelola pembelajaran dan ujian secara terpisah sesuai kanal. Proktor pada UAS &amp; TKA tetap memiliki akses penuh untuk memantau sesi dan melihat nilai siswa.
-                </p>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-                {[
-                  { title: 'Kelola Materi Kelas', desc: 'Upload modul & video pembelajaran', href: cbtMateriUrl, badge: 'Spenspra Belajar' },
-                  { title: 'Bank Tugas & Penilaian', desc: 'Penugasan & koreksi siswa', href: cbtTugasUrl, badge: 'Spenspra Belajar' },
-                  { title: 'Ulangan Harian (UH)', desc: 'Kuis & evaluasi per mapel', href: cbtUhUrl, badge: 'Kanal BELAJAR' },
-                  { title: 'Jadwal & Bank UTS', desc: 'Asesmen Tengah Semester', href: cbtUtsUrl, badge: 'Kanal UTS' },
-                  { title: 'Jadwal & Bank UAS', desc: 'Asesmen Akhir Semester · Proktor', href: cbtUasUrl, badge: 'Kanal UAS · Proktor' },
-                  { title: 'Jadwal & Bank TKA', desc: 'Tes Kemampuan Akademik · Proktor', href: cbtTkaUrl, badge: 'Kanal TKA · Proktor' },
-                ].map((card) => (
-                  <a
-                    key={card.title}
-                    href={card.href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="rounded-[10px] border border-neutral-300 bg-neutral-100 p-4 hover:border-primary-500 hover:bg-white transition flex flex-col justify-between gap-3"
-                  >
-                    <div className="space-y-1">
-                      <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-primary-100 text-primary-800">
-                        {card.badge}
-                      </span>
-                      <h3 className="text-sm font-bold text-neutral-1000">{card.title}</h3>
-                      <p className="text-[11px] text-neutral-700">{card.desc}</p>
-                    </div>
-                    <span className="text-xs font-bold text-primary-500">Buka ↗</span>
-                  </a>
-                ))}
-              </div>
-
-              <div className="rounded-[10px] border border-accent-300 bg-accent-100/50 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="space-y-0.5">
-                  <p className="text-xs font-bold text-accent-1000">
-                    Panel Proktor UAS &amp; TKA (Pengawasan + Akses Nilai Siswa)
-                  </p>
-                  <p className="text-[11px] text-accent-1000/90">
-                    Buka kunci layar, lihat log pelanggaran, koreksi esai, hitung ulang nilai, dan ekspor nilai ujian.
+            <div className="space-y-5">
+              {/* Grup 1: Spenspra Belajar */}
+              <div className="rounded-lg border border-neutral-300 bg-white p-6 shadow-xs space-y-4">
+                <div>
+                  <h2 className="text-base sm:text-lg font-bold text-neutral-1000">
+                    Spenspra Belajar (Pembelajaran Harian)
+                  </h2>
+                  <p className="text-xs text-neutral-700">
+                    Kelola materi pelajaran, penugasan kelas, dan Ulangan Harian (UH) untuk rombel yang Anda ampu.
                   </p>
                 </div>
-                <div className="flex flex-wrap gap-2 shrink-0">
-                  <a
-                    href={cbtMonitorUasUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="px-3 py-1.5 rounded-md bg-primary-500 text-xs font-bold text-white"
-                  >
-                    Proktor UAS ↗
-                  </a>
-                  <a
-                    href={cbtMonitorTkaUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="px-3 py-1.5 rounded-md bg-success-500 text-xs font-bold text-white"
-                  >
-                    Proktor TKA ↗
-                  </a>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                  {[
+                    { title: 'Materi Pelajaran', desc: 'Upload modul bacaan & video ajar', href: cbtMateriUrl, badge: 'Spenspra Belajar' },
+                    { title: 'Tugas & PR', desc: 'Buat penugasan & koreksi kiriman siswa', href: cbtTugasUrl, badge: 'Spenspra Belajar' },
+                    { title: 'Ulangan Harian (UH)', desc: 'Susun kuis & rekap nilai ulangan harian', href: cbtUhUrl, badge: 'Ulangan Harian' },
+                  ].map((card) => (
+                    <a
+                      key={card.title}
+                      href={card.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="rounded-lg border border-neutral-300 bg-neutral-100 p-4 hover:border-primary-500 hover:bg-white transition flex flex-col justify-between gap-3"
+                    >
+                      <div className="space-y-1.5">
+                        <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-primary-100 text-primary-800">
+                          {card.badge}
+                        </span>
+                        <h3 className="text-sm font-bold text-neutral-1000">{card.title}</h3>
+                        <p className="text-[11px] text-neutral-700">{card.desc}</p>
+                      </div>
+                      <span className="text-xs font-bold text-primary-500">Buka ↗</span>
+                    </a>
+                  ))}
+                </div>
+              </div>
+
+              {/* Grup 2: Gerbang Ujian Sekolah (Terpisah per Kanal) */}
+              <div className="rounded-lg border border-neutral-300 bg-white p-6 shadow-xs space-y-4">
+                <div>
+                  <h2 className="text-base sm:text-lg font-bold text-neutral-1000">
+                    Gerbang Ujian Sekolah (UTS, UAS, &amp; TKA)
+                  </h2>
+                  <p className="text-xs text-neutral-700">
+                    Setiap kanal ujian terpisah halamannya agar pengelolaan jadwal, soal, dan proctoring tetap fokus.
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                  {[
+                    {
+                      title: 'Ujian UTS (ASTS)',
+                      desc: 'Asesmen Sumatif Tengah Semester serentak tingkat 7, 8, dan 9.',
+                      href: cbtUtsUrl,
+                      monitorHref: buildPortalAppUrl('elearning', '/guru/monitoring?channel=UTS', user),
+                      badge: 'Kanal UTS',
+                      tone: 'bg-secondary-100 text-secondary-900',
+                    },
+                    {
+                      title: 'Ujian UAS (ASAS)',
+                      desc: 'Asesmen Akhir Semester terawasi Guru Proktor & PIN Pengawas.',
+                      href: cbtUasUrl,
+                      monitorHref: cbtMonitorUasUrl,
+                      badge: 'Kanal UAS · Proktor',
+                      tone: 'bg-primary-100 text-primary-800',
+                    },
+                    {
+                      title: 'Ujian TKA',
+                      desc: 'Tes Kemampuan Akademik sekolah terawasi Guru Proktor.',
+                      href: cbtTkaUrl,
+                      monitorHref: cbtMonitorTkaUrl,
+                      badge: 'Kanal TKA · Proktor',
+                      tone: 'bg-success-50 text-success-800',
+                    },
+                  ].map((card) => (
+                    <div
+                      key={card.title}
+                      className="rounded-lg border border-neutral-300 bg-neutral-100 p-4 flex flex-col justify-between gap-3"
+                    >
+                      <div className="space-y-1.5">
+                        <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold ${card.tone}`}>
+                          {card.badge}
+                        </span>
+                        <h3 className="text-sm font-bold text-neutral-1000">{card.title}</h3>
+                        <p className="text-[11px] text-neutral-700">{card.desc}</p>
+                      </div>
+                      <div className="pt-2 border-t border-neutral-300 flex items-center justify-between gap-2">
+                        <a
+                          href={card.href}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-xs font-bold text-primary-500 hover:underline"
+                        >
+                          Soal &amp; Jadwal ↗
+                        </a>
+                        <a
+                          href={card.monitorHref}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-xs font-bold text-secondary-700 hover:underline"
+                        >
+                          Pantau &amp; Nilai ↗
+                        </a>
+                      </div>
+                    </div>
+                  ))}
                 </div>
               </div>
             </div>

@@ -61,7 +61,8 @@ export const tokenStorage = {
     if (token) {
       localStorage.setItem(TOKEN_KEY, token);
       localStorage.setItem('token', token);
-      writeCookie('token', token);
+      // Hapus cookie token usang agar browser tidak mengirim JWT ganda di Cookie + Authorization header (hindari HTTP 431)
+      document.cookie = 'token=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/; SameSite=Lax';
     }
     if (user) {
       localStorage.setItem(USER_KEY, JSON.stringify(user));

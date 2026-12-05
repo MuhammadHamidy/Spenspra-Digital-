@@ -59,7 +59,7 @@ function scoreToSvgY(score) {
   return Math.round((152 - (clamped / 100) * 132) * 100) / 100;
 }
 
-function PerformanceChartCard({ trend = [], summary = null, kkm = 75, loading = false, onOpenNilai, cbtUrl }) {
+function PerformanceChartCard({ trend = [], summary = null, kkm = 75, loading = false, onOpenNilai }) {
   const pointsSource = Array.isArray(trend) && trend.length > 0 ? trend : DEFAULT_TREND_POINTS;
   const effectiveKkm = Number(kkm || 75) || 75;
   const kkmY = scoreToSvgY(effectiveKkm);
@@ -211,14 +211,6 @@ function PerformanceChartCard({ trend = [], summary = null, kkm = 75, loading = 
             >
               Lihat Rekap Nilai
             </button>
-            <a
-              href={cbtUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="px-3 py-1.5 rounded-md bg-primary-500 text-xs font-semibold text-white hover:bg-primary-700"
-            >
-              Buka Spenspra Belajar ↗
-            </a>
           </div>
         </div>
       </div>
@@ -483,18 +475,14 @@ function StudentPortalContent() {
   const barcodeToken = studentRecord?.barcode_token || '';
   const activeTabMeta = STUDENT_PORTAL_TABS.find((t) => t.key === activeTab) || STUDENT_PORTAL_TABS[0];
 
-  const cbtBelajarUrl = buildPortalAppUrl('elearning', '/ujian?channel=BELAJAR', user);
-  const cbtUtsUrl = buildPortalAppUrl('elearning', '/ujian?channel=UTS', user);
-  const cbtUasUrl = buildPortalAppUrl('elearning', '/ujian?channel=UAS', user);
-  const cbtTkaUrl = buildPortalAppUrl('elearning', '/ujian?channel=TKA', user);
+  const cbtBelajarHomeUrl = buildPortalAppUrl('elearning', '/', user);
   const perpusUrl = buildPortalAppUrl('perpus', '/', user);
-  const raporUrl = buildPortalAppUrl('rapor', '/', user);
 
   const studentLauncherCards = [
     {
       key: 'beranda',
       title: 'Beranda & Performa',
-      description: 'Ringkasan profil belajar, akses ujian CBT, serta grafik tren nilai terhadap KKM.',
+      description: 'Ringkasan profil belajar serta grafik tren perkembangan nilai terhadap KKM.',
       icon: 'dashboard',
       tone: 'primary',
       featured: true,
@@ -507,15 +495,6 @@ function StudentPortalContent() {
       icon: 'calendar',
       tone: 'secondary',
       onClick: () => handleSelectTab('jadwal'),
-    },
-    {
-      key: 'kalender',
-      title: 'Kalender Pendidikan',
-      description: 'Agenda resmi kegiatan sekolah, jadwal ujian semester, hari libur & ekstrakurikuler.',
-      icon: 'calendar',
-      tone: 'accent',
-      badge: calendarEvents.length > 0 ? `${calendarEvents.length} Agenda` : '',
-      onClick: () => handleSelectTab('kalender'),
     },
     {
       key: 'barcode',
@@ -561,11 +540,11 @@ function StudentPortalContent() {
     },
     {
       key: 'cbt',
-      title: 'Spenspra Belajar (CBT)',
-      description: 'Masuk ke pusat materi ajar, tugas mandiri, Ulangan Harian, UTS, UAS & TKA.',
+      title: 'Spenspra Belajar',
+      description: 'Materi pelajaran, tugas harian, dan Ulangan Harian (UH).',
       icon: 'academic',
       tone: 'secondary',
-      href: cbtBelajarUrl,
+      href: cbtBelajarHomeUrl,
       external: true,
     },
     {
@@ -595,12 +574,27 @@ function StudentPortalContent() {
   return (
     <div className="space-y-6">
       {!activeTab ? (
-        <PortalLauncherGrid
-          greetingName={displayName}
-          roleLabel="Portal Khusus Siswa"
-          metaBadges={studentMetaBadges}
-          cards={studentLauncherCards}
-        />
+        <>
+          <PortalLauncherGrid
+            greetingName={displayName}
+            roleLabel="Portal Khusus Siswa"
+            metaBadges={studentMetaBadges}
+            cards={studentLauncherCards}
+          />
+          <section id="kalender" className="pt-2">
+            <TimeFrameCalendar
+              title="Kalender Pendidikan Sekolah"
+              subtitle="Agenda kegiatan sekolah, jadwal ujian, hari libur, dan kegiatan siswa SMPN 1 Prambon."
+              events={calendarEvents.map(toCalendarCardEvent)}
+              categories={CALENDAR_CATEGORIES}
+              initialView="weekly"
+              canCreate={false}
+              loading={calendarLoading}
+              onSelectEvent={(card) => setSelectedCalendarEvent(card.raw)}
+              emptyMessage="Belum ada kegiatan yang dijadwalkan oleh sekolah pada tanggal ini."
+            />
+          </section>
+        </>
       ) : (
         <>
           <PortalSubpageHeader
@@ -609,100 +603,18 @@ function StudentPortalContent() {
             badgeLabel={`Portal Siswa · Kelas ${displayClass} · NISN ${displayNisn}`}
             title={activeTabMeta.label}
             description={activeTabMeta.description}
-            actions={
-              <>
-                {activeTab !== 'barcode' && (
-                  <button
-                    type="button"
-                    onClick={() => handleSelectTab('barcode')}
-                    className="px-3.5 py-2 rounded-md border border-primary-300 bg-primary-50 text-xs font-semibold text-primary-500 hover:bg-primary-100 cursor-pointer"
-                  >
-                    Kartu Barcode QR
-                  </button>
-                )}
-                <a
-                  href={cbtBelajarUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="px-4 py-2 rounded-md bg-primary-500 text-xs font-semibold text-neutral-50 hover:bg-primary-700"
-                >
-                  Spenspra Belajar ↗
-                </a>
-              </>
-            }
           />
 
           <div className="space-y-6">
           {/* TAB 1: BERANDA & GRAFIK PERFORMA */}
           {activeTab === 'beranda' && (
-            <>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-                {[
-                  { title: 'Spenspra Belajar (UH)', badge: 'Materi & UH', href: cbtBelajarUrl, cls: 'bg-primary-100 text-primary-800 border-primary-300' },
-                  { title: 'Ujian UTS (ASTS)', badge: 'Tengah Semester', href: cbtUtsUrl, cls: 'bg-secondary-100 text-secondary-1000 border-secondary-300' },
-                  { title: 'Ujian UAS (ASAS)', badge: 'Proktor', href: cbtUasUrl, cls: 'bg-primary-100 text-primary-800 border-primary-500/40' },
-                  { title: 'Ujian TKA', badge: 'Proktor', href: cbtTkaUrl, cls: 'bg-success-50 text-success-800 border-success-300' },
-                ].map((cbt) => (
-                  <a
-                    key={cbt.title}
-                    href={cbt.href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="rounded-lg border border-neutral-300 bg-white p-4 shadow-xs hover:border-primary-500 transition flex flex-col justify-between gap-3"
-                  >
-                    <div className="space-y-1.5">
-                      <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold border ${cbt.cls}`}>
-                        {cbt.badge}
-                      </span>
-                      <h3 className="text-sm font-bold text-neutral-1000">{cbt.title}</h3>
-                    </div>
-                    <span className="text-xs font-bold text-primary-500">Buka Kanal ↗</span>
-                  </a>
-                ))}
-              </div>
-
-              <PerformanceChartCard
-                trend={gradeRecap?.trend}
-                summary={gradeRecap?.summary}
-                kkm={gradeRecap?.kkm || period?.kkm || 75}
-                loading={gradeLoading}
-                onOpenNilai={() => handleSelectTab('nilai')}
-                cbtUrl={cbtBelajarUrl}
-              />
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="rounded-lg border border-neutral-300 bg-white p-5 shadow-xs flex flex-col justify-between gap-3">
-                  <div className="space-y-1">
-                    <span className="text-[11px] font-bold text-success-500 uppercase tracking-wider">Literasi</span>
-                    <h3 className="text-base font-bold text-neutral-1000">e-Perpustakaan &amp; Karya Tulis</h3>
-                    <p className="text-xs text-neutral-700">Pinjam koleksi buku atau kirim karya tulis untuk dikurasi pustakawan.</p>
-                  </div>
-                  <a
-                    href={perpusUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-xs font-bold text-primary-500 hover:underline"
-                  >
-                    Buka e-Perpustakaan ↗
-                  </a>
-                </div>
-
-                <div className="rounded-lg border border-neutral-300 bg-white p-5 shadow-xs flex flex-col justify-between gap-3">
-                  <div className="space-y-1">
-                    <span className="text-[11px] font-bold text-secondary-500 uppercase tracking-wider">Konseling</span>
-                    <h3 className="text-base font-bold text-neutral-1000">Bimbingan Konseling (BK)</h3>
-                    <p className="text-xs text-neutral-700">Akses konsultasi Bot AI, jadwalkan temu Guru BK rombelmu, &amp; lihat feedback resmi.</p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => handleSelectTab('bk')}
-                    className="text-left text-xs font-bold text-primary-500 hover:underline cursor-pointer"
-                  >
-                    Buka Menu Konseling BK →
-                  </button>
-                </div>
-              </div>
-            </>
+            <PerformanceChartCard
+              trend={gradeRecap?.trend}
+              summary={gradeRecap?.summary}
+              kkm={gradeRecap?.kkm || period?.kkm || 75}
+              loading={gradeLoading}
+              onOpenNilai={() => handleSelectTab('nilai')}
+            />
           )}
 
           {/* TAB 2: JADWAL PELAJARAN */}

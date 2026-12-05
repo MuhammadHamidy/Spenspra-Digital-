@@ -52,7 +52,12 @@ export default function AppShell({ children }) {
     { href: '/bk/panel', label: 'Panel Guru BK & Plotting', show: !!user && showBKPanel },
   ].filter((item) => item.show);
 
-  const ssoHomeUrl = `${getSsoPortalBaseUrl()}/`;
+  const ssoHomeUrl = isSiswa
+    ? `${getSsoPortalBaseUrl()}/siswa`
+    : user
+    ? `${getSsoPortalBaseUrl()}/guru`
+    : `${getSsoPortalBaseUrl()}/`;
+  const ssoHomeLabel = isSiswa ? '← Portal Siswa' : user ? '← Portal Guru' : '← Portal SSO';
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F8F9FC] text-[#172033]">
@@ -98,7 +103,7 @@ export default function AppShell({ children }) {
               href={ssoHomeUrl}
               className="px-3 py-1.5 rounded-lg border border-[#E5E7EB] bg-white text-[11px] font-semibold text-[#172033] hover:bg-[#F8F9FC]"
             >
-              ← Portal SSO
+              <span>{ssoHomeLabel}</span>
             </a>
 
             {!loading && user ? (

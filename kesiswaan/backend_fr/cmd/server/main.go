@@ -45,9 +45,10 @@ func main() {
 	}
 
 	app := fiber.New(fiber.Config{
-		AppName:      "Spenspra Kesiswaan & BK API",
-		ReadTimeout:  15 * time.Second,
-		WriteTimeout: 15 * time.Second,
+		AppName:        "Spenspra Kesiswaan & BK API",
+		ReadTimeout:    15 * time.Second,
+		WriteTimeout:   15 * time.Second,
+		ReadBufferSize: 32 * 1024,
 	})
 
 	app.Use(cors.New(cors.Config{
