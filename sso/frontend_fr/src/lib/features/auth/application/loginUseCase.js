@@ -2,12 +2,12 @@ import { authApiAdapter } from '../infrastructure/authApiAdapter';
 import { tokenStorage } from '@/lib/common/tokenStorage';
 import { UserEntity } from '../domain/userEntity';
 
-export async function loginUseCase(username, password, queueTicket = '') {
+export async function loginUseCase(username, password) {
   if (!username || !password) {
     throw new Error('Username dan password wajib diisi');
   }
 
-  const result = await authApiAdapter.login(username, password, queueTicket);
+  const result = await authApiAdapter.login(username, password);
 
   if (result.token && result.account) {
     tokenStorage.setToken(result.token);

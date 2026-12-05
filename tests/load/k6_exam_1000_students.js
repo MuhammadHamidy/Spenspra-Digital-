@@ -1,6 +1,6 @@
 import http from 'k6/http';
 import { check, sleep } from 'k6';
-import { Counter, Gauge, Rate, Trend } from 'k6/metrics';
+import { Counter, Rate, Trend } from 'k6/metrics';
 
 const SSO_BASE_URL = (__ENV.SSO_BASE_URL || 'http://127.0.0.1:18080/api').replace(/\/+$/, '');
 const CLASSES_BASE_URL = (__ENV.CLASSES_BASE_URL || SSO_BASE_URL).replace(/\/+$/, '');
@@ -8,12 +8,6 @@ const TEST_USERNAME = __ENV.TEST_USERNAME || 'siswa_loadtest';
 const TEST_PASSWORD = __ENV.TEST_PASSWORD || 'password123';
 const VUS = Number(__ENV.VUS || 1000);
 const STAGGER_SEC = Number(__ENV.STAGGER_SEC || 15);
-const MAX_POLLS = Number(__ENV.MAX_POLLS || 90);
-
-const queueWaitMs = new Trend('queue_wait_ms', true);
-const queueWaitedStudents = new Counter('queue_waited_students');
-const queuePollsTotal = new Counter('queue_polls_total');
-const queueMaxPosition = new Gauge('queue_max_position');
 
 const loginHttpMs = new Trend('login_http_ms', true);
 const e2eLoginMs = new Trend('e2e_login_ms', true);
@@ -56,64 +50,21 @@ export default function () {
   const jsonHeaders = { 'Content-Type': 'application/json', Accept: 'application/json' };
   const tStart = Date.now();
 
-  // 1. Masuk antrean virtual login
-  const enterRes = http.post(
-    `${SSO_BASE_URL}/auth/queue/enter`,
-    JSON.stringify({ ticket_id: '' }),
-    { headers: jsonHeaders, timeout: '15s', tags: { name: 'queue_enter' } }
-  );
-
-  const enterData = parseJsonSafe(enterRes)?.data || {};
-  const ticketId = enterData.ticket_id || '';
-  let status = enterData.status || 'ready';
-  let pollAfterMs = Number(enterData.poll_after_ms || 2000);
-  const initialPos = Number(enterData.position || 0);
-
-  if (status === 'waiting') {
-    queueWaitedStudents.add(1);
-    queueMaxPosition.add(initialPos);
-  }
-
-  // 2. Polling status antrean sampai giliran tiba ("ready")
-  const tQueueStart = Date.now();
-  let polls = 0;
-  while (status === 'waiting' && polls < MAX_POLLS && ticketId) {
-    polls += 1;
-    queuePollsTotal.add(1);
-    sleep(pollAfterMs / 1000 + Math.random() * 0.4);
-
-    const statusRes = http.get(
-      `${SSO_BASE_URL}/auth/queue/status?ticket=${encodeURIComponent(ticketId)}`,
-      { headers: { Accept: 'application/json' }, timeout: '15s', tags: { name: 'queue_status' } }
-    );
-    const stData = parseJsonSafe(statusRes)?.data || {};
-    status = stData.status || 'ready';
-    if (stData.poll_after_ms) {
-      pollAfterMs = Number(stData.poll_after_ms);
-    }
-  }
-  queueWaitMs.add(Date.now() - tQueueStart);
-
-  // 3. Submit login (dengan retry jitter ringan jika terkena 429/502/503/504 sementara)
-  const loginHeaders = {
-    ...jsonHeaders,
-    ...(ticketId ? { 'X-Queue-Ticket': ticketId } : {}),
-  };
-
+  // 1. Submit login langsung (Go bcryptSem antre internal + auto-retry jitter untuk 429/502/503/504/network)
   let loginRes = null;
   let token = '';
   for (let attempt = 1; attempt <= 3; attempt++) {
     loginRes = http.post(
       `${SSO_BASE_URL}/auth/login`,
       JSON.stringify({ username: TEST_USERNAME, password: TEST_PASSWORD }),
-      { headers: loginHeaders, timeout: '120s', tags: { name: 'auth_login' } }
+      { headers: jsonHeaders, timeout: '120s', tags: { name: 'auth_login' } }
     );
     const body = parseJsonSafe(loginRes);
     token = body?.data?.token || '';
     if (loginRes.status === 200 && token) {
       break;
     }
-    const transient = [429, 502, 503, 504].includes(loginRes.status);
+    const transient = loginRes.status === 0 || [429, 502, 503, 504].includes(loginRes.status);
     if (!transient || attempt === 3) {
       break;
     }
@@ -130,7 +81,7 @@ export default function () {
   });
   loginSuccessRate.add(loginOk ? 1 : 0);
 
-  // 4. Setelah login sukses, akses halaman /ujian yang memanggil /api/school/classes
+  // 2. Setelah login sukses, akses /api/school/classes (uji efektivitas cache)
   if (loginOk && token) {
     const clsRes = http.get(`${CLASSES_BASE_URL}/school/classes`, {
       headers: {

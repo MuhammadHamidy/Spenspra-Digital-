@@ -4,7 +4,6 @@ import React, { useState, Suspense } from 'react';
 import Image from 'next/image';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/lib/features/auth/presentation/useAuth';
-import { authApiAdapter } from '@/lib/features/auth/infrastructure/authApiAdapter';
 import { getDynamicAppUrl } from '@/lib/common/urlHelper';
 
 function LoginForm() {
@@ -15,7 +14,6 @@ function LoginForm() {
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [queueState, setQueueState] = useState(null);
   const [statusNote, setStatusNote] = useState('');
   const [redirectTarget, setRedirectTarget] = useState('');
   const unmountedRef = React.useRef(false);
@@ -32,7 +30,6 @@ function LoginForm() {
     const handlePageShow = (event) => {
       if (event.persisted) {
         setLoading(false);
-        setQueueState(null);
         setStatusNote('');
       }
     };
@@ -57,7 +54,6 @@ function LoginForm() {
         localStorage.removeItem('sso_auth_user');
         localStorage.removeItem('elearning_auth_token');
         localStorage.removeItem('elearning_auth_user');
-        sessionStorage.removeItem('sso_login_queue_ticket');
       } catch (e) {}
     }
   }, [isLogout]);
@@ -100,8 +96,7 @@ function LoginForm() {
     e.preventDefault();
     if (loading) return;
     setError('');
-    setQueueState(null);
-    setStatusNote('');
+    setStatusNote('Memverifikasi akun SSO, mohon tunggu...');
     setLoading(true);
 
     const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -109,74 +104,19 @@ function LoginForm() {
 
     const redirectTo = (url) => {
       redirecting = true;
-      try {
-        sessionStorage.removeItem('sso_login_queue_ticket');
-      } catch {}
-      setQueueState(null);
       setStatusNote('Login berhasil! Mengalihkan ke aplikasi...');
       window.location.href = url;
     };
 
     try {
-      // 1. Masuk ke Antrean Virtual Login sambil mempertahankan tiket lama jika ada
-      let savedTicket = '';
-      try {
-        savedTicket = sessionStorage.getItem('sso_login_queue_ticket') || '';
-      } catch {}
-
-      let qRes = await authApiAdapter.enterLoginQueue(savedTicket).catch(() => null);
-      const ticketId = qRes?.ticket_id || savedTicket || '';
-      if (ticketId) {
-        try {
-          sessionStorage.setItem('sso_login_queue_ticket', ticketId);
-        } catch {}
-      }
-
-      let pollCount = 0;
-      let consecutivePollErrors = 0;
-
-      while (qRes && qRes.status === 'waiting' && pollCount < 120) {
-        if (unmountedRef.current) return;
-        pollCount += 1;
-        setQueueState({
-          ticketId,
-          position: qRes.position || 1,
-          queueLength: qRes.queue_length || 1,
-          estimatedWaitSec: qRes.estimated_wait_sec || 2,
-        });
-        await sleep((qRes.poll_after_ms || 2000) + Math.floor(Math.random() * 400));
-        if (unmountedRef.current) return;
-        try {
-          qRes = await authApiAdapter.checkLoginQueue(ticketId);
-          consecutivePollErrors = 0;
-        } catch {
-          consecutivePollErrors += 1;
-          if (consecutivePollErrors >= 3) {
-            qRes = { status: 'ready', ticket_id: ticketId };
-          }
-        }
-      }
-
-      if (unmountedRef.current) return;
-      setQueueState(null);
-      setStatusNote('Memverifikasi akun SSO...');
-
-      // 2. Proses Login dengan Auto-Retry Jitter untuk error sementara (429/502/503/504)
+      // Langsung proses login (tanpa ruang tunggu polling) dengan auto-retry jitter saat padat/jaringan HP putus
       let res = null;
       const maxAttempts = 3;
       for (let attempt = 1; attempt <= maxAttempts; attempt++) {
         try {
-          res = await login(username, password, ticketId);
-          try {
-            sessionStorage.removeItem('sso_login_queue_ticket');
-          } catch {}
+          res = await login(username, password);
           break;
         } catch (loginErr) {
-          if (Number(loginErr?.status) === 401) {
-            try {
-              sessionStorage.removeItem('sso_login_queue_ticket');
-            } catch {}
-          }
           const isTransient = Boolean(loginErr?.isNetworkError) || [429, 502, 503, 504].includes(Number(loginErr?.status));
           if (!isTransient || attempt === maxAttempts) {
             throw loginErr;
@@ -358,7 +298,6 @@ function LoginForm() {
       setError(err.message || 'Login gagal. Periksa kembali username/NIP dan kata sandi Anda.');
     } finally {
       if (!redirecting) {
-        setQueueState(null);
         setStatusNote('');
         setLoading(false);
       }
@@ -483,24 +422,6 @@ function LoginForm() {
           </div>
         </div>
 
-        {queueState && (
-          <div className="rounded-lg border border-indigo-200 bg-indigo-50 p-3.5 text-xs text-indigo-900 space-y-1.5">
-            <div className="flex items-center justify-between gap-2 font-semibold">
-              <span className="inline-flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-indigo-600 animate-pulse" />
-                <span>Ruang Tunggu Login Virtual</span>
-              </span>
-              <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-[11px] font-bold text-indigo-800">
-                Antrean ke-{queueState.position}
-              </span>
-            </div>
-            <p className="text-[11px] text-indigo-800 leading-relaxed">
-              {queueState.queueLength} peserta menunggu • Estimasi tunggu ~{queueState.estimatedWaitSec} detik.
-              Mohon tunggu di halaman ini tanpa me-refresh. Anda akan masuk otomatis saat giliran tiba.
-            </p>
-          </div>
-        )}
-
         {error && (
           <div className="rounded-md border border-[#F1B4AC] bg-[#FFF9F8] p-3 text-xs text-[#C0392B] flex items-start gap-2">
             <span>⚠️</span>
@@ -513,9 +434,7 @@ function LoginForm() {
           disabled={loading}
           className="w-full rounded-md bg-[#4B3B78] py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-[#3D2E66] active:bg-[#30264F] transition disabled:opacity-60 cursor-pointer"
         >
-          {loading
-            ? (queueState ? `Mengantre Login (#${queueState.position})...` : (statusNote || 'Memverifikasi Sesi SSO...'))
-            : 'Masuk ke Akun'}
+          {loading ? (statusNote || 'Memverifikasi Sesi SSO...') : 'Masuk ke Akun'}
         </button>
       </form>
 

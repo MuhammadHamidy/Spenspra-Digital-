@@ -83,17 +83,6 @@ type LoginResponse struct {
 	AcademicPeriod map[string]interface{} `json:"academic_period,omitempty"`
 }
 
-type LoginQueueStatus struct {
-	Status           string `json:"status"` // "ready" | "waiting"
-	TicketID         string `json:"ticket_id"`
-	Position         int64  `json:"position"`
-	QueueLength      int64  `json:"queue_length"`
-	ActiveSlots      int64  `json:"active_slots"`
-	MaxActiveSlots   int64  `json:"max_active_slots"`
-	EstimatedWaitSec int64  `json:"estimated_wait_sec"`
-	PollAfterMs      int64  `json:"poll_after_ms"`
-}
-
 type ResetPasswordRequest struct {
 	NewPassword string `json:"new_password"`
 	SendEmail   bool   `json:"send_email"`
@@ -140,9 +129,6 @@ type AuthRepository interface {
 
 type UseCase interface {
 	Login(ctx context.Context, req LoginRequest) (*LoginResponse, error)
-	EnterLoginQueue(ctx context.Context, existingTicket string) (*LoginQueueStatus, error)
-	CheckLoginQueue(ctx context.Context, ticketID string) (*LoginQueueStatus, error)
-	ReleaseLoginQueueTicket(ctx context.Context, ticketID string)
 	Logout(ctx context.Context, tokenString string) error
 	GetPublicKey(ctx context.Context) (string, error)
 	GetAccountList(ctx context.Context, roleName string) ([]*Account, error)
