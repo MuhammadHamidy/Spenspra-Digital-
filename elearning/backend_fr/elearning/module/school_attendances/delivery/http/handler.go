@@ -1,8 +1,11 @@
 package http
 
 import (
+	"encoding/json"
 	"net/http"
 	"strconv"
+	"sync"
+	"time"
 
 	"github.com/rapor/rapor-be/rapor/module/school_attendances/domain"
 	"github.com/rapor/rapor-be/libraries/responses"
@@ -10,7 +13,20 @@ import (
 )
 
 type SchoolAttendanceHandler struct {
-	useCase domain.UseCase
+	useCase             domain.UseCase
+	classesCacheMu      sync.RWMutex
+	classesFetchMu      sync.Mutex
+	classesCachePayload []byte
+	classesCacheExpiry  time.Time
+}
+
+const classesCacheTTL = 60 * time.Second
+
+func (h *SchoolAttendanceHandler) invalidateClassesCache() {
+	h.classesCacheMu.Lock()
+	h.classesCachePayload = nil
+	h.classesCacheExpiry = time.Time{}
+	h.classesCacheMu.Unlock()
 }
 
 func NewSchoolAttendanceHandler(useCase domain.UseCase) *SchoolAttendanceHandler {
@@ -202,11 +218,50 @@ func (h *SchoolAttendanceHandler) DeleteCourse(c *fiber.Ctx) error {
 }
 
 func (h *SchoolAttendanceHandler) GetClasses(c *fiber.Ctx) error {
+	h.classesCacheMu.RLock()
+	if len(h.classesCachePayload) > 0 && time.Now().Before(h.classesCacheExpiry) {
+		payload := h.classesCachePayload
+		h.classesCacheMu.RUnlock()
+		c.Set("Content-Type", "application/json; charset=utf-8")
+		c.Set("Cache-Control", "public, max-age=60, s-maxage=60, stale-while-revalidate=300")
+		c.Set("X-Classes-Cache", "HIT")
+		return c.Status(http.StatusOK).Send(payload)
+	}
+	h.classesCacheMu.RUnlock()
+
+	h.classesFetchMu.Lock()
+	defer h.classesFetchMu.Unlock()
+
+	h.classesCacheMu.RLock()
+	if len(h.classesCachePayload) > 0 && time.Now().Before(h.classesCacheExpiry) {
+		payload := h.classesCachePayload
+		h.classesCacheMu.RUnlock()
+		c.Set("Content-Type", "application/json; charset=utf-8")
+		c.Set("Cache-Control", "public, max-age=60, s-maxage=60, stale-while-revalidate=300")
+		c.Set("X-Classes-Cache", "HIT")
+		return c.Status(http.StatusOK).Send(payload)
+	}
+	h.classesCacheMu.RUnlock()
+
 	list, err := h.useCase.GetClasses(c.Context())
 	if err != nil {
 		return c.Status(http.StatusInternalServerError).JSON(responses.Fail("INTERNAL_ERROR", err.Error()))
 	}
-	return c.Status(http.StatusOK).JSON(responses.Success(list, "Daftar kelas berhasil dimuat"))
+
+	payload, marshalErr := json.Marshal(responses.Success(list, "Daftar kelas berhasil dimuat"))
+	if marshalErr != nil {
+		return c.Status(http.StatusOK).JSON(responses.Success(list, "Daftar kelas berhasil dimuat"))
+	}
+
+	h.classesCacheMu.Lock()
+	h.classesCachePayload = payload
+	h.classesCacheExpiry = time.Now().Add(classesCacheTTL)
+	h.classesCacheMu.Unlock()
+
+	c.Set("Content-Type", "application/json; charset=utf-8")
+	c.Set("Cache-Control", "public, max-age=60, s-maxage=60, stale-while-revalidate=300")
+	c.Set("X-Classes-Cache", "MISS")
+	return c.Status(http.StatusOK).Send(payload)
 }
 
 func (h *SchoolAttendanceHandler) CreateClass(c *fiber.Ctx) error {
@@ -217,6 +272,7 @@ func (h *SchoolAttendanceHandler) CreateClass(c *fiber.Ctx) error {
 	if err := h.useCase.CreateClass(c.Context(), &class); err != nil {
 		return c.Status(http.StatusBadRequest).JSON(responses.Fail("CREATE_FAILED", err.Error()))
 	}
+	h.invalidateClassesCache()
 	return c.Status(http.StatusCreated).JSON(responses.Success(class, "Kelas berhasil ditambahkan"))
 }
 
@@ -229,6 +285,7 @@ func (h *SchoolAttendanceHandler) UpdateClass(c *fiber.Ctx) error {
 	if err := h.useCase.UpdateClass(c.Context(), &class); err != nil {
 		return c.Status(http.StatusBadRequest).JSON(responses.Fail("UPDATE_FAILED", err.Error()))
 	}
+	h.invalidateClassesCache()
 	return c.Status(http.StatusOK).JSON(responses.Success(class, "Kelas berhasil diperbarui"))
 }
 
@@ -236,6 +293,7 @@ func (h *SchoolAttendanceHandler) DeleteClass(c *fiber.Ctx) error {
 	if err := h.useCase.DeleteClass(c.Context(), c.Params("id")); err != nil {
 		return c.Status(http.StatusBadRequest).JSON(responses.Fail("DELETE_FAILED", err.Error()))
 	}
+	h.invalidateClassesCache()
 	return c.Status(http.StatusOK).JSON(responses.Success(true, "Kelas berhasil dihapus"))
 }
 
@@ -299,6 +357,7 @@ func (h *SchoolAttendanceHandler) SyncFromSSO(c *fiber.Ctx) error {
 	if err != nil {
 		return c.Status(http.StatusInternalServerError).JSON(responses.Fail("SYNC_FAILED", err.Error()))
 	}
+	h.invalidateClassesCache()
 	return c.Status(http.StatusOK).JSON(responses.Success(stats, "Berhasil menyinkronkan data guru & siswa dari Master SSO"))
 }
 

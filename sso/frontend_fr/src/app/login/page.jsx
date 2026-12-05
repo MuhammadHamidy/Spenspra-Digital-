@@ -4,6 +4,7 @@ import React, { useState, Suspense } from 'react';
 import Image from 'next/image';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/lib/features/auth/presentation/useAuth';
+import { authApiAdapter } from '@/lib/features/auth/infrastructure/authApiAdapter';
 import { getDynamicAppUrl } from '@/lib/common/urlHelper';
 
 function LoginForm() {
@@ -14,7 +15,17 @@ function LoginForm() {
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [queueState, setQueueState] = useState(null);
+  const [statusNote, setStatusNote] = useState('');
   const [redirectTarget, setRedirectTarget] = useState('');
+  const unmountedRef = React.useRef(false);
+
+  React.useEffect(() => {
+    unmountedRef.current = false;
+    return () => {
+      unmountedRef.current = true;
+    };
+  }, []);
 
   const reason = searchParams.get('reason');
   const isLogout = searchParams.get('logout') === '1' || searchParams.get('logout') === 'true';
@@ -76,11 +87,57 @@ function LoginForm() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (loading) return;
     setError('');
+    setQueueState(null);
+    setStatusNote('');
     setLoading(true);
 
+    const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
     try {
-      const res = await login(username, password);
+      // 1. Masuk ke Antrean Virtual Login (fail-open jika endpoint belum tersedia)
+      let qRes = await authApiAdapter.enterLoginQueue().catch(() => null);
+      const ticketId = qRes?.ticket_id || '';
+      let pollCount = 0;
+
+      while (qRes && qRes.status === 'waiting' && pollCount < 60) {
+        if (unmountedRef.current) return;
+        pollCount += 1;
+        setQueueState({
+          ticketId,
+          position: qRes.position || 1,
+          queueLength: qRes.queue_length || 1,
+          estimatedWaitSec: qRes.estimated_wait_sec || 3,
+        });
+        await sleep((qRes.poll_after_ms || 2000) + Math.floor(Math.random() * 400));
+        if (unmountedRef.current) return;
+        qRes = await authApiAdapter
+          .checkLoginQueue(ticketId)
+          .catch(() => ({ status: 'ready', ticket_id: ticketId }));
+      }
+
+      if (unmountedRef.current) return;
+      setQueueState(null);
+      setStatusNote('Memverifikasi akun SSO...');
+
+      // 2. Proses Login dengan Auto-Retry Jitter untuk error sementara (429/502/503/504)
+      let res = null;
+      const maxAttempts = 3;
+      for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+        try {
+          res = await login(username, password, ticketId);
+          break;
+        } catch (loginErr) {
+          const isTransient = [429, 502, 503, 504].includes(Number(loginErr?.status));
+          if (!isTransient || attempt === maxAttempts) {
+            throw loginErr;
+          }
+          setStatusNote('Server sedang padat, mencoba masuk otomatis...');
+          await sleep(2500 + Math.floor(Math.random() * 2000));
+          if (unmountedRef.current) return;
+        }
+      }
 
       const user = res?.user || {};
       const roleName = (user.roleName || user.role || user.role_name || '').toUpperCase();
@@ -300,6 +357,8 @@ function LoginForm() {
     } catch (err) {
       setError(err.message || 'Login gagal. Periksa kembali username/NIP dan kata sandi Anda.');
     } finally {
+      setQueueState(null);
+      setStatusNote('');
       setLoading(false);
     }
   };
@@ -379,9 +438,10 @@ function LoginForm() {
             value={username}
             onChange={(e) => setUsername(e.target.value)}
             required
+            disabled={loading}
             autoComplete="username"
             placeholder="Masukkan Username, NIP, atau NISN"
-            className="w-full rounded-md border border-slate-300 bg-white px-3.5 py-2.5 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition"
+            className="w-full rounded-md border border-slate-300 bg-white px-3.5 py-2.5 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition disabled:bg-slate-50 disabled:text-slate-500"
           />
         </div>
 
@@ -395,9 +455,10 @@ function LoginForm() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
+              disabled={loading}
               autoComplete="current-password"
               placeholder="Masukkan kata sandi akun"
-              className="w-full rounded-md border border-slate-300 bg-white pl-3.5 pr-10 py-2.5 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition"
+              className="w-full rounded-md border border-slate-300 bg-white pl-3.5 pr-10 py-2.5 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition disabled:bg-slate-50 disabled:text-slate-500"
             />
             <button
               type="button"
@@ -420,6 +481,24 @@ function LoginForm() {
           </div>
         </div>
 
+        {queueState && (
+          <div className="rounded-lg border border-indigo-200 bg-indigo-50 p-3.5 text-xs text-indigo-900 space-y-1.5">
+            <div className="flex items-center justify-between gap-2 font-semibold">
+              <span className="inline-flex items-center gap-2">
+                <span className="w-2 h-2 rounded-full bg-indigo-600 animate-pulse" />
+                <span>Ruang Tunggu Login Virtual</span>
+              </span>
+              <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-[11px] font-bold text-indigo-800">
+                Antrean ke-{queueState.position}
+              </span>
+            </div>
+            <p className="text-[11px] text-indigo-800 leading-relaxed">
+              {queueState.queueLength} peserta menunggu • Estimasi tunggu ~{queueState.estimatedWaitSec} detik.
+              Mohon tunggu di halaman ini tanpa me-refresh. Anda akan masuk otomatis saat giliran tiba.
+            </p>
+          </div>
+        )}
+
         {error && (
           <div className="rounded-md border border-danger-300 bg-danger-50 p-3 text-xs text-danger-500 flex items-start gap-2">
             <span>⚠️</span>
@@ -432,7 +511,9 @@ function LoginForm() {
           disabled={loading}
           className="w-full rounded-md bg-primary-500 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-primary-700 active:bg-primary-800 transition disabled:opacity-60 cursor-pointer"
         >
-          {loading ? 'Memverifikasi Sesi SSO...' : 'Masuk ke Akun'}
+          {loading
+            ? (queueState ? `Mengantre Login (#${queueState.position})...` : (statusNote || 'Memverifikasi Sesi SSO...'))
+            : 'Masuk ke Akun'}
         </button>
       </form>
 

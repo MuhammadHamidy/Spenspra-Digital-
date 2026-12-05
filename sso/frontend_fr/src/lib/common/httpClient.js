@@ -34,7 +34,9 @@ export async function httpRequest(endpoint, options = {}) {
           window.location.href = '/login?reason=expired';
         }
       }
-      throw new Error(data?.error?.message || data?.message || `HTTP Error ${response.status}`);
+      const httpErr = new Error(data?.error?.message || data?.message || `HTTP Error ${response.status}`);
+      httpErr.status = response.status;
+      throw httpErr;
     }
     return data;
   } catch (err) {
@@ -42,7 +44,10 @@ export async function httpRequest(endpoint, options = {}) {
       ? (err.name === 'AbortError' ? 'Server sedang padat oleh antrean login. Silakan coba klik Masuk kembali dalam 5 detik.' : err.message)
       : 'Koneksi ke server backend terputus.';
     console.warn(`[HTTP Client Warning] Request to ${url} failed:`, message);
-    throw new Error(message);
+    const wrappedErr = new Error(message);
+    if (err?.status) wrappedErr.status = err.status;
+    if (err?.name === 'AbortError') wrappedErr.status = 504;
+    throw wrappedErr;
   } finally {
     clearTimeout(timeoutId);
   }

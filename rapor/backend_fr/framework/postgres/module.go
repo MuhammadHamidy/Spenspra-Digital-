@@ -3,6 +3,7 @@ package postgres
 
 import (
 	"context"
+	"time"
 
 	"github.com/exaring/otelpgx"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -63,6 +64,12 @@ func NewGorm(cfg *Config) (*gorm.DB, error) {
 	db, err := gorm.Open(gormPostgres.Open(cfg.URL), &gorm.Config{})
 	if err != nil {
 		return nil, err
+	}
+	if sqlDB, err := db.DB(); err == nil {
+		sqlDB.SetMaxOpenConns(35)
+		sqlDB.SetMaxIdleConns(15)
+		sqlDB.SetConnMaxLifetime(15 * time.Minute)
+		sqlDB.SetConnMaxIdleTime(5 * time.Minute)
 	}
 	return db, nil
 }
