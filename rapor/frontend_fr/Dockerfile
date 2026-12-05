@@ -19,17 +19,7 @@ CMD ["npm", "run", "dev"]
 
 
 ################################################################################
-# Create a stage for installing production dependecies.
-FROM base as deps
-# RUN apk add --no-cache libc6-compat
-
-RUN --mount=type=bind,source=package.json,target=package.json \
-    --mount=type=bind,source=package-lock.json,target=package-lock.json \
-    --mount=type=cache,target=/root/.npm \
-    npm ci --omit=dev
-
-################################################################################
-FROM deps as build
+FROM base AS build
 ARG NEXT_PUBLIC_API_URL
 ARG NEXT_PUBLIC_SSO_LOGIN_URL
 ARG NEXT_PUBLIC_RAPOR_URL
@@ -40,8 +30,8 @@ ENV DATABASE_URL="postgresql://user:change-me@localhost:5432/presdig?schema=publ
 
 RUN --mount=type=bind,source=package.json,target=package.json \
     --mount=type=bind,source=package-lock.json,target=package-lock.json \
-    --mount=type=cache,target=/root/.npm \
-    npm ci
+    --mount=type=cache,id=npm-rapor,target=/root/.npm \
+    npm ci --no-audit --no-fund --fetch-retries=5 --fetch-retry-mintimeout=20000 --fetch-retry-maxtimeout=120000
 
 ARG CACHEBUST=20261006_v1
 COPY . .
