@@ -1,8 +1,8 @@
-import { API_BASE_URL } from './config';
+import { getApiBaseUrl } from './config';
 import { tokenStorage } from './tokenStorage';
 
 export async function httpRequest(endpoint, options = {}) {
-  const url = `${API_BASE_URL}${endpoint.startsWith('/') ? endpoint : `/${endpoint}`}`;
+  const url = `${getApiBaseUrl()}${endpoint.startsWith('/') ? endpoint : `/${endpoint}`}`;
   const token = tokenStorage.getToken();
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), options.timeout ?? 25000);

@@ -1,4 +1,21 @@
-export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080/api';
+export function getApiBaseUrl() {
+  if (typeof window !== 'undefined') {
+    const host = window.location.hostname.toLowerCase();
+    if (
+      host === 'spenspra.com' ||
+      host === 'www.spenspra.com' ||
+      host === 'sso.spenspra.com' ||
+      host === 'spenspra.sch.id' ||
+      host === 'www.spenspra.sch.id' ||
+      host === 'sso.spenspra.sch.id'
+    ) {
+      return `${window.location.origin}/api`;
+    }
+  }
+  return process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080/api';
+}
+
+export const API_BASE_URL = getApiBaseUrl();
 
 export const USER_ROLES = {
   ADMIN: 'ADMIN',
