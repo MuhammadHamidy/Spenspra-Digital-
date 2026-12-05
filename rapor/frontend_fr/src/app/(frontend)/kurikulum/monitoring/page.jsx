@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState, Suspense } from 'react';
 import Link from 'next/link';
 import { tokenStorage } from '@/lib/common/tokenStorage';
+import { getSchoolAcademicPeriod } from '@/lib/academicPeriod';
 import { DOC_TYPES, kurikulumApi } from '@/lib/features/kurikulum/kurikulumApi';
 
 const DEFAULT_REQUIRED_TYPES = ['RPP', 'MODUL_AJAR', 'RPE'];
@@ -73,12 +74,22 @@ function toInputDate(iso) {
 }
 
 function MonitoringPerangkatContent() {
-  const user = tokenStorage.getUser();
-  const role = String(user?.roleName || user?.role || '').toUpperCase();
-  const canManage = ['ADMIN', 'ADMIN_RAPOR', 'SUPER_ADMIN', 'KEPALA_SEKOLAH'].includes(role);
+  const [currentUser, setCurrentUser] = useState(null);
+  const [userLoaded, setUserLoaded] = useState(false);
 
   const [academicYear, setAcademicYear] = useState('2026/2027');
   const [semester, setSemester] = useState('GANJIL');
+
+  useEffect(() => {
+    setCurrentUser(tokenStorage.getUser());
+    const period = getSchoolAcademicPeriod();
+    if (period?.year) setAcademicYear(period.year);
+    if (period?.semester) setSemester(period.semester);
+    setUserLoaded(true);
+  }, []);
+
+  const role = String(currentUser?.roleName || currentUser?.role || '').toUpperCase();
+  const canManage = ['ADMIN', 'ADMIN_RAPOR', 'SUPER_ADMIN', 'KEPALA_SEKOLAH'].includes(role);
   const [selectedAssignmentId, setSelectedAssignmentId] = useState('');
   const [search, setSearch] = useState('');
   const [onlyIncomplete, setOnlyIncomplete] = useState(false);
@@ -121,6 +132,7 @@ function MonitoringPerangkatContent() {
   const [cellPreview, setCellPreview] = useState(null);
 
   const loadChecklist = useCallback(async () => {
+    if (!userLoaded) return;
     if (!canManage) {
       setLoading(false);
       return;
@@ -152,7 +164,7 @@ function MonitoringPerangkatContent() {
     } finally {
       setLoading(false);
     }
-  }, [canManage, selectedAssignmentId, academicYear, semester]);
+  }, [userLoaded, canManage, selectedAssignmentId, academicYear, semester]);
 
   useEffect(() => {
     loadChecklist();
@@ -381,6 +393,14 @@ function MonitoringPerangkatContent() {
     const allSelected = visibleIds.length > 0 && visibleIds.every((id) => selectedTeacherIds.includes(id));
     setSelectedTeacherIds(allSelected ? [] : visibleIds);
   };
+
+  if (!userLoaded) {
+    return (
+      <div className="rounded-xl border border-neutral-300 bg-white p-8 text-center text-xs text-neutral-700">
+        Memuat sesi pengguna &amp; data monitoring...
+      </div>
+    );
+  }
 
   if (!canManage) {
     return (

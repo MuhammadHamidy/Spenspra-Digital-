@@ -1,6 +1,7 @@
 'use client';
 
 import React, { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import { attendanceApi } from '@/lib/attendanceApi';
 import { tokenStorage } from '@/lib/common/tokenStorage';
 import { getSchoolAcademicPeriod } from '@/lib/academicPeriod';
@@ -113,9 +114,9 @@ function PerangkatAjarContent() {
   });
 
   const canViewMonitoring = useMemo(() => {
-    const r = String(user?.roleName || user?.role || '').toUpperCase();
+    const r = String(currentUser?.roleName || currentUser?.role || '').toUpperCase();
     return ['ADMIN', 'ADMIN_RAPOR', 'SUPER_ADMIN', 'KEPALA_SEKOLAH'].includes(r);
-  }, [user]);
+  }, [currentUser]);
 
   const openUploadModal = (presetDocType = 'RPP') => {
     const firstSubj = subjects[0] || { code: 'MAT', name: 'Matematika' };

@@ -188,18 +188,29 @@ export const kurikulumApi = {
   },
 
   uploadDocument: async (formData) => {
+    const currentUser = tokenStorage.getUser();
+    const userId = currentUser?.id || '';
     const token = tokenStorage.getToken();
     try {
       const res = await fetch(`${BASE_URL}/kurikulum/documents/upload`, {
         method: 'POST',
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        headers: {
+          ...(userId ? { 'X-User-Id': userId } : {}),
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
         body: formData,
       });
       const json = await res.json().catch(() => ({}));
-      if (!res.ok) {
+      if (!res.ok || json?.success === false) {
         return {
           success: false,
-          error: { message: json?.error || json?.message || `Gagal mengunggah dokumen (${res.status})` },
+          error: {
+            message:
+              json?.error?.message ||
+              (typeof json?.error === 'string' ? json.error : '') ||
+              json?.message ||
+              `Gagal mengunggah dokumen (${res.status})`,
+          },
         };
       }
       return { success: true, data: json?.data || json };
@@ -209,10 +220,15 @@ export const kurikulumApi = {
   },
 
   downloadUploadedFile: async (id, titleFallback = 'Dokumen_Perangkat_Ajar') => {
+    const currentUser = tokenStorage.getUser();
+    const userId = currentUser?.id || '';
     const token = tokenStorage.getToken();
     const res = await fetch(`${BASE_URL}/kurikulum/documents/${encodeURIComponent(id)}/download`, {
       method: 'GET',
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      headers: {
+        ...(userId ? { 'X-User-Id': userId } : {}),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
     });
     if (!res.ok) {
       throw new Error(`Gagal mengunduh file dokumen (${res.status})`);
