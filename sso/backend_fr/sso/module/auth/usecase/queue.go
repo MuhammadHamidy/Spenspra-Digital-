@@ -20,10 +20,10 @@ const (
 	loginQueueHeartbeatKey     = "sso:loginq:hb"
 	loginQueueActiveKey        = "sso:loginq:active"
 	loginQueueKeyTTL           = 10 * time.Minute
-	loginQueueMaxActive        = int64(8)
+	loginQueueMaxActive        = int64(24)
 	loginQueueActiveLeaseSec   = int64(25)
 	loginQueueStaleWaitSec     = int64(15)
-	loginQueueThroughputPerSec = 3.0
+	loginQueueThroughputPerSec = 12.0
 )
 
 type waitingTicketEntry struct {
