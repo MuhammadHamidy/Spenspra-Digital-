@@ -15,6 +15,8 @@ import { accountApiAdapter } from '@/lib/features/auth/infrastructure/accountApi
 import { buildPortalAppUrl } from '@/lib/features/adminAccess/crossAppUrl';
 import { PortalLauncherGrid, PortalSubpageHeader } from '@/components/PortalLauncherGrid';
 import TimeFrameCalendar from '@/components/TimeFrameCalendar';
+import Skeleton from '@/components/Skeleton';
+import { ToastContainer, useToast } from '@/components/Toast';
 import {
   AUDIENCE_LABEL_MAP,
   CALENDAR_CATEGORIES,
@@ -27,11 +29,62 @@ import {
   buildTeacherNavTabs,
 } from '@/lib/features/teacherPortal/teacherPortalConfig';
 
+function TeacherPortalLoadingSkeleton() {
+  return (
+    <div aria-busy="true" aria-label="Memuat Portal Khusus Guru..." className="space-y-6">
+      <section className="rounded-[24px] border border-[var(--border)] bg-[var(--bg-surface)] p-6 shadow-[var(--shadow-md)]">
+        <Skeleton className="h-8 w-2/3 max-w-sm" />
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Skeleton className="h-7 w-28 rounded-full" />
+          <Skeleton className="h-7 w-32 rounded-full" />
+          <Skeleton className="h-7 w-24 rounded-full" />
+        </div>
+      </section>
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 sm:gap-6" aria-hidden="true">
+        {Array.from({ length: 5 }, (_, index) => (
+          <div
+            key={index}
+            className="min-h-56 rounded-[24px] border border-[var(--border)] bg-[var(--bg-surface)] p-5 shadow-[var(--shadow-md)]"
+          >
+            <Skeleton className="h-12 w-12 rounded-2xl" />
+            <Skeleton className="mt-7 h-5 w-3/4" />
+            <Skeleton className="mt-3 h-4 w-full" />
+            <Skeleton className="mt-2 h-4 w-2/3" />
+            <Skeleton className="mt-6 h-10 w-10 rounded-full" />
+          </div>
+        ))}
+      </div>
+      <section className="rounded-[24px] border border-[var(--border)] bg-[var(--bg-surface)] p-6 shadow-[var(--shadow-md)]">
+        <Skeleton className="h-6 w-56" />
+        <Skeleton className="mt-5 h-48 w-full rounded-2xl" />
+      </section>
+    </div>
+  );
+}
+
+function TeacherCalendarSkeleton() {
+  return (
+    <div role="status" aria-busy="true" aria-label="Memuat jadwal kalender..." className="space-y-3 p-5">
+      <div className="grid grid-cols-7 gap-2" aria-hidden="true">
+        {Array.from({ length: 7 }, (_, index) => (
+          <Skeleton key={index} className="h-8 rounded-lg" />
+        ))}
+      </div>
+      <div className="space-y-2" aria-hidden="true">
+        {Array.from({ length: 4 }, (_, index) => (
+          <Skeleton key={index} className="h-10 rounded-xl" />
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function TeacherPortalContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { user, loading } = useAuth();
   const { access } = useAdminAccess(user);
+  const { toasts, addToast, removeToast } = useToast();
 
   const rawTab = String(searchParams?.get('tab') || '').toLowerCase();
   const [activeTab, setActiveTab] = useState(VALID_TEACHER_TABS.has(rawTab) ? rawTab : null);
@@ -94,18 +147,14 @@ function TeacherPortalContent() {
     try {
       await adminAccessApi.markAllNotificationsRead();
       setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })));
-    } catch {}
+      addToast('Semua notifikasi sudah ditandai dibaca.', 'success');
+    } catch {
+      addToast('Notifikasi belum berhasil ditandai dibaca. Coba lagi.', 'error');
+    }
   };
 
   if (loading || !user || isSiswa) {
-    return (
-      <div className="flex min-h-[50vh] items-center justify-center">
-        <div className="flex flex-col items-center gap-3">
-          <div className="h-8 w-8 animate-spin rounded-full border-3 border-secondary-500 border-t-transparent" />
-          <p className="text-xs font-semibold text-neutral-700">Memuat Portal Khusus Guru...</p>
-        </div>
-      </div>
-    );
+    return <TeacherPortalLoadingSkeleton />;
   }
 
   const displayName = user?.fullName || user?.full_name || user?.name || user?.username || 'Bapak/Ibu Guru';
@@ -119,20 +168,62 @@ function TeacherPortalContent() {
 
   const activeTabMeta = navTabs.find((t) => t.key === activeTab) || navTabs[0];
 
-  const cbtMateriUrl = buildPortalAppUrl('elearning', '/guru/materi', user);
-  const cbtTugasUrl = buildPortalAppUrl('elearning', '/guru/tugas', user);
-  const cbtUhUrl = buildPortalAppUrl('elearning', '/guru/ujian?channel=BELAJAR', user);
-  const cbtUtsUrl = buildPortalAppUrl('elearning', '/guru/ujian?channel=UTS', user);
-  const cbtUasUrl = buildPortalAppUrl('elearning', '/guru/ujian?channel=UAS', user);
-  const cbtTkaUrl = buildPortalAppUrl('elearning', '/guru/ujian?channel=TKA', user);
+  const perangkatUrl = buildPortalAppUrl('rapor', '/kurikulum/perangkat', user);
+  const presensiUrl = buildPortalAppUrl('rapor', '/presensi/jurnal', user);
+  const raporUrl = buildPortalAppUrl('rapor', '/penilaian/pts', user);
+  const perpusKaryaUrl = buildPortalAppUrl('perpus', '/karya-tulis', user);
   const cbtMonitorUasUrl = buildPortalAppUrl('elearning', '/guru/monitoring?channel=UAS', user);
-  const cbtMonitorTkaUrl = buildPortalAppUrl('elearning', '/guru/monitoring?channel=TKA', user);
-  const raporUrl = buildPortalAppUrl('rapor', '/', user);
-  const perpusUrl = buildPortalAppUrl('perpus', '/', user);
+  const bkPanelUrl = buildPortalAppUrl('kesiswaan', '/bk/panel', user);
+  const tatibUrl = buildPortalAppUrl('kesiswaan', '/tatib', user);
 
   const unreadNotifCount = notifications.filter((n) => !n.is_read).length;
   const tabByKey = Object.fromEntries(navTabs.map((t) => [t.key, t]));
   const monitoringUrl = buildPortalAppUrl('rapor', '/kurikulum/monitoring', user);
+
+  const specialRoleCards = [
+    ...(capabilities.isGuruBK
+      ? [
+          {
+            key: 'guru_bk',
+            title: 'Panel Konseling BK',
+            description: 'Tanggapi jadwal booking konseling siswa per rombel binaan & kelola catatan BK.',
+            icon: 'chat',
+            tone: 'secondary',
+            badge: 'Guru BK',
+            ctaLabel: 'Buka Panel BK',
+            href: bkPanelUrl,
+          },
+        ]
+      : []),
+    ...(capabilities.isGuruTatib
+      ? [
+          {
+            key: 'tim_tatib',
+            title: 'Tata Tertib & Prestasi',
+            description: 'Catat pelanggaran atau prestasi siswa via NISN/QR secara langsung.',
+            icon: 'shield',
+            tone: 'danger',
+            badge: 'Tim Tatib',
+            ctaLabel: 'Buka Input Tatib',
+            href: tatibUrl,
+          },
+        ]
+      : []),
+    ...(capabilities.isProctor
+      ? [
+          {
+            key: 'proktor_cbt',
+            title: 'Live Proctoring Ujian',
+            description: 'Pantau sesi pengawasan UAS & TKA serta verifikasi progres peserta ujian.',
+            icon: 'academic',
+            tone: 'accent',
+            badge: 'Proktor',
+            ctaLabel: 'Buka Proctoring',
+            href: cbtMonitorUasUrl,
+          },
+        ]
+      : []),
+  ];
 
   const teacherMetaBadges = [
     {
@@ -158,6 +249,7 @@ function TeacherPortalContent() {
       tone: 'primary',
       featured: true,
       badge: unreadNotifCount > 0 ? `${unreadNotifCount} Notifikasi` : '',
+      ctaLabel: 'Lihat Ringkasan',
       onClick: () => handleSelectTab('beranda'),
     },
     {
@@ -166,7 +258,8 @@ function TeacherPortalContent() {
       description: tabByKey.perangkat?.description || 'RPP, RPE, Modul Ajar, CP, TP, ATP, dan sinkronisasi bobot nilai.',
       icon: 'folder',
       tone: 'secondary',
-      onClick: () => handleSelectTab('perangkat'),
+      ctaLabel: 'Buka Perangkat',
+      href: perangkatUrl,
     },
     {
       key: 'presensi',
@@ -174,7 +267,8 @@ function TeacherPortalContent() {
       description: tabByKey.presensi?.description || 'Buka sesi presensi per jam pelajaran & mode Guru Piket.',
       icon: 'check',
       tone: 'success',
-      onClick: () => handleSelectTab('presensi'),
+      ctaLabel: 'Buka Presensi',
+      href: presensiUrl,
     },
     {
       key: 'rapor',
@@ -183,33 +277,33 @@ function TeacherPortalContent() {
       icon: 'clipboard',
       tone: 'accent',
       badge: tabByKey.rapor?.badge || '',
-      onClick: () => handleSelectTab('rapor'),
+      ctaLabel: 'Buka e-Rapor',
+      href: raporUrl,
     },
-    {
-      key: 'cbt',
-      title: 'Spenspra Belajar & CBT',
-      description: tabByKey.cbt?.description || 'Kelola materi, tugas, UH, UTS, serta panel Proktor UAS & TKA.',
-      icon: 'academic',
-      tone: 'primary',
-      badge: tabByKey.cbt?.badge || '',
-      onClick: () => handleSelectTab('cbt'),
-    },
-    {
-      key: 'jabatan',
-      title: 'Ruang Jabatan Khusus',
-      description: tabByKey.jabatan?.description || 'Panel tugas BK, Tim Tata Tertib, Proktor, & Kepala Sekolah.',
-      icon: 'briefcase',
-      tone: 'danger',
-      badge: tabByKey.jabatan?.badge || '',
-      onClick: () => handleSelectTab('jabatan'),
-    },
+    ...(specialRoleCards.length === 1
+      ? specialRoleCards
+      : specialRoleCards.length > 1
+      ? [
+          {
+            key: 'jabatan',
+            title: 'Ruang Jabatan Khusus',
+            description: tabByKey.jabatan?.description || 'Panel tugas tambahan yang didelegasikan ke akun Anda.',
+            icon: 'briefcase',
+            tone: 'danger',
+            badge: tabByKey.jabatan?.badge || '',
+            ctaLabel: 'Pilih Jabatan',
+            onClick: () => handleSelectTab('jabatan'),
+          },
+        ]
+      : []),
     {
       key: 'karya',
       title: 'Karya Tulis & Kurasi',
       description: tabByKey.karya?.description || 'Unggah karya tulis guru serta kurasi naskah siswa e-Perpus.',
       icon: 'library',
       tone: 'success',
-      onClick: () => handleSelectTab('karya'),
+      ctaLabel: 'Buka Karya Tulis',
+      href: perpusKaryaUrl,
     },
     ...(capabilities.isKepalaSekolah
       ? [
@@ -219,6 +313,7 @@ function TeacherPortalContent() {
             description: 'Pantau ringkasan 5 pilar akademik, presensi, literasi, kesiswaan & karya tulis.',
             icon: 'chart',
             tone: 'primary',
+            ctaLabel: 'Buka Dashboard',
             href: '/kepsek',
           },
         ]
@@ -231,6 +326,7 @@ function TeacherPortalContent() {
             description: 'Kelola administrasi terpusat sekolah, hak akses, dan sub-menu unit.',
             icon: 'shield',
             tone: 'secondary',
+            ctaLabel: 'Buka Admin Hub',
             href: '/admin/hub',
           },
         ]
@@ -243,8 +339,8 @@ function TeacherPortalContent() {
             description: 'Checklist penugasan RPP/Modul/RPE guru, tenggat waktu & pengingat otomatis.',
             icon: 'check',
             tone: 'accent',
+            ctaLabel: 'Buka Monitoring',
             href: monitoringUrl,
-            external: true,
           },
         ]
       : []),
@@ -272,6 +368,7 @@ function TeacherPortalContent() {
               onCreateClick={() => router.push('/admin/kalender')}
               onSelectEvent={(card) => setSelectedCalendarEvent(card.raw)}
               loading={calendarLoading}
+              loadingFallback={<TeacherCalendarSkeleton />}
               emptyMessage="Belum ada agenda kalender pada tanggal ini."
             />
           </section>
@@ -290,17 +387,17 @@ function TeacherPortalContent() {
                   {capabilities.isKepalaSekolah && (
                     <Link
                       href="/kepsek"
-                      className="px-3.5 py-2 rounded-md bg-success-500 text-xs font-semibold text-neutral-50 hover:bg-success-800"
+                      className="px-3.5 py-2 rounded-full bg-success-500 text-xs font-semibold text-neutral-50 hover:bg-success-800 transition"
                     >
-                      Dashboard Eksekutif 5 Pilar →
+                      Dashboard Eksekutif 5 Pilar
                     </Link>
                   )}
                   {capabilities.isUnifiedAdmin && (
                     <Link
                       href="/admin/hub"
-                      className="px-3.5 py-2 rounded-md border border-primary-300 bg-primary-50 text-xs font-semibold text-primary-500 hover:bg-primary-100"
+                      className="px-3.5 py-2 rounded-full border border-primary-300 bg-neutral-50 text-xs font-semibold text-primary-500 hover:bg-primary-100 transition"
                     >
-                      Unified Admin Hub →
+                      Unified Admin Hub
                     </Link>
                   )}
                 </>
@@ -322,6 +419,7 @@ function TeacherPortalContent() {
               onCreateClick={() => router.push('/admin/kalender')}
               onSelectEvent={(card) => setSelectedCalendarEvent(card.raw)}
               loading={calendarLoading}
+              loadingFallback={<TeacherCalendarSkeleton />}
               emptyMessage="Belum ada agenda kalender pada tanggal ini."
             />
           )}
@@ -330,119 +428,137 @@ function TeacherPortalContent() {
           {activeTab === 'beranda' && (
             <>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div className="rounded-lg border border-neutral-300 bg-white p-4 shadow-xs space-y-1">
-                  <p className="text-[11px] font-semibold text-neutral-700">Mata Pelajaran Diampu</p>
-                  <p className="text-2xl font-bold text-neutral-1000">{courseList.length}</p>
-                  <p className="text-[11px] text-neutral-700 truncate">
-                    {courseList.length > 0 ? courseList.join(', ') : 'Sesuai plotting SSO/e-Rapor'}
-                  </p>
+                <div className="rounded-2xl border border-primary-300/70 bg-neutral-50 overflow-hidden shadow-xs">
+                  <div className="bg-primary-100/75 px-4 py-2.5 border-b border-primary-300/60">
+                    <p className="text-[11px] font-bold uppercase tracking-wide text-primary-800">Mata Pelajaran Diampu</p>
+                  </div>
+                  <div className="p-4 space-y-1">
+                    <p className="text-2xl font-bold text-primary-500">{courseList.length}</p>
+                    <p className="text-[11px] text-neutral-700 truncate">
+                      {courseList.length > 0 ? courseList.join(', ') : 'Sesuai plotting SSO/e-Rapor'}
+                    </p>
+                  </div>
                 </div>
-                <div className="rounded-lg border border-neutral-300 bg-white p-4 shadow-xs space-y-1">
-                  <p className="text-[11px] font-semibold text-neutral-700">Rombel Kelas Ajar</p>
-                  <p className="text-2xl font-bold text-neutral-1000">{classList.length}</p>
-                  <p className="text-[11px] text-neutral-700 truncate">
-                    {classList.length > 0 ? classList.join(', ') : 'Belum ada kelas ter-plot'}
-                  </p>
+                <div className="rounded-2xl border border-secondary-300/70 bg-neutral-50 overflow-hidden shadow-xs">
+                  <div className="bg-secondary-100/80 px-4 py-2.5 border-b border-secondary-300/60">
+                    <p className="text-[11px] font-bold uppercase tracking-wide text-secondary-1000">Rombel Kelas Ajar</p>
+                  </div>
+                  <div className="p-4 space-y-1">
+                    <p className="text-2xl font-bold text-secondary-700">{classList.length}</p>
+                    <p className="text-[11px] text-neutral-700 truncate">
+                      {classList.length > 0 ? classList.join(', ') : 'Belum ada kelas ter-plot'}
+                    </p>
+                  </div>
                 </div>
-                <div className="rounded-lg border border-neutral-300 bg-white p-4 shadow-xs space-y-1">
-                  <p className="text-[11px] font-semibold text-neutral-700">Notifikasi Masuk</p>
-                  <p className="text-2xl font-bold text-primary-500">
-                    {notifications.filter((n) => !n.is_read).length}
-                  </p>
-                  <p className="text-[11px] text-neutral-700">Jadwal, tugas piket &amp; info sistem</p>
+                <div className="rounded-2xl border border-accent-300/80 bg-neutral-50 overflow-hidden shadow-xs">
+                  <div className="bg-accent-100/80 px-4 py-2.5 border-b border-accent-300/70">
+                    <p className="text-[11px] font-bold uppercase tracking-wide text-accent-1000">Notifikasi Masuk</p>
+                  </div>
+                  <div className="p-4 space-y-1">
+                    <p className="text-2xl font-bold text-accent-800">
+                      {notifications.filter((n) => !n.is_read).length}
+                    </p>
+                    <p className="text-[11px] text-neutral-700">Jadwal, tugas piket &amp; info sistem</p>
+                  </div>
                 </div>
               </div>
 
               {/* Panel Notifikasi In-App */}
-              <div className="rounded-lg border border-neutral-300 bg-white p-5 shadow-xs space-y-3">
-                <div className="flex items-center justify-between gap-2">
-                  <h2 className="text-base font-bold text-neutral-1000">Notifikasi Terbaru</h2>
+              <div className="rounded-2xl border border-neutral-300 bg-neutral-50 overflow-hidden shadow-xs">
+                <div className="bg-neutral-100 border-b border-neutral-300 px-5 py-3.5 flex items-center justify-between gap-2">
+                  <h2 className="text-sm sm:text-base font-bold text-neutral-1000">Notifikasi Terbaru</h2>
                   {notifications.some((n) => !n.is_read) && (
                     <button
                       type="button"
                       onClick={handleMarkAllRead}
-                      className="text-xs font-semibold text-primary-500 hover:underline cursor-pointer"
+                      className="design-button min-h-11 rounded-full px-4 py-2 text-xs font-semibold text-primary-700 hover:bg-primary-50 cursor-pointer"
                     >
                       Tandai Semua Dibaca
                     </button>
                   )}
                 </div>
 
-                {notifLoading ? (
-                  <p className="text-xs text-neutral-700">Memuat notifikasi...</p>
-                ) : notifications.length === 0 ? (
-                  <p className="text-xs text-neutral-700 py-3">
-                    Belum ada notifikasi baru untuk akun Anda.
-                  </p>
-                ) : (
-                  <div className="divide-y divide-neutral-300">
-                    {notifications.map((n) => (
-                      <div key={n.id} className="py-2.5 flex items-start justify-between gap-3">
-                        <div className="space-y-0.5">
-                          <p className={`text-xs font-bold ${n.is_read ? 'text-neutral-700' : 'text-neutral-1000'}`}>
-                            {n.title}
-                          </p>
-                          <p className="text-[11px] text-neutral-700">{n.body}</p>
+                <div className="p-5">
+                  {notifLoading ? (
+                    <div role="status" aria-label="Memuat notifikasi..." className="space-y-3">
+                      <Skeleton className="h-4 w-3/4" />
+                      <Skeleton className="h-4 w-full" />
+                      <Skeleton className="h-4 w-1/2" />
+                    </div>
+                  ) : notifications.length === 0 ? (
+                    <p className="text-xs text-neutral-700 py-3">
+                      Belum ada notifikasi baru untuk akun Anda.
+                    </p>
+                  ) : (
+                    <div className="divide-y divide-neutral-300">
+                      {notifications.map((n) => (
+                        <div key={n.id} className="py-2.5 flex items-start justify-between gap-3">
+                          <div className="space-y-0.5">
+                            <p className={`text-xs font-bold ${n.is_read ? 'text-neutral-700' : 'text-neutral-1000'}`}>
+                              {n.title}
+                            </p>
+                            <p className="text-[11px] text-neutral-700">{n.body}</p>
+                          </div>
+                          {!n.is_read && (
+                            <span className="w-2 h-2 rounded-full bg-primary-500 shrink-0 mt-1.5" />
+                          )}
                         </div>
-                        {!n.is_read && (
-                          <span className="w-2 h-2 rounded-full bg-primary-500 shrink-0 mt-1.5" />
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                )}
+                      ))}
+                    </div>
+                  )}
+                </div>
               </div>
             </>
           )}
 
-          {/* TAB 2: PERANGKAT PEMBELAJARAN */}
+          {/* TAB 2: PERANGKAT PEMBELAJARAN (Fallback direct redirect view) */}
           {activeTab === 'perangkat' && (
-            <div className="rounded-lg border border-neutral-300 bg-white p-6 shadow-xs space-y-5">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="rounded-2xl border border-secondary-300 bg-neutral-50 overflow-hidden shadow-xs">
+              <div className="bg-secondary-100/75 px-6 py-4 border-b border-secondary-300/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
-                  <h2 className="text-lg font-bold text-neutral-1000">Folder Perangkat Pembelajaran per Mapel</h2>
+                  <h2 className="text-base sm:text-lg font-bold text-neutral-1000">Folder Perangkat Pembelajaran per Mapel</h2>
                   <p className="text-xs text-neutral-700">
                     RPP, RPE, Modul Ajar, Capaian Pembelajaran (CP), Tujuan Pembelajaran (TP), ATP, dan sinkronisasi bobot nilai.
                   </p>
                 </div>
                 <a
-                  href={buildPortalAppUrl('rapor', '/kurikulum/perangkat', user)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="px-4 py-2 rounded-md bg-primary-500 text-xs font-bold text-white hover:bg-primary-700 self-start"
+                  href={perangkatUrl}
+                  className="px-4 py-2 rounded-full bg-primary-500 text-xs font-bold text-neutral-50 hover:bg-primary-700 self-start shrink-0"
                 >
-                  Buka Perangkat Pembelajaran ↗
+                  Buka Perangkat Pembelajaran
                 </a>
               </div>
 
-              {courseList.length === 0 ? (
-                <div className="rounded-[10px] border border-dashed border-neutral-300 bg-neutral-100 p-8 text-center space-y-2">
-                  <p className="text-sm font-bold text-neutral-1000">Folder Mapel Mengikuti Plotting Pengajar</p>
-                  <p className="text-xs text-neutral-700 max-w-md mx-auto">
-                    Folder dokumen per mapel akan terisi otomatis berdasarkan mata pelajaran yang Anda ampu di SSO/e-Rapor.
-                  </p>
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-                  {courseList.map((courseName) => (
-                    <div key={courseName} className="rounded-[10px] border border-neutral-300 bg-neutral-100 p-4 space-y-2">
-                      <span className="inline-block px-2 py-0.5 rounded-sm text-[10px] font-bold bg-primary-100 text-primary-800">
-                        Folder Mapel
-                      </span>
-                      <h3 className="text-sm font-bold text-neutral-1000">{courseName}</h3>
-                      <p className="text-[11px] text-neutral-700">
-                        RPP · RPE · Modul Ajar · CP/TP · Bobot Nilai RPP
-                      </p>
-                    </div>
-                  ))}
-                </div>
-              )}
+              <div className="p-6">
+                {courseList.length === 0 ? (
+                  <div className="rounded-xl border border-dashed border-neutral-300 bg-neutral-100 p-8 text-center space-y-2">
+                    <p className="text-sm font-bold text-neutral-1000">Folder Mapel Mengikuti Plotting Pengajar</p>
+                    <p className="text-xs text-neutral-700 max-w-md mx-auto">
+                      Folder dokumen per mapel akan terisi otomatis berdasarkan mata pelajaran yang Anda ampu di SSO/e-Rapor.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                    {courseList.map((courseName) => (
+                      <div key={courseName} className="rounded-xl border border-neutral-300 bg-neutral-100 p-4 space-y-2">
+                        <span className="inline-block px-2 py-0.5 rounded-sm text-[10px] font-bold bg-primary-100 text-primary-800">
+                          Folder Mapel
+                        </span>
+                        <h3 className="text-sm font-bold text-neutral-1000">{courseName}</h3>
+                        <p className="text-[11px] text-neutral-700">
+                          RPP · RPE · Modul Ajar · CP/TP · Bobot Nilai RPP
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
           )}
 
           {/* TAB 3: PRESENSI & JURNAL PIKET */}
           {activeTab === 'presensi' && (
-            <div className="rounded-lg border border-neutral-300 bg-white p-6 shadow-xs space-y-5">
+            <div className="rounded-2xl border border-neutral-300 bg-neutral-50 p-6 shadow-xs space-y-5">
               <div>
                 <h2 className="text-lg font-bold text-neutral-1000">Presensi Mapel/JP &amp; Mode Guru Piket</h2>
                 <p className="text-xs text-neutral-700">
@@ -450,9 +566,9 @@ function TeacherPortalContent() {
                 </p>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="rounded-[10px] border border-neutral-300 bg-neutral-100 p-5 flex flex-col justify-between gap-4">
+                <div className="rounded-xl border border-primary-300/70 bg-primary-50 p-5 flex flex-col justify-between gap-4">
                   <div className="space-y-2">
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-primary-100 text-primary-800">
+                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-primary-100 text-primary-800">
                       Presensi Mapel &amp; Jurnal JP
                     </span>
                     <h3 className="text-sm font-bold text-neutral-1000">Buka Pertemuan &amp; Jurnal Mengajar</h3>
@@ -461,17 +577,15 @@ function TeacherPortalContent() {
                     </p>
                   </div>
                   <a
-                    href={buildPortalAppUrl('rapor', '/presensi/jurnal', user)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center justify-center px-4 py-2 rounded-md bg-primary-500 text-xs font-bold text-white hover:bg-primary-700 self-start"
+                    href={presensiUrl}
+                    className="inline-flex items-center justify-center px-4 py-2 rounded-full bg-primary-500 text-xs font-bold text-neutral-50 hover:bg-primary-700 self-start"
                   >
-                    Buka Presensi &amp; Jurnal Piket ↗
+                    Buka Presensi &amp; Jurnal Piket
                   </a>
                 </div>
-                <div className="rounded-[10px] border border-secondary-300 bg-secondary-100/50 p-5 flex flex-col justify-between gap-4">
+                <div className="rounded-xl border border-secondary-300 bg-secondary-100/50 p-5 flex flex-col justify-between gap-4">
                   <div className="space-y-2">
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-white text-secondary-1000 border border-secondary-300">
+                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-neutral-50 text-secondary-1000 border border-secondary-300">
                       Penjadwalan Mapel &amp; Guru Piket
                     </span>
                     <h3 className="text-sm font-bold text-neutral-1000">Jadwal Mengajar &amp; Mode Guru Piket</h3>
@@ -481,11 +595,9 @@ function TeacherPortalContent() {
                   </div>
                   <a
                     href={buildPortalAppUrl('rapor', '/presensi/jadwal-piket', user)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center justify-center px-4 py-2 rounded-md border border-secondary-500 bg-white text-xs font-bold text-secondary-1000 hover:bg-secondary-100 self-start"
+                    className="inline-flex items-center justify-center px-4 py-2 rounded-full border border-secondary-500 bg-neutral-50 text-xs font-bold text-secondary-1000 hover:bg-secondary-100 self-start"
                   >
-                    Lihat / Kelola Jadwal &amp; Piket ↗
+                    Lihat Jadwal &amp; Piket
                   </a>
                 </div>
               </div>
@@ -494,7 +606,7 @@ function TeacherPortalContent() {
 
           {/* TAB 4: E-RAPOR & PENILAIAN */}
           {activeTab === 'rapor' && (
-            <div className="rounded-lg border border-neutral-300 bg-white p-6 shadow-xs space-y-5">
+            <div className="rounded-2xl border border-neutral-300 bg-neutral-50 p-6 shadow-xs space-y-5">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <h2 className="text-lg font-bold text-neutral-1000">e-Rapor &amp; Penilaian Komponen Semester</h2>
@@ -505,25 +617,23 @@ function TeacherPortalContent() {
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
                   <a
                     href={raporUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="px-4 py-2 rounded-md bg-primary-500 text-xs font-bold text-white hover:bg-primary-700 shrink-0"
+                    className="px-4 py-2 rounded-full bg-primary-500 text-xs font-bold text-neutral-50 hover:bg-primary-700 shrink-0"
                   >
-                    Buka Aplikasi e-Rapor ↗
+                    Buka Aplikasi e-Rapor
                   </a>
                   <a
                     href="https://erapor.spenspra.com"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="px-4 py-2 rounded-md border border-neutral-300 bg-neutral-100 text-xs font-bold text-neutral-1000 hover:border-primary-500 shrink-0"
+                    className="px-4 py-2 rounded-full border border-neutral-300 bg-neutral-100 text-xs font-bold text-neutral-1000 hover:border-primary-500 shrink-0"
                   >
-                    e-Rapor Kemdikbud ↗
+                    e-Rapor Kemdikbud
                   </a>
                 </div>
               </div>
 
               {capabilities.isWaliKelas && (
-                <div className="rounded-[10px] border border-primary-300 bg-primary-50 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="rounded-xl border border-primary-300 bg-primary-50 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
                     <p className="text-xs font-bold text-primary-800">Tab Wali Kelas Aktif</p>
                     <p className="text-[11px] text-neutral-700">
@@ -532,223 +642,117 @@ function TeacherPortalContent() {
                   </div>
                   <a
                     href={raporUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
                     className="text-xs font-bold text-primary-500 hover:underline shrink-0"
                   >
-                    Kelola Rombel Walas ↗
+                    Kelola Rombel Walas
                   </a>
                 </div>
               )}
             </div>
           )}
 
-          {/* TAB 5: SPENSPRA BELAJAR & GERBANG UJIAN SEKOLAH */}
-          {activeTab === 'cbt' && (
-            <div className="space-y-5">
-              {/* Grup 1: Spenspra Belajar */}
-              <div className="rounded-lg border border-neutral-300 bg-white p-6 shadow-xs space-y-4">
-                <div>
-                  <h2 className="text-base sm:text-lg font-bold text-neutral-1000">
-                    Spenspra Belajar (Pembelajaran Harian)
-                  </h2>
-                  <p className="text-xs text-neutral-700">
-                    Kelola materi pelajaran, penugasan kelas, dan Ulangan Harian (UH) untuk rombel yang Anda ampu.
-                  </p>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-                  {[
-                    { title: 'Materi Pelajaran', desc: 'Upload modul bacaan & video ajar', href: cbtMateriUrl, badge: 'Spenspra Belajar' },
-                    { title: 'Tugas & PR', desc: 'Buat penugasan & koreksi kiriman siswa', href: cbtTugasUrl, badge: 'Spenspra Belajar' },
-                    { title: 'Ulangan Harian (UH)', desc: 'Susun kuis & rekap nilai ulangan harian', href: cbtUhUrl, badge: 'Ulangan Harian' },
-                  ].map((card) => (
-                    <a
-                      key={card.title}
-                      href={card.href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="rounded-lg border border-neutral-300 bg-neutral-100 p-4 hover:border-primary-500 hover:bg-white transition flex flex-col justify-between gap-3"
-                    >
-                      <div className="space-y-1.5">
-                        <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-primary-100 text-primary-800">
-                          {card.badge}
-                        </span>
-                        <h3 className="text-sm font-bold text-neutral-1000">{card.title}</h3>
-                        <p className="text-[11px] text-neutral-700">{card.desc}</p>
-                      </div>
-                      <span className="text-xs font-bold text-primary-500">Buka ↗</span>
-                    </a>
-                  ))}
-                </div>
-              </div>
-
-              {/* Grup 2: Gerbang Ujian Sekolah (Terpisah per Kanal) */}
-              <div className="rounded-lg border border-neutral-300 bg-white p-6 shadow-xs space-y-4">
-                <div>
-                  <h2 className="text-base sm:text-lg font-bold text-neutral-1000">
-                    Gerbang Ujian Sekolah (UTS, UAS, &amp; TKA)
-                  </h2>
-                  <p className="text-xs text-neutral-700">
-                    Setiap kanal ujian terpisah halamannya agar pengelolaan jadwal, soal, dan proctoring tetap fokus.
-                  </p>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-                  {[
-                    {
-                      title: 'Ujian UTS (ASTS)',
-                      desc: 'Asesmen Sumatif Tengah Semester serentak tingkat 7, 8, dan 9.',
-                      href: cbtUtsUrl,
-                      monitorHref: buildPortalAppUrl('elearning', '/guru/monitoring?channel=UTS', user),
-                      badge: 'Kanal UTS',
-                      tone: 'bg-secondary-100 text-secondary-900',
-                    },
-                    {
-                      title: 'Ujian UAS (ASAS)',
-                      desc: 'Asesmen Akhir Semester terawasi Guru Proktor & PIN Pengawas.',
-                      href: cbtUasUrl,
-                      monitorHref: cbtMonitorUasUrl,
-                      badge: 'Kanal UAS · Proktor',
-                      tone: 'bg-primary-100 text-primary-800',
-                    },
-                    {
-                      title: 'Ujian TKA',
-                      desc: 'Tes Kemampuan Akademik sekolah terawasi Guru Proktor.',
-                      href: cbtTkaUrl,
-                      monitorHref: cbtMonitorTkaUrl,
-                      badge: 'Kanal TKA · Proktor',
-                      tone: 'bg-success-50 text-success-800',
-                    },
-                  ].map((card) => (
-                    <div
-                      key={card.title}
-                      className="rounded-lg border border-neutral-300 bg-neutral-100 p-4 flex flex-col justify-between gap-3"
-                    >
-                      <div className="space-y-1.5">
-                        <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold ${card.tone}`}>
-                          {card.badge}
-                        </span>
-                        <h3 className="text-sm font-bold text-neutral-1000">{card.title}</h3>
-                        <p className="text-[11px] text-neutral-700">{card.desc}</p>
-                      </div>
-                      <div className="pt-2 border-t border-neutral-300 flex items-center justify-between gap-2">
-                        <a
-                          href={card.href}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-xs font-bold text-primary-500 hover:underline"
-                        >
-                          Soal &amp; Jadwal ↗
-                        </a>
-                        <a
-                          href={card.monitorHref}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-xs font-bold text-secondary-700 hover:underline"
-                        >
-                          Pantau &amp; Nilai ↗
-                        </a>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* TAB 6: RUANG JABATAN KHUSUS (BK / TATIB / PROKTOR / ADMIN) */}
+          {/* TAB 6: RUANG JABATAN KHUSUS (Hanya panel sesuai role aktif guru) */}
           {activeTab === 'jabatan' && (
-            <div className="rounded-lg border border-neutral-300 bg-white p-6 shadow-xs space-y-5">
-              <div>
-                <h2 className="text-lg font-bold text-neutral-1000">Ruang Jabatan Khusus</h2>
+            <div className="rounded-2xl border border-neutral-300 bg-neutral-50 overflow-hidden shadow-xs">
+              <div className="bg-primary-100/65 px-6 py-4 border-b border-primary-300/60">
+                <h2 className="text-base sm:text-lg font-bold text-neutral-1000">Ruang Jabatan Khusus</h2>
                 <p className="text-xs text-neutral-700">
                   Modul operasional sesuai tugas tambahan yang didelegasikan kepada akun Anda.
                 </p>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="rounded-[10px] border border-neutral-300 bg-neutral-100 p-5 flex flex-col justify-between gap-3">
-                  <div className="space-y-2">
-                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-secondary-100 text-secondary-1000">
-                      Guru BK (Plotting per Rombel)
-                    </span>
-                    <h3 className="text-sm font-bold text-neutral-1000">Konseling BK &amp; Katalog Poin</h3>
-                    <p className="text-xs text-neutral-700 leading-relaxed">
-                      Kelola katalog jenis &amp; bobot poin pelanggaran secara mandiri, tanggapi booking konseling per rombel binaan, serta pisahkan catatan rahasia internal BK dari feedback siswa.
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    <a
-                      href={buildPortalAppUrl('kesiswaan', '/bk/panel', user)}
-                      className="px-3.5 py-2 rounded-md bg-primary-500 text-xs font-bold text-white hover:bg-primary-700"
-                    >
-                      Panel Konseling BK →
-                    </a>
-                    <a
-                      href={buildPortalAppUrl('kesiswaan', '/tatib?tab=katalog', user)}
-                      className="px-3.5 py-2 rounded-md border border-primary-300 bg-white text-xs font-bold text-primary-500 hover:bg-primary-100"
-                    >
-                      Kelola Katalog Poin →
-                    </a>
-                  </div>
+              <div className="p-6 space-y-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {capabilities.isGuruBK && (
+                    <div className="rounded-xl border border-secondary-300 bg-secondary-50 p-5 flex flex-col justify-between gap-3">
+                      <div className="space-y-2">
+                        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-secondary-100 text-secondary-1000">
+                          Guru BK (Plotting per Rombel)
+                        </span>
+                        <h3 className="text-sm font-bold text-neutral-1000">Konseling BK &amp; Katalog Poin</h3>
+                        <p className="text-xs text-neutral-700 leading-relaxed">
+                          Kelola katalog jenis &amp; bobot poin pelanggaran secara mandiri, tanggapi booking konseling per rombel binaan, serta pisahkan catatan rahasia internal BK dari feedback siswa.
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        <a
+                          href={bkPanelUrl}
+                          className="px-4 py-2 rounded-full bg-primary-500 text-xs font-bold text-neutral-50 hover:bg-primary-700"
+                        >
+                          Panel Konseling BK
+                        </a>
+                        <a
+                          href={buildPortalAppUrl('kesiswaan', '/tatib?tab=katalog', user)}
+                          className="px-4 py-2 rounded-full border border-primary-300 bg-neutral-50 text-xs font-bold text-primary-500 hover:bg-primary-100"
+                        >
+                          Kelola Katalog Poin
+                        </a>
+                      </div>
+                    </div>
+                  )}
+
+                  {capabilities.isGuruTatib && (
+                    <div className="rounded-xl border border-danger-300 bg-danger-50 p-5 flex flex-col justify-between gap-3">
+                      <div className="space-y-2">
+                        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-accent-100 text-accent-1000">
+                          Tim Tata Tertib &amp; Prestasi
+                        </span>
+                        <h3 className="text-sm font-bold text-neutral-1000">Input Poin Pelanggaran &amp; Prestasi (Nama/NISN/QR)</h3>
+                        <p className="text-xs text-neutral-700 leading-relaxed">
+                          Catat pelanggaran atau prestasi siswa dengan cepat melalui pencarian NISN atau scan Kartu Barcode QR siswa dan sinkron otomatis ke Portal Siswa serta Wali Kelas.
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        <a
+                          href={tatibUrl}
+                          className="px-4 py-2 rounded-full bg-primary-500 text-xs font-bold text-neutral-50 hover:bg-primary-700"
+                        >
+                          Input Tatib
+                        </a>
+                        <a
+                          href={buildPortalAppUrl('kesiswaan', '/tatib?tab=prestasi', user)}
+                          className="px-4 py-2 rounded-full border border-primary-300 bg-neutral-50 text-xs font-bold text-primary-500 hover:bg-primary-100"
+                        >
+                          Catat Prestasi
+                        </a>
+                      </div>
+                    </div>
+                  )}
                 </div>
 
-                <div className="rounded-[10px] border border-neutral-300 bg-neutral-100 p-5 flex flex-col justify-between gap-3">
-                  <div className="space-y-2">
-                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-accent-100 text-accent-1000">
-                      Tim Tata Tertib &amp; Prestasi
-                    </span>
-                    <h3 className="text-sm font-bold text-neutral-1000">Input Poin Pelanggaran &amp; Prestasi (Nama/NISN/QR)</h3>
-                    <p className="text-xs text-neutral-700 leading-relaxed">
-                      Catat pelanggaran atau prestasi siswa dengan cepat melalui pencarian NISN atau scan Kartu Barcode QR siswa dan sinkron otomatis ke Portal Siswa serta Wali Kelas.
-                    </p>
+                {(capabilities.isProctor || capabilities.isUnifiedAdmin) && (
+                  <div className="flex flex-wrap gap-2.5 pt-2">
+                    {capabilities.isProctor && (
+                      <a
+                        href={cbtMonitorUasUrl}
+                        className="px-4 py-2 rounded-full bg-primary-500 text-xs font-bold text-neutral-50 hover:bg-primary-700"
+                      >
+                        Buka Live Proctoring &amp; Nilai UAS
+                      </a>
+                    )}
+                    {capabilities.isUnifiedAdmin && (
+                      <Link
+                        href="/admin/hub"
+                        className="px-4 py-2 rounded-full border border-primary-500 text-xs font-bold text-primary-500 hover:bg-primary-100"
+                      >
+                        Buka Unified Admin Hub
+                      </Link>
+                    )}
                   </div>
-                  <div className="flex flex-wrap gap-2">
-                    <a
-                      href={buildPortalAppUrl('kesiswaan', '/tatib', user)}
-                      className="px-3.5 py-2 rounded-md bg-primary-500 text-xs font-bold text-white hover:bg-primary-700"
-                    >
-                      Input Tatib →
-                    </a>
-                    <a
-                      href={buildPortalAppUrl('kesiswaan', '/tatib?tab=prestasi', user)}
-                      className="px-3.5 py-2 rounded-md border border-primary-300 bg-white text-xs font-bold text-primary-500 hover:bg-primary-100"
-                    >
-                      Catat Prestasi →
-                    </a>
+                )}
+
+                {!capabilities.isGuruBK && !capabilities.isGuruTatib && !capabilities.isProctor && !capabilities.isUnifiedAdmin && (
+                  <div className="rounded-xl border border-dashed border-neutral-300 bg-neutral-100 p-6 text-center text-xs text-neutral-700">
+                    Akun Anda belum memiliki plotting jabatan tambahan khusus pada periode ini.
                   </div>
-                </div>
+                )}
               </div>
-
-              {(capabilities.isProctor || capabilities.isUnifiedAdmin) && (
-                <div className="flex flex-wrap gap-2.5 pt-2">
-                  {capabilities.isProctor && (
-                    <a
-                      href={cbtMonitorUasUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="px-4 py-2 rounded-md bg-primary-500 text-xs font-bold text-white"
-                    >
-                      Buka Live Proctoring &amp; Nilai UAS ↗
-                    </a>
-                  )}
-                  {capabilities.isUnifiedAdmin && (
-                    <Link
-                      href="/admin/hub"
-                      className="px-4 py-2 rounded-md border border-primary-500 text-xs font-bold text-primary-500"
-                    >
-                      Buka Unified Admin Hub →
-                    </Link>
-                  )}
-                </div>
-              )}
             </div>
           )}
 
           {/* TAB 7: KARYA TULIS & KURASI E-PERPUS */}
           {activeTab === 'karya' && (
-            <div className="rounded-lg border border-neutral-300 bg-white p-6 shadow-xs space-y-5">
+            <div className="rounded-2xl border border-neutral-300 bg-neutral-50 p-6 shadow-xs space-y-5">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <h2 className="text-lg font-bold text-neutral-1000">Karya Tulis &amp; Kurasi e-Perpustakaan</h2>
@@ -757,16 +761,14 @@ function TeacherPortalContent() {
                   </p>
                 </div>
                 <a
-                  href={buildPortalAppUrl('perpus', '/karya-tulis', user)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="px-4 py-2 rounded-md bg-success-500 text-xs font-bold text-white shrink-0"
+                  href={perpusKaryaUrl}
+                  className="px-4 py-2 rounded-full bg-success-500 text-xs font-bold text-neutral-50 hover:bg-success-800 shrink-0"
                 >
-                  Buka Karya Tulis &amp; Panel Kurasi ↗
+                  Buka Karya Tulis &amp; Kurasi
                 </a>
               </div>
 
-              <div className="rounded-[10px] border border-success-300 bg-success-50 p-5 space-y-2">
+              <div className="rounded-xl border border-success-300 bg-success-50 p-5 space-y-2">
                 <p className="text-xs font-bold text-success-800">Alur Kurasi Wajib Karya Tulis (Fase 5A)</p>
                 <p className="text-xs text-success-800/90 leading-relaxed">
                   Setiap cerpen, esai, artikel, resensi, atau karya ilmiah siswa berstatus awal <strong>PENDING_CURATION</strong> dan harus diperiksa kelayakannya oleh Guru Pembimbing atau Pustakawan terlebih dahulu sebelum tayang ke Kepala Sekolah.
@@ -781,34 +783,34 @@ function TeacherPortalContent() {
       {/* Modal Detail Agenda Kalender Pendidikan */}
       {selectedCalendarEvent && (
         <div
-          className="fixed inset-0 z-50 bg-neutral-1000/50 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-neutral-1000/50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto"
           onClick={() => setSelectedCalendarEvent(null)}
         >
           <div
-            className="w-full max-w-md rounded-xl border border-neutral-300 bg-neutral-50 p-6 space-y-4 shadow-lg"
+            className="w-full max-w-md max-h-[90vh] flex flex-col overflow-hidden rounded-2xl border border-neutral-300 bg-neutral-50 shadow-lg my-auto"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-start justify-between gap-2 border-b border-neutral-300 pb-3">
+            <div className="shrink-0 flex items-start justify-between gap-2 border-b border-neutral-300 bg-primary-100/55 px-5 py-4">
               <div className="space-y-1">
                 <div className="flex flex-wrap gap-1.5">
-                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-primary-100 text-primary-800 border border-primary-300">
+                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-neutral-50 text-primary-800 border border-primary-300">
                     {CATEGORY_LABEL_MAP[selectedCalendarEvent.category] || selectedCalendarEvent.category}
                   </span>
                   <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-secondary-100 text-secondary-1000 border border-secondary-300">
                     {AUDIENCE_LABEL_MAP[selectedCalendarEvent.audience] || selectedCalendarEvent.audience}
                   </span>
                 </div>
-                <h3 className="text-lg font-bold text-neutral-1000">{selectedCalendarEvent.title}</h3>
+                <h3 className="text-base sm:text-lg font-bold text-neutral-1000">{selectedCalendarEvent.title}</h3>
               </div>
               <button
                 type="button"
                 onClick={() => setSelectedCalendarEvent(null)}
-                className="text-xs font-semibold text-neutral-700 cursor-pointer"
+                className="text-xs font-semibold text-neutral-700 hover:text-neutral-1000 cursor-pointer shrink-0 p-1"
               >
                 Tutup
               </button>
             </div>
-            <div className="space-y-2 text-xs text-neutral-700">
+            <div className="flex-1 overflow-y-auto px-5 py-4 space-y-2 text-xs text-neutral-700">
               <p>
                 Tanggal:{' '}
                 <strong className="text-neutral-1000">
@@ -837,14 +839,15 @@ function TeacherPortalContent() {
                   {selectedCalendarEvent.description}
                 </p>
               )}
+              <ToastContainer toasts={toasts} onRemove={removeToast} />
             </div>
             {(capabilities.isUnifiedAdmin || capabilities.isKepalaSekolah) && (
-              <div className="flex justify-end pt-3 border-t border-neutral-300">
+              <div className="shrink-0 flex justify-end px-5 py-3.5 border-t border-neutral-300 bg-neutral-100">
                 <Link
                   href="/admin/kalender"
-                  className="px-4 py-2 rounded-md bg-primary-500 hover:bg-primary-700 text-xs font-semibold text-neutral-50 shadow-sm"
+                  className="px-4 py-2 rounded-full bg-primary-500 hover:bg-primary-700 text-xs font-semibold text-neutral-50 shadow-sm"
                 >
-                  Kelola di Admin Kalender →
+                  Kelola di Admin Kalender
                 </Link>
               </div>
             )}
@@ -857,7 +860,7 @@ function TeacherPortalContent() {
 
 export default function TeacherPortalPage() {
   return (
-    <Suspense fallback={<div className="p-6 text-xs text-neutral-700">Memuat Portal Khusus Guru...</div>}>
+    <Suspense fallback={<TeacherPortalLoadingSkeleton />}>
       <TeacherPortalContent />
     </Suspense>
   );

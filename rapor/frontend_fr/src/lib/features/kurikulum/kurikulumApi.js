@@ -162,6 +162,12 @@ export const kurikulumApi = {
       body: JSON.stringify(payload),
     }),
 
+  chatAssist: async (payload) =>
+    fetchKurikulumJson('/kurikulum/ai/chat', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
   downloadExport: async (id, format = 'docx', titleFallback = 'Perangkat_Ajar') => {
     const token = tokenStorage.getToken();
     const res = await fetch(`${BASE_URL}/kurikulum/documents/${encodeURIComponent(id)}/export?format=${encodeURIComponent(format)}`, {

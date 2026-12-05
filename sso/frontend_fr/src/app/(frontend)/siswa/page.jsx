@@ -80,8 +80,8 @@ function PerformanceChartCard({ trend = [], summary = null, kkm = 75, loading = 
   const polylinePoints = activePoints.map((p) => `${p.cx},${p.cy}`).join(' ');
 
   return (
-    <div className="rounded-lg border border-neutral-300 bg-white p-5 shadow-xs space-y-4">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+    <div className="rounded-2xl border border-primary-300/70 bg-neutral-50 overflow-hidden shadow-xs">
+      <div className="bg-primary-100/65 border-b border-primary-300/60 px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div>
           <h3 className="text-base font-bold text-neutral-1000">
             Grafik Performa Belajar (Acuan KKM {effectiveKkm})
@@ -90,14 +90,15 @@ function PerformanceChartCard({ trend = [], summary = null, kkm = 75, loading = 
             Tren perkembangan rata-rata nilai siswa dari Tugas, Keaktifan, UH, UTS, UAS, hingga TKA.
           </p>
         </div>
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-success-50 text-success-800 border border-success-300 self-start sm:self-center">
+        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold bg-neutral-50 text-success-800 border border-success-300 self-start sm:self-center shrink-0">
           <span className="w-2 h-2 rounded-full bg-success-500" />
           <span>Garis Ketuntasan: {effectiveKkm}</span>
         </span>
       </div>
 
       {/* SVG Chart Canvas sesuai DESIGN fix.md */}
-      <div className="rounded-[10px] border border-neutral-300 bg-neutral-100 p-4 space-y-3">
+      <div className="p-5">
+      <div className="rounded-xl border border-neutral-300 bg-neutral-100 p-4 space-y-3">
         <div className="w-full overflow-x-auto">
           <svg viewBox="0 0 600 180" className="w-full min-w-110 h-44" role="img" aria-label="Grafik Performa Belajar Siswa">
             {[100, 75, 50, 25].map((tick) => {
@@ -213,6 +214,7 @@ function PerformanceChartCard({ trend = [], summary = null, kkm = 75, loading = 
             </button>
           </div>
         </div>
+      </div>
       </div>
     </div>
   );
@@ -475,7 +477,7 @@ function StudentPortalContent() {
   const barcodeToken = studentRecord?.barcode_token || '';
   const activeTabMeta = STUDENT_PORTAL_TABS.find((t) => t.key === activeTab) || STUDENT_PORTAL_TABS[0];
 
-  const cbtBelajarHomeUrl = buildPortalAppUrl('elearning', '/', user);
+  const raporUrl = buildPortalAppUrl('rapor', '/', user);
   const perpusUrl = buildPortalAppUrl('perpus', '/', user);
 
   const studentLauncherCards = [
@@ -486,6 +488,7 @@ function StudentPortalContent() {
       icon: 'dashboard',
       tone: 'primary',
       featured: true,
+      ctaLabel: 'Lihat Performa',
       onClick: () => handleSelectTab('beranda'),
     },
     {
@@ -494,6 +497,7 @@ function StudentPortalContent() {
       description: 'Jadwal pelajaran Senin–Sabtu sesuai rombel kelas aktif beserta guru mapel.',
       icon: 'calendar',
       tone: 'secondary',
+      ctaLabel: 'Lihat Jadwal',
       onClick: () => handleSelectTab('jadwal'),
     },
     {
@@ -502,6 +506,7 @@ function StudentPortalContent() {
       description: 'Kartu identitas QR digital resmi untuk presensi harian & e-Perpustakaan.',
       icon: 'qr',
       tone: 'accent',
+      ctaLabel: 'Tampilkan QR',
       onClick: () => handleSelectTab('barcode'),
     },
     {
@@ -510,6 +515,7 @@ function StudentPortalContent() {
       description: 'Pantau nilai Tugas, Keaktifan, UH, UTS, UAS, dan TKA setiap mata pelajaran.',
       icon: 'chart',
       tone: 'success',
+      ctaLabel: 'Lihat Nilai',
       onClick: () => handleSelectTab('nilai'),
     },
     {
@@ -519,6 +525,7 @@ function StudentPortalContent() {
       icon: 'shield',
       tone: 'danger',
       badge: violationRecap.total_points > 0 ? `${violationRecap.total_points} Poin` : '',
+      ctaLabel: 'Cek Catatan',
       onClick: () => handleSelectTab('pelanggaran'),
     },
     {
@@ -528,6 +535,7 @@ function StudentPortalContent() {
       icon: 'trophy',
       tone: 'accent',
       badge: achievements.length > 0 ? `${achievements.length} Prestasi` : '',
+      ctaLabel: 'Lihat Prestasi',
       onClick: () => handleSelectTab('prestasi'),
     },
     {
@@ -536,16 +544,8 @@ function StudentPortalContent() {
       description: 'Booking sesi konseling Guru BK rombelmu serta lihat resume & feedback resmi.',
       icon: 'chat',
       tone: 'primary',
+      ctaLabel: 'Buka Konseling',
       onClick: () => handleSelectTab('bk'),
-    },
-    {
-      key: 'cbt',
-      title: 'Spenspra Belajar',
-      description: 'Materi pelajaran, tugas harian, dan Ulangan Harian (UH).',
-      icon: 'academic',
-      tone: 'secondary',
-      href: cbtBelajarHomeUrl,
-      external: true,
     },
     {
       key: 'perpus',
@@ -553,8 +553,8 @@ function StudentPortalContent() {
       description: 'Jelajahi koleksi buku digital dan kirim karya tulis ke kurator sekolah.',
       icon: 'library',
       tone: 'success',
+      ctaLabel: 'Buka Perpus',
       href: perpusUrl,
-      external: true,
     },
   ];
 
@@ -794,11 +794,9 @@ function StudentPortalContent() {
                 <div className="flex items-center gap-2">
                   <a
                     href={raporUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="px-3.5 py-2 rounded-md bg-primary-500 text-xs font-bold text-white hover:bg-primary-700"
+                    className="px-4 py-2 rounded-full bg-primary-500 text-xs font-bold text-neutral-50 hover:bg-primary-700"
                   >
-                    Buka e-Rapor ↗
+                    Buka e-Rapor
                   </a>
                 </div>
               </div>
@@ -1060,9 +1058,9 @@ function StudentPortalContent() {
                 </div>
                 <a
                   href={buildPortalAppUrl('kesiswaan', '/bk/konseling', user)}
-                  className="px-4 py-2 rounded-md bg-primary-500 text-xs font-bold text-white hover:bg-primary-700 shrink-0"
+                  className="px-4 py-2 rounded-full bg-primary-500 text-xs font-bold text-neutral-50 hover:bg-primary-700 shrink-0"
                 >
-                  Konsultasi Bot AI &amp; Booking BK →
+                  Konsultasi &amp; Booking BK
                 </a>
               </div>
 
@@ -1146,34 +1144,34 @@ function StudentPortalContent() {
       {/* Modal Detail Agenda Kalender Pendidikan */}
       {selectedCalendarEvent && (
         <div
-          className="fixed inset-0 z-50 bg-neutral-1000/50 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-neutral-1000/50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto"
           onClick={() => setSelectedCalendarEvent(null)}
         >
           <div
-            className="w-full max-w-md rounded-xl border border-neutral-300 bg-neutral-50 p-6 space-y-4 shadow-lg"
+            className="w-full max-w-md max-h-[90vh] flex flex-col overflow-hidden rounded-2xl border border-neutral-300 bg-neutral-50 shadow-lg my-auto"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-start justify-between gap-2 border-b border-neutral-300 pb-3">
+            <div className="shrink-0 flex items-start justify-between gap-2 border-b border-neutral-300 bg-primary-100/55 px-5 py-4">
               <div className="space-y-1">
                 <div className="flex flex-wrap gap-1.5">
-                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-primary-100 text-primary-800 border border-primary-300">
+                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-neutral-50 text-primary-800 border border-primary-300">
                     {CATEGORY_LABEL_MAP[selectedCalendarEvent.category] || selectedCalendarEvent.category}
                   </span>
                   <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-secondary-100 text-secondary-1000 border border-secondary-300">
                     {AUDIENCE_LABEL_MAP[selectedCalendarEvent.audience] || selectedCalendarEvent.audience}
                   </span>
                 </div>
-                <h3 className="text-lg font-bold text-neutral-1000">{selectedCalendarEvent.title}</h3>
+                <h3 className="text-base sm:text-lg font-bold text-neutral-1000">{selectedCalendarEvent.title}</h3>
               </div>
               <button
                 type="button"
                 onClick={() => setSelectedCalendarEvent(null)}
-                className="text-xs font-semibold text-neutral-700 cursor-pointer"
+                className="text-xs font-semibold text-neutral-700 hover:text-neutral-1000 cursor-pointer shrink-0 p-1"
               >
                 Tutup
               </button>
             </div>
-            <div className="space-y-2 text-xs text-neutral-700">
+            <div className="flex-1 overflow-y-auto px-5 py-4 space-y-2 text-xs text-neutral-700">
               <p>
                 Tanggal:{' '}
                 <strong className="text-neutral-1000">
@@ -1210,24 +1208,28 @@ function StudentPortalContent() {
       {/* Modal Layar Penuh Barcode QR */}
       {isBarcodeZoomOpen && barcodeUrl && (
         <div
-          className="fixed inset-0 z-50 bg-neutral-1000/75 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-neutral-1000/75 flex items-center justify-center p-3 sm:p-4 overflow-y-auto"
           onClick={() => setIsBarcodeZoomOpen(false)}
         >
           <div
-            className="bg-white rounded-xl p-6 max-w-sm w-full text-center space-y-4 shadow-lg"
+            className="bg-neutral-50 rounded-2xl border border-neutral-300 max-w-sm w-full max-h-[90vh] flex flex-col overflow-hidden text-center shadow-lg my-auto"
             onClick={(e) => e.stopPropagation()}
           >
-            <h3 className="text-base font-bold text-neutral-1000">{displayName}</h3>
-            <p className="text-xs text-neutral-700">Kelas {displayClass} · NISN {displayNisn}</p>
-            <div className="p-4 rounded-lg border border-neutral-300 bg-white inline-block">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={barcodeUrl} alt="QR Fullscreen" className="w-64 h-64 object-contain" />
+            <div className="shrink-0 bg-primary-100/55 border-b border-neutral-300 px-5 py-3.5">
+              <h3 className="text-base font-bold text-neutral-1000">{displayName}</h3>
+              <p className="text-xs text-neutral-700">Kelas {displayClass} · NISN {displayNisn}</p>
             </div>
-            <div>
+            <div className="flex-1 overflow-y-auto p-5 flex items-center justify-center">
+              <div className="p-4 rounded-xl border border-neutral-300 bg-neutral-50 inline-block">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={barcodeUrl} alt="QR Fullscreen" className="w-56 h-56 sm:w-64 sm:h-64 object-contain" />
+              </div>
+            </div>
+            <div className="shrink-0 p-4 border-t border-neutral-300 bg-neutral-100">
               <button
                 type="button"
                 onClick={() => setIsBarcodeZoomOpen(false)}
-                className="w-full py-2.5 rounded-md bg-primary-500 text-xs font-bold text-white cursor-pointer"
+                className="w-full py-2.5 rounded-full bg-primary-500 hover:bg-primary-700 text-xs font-bold text-neutral-50 cursor-pointer"
               >
                 Tutup Mode Scan
               </button>

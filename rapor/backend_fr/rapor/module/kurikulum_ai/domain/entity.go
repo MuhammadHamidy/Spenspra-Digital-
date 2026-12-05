@@ -185,9 +185,39 @@ type SyncWeightsRequest struct {
 	ClassNames []string `json:"class_names"`
 }
 
+type ChatAssistMessage struct {
+	Role    string `json:"role"` // "user" | "assistant"
+	Content string `json:"content"`
+}
+
+type ChatAssistRequest struct {
+	DocType        string                  `json:"doc_type"`
+	SubjectCode    string                  `json:"subject_code"`
+	SubjectName    string                  `json:"subject_name"`
+	GradeLevel     string                  `json:"grade_level"`
+	Semester       string                  `json:"semester"`
+	CurrentTitle   string                  `json:"current_title"`
+	CurrentContent TeachingDocumentContent `json:"current_content"`
+	Messages       []ChatAssistMessage     `json:"messages"`
+}
+
+type ChatAssistResponse struct {
+	Reply          string                 `json:"reply"`
+	SuggestedTitle string                 `json:"suggested_title,omitempty"`
+	Patch          map[string]interface{} `json:"patch,omitempty"`
+	UpdatedFields  []string               `json:"updated_fields,omitempty"`
+	Provider       string                 `json:"provider"`
+	Model          string                 `json:"model"`
+	TokensUsed     int                    `json:"tokens_used"`
+	FromAI         bool                   `json:"from_ai"`
+	Notice         string                 `json:"notice,omitempty"`
+	Quota          *AIQuotaInfo           `json:"quota,omitempty"`
+}
+
 type AIProvider interface {
 	ProviderInfo() (provider string, model string, configured bool)
 	GenerateSection(ctx context.Context, req GenerateSectionRequest) (data map[string]interface{}, tokensUsed int, fromAI bool, notice string, err error)
+	ChatAssist(ctx context.Context, req ChatAssistRequest) (reply string, suggestedTitle string, patch map[string]interface{}, tokensUsed int, fromAI bool, notice string, err error)
 }
 
 type Repository interface {
@@ -223,6 +253,7 @@ type UseCase interface {
 	ExportDocument(ctx context.Context, docID, format string) (fileName, contentType string, payload []byte, savedPath string, err error)
 	GetAIQuota(ctx context.Context, actorID string) (*AIQuotaInfo, error)
 	GenerateSection(ctx context.Context, actorID string, req GenerateSectionRequest) (*GenerateSectionResponse, error)
+	ChatAssist(ctx context.Context, actorID string, req ChatAssistRequest) (*ChatAssistResponse, error)
 
 	UploadDocument(ctx context.Context, actorID, actorName string, req UploadDocumentRequest, originalFilename string, payload []byte) (*TeachingDocument, error)
 	DownloadUploadedDocument(ctx context.Context, docID string) (fileName, contentType string, payload []byte, err error)

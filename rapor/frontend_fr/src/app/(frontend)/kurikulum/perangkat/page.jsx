@@ -1,6 +1,6 @@
 'use client';
 
-import React, { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { attendanceApi } from '@/lib/attendanceApi';
 import { tokenStorage } from '@/lib/common/tokenStorage';
@@ -19,6 +19,43 @@ const COMPOSER_STEPS = [
   { id: 3, label: '3. Langkah & Asesmen' },
   { id: 4, label: '4. Bobot Nilai e-Rapor' },
 ];
+
+const PATCH_FIELD_META = {
+  identitas: { label: 'Identitas', step: 1 },
+  capaian_pembelajaran: { label: 'CP', step: 2 },
+  tujuan_pembelajaran: { label: 'TP', step: 2 },
+  alur_tujuan: { label: 'ATP', step: 2 },
+  rpe_ringkasan: { label: 'RPE', step: 2 },
+  prota_ringkasan: { label: 'Prota', step: 2 },
+  promes_ringkasan: { label: 'Promes', step: 2 },
+  kegiatan_awal: { label: 'Pendahuluan', step: 3 },
+  kegiatan_inti: { label: 'Kegiatan Inti', step: 3 },
+  kegiatan_penutup: { label: 'Penutup', step: 3 },
+  asesmen_formatif: { label: 'Asesmen Formatif', step: 3 },
+  asesmen_sumatif: { label: 'Asesmen Sumatif', step: 3 },
+  rubrik: { label: 'Rubrik', step: 3 },
+  bobot_penilaian: { label: 'Bobot Nilai', step: 4 },
+  catatan_guru: { label: 'Catatan Guru', step: 4 },
+};
+
+const DOC_TYPE_BAND_CLASSES = {
+  RPP: 'bg-primary-100',
+  MODUL_AJAR: 'bg-secondary-100',
+  RPE: 'bg-accent-100',
+  PROTA: 'bg-accent-100',
+  PROMES: 'bg-accent-100',
+  CP: 'bg-success-300/35',
+  TP: 'bg-success-300/35',
+  ATP: 'bg-success-300/35',
+};
+
+const INITIAL_CHAT_MESSAGE = {
+  id: 'welcome',
+  role: 'assistant',
+  content:
+    'Halo Bapak/Ibu Guru! Mari diskusikan perangkat ajar yang sedang disusun. Sebutkan materi pokok, kelas/pertemuan, atau bagian yang ingin dilengkapi — saya akan membantu merumuskan dan mengisikannya langsung ke kolom formulir.',
+  updatedFields: [],
+};
 
 const linesToArray = (text) =>
   String(text || '')
@@ -102,6 +139,14 @@ function PerangkatAjarContent() {
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deletingDoc, setDeletingDoc] = useState(false);
 
+  // Asisten Obrolan Dua Arah
+  const [chatOpen, setChatOpen] = useState(true);
+  const [chatInput, setChatInput] = useState('');
+  const [chatSending, setChatSending] = useState(false);
+  const [chatMessages, setChatMessages] = useState([INITIAL_CHAT_MESSAGE]);
+  const [aiMeta, setAiMeta] = useState({ generated: false, provider: '', tokensUsed: 0 });
+  const chatEndRef = useRef(null);
+
   const roleStr = String(currentUser?.roleName || currentUser?.role || '').toUpperCase();
   const isReadOnlyRole = roleStr.includes('KEPALA');
   const canViewMonitoring = useMemo(
@@ -170,6 +215,12 @@ function PerangkatAjarContent() {
   useEffect(() => {
     loadWorkspace();
   }, [loadWorkspace]);
+
+  useEffect(() => {
+    if (viewMode === 'editor' && chatOpen) {
+      chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    }
+  }, [chatMessages, viewMode, chatOpen]);
 
   const filteredDocuments = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -248,6 +299,11 @@ function PerangkatAjarContent() {
     }
   };
 
+  const resetChatSession = () => {
+    setChatMessages([INITIAL_CHAT_MESSAGE]);
+    setChatInput('');
+  };
+
   const startNewDocument = () => {
     const firstSubj = subjects[0] || { code: 'MAT', name: 'Matematika' };
     const code = subjectFilter || firstSubj.code;
@@ -264,6 +320,8 @@ function PerangkatAjarContent() {
       exported_file_path: '',
     });
     setContent(EMPTY_TEACHING_CONTENT);
+    setAiMeta({ generated: false, provider: '', tokensUsed: 0 });
+    resetChatSession();
     setComposerStep(1);
     setBanner(null);
     setViewMode('editor');
@@ -284,6 +342,12 @@ function PerangkatAjarContent() {
       exported_file_path: doc.exported_file_path || '',
     });
     setContent(parsed);
+    setAiMeta({
+      generated: Boolean(doc.ai_generated),
+      provider: doc.ai_provider || '',
+      tokensUsed: Number(doc.ai_tokens_used || 0),
+    });
+    resetChatSession();
     setComposerStep(1);
     setBanner(null);
     setViewMode('editor');
@@ -321,9 +385,9 @@ function PerangkatAjarContent() {
     try {
       const payload = {
         ...docForm,
-        ai_generated: false,
-        ai_provider: '',
-        ai_tokens_used: 0,
+        ai_generated: aiMeta.generated,
+        ai_provider: aiMeta.provider || '',
+        ai_tokens_used: aiMeta.tokensUsed || 0,
         academic_year: academicYear,
         semester,
         status: publishStatus || docForm.status,
@@ -438,6 +502,120 @@ function PerangkatAjarContent() {
     }));
   };
 
+  const applyAssistantPatch = (patch, suggestedTitle) => {
+    if (!patch || typeof patch !== 'object') return [];
+    const appliedKeys = [];
+
+    setContent((prev) => {
+      const next = { ...prev };
+      for (const key of Object.keys(patch)) {
+        if (!PATCH_FIELD_META[key]) continue;
+        const val = patch[key];
+        if (val === undefined || val === null) continue;
+        if (key === 'identitas' && typeof val === 'object' && !Array.isArray(val)) {
+          next.identitas = { ...(prev.identitas || {}), ...val };
+          appliedKeys.push(key);
+        } else if (
+          ['tujuan_pembelajaran', 'alur_tujuan', 'kegiatan_awal', 'kegiatan_inti', 'kegiatan_penutup', 'rubrik', 'bobot_penilaian'].includes(key) &&
+          Array.isArray(val)
+        ) {
+          next[key] = val;
+          appliedKeys.push(key);
+        } else if (typeof val === 'string') {
+          next[key] = val;
+          appliedKeys.push(key);
+        }
+      }
+      return next;
+    });
+
+    if (suggestedTitle && !docForm.title.trim()) {
+      setDocForm((prev) => ({ ...prev, title: prev.title.trim() ? prev.title : suggestedTitle }));
+    }
+
+    return appliedKeys;
+  };
+
+  const handleUndoPatch = (msgId) => {
+    const target = chatMessages.find((m) => m.id === msgId);
+    if (!target?.snapshot) return;
+    setContent(target.snapshot.content);
+    setDocForm((prev) => ({ ...prev, title: target.snapshot.title }));
+    setChatMessages((prev) =>
+      prev.map((m) => (m.id === msgId ? { ...m, reverted: true } : m))
+    );
+  };
+
+  const handleSendChat = async (e) => {
+    if (e) e.preventDefault();
+    const text = chatInput.trim();
+    if (!text || chatSending || isReadOnlyRole) return;
+
+    const userMsg = { id: `u-${Date.now()}`, role: 'user', content: text };
+    const nextHistory = [...chatMessages, userMsg];
+    setChatMessages(nextHistory);
+    setChatInput('');
+    setChatSending(true);
+
+    try {
+      const res = await kurikulumApi.chatAssist({
+        doc_type: docForm.doc_type,
+        subject_code: docForm.subject_code,
+        subject_name: docForm.subject_name,
+        grade_level: docForm.grade_level,
+        semester,
+        current_title: docForm.title,
+        current_content: content,
+        messages: nextHistory
+          .filter((m) => m.id !== 'welcome')
+          .slice(-12)
+          .map((m) => ({ role: m.role, content: m.content })),
+      });
+
+      if (!res?.success || !res.data) {
+        setChatMessages((prev) => [
+          ...prev,
+          {
+            id: `a-${Date.now()}`,
+            role: 'assistant',
+            content: res?.error?.message || 'Maaf, asisten sedang tidak dapat merespons. Silakan coba lagi.',
+            updatedFields: [],
+          },
+        ]);
+        return;
+      }
+
+      const data = res.data;
+      const patch = data.patch && typeof data.patch === 'object' ? data.patch : {};
+      const patchKeys = Object.keys(patch).filter((k) => Boolean(PATCH_FIELD_META[k]));
+      const snapshot = patchKeys.length > 0 ? { title: docForm.title, content: JSON.parse(JSON.stringify(content)) } : null;
+
+      if (patchKeys.length > 0) {
+        applyAssistantPatch(patch, data.suggested_title || '');
+        setAiMeta((prev) => ({
+          generated: prev.generated || Boolean(data.from_ai),
+          provider: data.provider || prev.provider || '',
+          tokensUsed: (prev.tokensUsed || 0) + Number(data.tokens_used || 0),
+        }));
+      }
+
+      setChatMessages((prev) => [
+        ...prev,
+        {
+          id: `a-${Date.now()}`,
+          role: 'assistant',
+          content: data.reply || 'Formulir telah diperbarui.',
+          updatedFields: patchKeys,
+          notice: data.notice || '',
+          snapshot,
+          reverted: false,
+        },
+      ]);
+    } finally {
+      setChatSending(false);
+    }
+  };
+
   const matchingGradeClasses = useMemo(
     () => classes.filter((c) => String(c).toUpperCase().startsWith(String(docForm.grade_level || ''))),
     [classes, docForm.grade_level]
@@ -506,9 +684,9 @@ function PerangkatAjarContent() {
       {viewMode === 'list' && (
         <>
           {/* Header Card */}
-          <section className="rounded-xl border border-neutral-300 bg-neutral-50 p-6 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <section className="rounded-2xl border border-primary-300/80 bg-primary-100/65 p-6 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             <div className="space-y-1.5">
-              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-primary-50 text-primary-700 border border-primary-300">
+              <span className="inline-flex items-center px-3 py-0.5 rounded-full text-[11px] font-bold bg-neutral-50 text-primary-700 border border-primary-300/80">
                 Kurikulum &amp; Administrasi Guru
               </span>
               <h1 className="text-xl sm:text-2xl font-bold text-neutral-1000">
@@ -855,81 +1033,84 @@ function PerangkatAjarContent() {
                     !doc.teacher_id ||
                     String(doc.teacher_id) === String(currentUser.id) ||
                     canViewMonitoring;
+                  const bandClass = DOC_TYPE_BAND_CLASSES[doc.doc_type] || 'bg-primary-100';
                   return (
                     <article
                       key={doc.id}
-                      className="rounded-xl border border-neutral-300 bg-neutral-50 p-5 shadow-xs hover:border-primary-300 hover:shadow-md transition flex flex-col justify-between gap-4"
+                      className="rounded-2xl border border-neutral-300 bg-neutral-50 shadow-xs hover:border-primary-300 hover:shadow-md transition overflow-hidden flex flex-col justify-between"
                     >
-                      <div className="space-y-2.5">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-primary-50 text-primary-700 border border-primary-300">
-                              {doc.doc_type} · Kelas {doc.grade_level}
-                            </span>
-                            {hasUploadedFile && (
-                              <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-secondary-50 text-secondary-900 border border-secondary-300">
-                                Lampiran File
-                              </span>
-                            )}
-                          </div>
-                          <span
-                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
-                              doc.status === 'PUBLISHED'
-                                ? 'bg-success-50 text-success-800 border-success-300'
-                                : 'bg-accent-100 text-accent-1000 border-accent-300'
-                            }`}
-                          >
-                            {doc.status}
+                      <div className={`px-5 pt-3.5 pb-6 flex flex-wrap items-center justify-between gap-2 ${bandClass}`}>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-neutral-50 text-primary-800 border border-primary-300/70">
+                            {doc.doc_type} · Kelas {doc.grade_level}
                           </span>
+                          {hasUploadedFile && (
+                            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-neutral-50 text-secondary-900 border border-secondary-300">
+                              Lampiran File
+                            </span>
+                          )}
                         </div>
-
-                        <h3 className="text-sm font-bold text-neutral-1000 line-clamp-2 leading-snug">
-                          {doc.title}
-                        </h3>
-
-                        <div className="text-[11px] text-neutral-700 space-y-0.5">
-                          <p className="font-semibold text-neutral-800">
-                            {doc.subject_name || doc.subject_code}
-                            {doc.class_targets ? ` · Target: ${doc.class_targets}` : ''}
-                          </p>
-                          <p>
-                            {doc.teacher_name || 'Guru Pengampu'} · v{doc.version || 1}
-                          </p>
-                        </div>
+                        <span
+                          className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${
+                            doc.status === 'PUBLISHED'
+                              ? 'bg-neutral-50 text-success-800 border-success-300'
+                              : 'bg-neutral-50 text-accent-1000 border-accent-300'
+                          }`}
+                        >
+                          {doc.status}
+                        </span>
                       </div>
 
-                      <div className="pt-3 border-t border-neutral-300 flex items-center justify-between gap-2">
-                        <button
-                          type="button"
-                          onClick={() => selectDocumentForEdit(doc)}
-                          className="px-3.5 py-1.5 rounded-lg bg-primary-500 text-xs font-bold text-neutral-50 hover:bg-primary-700 transition cursor-pointer"
-                        >
-                          {isReadOnlyRole ? 'Lihat Detail' : 'Buka / Sunting'}
-                        </button>
+                      <div className="relative -mt-3 rounded-t-2xl bg-neutral-50 p-5 flex-1 flex flex-col justify-between gap-4">
+                        <div className="space-y-2">
+                          <h3 className="text-sm font-bold text-neutral-1000 line-clamp-2 leading-snug">
+                            {doc.title}
+                          </h3>
 
-                        <div className="flex items-center gap-1.5">
+                          <div className="text-[11px] text-neutral-700 space-y-0.5">
+                            <p className="font-semibold text-neutral-800">
+                              {doc.subject_name || doc.subject_code}
+                              {doc.class_targets ? ` · Target: ${doc.class_targets}` : ''}
+                            </p>
+                            <p>
+                              {doc.teacher_name || 'Guru Pengampu'} · v{doc.version || 1}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="pt-3 border-t border-neutral-300 flex items-center justify-between gap-2">
                           <button
                             type="button"
-                            onClick={() =>
-                              hasUploadedFile
-                                ? kurikulumApi.downloadUploadedFile(doc.id, doc.title)
-                                : kurikulumApi.downloadExport(doc.id, 'docx', doc.title)
-                            }
-                            className="px-2.5 py-1.5 rounded-lg border border-neutral-300 bg-neutral-50 text-[11px] font-semibold text-neutral-800 hover:border-primary-300 hover:text-primary-700 transition cursor-pointer"
-                            title={hasUploadedFile ? 'Unduh file terunggah' : 'Unduh DOCX berkop sekolah'}
+                            onClick={() => selectDocumentForEdit(doc)}
+                            className="px-3.5 py-1.5 rounded-full bg-primary-500 text-xs font-bold text-neutral-50 hover:bg-primary-700 transition cursor-pointer"
                           >
-                            Unduh
+                            {isReadOnlyRole ? 'Lihat Detail' : 'Buka / Sunting'}
                           </button>
-                          {!isReadOnlyRole && isOwner && (
+
+                          <div className="flex items-center gap-1.5">
                             <button
                               type="button"
-                              onClick={() => setDeleteTarget(doc)}
-                              className="px-2.5 py-1.5 rounded-lg border border-danger-300 bg-danger-50 text-[11px] font-semibold text-danger-500 hover:bg-danger-100 transition cursor-pointer"
-                              title="Hapus dokumen"
+                              onClick={() =>
+                                hasUploadedFile
+                                  ? kurikulumApi.downloadUploadedFile(doc.id, doc.title)
+                                  : kurikulumApi.downloadExport(doc.id, 'docx', doc.title)
+                              }
+                              className="px-3 py-1.5 rounded-full border border-neutral-300 bg-neutral-50 text-[11px] font-semibold text-neutral-800 hover:border-primary-300 hover:text-primary-700 transition cursor-pointer"
+                              title={hasUploadedFile ? 'Unduh file terunggah' : 'Unduh DOCX berkop sekolah'}
                             >
-                              Hapus
+                              Unduh
                             </button>
-                          )}
+                            {!isReadOnlyRole && isOwner && (
+                              <button
+                                type="button"
+                                onClick={() => setDeleteTarget(doc)}
+                                className="px-3 py-1.5 rounded-full border border-danger-300 bg-danger-50 text-[11px] font-semibold text-danger-500 hover:bg-danger-300/30 transition cursor-pointer"
+                                title="Hapus dokumen"
+                              >
+                                Hapus
+                              </button>
+                            )}
+                          </div>
                         </div>
                       </div>
                     </article>
@@ -941,15 +1122,15 @@ function PerangkatAjarContent() {
         </>
       )}
 
-      {/* MODE 2: FOCUSED FULL-WIDTH 4-STEP COMPOSER */}
+      {/* MODE 2: FOCUSED 4-STEP COMPOSER + ASISTEN OBROLAN DUA ARAH */}
       {viewMode === 'editor' && (
         <div className="space-y-5">
           {/* Header Editor + Export Actions */}
-          <section className="rounded-xl border border-neutral-300 bg-neutral-50 p-5 sm:p-6 shadow-xs space-y-4">
+          <section className="rounded-2xl border border-primary-300/80 bg-primary-100/60 p-5 sm:p-6 shadow-xs space-y-4">
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-primary-50 text-primary-700 border border-primary-300">
+                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-neutral-50 text-primary-700 border border-primary-300">
                     {editingId ? `Menyunting ${docForm.doc_type}` : 'Penyusunan Perangkat Baru'}
                   </span>
                   <span
@@ -967,51 +1148,67 @@ function PerangkatAjarContent() {
                 </h1>
               </div>
 
-              {editingId && (
-                <div className="flex flex-wrap items-center gap-2">
-                  {!isReadOnlyRole && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setCloneTargetGrade(docForm.grade_level);
-                        setCloneTargetClasses('');
-                        setCloneTitle(`${docForm.title} (Salinan)`);
-                        setCloneModalOpen(true);
-                      }}
-                      className="px-3 py-1.5 rounded-lg border border-secondary-300 bg-secondary-50 text-xs font-bold text-secondary-900 hover:bg-secondary-100 cursor-pointer"
-                    >
-                      Salin Lintas Kelas
-                    </button>
-                  )}
-                  {isUploadedDoc && (
-                    <button
-                      type="button"
-                      onClick={() => kurikulumApi.downloadUploadedFile(editingId, docForm.title)}
-                      className="px-3 py-1.5 rounded-lg border border-primary-300 bg-primary-50 text-xs font-bold text-primary-700 hover:bg-primary-100 cursor-pointer"
-                    >
-                      Unduh File Terunggah
-                    </button>
-                  )}
+              <div className="flex flex-wrap items-center gap-2">
+                {!isReadOnlyRole && (
                   <button
                     type="button"
-                    onClick={() => kurikulumApi.downloadExport(editingId, 'docx', docForm.title)}
-                    className="px-3 py-1.5 rounded-lg border border-neutral-300 bg-neutral-50 text-xs font-bold text-neutral-1000 hover:border-primary-300 cursor-pointer"
+                    onClick={() => setChatOpen((prev) => !prev)}
+                    className={`px-3.5 py-1.5 rounded-full text-xs font-bold border transition cursor-pointer ${
+                      chatOpen
+                        ? 'bg-primary-500 text-neutral-50 border-primary-500'
+                        : 'bg-neutral-50 text-primary-700 border-primary-300 hover:bg-primary-50'
+                    }`}
                   >
-                    Unduh DOCX Kop Sekolah
+                    {chatOpen ? 'Tutup Asisten Obrolan' : 'Buka Asisten Obrolan'}
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => kurikulumApi.downloadExport(editingId, 'html', docForm.title)}
-                    className="px-3 py-1.5 rounded-lg border border-neutral-300 bg-neutral-50 text-xs font-bold text-neutral-1000 hover:border-primary-300 cursor-pointer"
-                  >
-                    Cetak PDF
-                  </button>
-                </div>
-              )}
+                )}
+
+                {editingId && (
+                  <>
+                    {!isReadOnlyRole && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCloneTargetGrade(docForm.grade_level);
+                          setCloneTargetClasses('');
+                          setCloneTitle(`${docForm.title} (Salinan)`);
+                          setCloneModalOpen(true);
+                        }}
+                        className="px-3 py-1.5 rounded-full border border-secondary-300 bg-neutral-50 text-xs font-bold text-secondary-900 hover:bg-secondary-100 cursor-pointer"
+                      >
+                        Salin Lintas Kelas
+                      </button>
+                    )}
+                    {isUploadedDoc && (
+                      <button
+                        type="button"
+                        onClick={() => kurikulumApi.downloadUploadedFile(editingId, docForm.title)}
+                        className="px-3 py-1.5 rounded-full border border-primary-300 bg-neutral-50 text-xs font-bold text-primary-700 hover:bg-primary-50 cursor-pointer"
+                      >
+                        Unduh File Terunggah
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => kurikulumApi.downloadExport(editingId, 'docx', docForm.title)}
+                      className="px-3 py-1.5 rounded-full border border-neutral-300 bg-neutral-50 text-xs font-bold text-neutral-1000 hover:border-primary-300 cursor-pointer"
+                    >
+                      Unduh DOCX Kop Sekolah
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => kurikulumApi.downloadExport(editingId, 'html', docForm.title)}
+                      className="px-3 py-1.5 rounded-full border border-neutral-300 bg-neutral-50 text-xs font-bold text-neutral-1000 hover:border-primary-300 cursor-pointer"
+                    >
+                      Cetak PDF
+                    </button>
+                  </>
+                )}
+              </div>
             </div>
 
             {/* 4-Step Stepper Navigation */}
-            <div className="pt-2 border-t border-neutral-300">
+            <div className="pt-3 border-t border-primary-300/60">
               <div className="flex flex-wrap gap-2">
                 {COMPOSER_STEPS.map((st) => {
                   const active = composerStep === st.id;
@@ -1023,7 +1220,7 @@ function PerangkatAjarContent() {
                       className={`px-4 py-2 rounded-full text-xs font-bold transition cursor-pointer ${
                         active
                           ? 'bg-primary-500 text-neutral-50 shadow-xs'
-                          : 'bg-neutral-100 text-neutral-700 border border-neutral-300 hover:text-neutral-1000'
+                          : 'bg-neutral-50 text-neutral-700 border border-neutral-300 hover:text-neutral-1000'
                       }`}
                     >
                       {st.label}
@@ -1034,8 +1231,9 @@ function PerangkatAjarContent() {
             </div>
           </section>
 
+          <div className={!isReadOnlyRole && chatOpen ? 'grid grid-cols-1 xl:grid-cols-12 gap-5 items-start' : ''}>
           {/* Step Form Container */}
-          <section className="rounded-xl border border-neutral-300 bg-neutral-50 p-5 sm:p-6 shadow-xs space-y-5">
+          <section className={`${!isReadOnlyRole && chatOpen ? 'xl:col-span-7' : ''} rounded-2xl border border-neutral-300 bg-neutral-50 p-5 sm:p-6 shadow-xs space-y-5`}>
             {/* STEP 1: IDENTITAS & MAPEL */}
             {composerStep === 1 && (
               <div className="space-y-4">
@@ -1433,17 +1631,17 @@ function PerangkatAjarContent() {
                   type="button"
                   disabled={composerStep === 1}
                   onClick={() => setComposerStep((s) => Math.max(1, s - 1))}
-                  className="px-3.5 py-2 rounded-lg border border-neutral-300 bg-neutral-50 text-xs font-bold text-neutral-800 hover:bg-neutral-100 disabled:opacity-40 cursor-pointer"
+                  className="px-4 py-2 rounded-full border border-neutral-300 bg-neutral-50 text-xs font-bold text-neutral-800 hover:bg-neutral-100 disabled:opacity-40 cursor-pointer"
                 >
-                  ← Sebelumnya
+                  Sebelumnya
                 </button>
                 <button
                   type="button"
                   disabled={composerStep === 4}
                   onClick={() => setComposerStep((s) => Math.min(4, s + 1))}
-                  className="px-3.5 py-2 rounded-lg border border-neutral-300 bg-neutral-50 text-xs font-bold text-neutral-800 hover:bg-neutral-100 disabled:opacity-40 cursor-pointer"
+                  className="px-4 py-2 rounded-full border border-neutral-300 bg-neutral-50 text-xs font-bold text-neutral-800 hover:bg-neutral-100 disabled:opacity-40 cursor-pointer"
                 >
-                  Berikutnya →
+                  Berikutnya
                 </button>
               </div>
 
@@ -1469,221 +1667,348 @@ function PerangkatAjarContent() {
               )}
             </div>
           </section>
+
+          {/* Panel Obrolan Dua Arah Asisten Perangkat Ajar */}
+          {!isReadOnlyRole && chatOpen && (
+            <aside className="xl:col-span-5 xl:sticky xl:top-20 rounded-2xl border border-primary-300/80 bg-neutral-50 shadow-sm overflow-hidden flex flex-col h-[540px] xl:h-[calc(100vh-12rem)] min-h-[440px] max-h-[680px]">
+              <div className="shrink-0 bg-primary-100/75 border-b border-primary-300/70 px-4 py-3 flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <h2 className="text-xs sm:text-sm font-bold text-neutral-1000 truncate">
+                    Obrolan Penyusunan Perangkat
+                  </h2>
+                  <p className="text-[11px] text-neutral-700 truncate">
+                    Diskusikan materi — hasil otomatis mengisi kolom formulir
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={resetChatSession}
+                  className="px-2.5 py-1 rounded-full border border-primary-300 bg-neutral-50 text-[11px] font-semibold text-primary-700 hover:bg-primary-50 cursor-pointer shrink-0"
+                >
+                  Reset
+                </button>
+              </div>
+
+              <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-neutral-100/60">
+                {chatMessages.map((msg) => {
+                  const isUser = msg.role === 'user';
+                  return (
+                    <div
+                      key={msg.id}
+                      className={`flex flex-col ${isUser ? 'items-end' : 'items-start'}`}
+                    >
+                      <div
+                        className={`max-w-[90%] rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed whitespace-pre-wrap ${
+                          isUser
+                            ? 'bg-primary-500 text-neutral-50 rounded-br-sm'
+                            : 'bg-neutral-50 border border-neutral-300 text-neutral-1000 rounded-bl-sm space-y-2'
+                        }`}
+                      >
+                        <p>{msg.content}</p>
+
+                        {!isUser && Array.isArray(msg.updatedFields) && msg.updatedFields.length > 0 && (
+                          <div className="pt-2 border-t border-neutral-300/80 space-y-1.5">
+                            <p className="text-[10px] font-bold uppercase tracking-wide text-success-800">
+                              {msg.reverted ? 'Pengisian dibatalkan' : 'Terisi ke formulir:'}
+                            </p>
+                            {!msg.reverted && (
+                              <div className="flex flex-wrap gap-1.5">
+                                {msg.updatedFields.map((fk) => {
+                                  const meta = PATCH_FIELD_META[fk];
+                                  if (!meta) return null;
+                                  return (
+                                    <button
+                                      key={fk}
+                                      type="button"
+                                      onClick={() => setComposerStep(meta.step)}
+                                      className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-primary-100 text-primary-800 border border-primary-300 hover:bg-primary-500 hover:text-neutral-50 transition cursor-pointer"
+                                      title={`Lihat di Langkah ${meta.step}`}
+                                    >
+                                      {meta.label}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            )}
+                            {msg.snapshot && !msg.reverted && (
+                              <div>
+                                <button
+                                  type="button"
+                                  onClick={() => handleUndoPatch(msg.id)}
+                                  className="text-[10px] font-semibold text-neutral-700 hover:text-danger-500 underline cursor-pointer"
+                                >
+                                  Urungkan pengisian ini
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        )}
+
+                        {!isUser && msg.notice && (
+                          <p className="text-[10px] text-neutral-700 italic">{msg.notice}</p>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+
+                {chatSending && (
+                  <div className="flex items-start">
+                    <div className="rounded-2xl rounded-bl-sm bg-neutral-50 border border-neutral-300 px-3.5 py-2.5 text-xs text-neutral-700">
+                      Menyusun jawaban dan mengisi kolom terkait...
+                    </div>
+                  </div>
+                )}
+                <div ref={chatEndRef} />
+              </div>
+
+              <form onSubmit={handleSendChat} className="shrink-0 p-3 border-t border-neutral-300 bg-neutral-50 flex items-end gap-2">
+                <textarea
+                  rows={2}
+                  value={chatInput}
+                  onChange={(e) => setChatInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && !e.shiftKey) {
+                      e.preventDefault();
+                      handleSendChat();
+                    }
+                  }}
+                  placeholder="Tulis materi, kelas, atau revisi yang diinginkan..."
+                  className="flex-1 resize-none rounded-xl border border-neutral-300 bg-neutral-100 px-3 py-2 text-xs text-neutral-1000 focus:outline-none focus:bg-neutral-50 focus:border-primary-500"
+                />
+                <button
+                  type="submit"
+                  disabled={chatSending || !chatInput.trim()}
+                  className="px-4 py-2 rounded-full bg-primary-500 text-xs font-bold text-neutral-50 hover:bg-primary-700 disabled:opacity-50 transition cursor-pointer shrink-0"
+                >
+                  Kirim
+                </button>
+              </form>
+            </aside>
+          )}
+          </div>
         </div>
       )}
 
       {/* Modal Salin Lintas Kelas */}
       {cloneModalOpen && (
-        <div className="fixed inset-0 z-50 bg-neutral-1000/40 flex items-center justify-center p-4">
-          <form
-            onSubmit={handleExecuteClone}
-            className="w-full max-w-md rounded-xl border border-neutral-300 bg-neutral-50 p-6 shadow-xl space-y-4"
-          >
-            <h3 className="text-base font-bold text-neutral-1000">
-              Salin Perangkat Ajar Lintas Kelas
-            </h3>
-            <div className="space-y-3">
-              <div>
-                <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">
-                  Judul Salinan
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={cloneTitle}
-                  onChange={(e) => setCloneTitle(e.target.value)}
-                  className="w-full rounded-md border border-neutral-300 bg-neutral-50 px-3 py-2 text-xs text-neutral-1000"
-                />
-              </div>
-              <div>
-                <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">
-                  Tingkat Target
-                </label>
-                <select
-                  value={cloneTargetGrade}
-                  onChange={(e) => setCloneTargetGrade(e.target.value)}
-                  className="w-full rounded-md border border-neutral-300 bg-neutral-50 px-3 py-2 text-xs text-neutral-1000"
-                >
-                  <option value="7">Kelas 7</option>
-                  <option value="8">Kelas 8</option>
-                  <option value="9">Kelas 9</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">
-                  Kelas Paralel Target
-                </label>
-                <input
-                  type="text"
-                  value={cloneTargetClasses}
-                  onChange={(e) => setCloneTargetClasses(e.target.value)}
-                  placeholder="Contoh: 7C, 7D, 7E"
-                  className="w-full rounded-md border border-neutral-300 bg-neutral-50 px-3 py-2 text-xs text-neutral-1000"
-                />
-              </div>
-            </div>
-            <div className="flex justify-end gap-2 pt-2 border-t border-neutral-300">
+        <div className="fixed inset-0 z-50 bg-neutral-1000/45 flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+          <div className="w-full max-w-md max-h-[90vh] flex flex-col overflow-hidden rounded-2xl border border-neutral-300 bg-neutral-50 shadow-xl my-auto">
+            <div className="shrink-0 px-5 py-4 border-b border-neutral-300 bg-primary-100/55 flex items-center justify-between">
+              <h3 className="text-base font-bold text-neutral-1000">
+                Salin Perangkat Ajar Lintas Kelas
+              </h3>
               <button
                 type="button"
                 onClick={() => setCloneModalOpen(false)}
-                className="px-3.5 py-2 rounded-lg border border-neutral-300 bg-neutral-50 text-xs font-bold text-neutral-700 cursor-pointer"
+                className="text-xs font-bold text-neutral-700 hover:text-neutral-1000 cursor-pointer p-1"
               >
-                Batal
-              </button>
-              <button
-                type="submit"
-                className="px-4 py-2 rounded-lg bg-primary-500 text-xs font-bold text-neutral-50 hover:bg-primary-700 cursor-pointer"
-              >
-                Buat Salinan
+                ✕
               </button>
             </div>
-          </form>
+            <form onSubmit={handleExecuteClone} className="flex flex-col flex-1 min-h-0 overflow-hidden">
+              <div className="flex-1 overflow-y-auto px-5 py-4 space-y-3">
+                <div>
+                  <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">
+                    Judul Salinan
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={cloneTitle}
+                    onChange={(e) => setCloneTitle(e.target.value)}
+                    className="w-full rounded-xl border border-neutral-300 bg-neutral-50 px-3 py-2 text-xs text-neutral-1000"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">
+                    Tingkat Target
+                  </label>
+                  <select
+                    value={cloneTargetGrade}
+                    onChange={(e) => setCloneTargetGrade(e.target.value)}
+                    className="w-full rounded-xl border border-neutral-300 bg-neutral-50 px-3 py-2 text-xs text-neutral-1000"
+                  >
+                    <option value="7">Kelas 7</option>
+                    <option value="8">Kelas 8</option>
+                    <option value="9">Kelas 9</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">
+                    Kelas Paralel Target
+                  </label>
+                  <input
+                    type="text"
+                    value={cloneTargetClasses}
+                    onChange={(e) => setCloneTargetClasses(e.target.value)}
+                    placeholder="Contoh: 7C, 7D, 7E"
+                    className="w-full rounded-xl border border-neutral-300 bg-neutral-50 px-3 py-2 text-xs text-neutral-1000"
+                  />
+                </div>
+              </div>
+              <div className="shrink-0 px-5 py-3.5 flex justify-end gap-2 border-t border-neutral-300 bg-neutral-100">
+                <button
+                  type="button"
+                  onClick={() => setCloneModalOpen(false)}
+                  className="px-4 py-2 rounded-full border border-neutral-300 bg-neutral-50 text-xs font-bold text-neutral-700 cursor-pointer"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 rounded-full bg-primary-500 text-xs font-bold text-neutral-50 hover:bg-primary-700 cursor-pointer"
+                >
+                  Buat Salinan
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
       )}
 
       {/* Modal Upload Dokumen Jadi */}
       {uploadModalOpen && (
-        <div className="fixed inset-0 z-50 bg-neutral-1000/40 flex items-center justify-center p-4">
-          <form
-            onSubmit={handleUploadSubmit}
-            className="w-full max-w-lg rounded-xl border border-neutral-300 bg-neutral-50 p-6 shadow-xl space-y-4"
-          >
-            <div className="flex items-center justify-between border-b border-neutral-300 pb-3">
+        <div className="fixed inset-0 z-50 bg-neutral-1000/45 flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+          <div className="w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden rounded-2xl border border-neutral-300 bg-neutral-50 shadow-xl my-auto">
+            <div className="shrink-0 px-5 py-4 flex items-center justify-between border-b border-neutral-300 bg-primary-100/55">
               <h3 className="text-base font-bold text-neutral-1000">
                 Unggah Dokumen Perangkat Ajar (PDF / DOCX)
               </h3>
               <button
                 type="button"
                 onClick={() => setUploadModalOpen(false)}
-                className="text-xs font-bold text-neutral-700 hover:text-neutral-1000 cursor-pointer"
+                className="text-xs font-bold text-neutral-700 hover:text-neutral-1000 cursor-pointer p-1"
               >
-                Tutup
+                ✕
               </button>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">
-                  Jenis Dokumen
-                </label>
-                <select
-                  value={uploadForm.doc_type}
-                  onChange={(e) => setUploadForm((p) => ({ ...p, doc_type: e.target.value }))}
-                  className="w-full rounded-md border border-neutral-300 bg-neutral-50 px-3 py-2 text-xs font-semibold text-neutral-1000"
-                >
-                  {DOC_TYPES.map((dt) => (
-                    <option key={dt.code} value={dt.code}>
-                      {dt.label}
-                    </option>
-                  ))}
-                </select>
+            <form onSubmit={handleUploadSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
+              <div className="flex-1 overflow-y-auto px-5 py-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">
+                    Jenis Dokumen
+                  </label>
+                  <select
+                    value={uploadForm.doc_type}
+                    onChange={(e) => setUploadForm((p) => ({ ...p, doc_type: e.target.value }))}
+                    className="w-full rounded-xl border border-neutral-300 bg-neutral-50 px-3 py-2 text-xs font-semibold text-neutral-1000"
+                  >
+                    {DOC_TYPES.map((dt) => (
+                      <option key={dt.code} value={dt.code}>
+                        {dt.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">
+                    Tingkat Kelas
+                  </label>
+                  <select
+                    value={uploadForm.grade_level}
+                    onChange={(e) => setUploadForm((p) => ({ ...p, grade_level: e.target.value }))}
+                    className="w-full rounded-xl border border-neutral-300 bg-neutral-50 px-3 py-2 text-xs font-semibold text-neutral-1000"
+                  >
+                    <option value="7">Kelas 7</option>
+                    <option value="8">Kelas 8</option>
+                    <option value="9">Kelas 9</option>
+                  </select>
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">
+                    Mata Pelajaran
+                  </label>
+                  <select
+                    value={uploadForm.subject_code}
+                    onChange={(e) => {
+                      const code = e.target.value;
+                      const sObj = subjects.find((s) => s.code === code);
+                      setUploadForm((p) => ({
+                        ...p,
+                        subject_code: code,
+                        subject_name: sObj?.name || code,
+                      }));
+                    }}
+                    className="w-full rounded-xl border border-neutral-300 bg-neutral-50 px-3 py-2 text-xs font-semibold text-neutral-1000"
+                  >
+                    {subjects.map((s) => (
+                      <option key={s.code} value={s.code}>
+                        {s.name} ({s.code})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">
+                    Judul Dokumen
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={uploadForm.title}
+                    onChange={(e) => setUploadForm((p) => ({ ...p, title: e.target.value }))}
+                    className="w-full rounded-xl border border-neutral-300 bg-neutral-50 px-3 py-2 text-xs text-neutral-1000"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">
+                    Status Pengumpulan
+                  </label>
+                  <select
+                    value={uploadForm.status}
+                    onChange={(e) => setUploadForm((p) => ({ ...p, status: e.target.value }))}
+                    className="w-full rounded-xl border border-neutral-300 bg-neutral-50 px-3 py-2 text-xs font-semibold text-neutral-1000"
+                  >
+                    <option value="PUBLISHED">PUBLISHED (Siap &amp; Tercatat Tuntas)</option>
+                    <option value="DRAFT">DRAFT (Masih Konsep)</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">
+                    File Dokumen (Maks 15 MB)
+                  </label>
+                  <input
+                    type="file"
+                    required
+                    accept=".pdf,.docx,.doc,.xlsx,.pptx,.txt,.md"
+                    onChange={(e) => setUploadFile(e.target.files?.[0] || null)}
+                    className="w-full rounded-xl border border-neutral-300 bg-neutral-50 px-2.5 py-1.5 text-xs"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">
+                    Catatan Guru (Opsional)
+                  </label>
+                  <input
+                    type="text"
+                    value={uploadForm.notes}
+                    onChange={(e) => setUploadForm((p) => ({ ...p, notes: e.target.value }))}
+                    placeholder="Contoh: Modul Ajar Pertemuan 1-4"
+                    className="w-full rounded-xl border border-neutral-300 bg-neutral-50 px-3 py-2 text-xs text-neutral-1000"
+                  />
+                </div>
               </div>
-              <div>
-                <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">
-                  Tingkat Kelas
-                </label>
-                <select
-                  value={uploadForm.grade_level}
-                  onChange={(e) => setUploadForm((p) => ({ ...p, grade_level: e.target.value }))}
-                  className="w-full rounded-md border border-neutral-300 bg-neutral-50 px-3 py-2 text-xs font-semibold text-neutral-1000"
-                >
-                  <option value="7">Kelas 7</option>
-                  <option value="8">Kelas 8</option>
-                  <option value="9">Kelas 9</option>
-                </select>
-              </div>
-              <div className="sm:col-span-2">
-                <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">
-                  Mata Pelajaran
-                </label>
-                <select
-                  value={uploadForm.subject_code}
-                  onChange={(e) => {
-                    const code = e.target.value;
-                    const sObj = subjects.find((s) => s.code === code);
-                    setUploadForm((p) => ({
-                      ...p,
-                      subject_code: code,
-                      subject_name: sObj?.name || code,
-                    }));
-                  }}
-                  className="w-full rounded-md border border-neutral-300 bg-neutral-50 px-3 py-2 text-xs font-semibold text-neutral-1000"
-                >
-                  {subjects.map((s) => (
-                    <option key={s.code} value={s.code}>
-                      {s.name} ({s.code})
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="sm:col-span-2">
-                <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">
-                  Judul Dokumen
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={uploadForm.title}
-                  onChange={(e) => setUploadForm((p) => ({ ...p, title: e.target.value }))}
-                  className="w-full rounded-md border border-neutral-300 bg-neutral-50 px-3 py-2 text-xs text-neutral-1000"
-                />
-              </div>
-              <div>
-                <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">
-                  Status Pengumpulan
-                </label>
-                <select
-                  value={uploadForm.status}
-                  onChange={(e) => setUploadForm((p) => ({ ...p, status: e.target.value }))}
-                  className="w-full rounded-md border border-neutral-300 bg-neutral-50 px-3 py-2 text-xs font-semibold text-neutral-1000"
-                >
-                  <option value="PUBLISHED">PUBLISHED (Siap &amp; Tercatat Tuntas)</option>
-                  <option value="DRAFT">DRAFT (Masih Konsep)</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">
-                  File Dokumen (Maks 15 MB)
-                </label>
-                <input
-                  type="file"
-                  required
-                  accept=".pdf,.docx,.doc,.xlsx,.pptx,.txt,.md"
-                  onChange={(e) => setUploadFile(e.target.files?.[0] || null)}
-                  className="w-full rounded-md border border-neutral-300 bg-neutral-50 px-2.5 py-1.5 text-xs"
-                />
-              </div>
-              <div className="sm:col-span-2">
-                <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">
-                  Catatan Guru (Opsional)
-                </label>
-                <input
-                  type="text"
-                  value={uploadForm.notes}
-                  onChange={(e) => setUploadForm((p) => ({ ...p, notes: e.target.value }))}
-                  placeholder="Contoh: Modul Ajar Pertemuan 1-4"
-                  className="w-full rounded-md border border-neutral-300 bg-neutral-50 px-3 py-2 text-xs text-neutral-1000"
-                />
-              </div>
-            </div>
 
-            <div className="flex justify-end gap-2 pt-3 border-t border-neutral-300">
-              <button
-                type="button"
-                onClick={() => setUploadModalOpen(false)}
-                className="px-3.5 py-2 rounded-lg border border-neutral-300 bg-neutral-50 text-xs font-bold text-neutral-700 cursor-pointer"
-              >
-                Batal
-              </button>
-              <button
-                type="submit"
-                disabled={uploadingDoc || !uploadFile}
-                className="px-4 py-2 rounded-lg bg-primary-500 text-xs font-bold text-neutral-50 hover:bg-primary-700 disabled:opacity-60 cursor-pointer"
-              >
-                {uploadingDoc ? 'Mengunggah...' : 'Unggah & Rekam'}
-              </button>
-            </div>
-          </form>
+              <div className="shrink-0 px-5 py-3.5 flex justify-end gap-2 border-t border-neutral-300 bg-neutral-100">
+                <button
+                  type="button"
+                  onClick={() => setUploadModalOpen(false)}
+                  className="px-4 py-2 rounded-full border border-neutral-300 bg-neutral-50 text-xs font-bold text-neutral-700 cursor-pointer"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={uploadingDoc || !uploadFile}
+                  className="px-4 py-2 rounded-full bg-primary-500 text-xs font-bold text-neutral-50 hover:bg-primary-700 disabled:opacity-60 cursor-pointer"
+                >
+                  {uploadingDoc ? 'Mengunggah...' : 'Unggah & Rekam'}
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
       )}
 

@@ -71,6 +71,7 @@ func (h *KurikulumHandler) RegisterRoutes(app *fiber.App, authMw *middleware.Aut
 		api.Get("/documents/:id/export", h.ExportDocument)
 		api.Get("/ai/quota", h.GetAIQuota)
 		api.Post("/ai/generate-section", h.GenerateSection)
+		api.Post("/ai/chat", h.ChatAssist)
 
 		api.Get("/my-tasks", h.GetMyTasks)
 		api.Post("/reminders/:id/read", h.MarkReminderRead)
@@ -227,4 +228,16 @@ func (h *KurikulumHandler) GenerateSection(c *fiber.Ctx) error {
 		return c.Status(http.StatusBadRequest).JSON(responses.Fail("AI_GENERATE_ERROR", err.Error()))
 	}
 	return c.Status(http.StatusOK).JSON(responses.Success(res, "Bagian perangkat ajar berhasil disusun"))
+}
+
+func (h *KurikulumHandler) ChatAssist(c *fiber.Ctx) error {
+	var req domain.ChatAssistRequest
+	if err := c.BodyParser(&req); err != nil {
+		return c.Status(http.StatusBadRequest).JSON(responses.Fail("BAD_REQUEST", err.Error()))
+	}
+	res, err := h.useCase.ChatAssist(c.Context(), actorID(c), req)
+	if err != nil {
+		return c.Status(http.StatusBadRequest).JSON(responses.Fail("AI_CHAT_ERROR", err.Error()))
+	}
+	return c.Status(http.StatusOK).JSON(responses.Success(res, "Asisten perangkat ajar membalas"))
 }

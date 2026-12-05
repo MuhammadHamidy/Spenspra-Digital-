@@ -19,7 +19,7 @@ function getInitials(name) {
   return `${parts[0][0] || ''}${parts[1][0] || ''}`.toUpperCase();
 }
 
-function CivitasCenterNav({ pathname, homePortalHref, isUnifiedAdmin, mobile = false }) {
+function CivitasCenterNav({ pathname, homePortalHref, isSiswa, isUnifiedAdmin, mobile = false }) {
   const searchParams = useSearchParams();
   const currentTab = String(searchParams?.get('tab') || '').toLowerCase();
 
@@ -34,16 +34,15 @@ function CivitasCenterNav({ pathname, homePortalHref, isUnifiedAdmin, mobile = f
       href: `${homePortalHref}?tab=kalender`,
       active: pathname === homePortalHref && currentTab === 'kalender',
     },
-    {
-      label: 'Konseling BK',
-      href: '/konseling',
-      active: pathname.startsWith('/konseling'),
-    },
-    {
-      label: 'Profil',
-      href: '/profile',
-      active: pathname.startsWith('/profile'),
-    },
+    ...(isSiswa
+      ? [
+          {
+            label: 'Konseling BK',
+            href: '/konseling',
+            active: pathname.startsWith('/konseling'),
+          },
+        ]
+      : []),
     ...(isUnifiedAdmin
       ? [
           {
@@ -188,6 +187,7 @@ export default function AppLayoutWrapper({ children }) {
                 <CivitasCenterNav
                   pathname={pathname}
                   homePortalHref={homePortalHref}
+                  isSiswa={isSiswa}
                   isUnifiedAdmin={isUnifiedAdmin}
                 />
               </Suspense>
@@ -204,7 +204,7 @@ export default function AppLayoutWrapper({ children }) {
                 <span className="w-8 h-8 rounded-full bg-primary-100 text-primary-700 border border-primary-300 font-bold text-xs flex items-center justify-center shrink-0">
                   {getInitials(displayName)}
                 </span>
-                <span className="hidden sm:block text-xs font-semibold text-neutral-1000 max-w-[140px] truncate">
+                <span className="hidden sm:block text-xs font-semibold text-neutral-1000 max-w-36 truncate">
                   {displayName}
                 </span>
                 <svg
@@ -236,15 +236,6 @@ export default function AppLayoutWrapper({ children }) {
                       className="flex items-center justify-between px-4 py-2 text-xs font-semibold text-neutral-1000 hover:bg-primary-50 hover:text-primary-500 transition"
                     >
                       <span>Profil &amp; Keamanan Akun</span>
-                      <span className="text-neutral-500">→</span>
-                    </Link>
-                    <Link
-                      href={`${homePortalHref}?tab=kalender`}
-                      onClick={() => setIsAccountDropdownOpen(false)}
-                      className="flex items-center justify-between px-4 py-2 text-xs font-semibold text-neutral-1000 hover:bg-primary-50 hover:text-primary-500 transition"
-                    >
-                      <span>Kalender Pendidikan</span>
-                      <span className="text-neutral-500">→</span>
                     </Link>
                     {isUnifiedAdmin && (
                       <Link
@@ -253,7 +244,6 @@ export default function AppLayoutWrapper({ children }) {
                         className="flex items-center justify-between px-4 py-2 text-xs font-semibold text-primary-500 hover:bg-primary-50 transition"
                       >
                         <span>Unified Admin Hub</span>
-                        <span>→</span>
                       </Link>
                     )}
                   </div>
@@ -284,6 +274,7 @@ export default function AppLayoutWrapper({ children }) {
               <CivitasCenterNav
                 pathname={pathname}
                 homePortalHref={homePortalHref}
+                isSiswa={isSiswa}
                 isUnifiedAdmin={isUnifiedAdmin}
                 mobile={true}
               />

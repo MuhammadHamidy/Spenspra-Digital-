@@ -2043,61 +2043,75 @@ const generateUsernameFromName = (name) => {
       {/* MODAL TAMBAH / EDIT ROMBEL */}
       {/* ──────────────────────────────────────────────────────── */}
       {isClassModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
-            <h3 className="text-base font-bold text-slate-900">
-              {editingClassId ? 'Edit Rombongan Belajar' : 'Tambah Rombongan Belajar (Rombel)'}
-            </h3>
-            <p className="text-xs text-slate-500 mt-0.5">Format baku contoh: VII-A, VIII-B, IX-C.</p>
-
-            <form onSubmit={handleSaveClass} className="mt-4 space-y-3">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-neutral-1000/45 p-3 sm:p-4 backdrop-blur-xs overflow-y-auto">
+          <div className="w-full max-w-md max-h-[90vh] flex flex-col overflow-hidden rounded-2xl border border-neutral-300 bg-neutral-50 shadow-xl my-auto">
+            <div className="shrink-0 px-5 sm:px-6 py-4 border-b border-neutral-300 bg-primary-100/55 flex items-start justify-between gap-3">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Nama Rombel *</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="cth: VII-A"
-                  value={classForm.class_code}
-                  onChange={(e) => setClassForm({ ...classForm, class_code: e.target.value })}
-                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 font-bold"
-                />
+                <h3 className="text-base font-bold text-neutral-1000">
+                  {editingClassId ? 'Edit Rombongan Belajar' : 'Tambah Rombongan Belajar (Rombel)'}
+                </h3>
+                <p className="text-xs text-neutral-700 mt-0.5">Format baku contoh: VII-A, VIII-B, IX-C.</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsClassModalOpen(false)}
+                className="p-1 rounded-lg text-neutral-700 hover:text-neutral-1000 hover:bg-neutral-50 cursor-pointer shrink-0"
+                aria-label="Tutup modal"
+              >
+                ✕
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveClass} className="flex flex-col flex-1 min-h-0 overflow-hidden">
+              <div className="flex-1 overflow-y-auto px-5 sm:px-6 py-4 space-y-3">
+                <div>
+                  <label className="block text-xs font-semibold text-neutral-800 mb-1">Nama Rombel *</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="cth: VII-A"
+                    value={classForm.class_code}
+                    onChange={(e) => setClassForm({ ...classForm, class_code: e.target.value })}
+                    className="w-full rounded-xl border border-neutral-300 bg-neutral-50 px-3 py-2 text-xs text-neutral-1000 focus:outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-100 font-bold"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-neutral-800 mb-1">Tingkat Kelas</label>
+                  <select
+                    value={classForm.grade_level}
+                    onChange={(e) => setClassForm({ ...classForm, grade_level: e.target.value })}
+                    className="w-full rounded-xl border border-neutral-300 bg-neutral-50 px-3 py-2 text-xs text-neutral-1000 focus:outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-100"
+                  >
+                    <option value="7">Tingkat 7 (Kelas VII)</option>
+                    <option value="8">Tingkat 8 (Kelas VIII)</option>
+                    <option value="9">Tingkat 9 (Kelas IX)</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-neutral-800 mb-1">Ruang Kelas</label>
+                  <input
+                    type="text"
+                    placeholder="cth: Ruang 101"
+                    value={classForm.room}
+                    onChange={(e) => setClassForm({ ...classForm, room: e.target.value })}
+                    className="w-full rounded-xl border border-neutral-300 bg-neutral-50 px-3 py-2 text-xs text-neutral-1000 focus:outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-100"
+                  />
+                </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Tingkat Kelas</label>
-                <select
-                  value={classForm.grade_level}
-                  onChange={(e) => setClassForm({ ...classForm, grade_level: e.target.value })}
-                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500"
-                >
-                  <option value="7">Tingkat 7 (Kelas VII)</option>
-                  <option value="8">Tingkat 8 (Kelas VIII)</option>
-                  <option value="9">Tingkat 9 (Kelas IX)</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Ruang Kelas</label>
-                <input
-                  type="text"
-                  placeholder="cth: Ruang 101"
-                  value={classForm.room}
-                  onChange={(e) => setClassForm({ ...classForm, room: e.target.value })}
-                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500"
-                />
-              </div>
-
-              <div className="flex gap-2 pt-3">
+              <div className="shrink-0 px-5 sm:px-6 py-3.5 border-t border-neutral-300 bg-neutral-100 flex gap-2.5 justify-end">
                 <button
                   type="button"
                   onClick={() => setIsClassModalOpen(false)}
-                  className="flex-1 rounded-xl border border-slate-200 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
+                  className="flex-1 sm:flex-initial rounded-xl border border-neutral-300 bg-neutral-50 px-4 py-2 text-xs font-semibold text-neutral-800 hover:bg-neutral-100 cursor-pointer"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
-                  className="flex-1 rounded-xl bg-blue-600 py-2 text-xs font-bold text-white hover:bg-blue-700 cursor-pointer"
+                  className="flex-1 sm:flex-initial rounded-xl bg-primary-500 px-5 py-2 text-xs font-bold text-neutral-50 hover:bg-primary-700 cursor-pointer"
                 >
                   Simpan Rombel
                 </button>
@@ -2111,179 +2125,193 @@ const generateUsernameFromName = (name) => {
       {/* MODAL TAMBAH / EDIT CIVITAS (SISWA / GURU / STAF) */}
       {/* ──────────────────────────────────────────────────────── */}
       {isPersonModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
-            <h3 className="text-base font-bold text-slate-900">
-              {editingPersonId ? 'Edit Data' : 'Tambah'}{' '}
-              {personForm.person_type === 'SISWA' ? 'Siswa' : 'Guru / Staf'}
-            </h3>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Akun login SSO dan barcode akan disinkronkan secara otomatis.
-            </p>
-
-            <form onSubmit={handleSavePerson} className="mt-4 space-y-3">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-neutral-1000/45 p-3 sm:p-4 backdrop-blur-xs overflow-y-auto">
+          <div className="w-full max-w-md max-h-[90vh] flex flex-col overflow-hidden rounded-2xl border border-neutral-300 bg-neutral-50 shadow-xl my-auto">
+            <div className="shrink-0 px-5 sm:px-6 py-4 border-b border-neutral-300 bg-primary-100/55 flex items-start justify-between gap-3">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Nama Lengkap *</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="Nama lengkap"
-                  value={personForm.full_name}
-                  onChange={(e) => setPersonForm({ ...personForm, full_name: e.target.value })}
-                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500"
-                />
+                <h3 className="text-base font-bold text-neutral-1000">
+                  {editingPersonId ? 'Edit Data' : 'Tambah'}{' '}
+                  {personForm.person_type === 'SISWA' ? 'Siswa' : 'Guru / Staf'}
+                </h3>
+                <p className="text-xs text-neutral-700 mt-0.5">
+                  Akun login SSO dan barcode akan disinkronkan secara otomatis.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsPersonModalOpen(false)}
+                className="p-1 rounded-lg text-neutral-700 hover:text-neutral-1000 hover:bg-neutral-50 cursor-pointer shrink-0"
+                aria-label="Tutup modal"
+              >
+                ✕
+              </button>
+            </div>
+
+            <form onSubmit={handleSavePerson} className="flex flex-col flex-1 min-h-0 overflow-hidden">
+              <div className="flex-1 overflow-y-auto px-5 sm:px-6 py-4 space-y-3">
+                <div>
+                  <label className="block text-xs font-semibold text-neutral-800 mb-1">Nama Lengkap *</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Nama lengkap"
+                    value={personForm.full_name}
+                    onChange={(e) => setPersonForm({ ...personForm, full_name: e.target.value })}
+                    className="w-full rounded-xl border border-neutral-300 bg-neutral-50 px-3 py-2 text-xs text-neutral-1000 focus:outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-100"
+                  />
+                </div>
+
+                {personForm.person_type === 'SISWA' ? (
+                  <>
+                    <div>
+                      <label className="block text-xs font-semibold text-neutral-800 mb-1">NISN *</label>
+                      <input
+                        type="text"
+                        required
+                        placeholder="Nomor Induk Siswa Nasional"
+                        value={personForm.nisn}
+                        onChange={(e) => setPersonForm({ ...personForm, nisn: e.target.value })}
+                        className="w-full rounded-xl border border-neutral-300 bg-neutral-50 px-3 py-2 text-xs text-neutral-1000 focus:outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-100 font-mono"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold text-neutral-800 mb-1">Rombongan Belajar</label>
+                      <select
+                        value={personForm.class_name}
+                        onChange={(e) => setPersonForm({ ...personForm, class_name: e.target.value })}
+                        className="w-full rounded-xl border border-neutral-300 bg-neutral-50 px-3 py-2 text-xs text-neutral-1000 focus:outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-100 font-bold"
+                      >
+                        <option value="">Pilih Rombel...</option>
+                        {classes.map((c) => (
+                          <option key={c.id || c.class_code} value={c.class_code}>
+                            {c.class_code}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold text-neutral-800 mb-1">No. WhatsApp Orang Tua (untuk Laporan Kehadiran)</label>
+                      <input
+                        type="tel"
+                        placeholder="081234567890"
+                        value={personForm.parent_phone || ''}
+                        onChange={(e) => setPersonForm({ ...personForm, parent_phone: e.target.value, phone: e.target.value })}
+                        className="w-full rounded-xl border border-neutral-300 bg-neutral-50 px-3 py-2 text-xs text-neutral-1000 focus:outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-100 font-mono"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold text-neutral-800 mb-1">Nama Orang Tua / Wali (Opsional)</label>
+                      <input
+                        type="text"
+                        placeholder="Nama orang tua / wali murid"
+                        value={personForm.parent_name || ''}
+                        onChange={(e) => setPersonForm({ ...personForm, parent_name: e.target.value })}
+                        className="w-full rounded-xl border border-neutral-300 bg-neutral-50 px-3 py-2 text-xs text-neutral-1000 focus:outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-100"
+                      />
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div>
+                      <div className="flex items-center justify-between mb-1">
+                        <label className="block text-xs font-semibold text-neutral-800">NIP (Opsional)</label>
+                        <span className="text-[10px] text-neutral-700">Boleh dikosongkan jika belum ada NIP</span>
+                      </div>
+                      <input
+                        type="text"
+                        placeholder="Nomor Induk Pegawai (bisa dikosongkan)"
+                        value={personForm.nip}
+                        onChange={(e) => setPersonForm({ ...personForm, nip: e.target.value })}
+                        className="w-full rounded-xl border border-neutral-300 bg-neutral-50 px-3 py-2 text-xs text-neutral-1000 focus:outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-100 font-mono"
+                      />
+                      <p className="text-[10px] text-neutral-700 mt-1">
+                        Bila NIP kosong, username akun login SSO otomatis dibuat dari nama guru ({generateUsernameFromName(personForm.full_name || 'nama_guru')}).
+                      </p>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold text-neutral-800 mb-1">Jenis Identitas</label>
+                      <select
+                        value={personForm.person_type}
+                        onChange={(e) => setPersonForm({ ...personForm, person_type: e.target.value })}
+                        className="w-full rounded-xl border border-neutral-300 bg-neutral-50 px-3 py-2 text-xs text-neutral-1000 focus:outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-100"
+                      >
+                        <option value="GURU">Guru (Tenaga Pendidik)</option>
+                        <option value="TENAGA_KEPENDIDIKAN">Tenaga Kependidikan (TU/Staff)</option>
+                        <option value="KEPALA_SEKOLAH">Kepala Sekolah</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold text-neutral-800 mb-1">Alamat Email *</label>
+                      <input
+                        type="email"
+                        required
+                        placeholder="nama@spenspra.sch.id / email guru"
+                        value={personForm.email}
+                        onChange={(e) => setPersonForm({ ...personForm, email: e.target.value })}
+                        className="w-full rounded-xl border border-neutral-300 bg-neutral-50 px-3 py-2 text-xs text-neutral-1000 focus:outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-100"
+                      />
+                      <p className="text-[10px] text-neutral-700 mt-0.5">Digunakan untuk mengirimkan informasi akun dan reset password.</p>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold text-neutral-800 mb-1">Nomor WhatsApp / HP</label>
+                      <input
+                        type="tel"
+                        placeholder="08123456789"
+                        value={personForm.phone}
+                        onChange={(e) => setPersonForm({ ...personForm, phone: e.target.value })}
+                        className="w-full rounded-xl border border-neutral-300 bg-neutral-50 px-3 py-2 text-xs text-neutral-1000 focus:outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-100 font-mono"
+                      />
+                    </div>
+
+                    <div>
+                      <div className="flex items-center justify-between mb-1">
+                        <label className="block text-xs font-semibold text-neutral-800">Kata Sandi Akun SSO</label>
+                        <span className="text-[10px] text-neutral-700">Password login guru</span>
+                      </div>
+                      <div className="relative">
+                        <input
+                          type={showPersonPassword ? 'text' : 'password'}
+                          placeholder={editingPersonId ? 'Biarkan atau ubah sandi' : 'Default: NIP / Username'}
+                          value={personForm.password || ''}
+                          onChange={(e) => setPersonForm({ ...personForm, password: e.target.value })}
+                          className="w-full rounded-xl border border-neutral-300 bg-neutral-50 px-3 py-2 text-xs text-neutral-1000 focus:outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-100 font-mono pr-10"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowPersonPassword(!showPersonPassword)}
+                          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-neutral-700 hover:text-neutral-1000 text-xs cursor-pointer p-1"
+                          title={showPersonPassword ? 'Sembunyikan Sandi' : 'Lihat Sandi'}
+                        >
+                          {showPersonPassword ? '🙈' : '👁️'}
+                        </button>
+                      </div>
+                      <p className="text-[10px] text-neutral-700 mt-1">
+                        Admin dapat menentukan sandi langsung di sini. Jika dikosongkan, sandi default adalah NIP atau Username.
+                      </p>
+                    </div>
+                  </>
+                )}
               </div>
 
-              {personForm.person_type === 'SISWA' ? (
-                <>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">NISN *</label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="Nomor Induk Siswa Nasional"
-                      value={personForm.nisn}
-                      onChange={(e) => setPersonForm({ ...personForm, nisn: e.target.value })}
-                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">Rombongan Belajar</label>
-                    <select
-                      value={personForm.class_name}
-                      onChange={(e) => setPersonForm({ ...personForm, class_name: e.target.value })}
-                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 font-bold"
-                    >
-                      <option value="">Pilih Rombel...</option>
-                      {classes.map((c) => (
-                        <option key={c.id || c.class_code} value={c.class_code}>
-                          {c.class_code}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">No. WhatsApp Orang Tua (untuk Laporan Kehadiran)</label>
-                    <input
-                      type="tel"
-                      placeholder="081234567890"
-                      value={personForm.parent_phone || ''}
-                      onChange={(e) => setPersonForm({ ...personForm, parent_phone: e.target.value, phone: e.target.value })}
-                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">Nama Orang Tua / Wali (Opsional)</label>
-                    <input
-                      type="text"
-                      placeholder="Nama orang tua / wali murid"
-                      value={personForm.parent_name || ''}
-                      onChange={(e) => setPersonForm({ ...personForm, parent_name: e.target.value })}
-                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    />
-                  </div>
-                </>
-              ) : (
-                <>
-                  <div>
-                    <div className="flex items-center justify-between mb-1">
-                      <label className="block text-xs font-semibold text-slate-700">NIP (Opsional)</label>
-                      <span className="text-[10px] text-slate-400">Boleh dikosongkan jika belum ada NIP</span>
-                    </div>
-                    <input
-                      type="text"
-                      placeholder="Nomor Induk Pegawai (bisa dikosongkan)"
-                      value={personForm.nip}
-                      onChange={(e) => setPersonForm({ ...personForm, nip: e.target.value })}
-                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono"
-                    />
-                    <p className="text-[10px] text-slate-400 mt-1">
-                      Bila NIP kosong, username akun login SSO otomatis dibuat dari nama guru ({generateUsernameFromName(personForm.full_name || 'nama_guru')}).
-                    </p>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">Jenis Identitas</label>
-                    <select
-                      value={personForm.person_type}
-                      onChange={(e) => setPersonForm({ ...personForm, person_type: e.target.value })}
-                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    >
-                      <option value="GURU">Guru (Tenaga Pendidik)</option>
-                      <option value="TENAGA_KEPENDIDIKAN">Tenaga Kependidikan (TU/Staff)</option>
-                      <option value="KEPALA_SEKOLAH">Kepala Sekolah</option>
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">Alamat Email *</label>
-                    <input
-                      type="email"
-                      required
-                      placeholder="nama@spenspra.sch.id / email guru"
-                      value={personForm.email}
-                      onChange={(e) => setPersonForm({ ...personForm, email: e.target.value })}
-                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    />
-                    <p className="text-[10px] text-slate-400 mt-0.5">Digunakan untuk mengirimkan informasi akun dan reset password.</p>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">Nomor WhatsApp / HP</label>
-                    <input
-                      type="tel"
-                      placeholder="08123456789"
-                      value={personForm.phone}
-                      onChange={(e) => setPersonForm({ ...personForm, phone: e.target.value })}
-                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono"
-                    />
-                  </div>
-
-                  <div>
-                    <div className="flex items-center justify-between mb-1">
-                      <label className="block text-xs font-semibold text-slate-700">Kata Sandi Akun SSO</label>
-                      <span className="text-[10px] text-slate-400">Password login guru</span>
-                    </div>
-                    <div className="relative">
-                      <input
-                        type={showPersonPassword ? 'text' : 'password'}
-                        placeholder={editingPersonId ? 'Biarkan atau ubah sandi' : 'Default: NIP / Username'}
-                        value={personForm.password || ''}
-                        onChange={(e) => setPersonForm({ ...personForm, password: e.target.value })}
-                        className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono pr-10"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowPersonPassword(!showPersonPassword)}
-                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs cursor-pointer p-1"
-                        title={showPersonPassword ? 'Sembunyikan Sandi' : 'Lihat Sandi'}
-                      >
-                        {showPersonPassword ? '🙈' : '👁️'}
-                      </button>
-                    </div>
-                    <p className="text-[10px] text-slate-400 mt-1">
-                      Admin dapat menentukan sandi langsung di sini. Jika dikosongkan, sandi default adalah NIP atau Username.
-                    </p>
-                  </div>
-                </>
-              )}
-
-              <div className="flex gap-2 pt-3">
+              <div className="shrink-0 px-5 sm:px-6 py-3.5 border-t border-neutral-300 bg-neutral-100 flex gap-2.5 justify-end">
                 <button
                   type="button"
                   onClick={() => setIsPersonModalOpen(false)}
-                  className="flex-1 rounded-xl border border-slate-200 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
+                  className="flex-1 sm:flex-initial rounded-xl border border-neutral-300 bg-neutral-50 px-4 py-2 text-xs font-semibold text-neutral-800 hover:bg-neutral-100 cursor-pointer"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
-                  className="flex-1 rounded-xl bg-blue-600 py-2 text-xs font-bold text-white hover:bg-blue-700 cursor-pointer"
+                  className="flex-1 sm:flex-initial rounded-xl bg-primary-500 px-5 py-2 text-xs font-bold text-neutral-50 hover:bg-primary-700 cursor-pointer"
                 >
-                  Simpan & Sinkronkan
+                  Simpan &amp; Sinkronkan
                 </button>
               </div>
             </form>
@@ -2295,124 +2323,128 @@ const generateUsernameFromName = (name) => {
       {/* MODAL PENGIRIMAN KREDENSIAL GURU */}
       {/* ──────────────────────────────────────────────────────── */}
       {credentialModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
-            <div className="flex items-start justify-between">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-neutral-1000/45 p-3 sm:p-4 backdrop-blur-xs overflow-y-auto">
+          <div className="w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden rounded-2xl border border-neutral-300 bg-neutral-50 shadow-xl my-auto">
+            <div className="shrink-0 px-5 sm:px-6 py-4 border-b border-neutral-300 bg-primary-100/55 flex items-start justify-between gap-3">
               <div>
-                <h3 className="text-base font-bold text-slate-900">Kirim Akses Akun SSO</h3>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Kirimkan detail login (Username & Password) kepada {credentialModal.fullName}.
+                <h3 className="text-base font-bold text-neutral-1000">Kirim Akses Akun SSO</h3>
+                <p className="text-xs text-neutral-700 mt-0.5">
+                  Kirimkan detail login (Username &amp; Password) kepada {credentialModal.fullName}.
                 </p>
               </div>
               <button
+                type="button"
                 onClick={() => setCredentialModal(null)}
-                className="text-slate-400 hover:text-slate-600 text-sm font-bold cursor-pointer"
+                className="p-1 rounded-lg text-neutral-700 hover:text-neutral-1000 hover:bg-neutral-50 text-sm font-bold cursor-pointer shrink-0"
+                aria-label="Tutup modal"
               >
                 ✕
               </button>
             </div>
 
-            <div className="mt-4 rounded-xl border border-blue-100 bg-blue-50/50 p-4 space-y-2 text-xs">
-              <div className="flex justify-between">
-                <span className="text-slate-500">Nama Pengguna:</span>
-                <span className="font-bold text-slate-900">{credentialModal.fullName}</span>
+            <div className="flex-1 overflow-y-auto px-5 sm:px-6 py-4 space-y-4">
+              <div className="rounded-xl border border-secondary-300 bg-secondary-50 p-4 space-y-2 text-xs">
+                <div className="flex justify-between gap-2">
+                  <span className="text-neutral-700">Nama Pengguna:</span>
+                  <span className="font-bold text-neutral-1000 text-right">{credentialModal.fullName}</span>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <span className="text-neutral-700">Username SSO:</span>
+                  <span className="font-mono font-bold text-primary-500">{credentialModal.username}</span>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <span className="text-neutral-700">Password Default:</span>
+                  <span className="font-mono font-bold text-neutral-1000">{credentialModal.defaultPassword}</span>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <span className="text-neutral-700">Email Tujuan:</span>
+                  <span className="font-semibold text-neutral-800 text-right">{credentialModal.email || 'Belum diisi'}</span>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <span className="text-neutral-700">No. WhatsApp:</span>
+                  <span className="font-semibold text-neutral-800">{credentialModal.phone || 'Belum diisi'}</span>
+                </div>
               </div>
-              <div className="flex justify-between">
-                <span className="text-slate-500">Username SSO:</span>
-                <span className="font-mono font-bold text-blue-700">{credentialModal.username}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-slate-500">Password Default:</span>
-                <span className="font-mono font-bold text-slate-800">{credentialModal.defaultPassword}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-slate-500">Email Tujuan:</span>
-                <span className="font-semibold text-slate-800">{credentialModal.email || 'Belum diisi'}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-slate-500">No. WhatsApp:</span>
-                <span className="font-semibold text-slate-800">{credentialModal.phone || 'Belum diisi'}</span>
+
+              <div className="space-y-2">
+                <p className="text-xs font-bold text-neutral-800">Pilih Metode Pengiriman:</p>
+
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {/* 1. Kirim Email Langsung via SMTP Backend */}
+                  <button
+                    type="button"
+                    disabled={sendingEmail || !credentialModal.email}
+                    onClick={handleSendEmailDirect}
+                    className="rounded-xl border border-secondary-300 bg-secondary-50 p-3 text-left hover:bg-secondary-100 transition cursor-pointer disabled:opacity-50"
+                  >
+                    <p className="text-xs font-bold text-secondary-1000">
+                      {sendingEmail ? 'Sedang Mengirim...' : '📨 Kirim Email Otomatis'}
+                    </p>
+                    <p className="text-[10px] text-secondary-800 mt-0.5">Kirim notifikasi akun via server email</p>
+                  </button>
+
+                  {/* 2. Buka Mail Client (Mailto) */}
+                  {/* Dynamic Portal Login URL */}
+                  {(() => {
+                    const portalUrl = typeof window !== 'undefined' ? `${window.location.origin}/login` : 'https://sso.spenspra.com/login';
+                    return (
+                      <>
+                        <a
+                          href={`mailto:${credentialModal.email}?subject=Kredensial%20Akun%20SSO%20SMPN%201%20Prambon&body=Yth.%20${encodeURIComponent(
+                            credentialModal.fullName
+                          )},%0A%0ABerikut%20adalah%20informasi%20akses%20akun%20SSO%20SMPN%201%20Prambon%20Anda:%0A- Username:%20${encodeURIComponent(
+                            credentialModal.username
+                          )}%0A- Password:%20${encodeURIComponent(
+                            credentialModal.defaultPassword
+                          )}%0A- Tautan:%20${encodeURIComponent(portalUrl)}%0A%0ASilakan%20login%20dan%20segera%20ganti%20password%20Anda.`}
+                          className="rounded-xl border border-neutral-300 bg-neutral-100 p-3 text-left hover:bg-neutral-50 transition cursor-pointer"
+                        >
+                          <p className="text-xs font-bold text-neutral-1000">✉️ Buka Email Client</p>
+                          <p className="text-[10px] text-neutral-700 mt-0.5">Buka via Outlook / Gmail langsung</p>
+                        </a>
+
+                        {/* 3. Kirim via WhatsApp */}
+                        <a
+                          href={`https://wa.me/${(credentialModal.phone || '').replace(/[^0-9]/g, '')}?text=Halo%20${encodeURIComponent(
+                            credentialModal.fullName
+                          )},%20berikut%20adalah%20akun%20SSO%20SMPN%201%20Prambon%20Anda:%0AUsername:%20${encodeURIComponent(
+                            credentialModal.username
+                          )}%0APassword:%20${encodeURIComponent(
+                            credentialModal.defaultPassword
+                          )}%0APortal:%20${encodeURIComponent(portalUrl)}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="rounded-xl border border-success-300 bg-success-50 p-3 text-left hover:bg-success-300/25 transition cursor-pointer"
+                        >
+                          <p className="text-xs font-bold text-success-800">💬 Kirim via WhatsApp</p>
+                          <p className="text-[10px] text-success-800/80 mt-0.5">Kirimkan format teks via WhatsApp Web</p>
+                        </a>
+
+                        {/* 4. Salin Teks Kredensial */}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const text = `Akun SSO SMPN 1 Prambon:\nNama: ${credentialModal.fullName}\nUsername: ${credentialModal.username}\nPassword: ${credentialModal.defaultPassword}\nPortal: ${portalUrl}`;
+                            navigator.clipboard.writeText(text);
+                            setNotice('Kredensial berhasil disalin ke clipboard!');
+                          }}
+                          className="rounded-xl border border-neutral-300 bg-neutral-100 p-3 text-left hover:bg-neutral-50 transition cursor-pointer"
+                        >
+                          <p className="text-xs font-bold text-neutral-1000">📋 Salin Teks</p>
+                          <p className="text-[10px] text-neutral-700 mt-0.5">Salin informasi akun ke clipboard</p>
+                        </button>
+                      </>
+                    );
+                  })()}
+                </div>
               </div>
             </div>
 
-            <div className="mt-4 space-y-2">
-              <p className="text-xs font-bold text-slate-700">Pilih Metode Pengiriman:</p>
-
-              <div className="grid gap-2 sm:grid-cols-2">
-                {/* 1. Kirim Email Langsung via SMTP Backend */}
-                <button
-                  type="button"
-                  disabled={sendingEmail || !credentialModal.email}
-                  onClick={handleSendEmailDirect}
-                  className="rounded-xl border border-blue-200 bg-blue-50/70 p-3 text-left hover:bg-blue-100/70 transition cursor-pointer disabled:opacity-50"
-                >
-                  <p className="text-xs font-bold text-blue-900">
-                    {sendingEmail ? 'Sedang Mengirim...' : '📨 Kirim Email Otomatis'}
-                  </p>
-                  <p className="text-[10px] text-blue-700 mt-0.5">Kirim notifikasi akun via server email</p>
-                </button>
-
-                {/* 2. Buka Mail Client (Mailto) */}
-                {/* Dynamic Portal Login URL */}
-                {(() => {
-                  const portalUrl = typeof window !== 'undefined' ? `${window.location.origin}/login` : 'https://sso.spenspra.com/login';
-                  return (
-                    <>
-                      <a
-                        href={`mailto:${credentialModal.email}?subject=Kredensial%20Akun%20SSO%20SMPN%201%20Prambon&body=Yth.%20${encodeURIComponent(
-                          credentialModal.fullName
-                        )},%0A%0ABerikut%20adalah%20informasi%20akses%20akun%20SSO%20SMPN%201%20Prambon%20Anda:%0A- Username:%20${encodeURIComponent(
-                          credentialModal.username
-                        )}%0A- Password:%20${encodeURIComponent(
-                          credentialModal.defaultPassword
-                        )}%0A- Tautan:%20${encodeURIComponent(portalUrl)}%0A%0ASilakan%20login%20dan%20segera%20ganti%20password%20Anda.`}
-                        className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-left hover:bg-slate-100 transition cursor-pointer"
-                      >
-                        <p className="text-xs font-bold text-slate-900">✉️ Buka Email Client</p>
-                        <p className="text-[10px] text-slate-600 mt-0.5">Buka via Outlook / Gmail langsung</p>
-                      </a>
-
-                      {/* 3. Kirim via WhatsApp */}
-                      <a
-                        href={`https://wa.me/${(credentialModal.phone || '').replace(/[^0-9]/g, '')}?text=Halo%20${encodeURIComponent(
-                          credentialModal.fullName
-                        )},%20berikut%20adalah%20akun%20SSO%20SMPN%201%20Prambon%20Anda:%0AUsername:%20${encodeURIComponent(
-                          credentialModal.username
-                        )}%0APassword:%20${encodeURIComponent(
-                          credentialModal.defaultPassword
-                        )}%0APortal:%20${encodeURIComponent(portalUrl)}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 text-left hover:bg-emerald-100/70 transition cursor-pointer"
-                      >
-                        <p className="text-xs font-bold text-emerald-900">💬 Kirim via WhatsApp</p>
-                        <p className="text-[10px] text-emerald-700 mt-0.5">Kirimkan format teks via WhatsApp Web</p>
-                      </a>
-
-                      {/* 4. Salin Teks Kredensial */}
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const text = `Akun SSO SMPN 1 Prambon:\nNama: ${credentialModal.fullName}\nUsername: ${credentialModal.username}\nPassword: ${credentialModal.defaultPassword}\nPortal: ${portalUrl}`;
-                          navigator.clipboard.writeText(text);
-                          setNotice('Kredensial berhasil disalin ke clipboard!');
-                        }}
-                        className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-left hover:bg-slate-100 transition cursor-pointer"
-                      >
-                        <p className="text-xs font-bold text-slate-900">📋 Salin Teks</p>
-                        <p className="text-[10px] text-slate-600 mt-0.5">Salin informasi akun ke clipboard</p>
-                      </button>
-                    </>
-                  );
-                })()}
-              </div>
-            </div>
-
-            <div className="mt-5 pt-3 border-t border-slate-100 flex justify-end">
+            <div className="shrink-0 px-5 sm:px-6 py-3.5 border-t border-neutral-300 bg-neutral-100 flex justify-end">
               <button
                 type="button"
                 onClick={() => setCredentialModal(null)}
-                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
+                className="rounded-xl border border-neutral-300 bg-neutral-50 px-4 py-2 text-xs font-semibold text-neutral-800 hover:bg-neutral-100 cursor-pointer"
               >
                 Tutup
               </button>
@@ -2425,158 +2457,161 @@ const generateUsernameFromName = (name) => {
       {/* MODAL UBAH PERIODE AKADEMIK (TAHUN AJARAN & SEMESTER) */}
       {/* ──────────────────────────────────────────────────────── */}
       {isPeriodModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-xs animate-in fade-in">
-          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-neutral-1000/45 p-3 sm:p-4 backdrop-blur-xs overflow-y-auto">
+          <div className="w-full max-w-md max-h-[90vh] flex flex-col overflow-hidden rounded-2xl border border-neutral-300 bg-neutral-50 shadow-xl my-auto">
+            <div className="shrink-0 px-5 sm:px-6 py-4 border-b border-neutral-300 bg-primary-100/55 flex items-start justify-between gap-3">
               <div>
-                <h3 className="text-base font-bold text-slate-900">
+                <h3 className="text-base font-bold text-neutral-1000">
                   Ubah Periode Akademik Aktif
                 </h3>
-                <p className="text-xs text-slate-500 mt-0.5">
+                <p className="text-xs text-neutral-700 mt-0.5">
                   Tentukan tahun ajaran dan semester aktif untuk e-Rapor dan sistem sekolah.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setIsPeriodModalOpen(false)}
-                className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 cursor-pointer"
+                className="p-1 rounded-lg text-neutral-700 hover:text-neutral-1000 hover:bg-neutral-50 cursor-pointer shrink-0"
+                aria-label="Tutup modal"
               >
                 ✕
               </button>
             </div>
 
-            <form onSubmit={handleSaveAcademicPeriod} className="mt-4 space-y-3.5">
-              <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="block text-xs font-semibold text-slate-700">
-                    Tahun Ajaran *
-                  </label>
-                  <span className="text-[10px] text-slate-400">Dapat diketik manual</span>
+            <form onSubmit={handleSaveAcademicPeriod} className="flex flex-col flex-1 min-h-0 overflow-hidden">
+              <div className="flex-1 overflow-y-auto px-5 sm:px-6 py-4 space-y-3.5">
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block text-xs font-semibold text-neutral-800">
+                      Tahun Ajaran *
+                    </label>
+                    <span className="text-[10px] text-neutral-700">Dapat diketik manual</span>
+                  </div>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Contoh: 2026/2027"
+                    value={periodForm.year}
+                    onChange={(e) => setPeriodForm({ ...periodForm, year: e.target.value })}
+                    className="w-full rounded-xl border border-neutral-300 px-3 py-2 text-xs font-bold text-neutral-1000 focus:outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-100 bg-neutral-50"
+                  />
+                  {/* Saran Cepat Tahun Ajaran */}
+                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                    <span className="text-[10px] text-neutral-700 font-medium">Saran Cepat:</span>
+                    {['2024/2025', '2025/2026', '2026/2027', '2027/2028', '2028/2029'].map((yr) => (
+                      <button
+                        key={yr}
+                        type="button"
+                        onClick={() => setPeriodForm({ ...periodForm, year: yr })}
+                        className={`text-[10px] font-bold px-2 py-0.5 rounded-lg border transition cursor-pointer ${
+                          periodForm.year === yr
+                            ? 'bg-primary-500 text-neutral-50 border-primary-500 shadow-2xs'
+                            : 'bg-neutral-100 text-neutral-700 border-neutral-300 hover:bg-neutral-50 hover:text-neutral-1000'
+                        }`}
+                      >
+                        {yr}
+                      </button>
+                    ))}
+                  </div>
                 </div>
-                <input
-                  type="text"
-                  required
-                  placeholder="Contoh: 2026/2027"
-                  value={periodForm.year}
-                  onChange={(e) => setPeriodForm({ ...periodForm, year: e.target.value })}
-                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
-                />
-                {/* Saran Cepat Tahun Ajaran */}
-                <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                  <span className="text-[10px] text-slate-400 font-medium">Saran Cepat:</span>
-                  {['2024/2025', '2025/2026', '2026/2027', '2027/2028', '2028/2029'].map((yr) => (
+
+                <div>
+                  <label className="block text-xs font-semibold text-neutral-800 mb-1">
+                    Semester Aktif *
+                  </label>
+                  <div className="grid grid-cols-2 gap-2">
                     <button
-                      key={yr}
                       type="button"
-                      onClick={() => setPeriodForm({ ...periodForm, year: yr })}
-                      className={`text-[10px] font-bold px-2 py-0.5 rounded-lg border transition cursor-pointer ${
-                        periodForm.year === yr
-                          ? 'bg-blue-600 text-white border-blue-600 shadow-2xs'
-                          : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100 hover:text-slate-900'
+                      onClick={() => setPeriodForm({ ...periodForm, semester: 'GANJIL' })}
+                      className={`py-2 px-3 rounded-xl border text-xs font-bold transition cursor-pointer ${
+                        periodForm.semester === 'GANJIL'
+                          ? 'border-primary-500 bg-primary-100 text-primary-800'
+                          : 'border-neutral-300 bg-neutral-50 text-neutral-700 hover:bg-neutral-100'
                       }`}
                     >
-                      {yr}
+                      Semester Ganjil (1)
                     </button>
-                  ))}
+                    <button
+                      type="button"
+                      onClick={() => setPeriodForm({ ...periodForm, semester: 'GENAP' })}
+                      className={`py-2 px-3 rounded-xl border text-xs font-bold transition cursor-pointer ${
+                        periodForm.semester === 'GENAP'
+                          ? 'border-primary-500 bg-primary-100 text-primary-800'
+                          : 'border-neutral-300 bg-neutral-50 text-neutral-700 hover:bg-neutral-100'
+                      }`}
+                    >
+                      Semester Genap (2)
+                    </button>
+                  </div>
                 </div>
-              </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Semester Aktif *
-                </label>
                 <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setPeriodForm({ ...periodForm, semester: 'GANJIL' })}
-                    className={`py-2 px-3 rounded-xl border text-xs font-bold transition cursor-pointer ${
-                      periodForm.semester === 'GANJIL'
-                        ? 'border-blue-600 bg-blue-50 text-blue-700'
-                        : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
-                    }`}
-                  >
-                    Semester Ganjil (1)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setPeriodForm({ ...periodForm, semester: 'GENAP' })}
-                    className={`py-2 px-3 rounded-xl border text-xs font-bold transition cursor-pointer ${
-                      periodForm.semester === 'GENAP'
-                        ? 'border-blue-600 bg-blue-50 text-blue-700'
-                        : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
-                    }`}
-                  >
-                    Semester Genap (2)
-                  </button>
+                  <div>
+                    <label className="block text-xs font-semibold text-neutral-800 mb-1">
+                      Tanggal Mulai
+                    </label>
+                    <input
+                      type="date"
+                      value={periodForm.startDate}
+                      onChange={(e) => setPeriodForm({ ...periodForm, startDate: e.target.value })}
+                      className="w-full rounded-xl border border-neutral-300 bg-neutral-50 px-3 py-2 text-xs text-neutral-1000 focus:outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-100 font-semibold"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-neutral-800 mb-1">
+                      Tanggal Selesai
+                    </label>
+                    <input
+                      type="date"
+                      value={periodForm.endDate}
+                      onChange={(e) => setPeriodForm({ ...periodForm, endDate: e.target.value })}
+                      className="w-full rounded-xl border border-neutral-300 bg-neutral-50 px-3 py-2 text-xs text-neutral-1000 focus:outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-100 font-semibold"
+                    />
+                  </div>
                 </div>
-              </div>
 
-              <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Tanggal Mulai
+                  <label className="block text-xs font-semibold text-neutral-800 mb-1">
+                    Standar KKM Sekolah (Ketuntasan Minimal) *
                   </label>
-                  <input
-                    type="date"
-                    value={periodForm.startDate}
-                    onChange={(e) => setPeriodForm({ ...periodForm, startDate: e.target.value })}
-                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 font-semibold"
-                  />
+                  <div className="relative">
+                    <input
+                      type="number"
+                      min="50"
+                      max="100"
+                      required
+                      value={periodForm.kkm}
+                      onChange={(e) => setPeriodForm({ ...periodForm, kkm: e.target.value })}
+                      className="w-full rounded-xl border border-neutral-300 bg-neutral-50 px-3 py-2 text-xs text-neutral-1000 focus:outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-100 font-bold pr-12"
+                    />
+                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-neutral-700">
+                      / 100
+                    </span>
+                  </div>
+                  <p className="text-[10px] text-neutral-700 mt-1">
+                    Standar KKM ini otomatis menjadi acuan standar kelulusan &amp; ambang remedial di seluruh dashboard dan e-Rapor.
+                  </p>
                 </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Tanggal Selesai
-                  </label>
-                  <input
-                    type="date"
-                    value={periodForm.endDate}
-                    onChange={(e) => setPeriodForm({ ...periodForm, endDate: e.target.value })}
-                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 font-semibold"
-                  />
+
+                <div className="p-3 rounded-xl bg-accent-100 border border-accent-300 text-[11px] text-accent-1000 space-y-1">
+                  <p className="font-bold">⚠️ Perhatian Pengubahan Periode:</p>
+                  <p>Mengubah periode aktif akan memperbarui acuan nilai dan absensi pada seluruh portal aplikasi (e-Rapor &amp; Perpustakaan).</p>
                 </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Standar KKM Sekolah (Ketuntasan Minimal) *
-                </label>
-                <div className="relative">
-                  <input
-                    type="number"
-                    min="50"
-                    max="100"
-                    required
-                    value={periodForm.kkm}
-                    onChange={(e) => setPeriodForm({ ...periodForm, kkm: e.target.value })}
-                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 font-bold pr-12"
-                  />
-                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">
-                    / 100
-                  </span>
-                </div>
-                <p className="text-[10px] text-slate-500 mt-1">
-                  Standar KKM ini otomatis menjadi acuan standar kelulusan & ambang remedial di seluruh dashboard dan e-Rapor.
-                </p>
-              </div>
-
-              <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-800 space-y-1">
-                <p className="font-bold">⚠️ Perhatian Pengubahan Periode:</p>
-                <p>Mengubah periode aktif akan memperbarui acuan nilai dan absensi pada seluruh portal aplikasi (e-Rapor & Perpustakaan).</p>
-              </div>
-
-              <div className="pt-3 border-t border-slate-100 flex justify-end gap-2">
+              <div className="shrink-0 px-5 sm:px-6 py-3.5 border-t border-neutral-300 bg-neutral-100 flex justify-end gap-2.5">
                 <button
                   type="button"
                   onClick={() => setIsPeriodModalOpen(false)}
-                  className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
+                  className="rounded-xl border border-neutral-300 bg-neutral-50 px-4 py-2 text-xs font-semibold text-neutral-800 hover:bg-neutral-100 cursor-pointer"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
-                  className="rounded-xl bg-primary-500 px-5 py-2 text-xs font-bold text-white hover:bg-primary-700 shadow-xs cursor-pointer"
+                  className="rounded-xl bg-primary-500 px-5 py-2 text-xs font-bold text-neutral-50 hover:bg-primary-700 shadow-xs cursor-pointer"
                 >
-                  Terapkan & Simpan
+                  Terapkan &amp; Simpan
                 </button>
               </div>
             </form>
@@ -2588,13 +2623,13 @@ const generateUsernameFromName = (name) => {
       {/* MODAL LIHAT DETAIL PENDIDIK & STAF */}
       {/* ──────────────────────────────────────────────────────── */}
       {isDetailStaffModalOpen && detailStaffModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-xs animate-in fade-in">
-          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl max-h-[90vh] overflow-y-auto">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-neutral-1000/45 p-3 sm:p-4 backdrop-blur-xs overflow-y-auto">
+          <div className="w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden rounded-2xl border border-neutral-300 bg-neutral-50 shadow-xl my-auto">
             {/* Header Modal */}
-            <div className="flex items-start justify-between border-b border-neutral-300 pb-3">
+            <div className="shrink-0 px-5 sm:px-6 py-4 border-b border-neutral-300 bg-primary-100/55 flex items-start justify-between gap-3">
               <div>
                 <h3 className="text-base font-bold text-neutral-1000">
-                  Detail Profil & Kredensial Pendidik
+                  Detail Profil &amp; Kredensial Pendidik
                 </h3>
                 <p className="text-xs text-neutral-700 mt-0.5">
                   Rincian identitas lengkap dan informasi akses login SSO civitas sekolah.
@@ -2606,16 +2641,17 @@ const generateUsernameFromName = (name) => {
                   setIsDetailStaffModalOpen(false);
                   setDetailStaffModal(null);
                 }}
-                className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 cursor-pointer"
+                className="p-1 rounded-lg text-neutral-700 hover:text-neutral-1000 hover:bg-neutral-50 cursor-pointer shrink-0"
+                aria-label="Tutup modal"
               >
                 ✕
               </button>
             </div>
 
-            <div className="mt-5 space-y-4">
+            <div className="flex-1 overflow-y-auto px-5 sm:px-6 py-4 space-y-4">
               {/* Card Profil Utama */}
               <div className="p-4 rounded-xl bg-neutral-100 border border-neutral-300 flex items-center gap-3.5">
-                <div className="w-12 h-12 rounded-full bg-primary-100 text-primary-500 font-black text-base flex items-center justify-center shrink-0 border border-[#CBD5E1]">
+                <div className="w-12 h-12 rounded-full bg-primary-100 text-primary-500 font-black text-base flex items-center justify-center shrink-0 border border-primary-300">
                   {detailStaffModal.full_name?.slice(0, 2).toUpperCase() || 'GT'}
                 </div>
                 <div className="flex-1 min-w-0">
@@ -2623,7 +2659,7 @@ const generateUsernameFromName = (name) => {
                     <h4 className="font-bold text-neutral-1000 text-base leading-snug truncate">
                       {detailStaffModal.full_name}
                     </h4>
-                    <span className="rounded-full bg-primary-100 px-2.5 py-0.5 text-[11px] font-semibold text-primary-800 border border-[#7C6FA0]/30">
+                    <span className="rounded-full bg-primary-100 px-2.5 py-0.5 text-[11px] font-semibold text-primary-800 border border-primary-300">
                       {detailStaffModal.person_type}
                     </span>
                   </div>
@@ -2634,7 +2670,7 @@ const generateUsernameFromName = (name) => {
               </div>
 
               {/* Box Kredensial Akun SSO */}
-              <div className="rounded-xl border border-primary-100 bg-gradient-to-br from-primary-50 to-white p-4 space-y-3">
+              <div className="rounded-xl border border-primary-300 bg-primary-50 p-4 space-y-3">
                 <div className="flex items-center justify-between border-b border-neutral-300 pb-2">
                   <div className="flex items-center gap-1.5 font-bold text-xs text-primary-800">
                     <span>🔐</span>
@@ -2661,7 +2697,7 @@ const generateUsernameFromName = (name) => {
                   {/* Kolom Username */}
                   <div className="space-y-1">
                     <span className="text-[11px] font-medium text-neutral-700">Username SSO:</span>
-                    <div className="flex items-center justify-between gap-1 p-2 bg-white rounded-lg border border-[#CBD5E1]">
+                    <div className="flex items-center justify-between gap-1 p-2 bg-neutral-50 rounded-lg border border-neutral-300">
                       <span className="font-mono font-bold text-neutral-1000 truncate">
                         {getStaffUsername(detailStaffModal)}
                       </span>
@@ -2670,9 +2706,8 @@ const generateUsernameFromName = (name) => {
                         onClick={() => {
                           navigator.clipboard.writeText(getStaffUsername(detailStaffModal));
                           setNotice('Username disalin.');
-
                         }}
-                        className="text-slate-400 hover:text-primary-500 text-xs p-1 cursor-pointer"
+                        className="text-neutral-700 hover:text-primary-500 text-xs p-1 cursor-pointer"
                         title="Salin Username"
                       >
                         📋
@@ -2683,7 +2718,7 @@ const generateUsernameFromName = (name) => {
                   {/* Kolom Password */}
                   <div className="space-y-1">
                     <span className="text-[11px] font-medium text-neutral-700">Kata Sandi SSO:</span>
-                    <div className="flex items-center justify-between gap-1 p-2 bg-white rounded-lg border border-[#CBD5E1]">
+                    <div className="flex items-center justify-between gap-1 p-2 bg-neutral-50 rounded-lg border border-neutral-300">
                       <span className="font-mono font-bold text-neutral-1000 truncate">
                         {showDetailPassword ? getStaffPassword(detailStaffModal) : '••••••••••••'}
                       </span>
@@ -2691,7 +2726,7 @@ const generateUsernameFromName = (name) => {
                         <button
                           type="button"
                           onClick={() => setShowDetailPassword(!showDetailPassword)}
-                          className="text-slate-400 hover:text-slate-700 text-xs p-1 cursor-pointer"
+                          className="text-neutral-700 hover:text-neutral-1000 text-xs p-1 cursor-pointer"
                           title={showDetailPassword ? 'Sembunyikan Sandi' : 'Lihat Sandi'}
                         >
                           {showDetailPassword ? '🙈' : '👁️'}
@@ -2701,9 +2736,8 @@ const generateUsernameFromName = (name) => {
                           onClick={() => {
                             navigator.clipboard.writeText(getStaffPassword(detailStaffModal));
                             setNotice('Kata sandi disalin.');
-
                           }}
-                          className="text-slate-400 hover:text-primary-500 text-xs p-1 cursor-pointer"
+                          className="text-neutral-700 hover:text-primary-500 text-xs p-1 cursor-pointer"
                           title="Salin Kata Sandi"
                         >
                           📋
@@ -2721,7 +2755,7 @@ const generateUsernameFromName = (name) => {
                       setIsDetailStaffModalOpen(false);
                       handleOpenPasswordModal(target);
                     }}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#7C6FA0] bg-white text-primary-500 hover:bg-primary-100 text-xs font-bold transition shadow-2xs cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-primary-300 bg-neutral-50 text-primary-500 hover:bg-primary-100 text-xs font-bold transition shadow-2xs cursor-pointer"
                   >
                     <span>🔑</span>
                     <span>Ubah / Atur Kata Sandi</span>
@@ -2750,21 +2784,20 @@ const generateUsernameFromName = (name) => {
                     onClick={() => {
                       navigator.clipboard.writeText(detailStaffModal.barcode_token || '');
                       setNotice('Barcode token disalin.');
-
                     }}
-                    className="text-[11px] text-secondary-500 hover:underline font-semibold cursor-pointer"
+                    className="text-[11px] text-secondary-700 hover:underline font-semibold cursor-pointer"
                   >
                     Salin Token
                   </button>
                 </div>
-                <div className="font-mono text-xs text-secondary-500 font-bold break-all bg-white p-2 rounded-lg border border-[#BBD6E8]">
+                <div className="font-mono text-xs text-secondary-700 font-bold break-all bg-neutral-50 p-2 rounded-lg border border-secondary-300">
                   {detailStaffModal.barcode_token || '-'}
                 </div>
               </div>
             </div>
 
             {/* Footer Aksi Modal */}
-            <div className="mt-6 pt-4 border-t border-neutral-300 flex flex-wrap items-center justify-between gap-2">
+            <div className="shrink-0 px-5 sm:px-6 py-3.5 border-t border-neutral-300 bg-neutral-100 flex flex-wrap items-center justify-between gap-2">
               <button
                 type="button"
                 onClick={() => {
@@ -2773,7 +2806,7 @@ const generateUsernameFromName = (name) => {
                   setDetailStaffModal(null);
                   handleDeletePerson(target.id, target.full_name);
                 }}
-                className="px-3.5 py-2 rounded-xl text-xs font-semibold text-rose-600 hover:bg-rose-50 border border-rose-200 transition cursor-pointer"
+                className="px-3.5 py-2 rounded-xl text-xs font-semibold text-danger-500 hover:bg-danger-50 border border-danger-300 transition cursor-pointer"
               >
                 Hapus Guru
               </button>
@@ -2787,7 +2820,7 @@ const generateUsernameFromName = (name) => {
                     setDetailStaffModal(null);
                     handleOpenEditPerson(target);
                   }}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold text-primary-500 bg-primary-100 hover:bg-[#DDD8EE] transition cursor-pointer"
+                  className="px-4 py-2 rounded-xl text-xs font-semibold text-primary-700 bg-primary-100 hover:bg-primary-300/50 transition cursor-pointer"
                 >
                   ✏️ Edit Data
                 </button>
@@ -2797,7 +2830,7 @@ const generateUsernameFromName = (name) => {
                     setIsDetailStaffModalOpen(false);
                     setDetailStaffModal(null);
                   }}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-primary-500 hover:bg-primary-700 transition shadow-xs cursor-pointer"
+                  className="px-4 py-2 rounded-xl text-xs font-semibold text-neutral-50 bg-primary-500 hover:bg-primary-700 transition shadow-xs cursor-pointer"
                 >
                   Tutup
                 </button>
@@ -2811,14 +2844,14 @@ const generateUsernameFromName = (name) => {
       {/* MODAL KHUSUS: ATUR KATA SANDI AKUN GURU */}
       {/* ──────────────────────────────────────────────────────── */}
       {isPasswordModalOpen && passwordModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-xs animate-in fade-in">
-          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
-            <div className="flex items-start justify-between border-b border-slate-100 pb-3">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-neutral-1000/45 p-3 sm:p-4 backdrop-blur-xs overflow-y-auto">
+          <div className="w-full max-w-md max-h-[90vh] flex flex-col overflow-hidden rounded-2xl border border-neutral-300 bg-neutral-50 shadow-xl my-auto">
+            <div className="shrink-0 px-5 sm:px-6 py-4 border-b border-neutral-300 bg-primary-100/55 flex items-start justify-between gap-3">
               <div>
-                <h3 className="text-base font-bold text-slate-900">
-                  Kelola & Atur Kata Sandi Guru
+                <h3 className="text-base font-bold text-neutral-1000">
+                  Kelola &amp; Atur Kata Sandi Guru
                 </h3>
-                <p className="text-xs text-slate-500 mt-0.5">
+                <p className="text-xs text-neutral-700 mt-0.5">
                   Admin dapat melihat dan menentukan kata sandi login akun {passwordModal.fullName}.
                 </p>
               </div>
@@ -2828,95 +2861,97 @@ const generateUsernameFromName = (name) => {
                   setIsPasswordModalOpen(false);
                   setPasswordModal(null);
                 }}
-                className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 cursor-pointer"
+                className="p-1 rounded-lg text-neutral-700 hover:text-neutral-1000 hover:bg-neutral-50 cursor-pointer shrink-0"
+                aria-label="Tutup modal"
               >
                 ✕
               </button>
             </div>
 
-            <form onSubmit={handleSavePasswordModal} className="mt-4 space-y-4">
-              <div className="rounded-xl border border-blue-100 bg-blue-50/60 p-3 space-y-2 text-xs">
-                <div className="flex justify-between items-center">
-                  <span className="text-slate-500">Nama Lengkap:</span>
-                  <span className="font-bold text-slate-900">{passwordModal.fullName}</span>
+            <form onSubmit={handleSavePasswordModal} className="flex flex-col flex-1 min-h-0 overflow-hidden">
+              <div className="flex-1 overflow-y-auto px-5 sm:px-6 py-4 space-y-4">
+                <div className="rounded-xl border border-secondary-300 bg-secondary-50 p-3 space-y-2 text-xs">
+                  <div className="flex justify-between items-center gap-2">
+                    <span className="text-neutral-700">Nama Lengkap:</span>
+                    <span className="font-bold text-neutral-1000 text-right">{passwordModal.fullName}</span>
+                  </div>
+                  <div className="flex justify-between items-center gap-2">
+                    <span className="text-neutral-700">Username Login SSO:</span>
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-mono font-bold text-primary-500 bg-neutral-50 px-2 py-0.5 rounded border border-primary-300">
+                        {passwordModal.username}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          navigator.clipboard.writeText(passwordModal.username);
+                          setNotice('Username disalin ke clipboard.');
+                        }}
+                        className="text-neutral-700 hover:text-primary-500 cursor-pointer"
+                        title="Salin Username"
+                      >
+                        📋
+                      </button>
+                    </div>
+                  </div>
                 </div>
-                <div className="flex justify-between items-center">
-                  <span className="text-slate-500">Username Login SSO:</span>
-                  <div className="flex items-center gap-1.5">
-                    <span className="font-mono font-bold text-blue-700 bg-white px-2 py-0.5 rounded border border-blue-200">
-                      {passwordModal.username}
-                    </span>
+
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block text-xs font-semibold text-neutral-800">
+                      Kata Sandi Akun *
+                    </label>
                     <button
                       type="button"
                       onClick={() => {
-                        navigator.clipboard.writeText(passwordModal.username);
-                        setNotice('Username disalin ke clipboard.');
-
+                        setPasswordModal({
+                          ...passwordModal,
+                          password: passwordModal.username || 'Spenspra2026',
+                        });
                       }}
-                      className="text-slate-400 hover:text-blue-600 cursor-pointer"
-                      title="Salin Username"
+                      className="text-[11px] font-bold text-primary-500 hover:text-primary-700 cursor-pointer"
                     >
-                      📋
+                      Set ke Username Default
                     </button>
                   </div>
+                  <div className="relative">
+                    <input
+                      type={showModalPassword ? 'text' : 'password'}
+                      required
+                      value={passwordModal.password}
+                      onChange={(e) => setPasswordModal({ ...passwordModal, password: e.target.value })}
+                      className="w-full rounded-xl border border-neutral-300 bg-neutral-50 px-3 py-2 text-xs font-mono font-bold text-neutral-1000 focus:outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-100 pr-10"
+                      placeholder="Masukkan kata sandi baru"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowModalPassword(!showModalPassword)}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-neutral-700 hover:text-neutral-1000 text-xs cursor-pointer p-1"
+                      title={showModalPassword ? 'Sembunyikan Sandi' : 'Lihat Sandi'}
+                    >
+                      {showModalPassword ? '🙈' : '👁️'}
+                    </button>
+                  </div>
+                  <p className="text-[10px] text-neutral-700 mt-1">
+                    Klik icon mata untuk melihat kata sandi. Guru dapat langsung menggunakan sandi ini untuk login SSO dan e-Rapor.
+                  </p>
                 </div>
               </div>
 
-              <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="block text-xs font-semibold text-slate-700">
-                    Kata Sandi Akun *
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setPasswordModal({
-                        ...passwordModal,
-                        password: passwordModal.username || 'Spenspra2026',
-                      });
-                    }}
-                    className="text-[11px] font-bold text-blue-600 hover:text-blue-800 cursor-pointer"
-                  >
-                    Set ke Username Default
-                  </button>
-                </div>
-                <div className="relative">
-                  <input
-                    type={showModalPassword ? 'text' : 'password'}
-                    required
-                    value={passwordModal.password}
-                    onChange={(e) => setPasswordModal({ ...passwordModal, password: e.target.value })}
-                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 pr-10"
-                    placeholder="Masukkan kata sandi baru"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowModalPassword(!showModalPassword)}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs cursor-pointer p-1"
-                    title={showModalPassword ? 'Sembunyikan Sandi' : 'Lihat Sandi'}
-                  >
-                    {showModalPassword ? '🙈' : '👁️'}
-                  </button>
-                </div>
-                <p className="text-[10px] text-slate-500 mt-1">
-                  Klik icon mata untuk melihat kata sandi. Guru dapat langsung menggunakan sandi ini untuk login SSO dan e-Rapor.
-                </p>
-              </div>
-
-              <div className="pt-3 border-t border-slate-100 flex justify-end gap-2">
+              <div className="shrink-0 px-5 sm:px-6 py-3.5 border-t border-neutral-300 bg-neutral-100 flex justify-end gap-2.5">
                 <button
                   type="button"
                   onClick={() => {
                     setIsPasswordModalOpen(false);
                     setPasswordModal(null);
                   }}
-                  className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
+                  className="rounded-xl border border-neutral-300 bg-neutral-50 px-4 py-2 text-xs font-semibold text-neutral-800 hover:bg-neutral-100 cursor-pointer"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
-                  className="rounded-xl bg-primary-500 px-5 py-2 text-xs font-bold text-white hover:bg-primary-700 shadow-xs cursor-pointer"
+                  className="rounded-xl bg-primary-500 px-5 py-2 text-xs font-bold text-neutral-50 hover:bg-primary-700 shadow-xs cursor-pointer"
                 >
                   Simpan Perubahan Sandi
                 </button>

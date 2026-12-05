@@ -30,12 +30,6 @@ export const TEACHER_PORTAL_TABS = [
     description: 'Input nilai komponen semester dengan drawer referensi RPP & buku induk Wali Kelas.',
   },
   {
-    key: 'cbt',
-    label: 'Spenspra Belajar & CBT',
-    shortLabel: 'LMS & CBT',
-    description: 'Kelola materi, tugas, Ulangan Harian (UH), UTS, serta panel Proktor UAS & TKA.',
-  },
-  {
     key: 'jabatan',
     label: 'Ruang Jabatan Khusus',
     shortLabel: 'Jabatan',
@@ -59,8 +53,6 @@ export function buildTeacherNavTabs(capabilities = {}) {
     let badge = '';
     if (tab.key === 'rapor' && capabilities.isWaliKelas) {
       badge = 'Walas';
-    } else if (tab.key === 'cbt' && capabilities.isProctor) {
-      badge = 'Proktor';
     } else if (tab.key === 'jabatan') {
       const roles = [];
       if (capabilities.isGuruBK) roles.push('BK');

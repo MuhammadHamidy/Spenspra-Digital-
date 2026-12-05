@@ -3,29 +3,48 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 
-const TONE_ICON_COLORS = {
-  primary: 'text-primary-300',
-  secondary: 'text-secondary-300',
-  accent: 'text-accent-300',
-  success: 'text-success-300',
-  danger: 'text-danger-300',
+const TONE_BADGE_CLASSES = {
+  primary: 'bg-white/80 text-primary-900 border border-primary-300',
+  secondary: 'bg-white/80 text-secondary-1000 border border-secondary-300',
+  accent: 'bg-white/80 text-accent-1000 border border-accent-300',
+  success: 'bg-white/80 text-success-800 border border-success-300',
+  danger: 'bg-white/80 text-danger-800 border border-danger-300',
 };
 
-const TONE_BADGE_CLASSES = {
-  primary: 'bg-primary-100 text-primary-800 border border-primary-300',
-  secondary: 'bg-secondary-100 text-secondary-1000 border border-secondary-300',
-  accent: 'bg-accent-100 text-accent-1000 border border-accent-300',
-  success: 'bg-success-50 text-success-800 border border-success-300',
-  danger: 'bg-danger-50 text-danger-500 border border-danger-300',
+const TONE_HEADER_CLASSES = {
+  featured: 'bg-primary-700',
+  primary: 'bg-[var(--card-lavender)]',
+  secondary: 'bg-[var(--card-blue)]',
+  accent: 'bg-[var(--card-yellow)]',
+  success: 'bg-[var(--card-mint)]',
+  danger: 'bg-[var(--card-rose)]',
+};
+
+const TONE_ICON_BOX_CLASSES = {
+  featured: 'bg-white/15 text-white border border-white/30',
+  primary: 'bg-white/80 text-[var(--accent-lavender)] border border-primary-300/70',
+  secondary: 'bg-white/80 text-[var(--accent-blue)] border border-secondary-300/70',
+  accent: 'bg-white/80 text-accent-800 border border-accent-300/80',
+  success: 'bg-white/80 text-success-800 border border-success-300/80',
+  danger: 'bg-white/80 text-danger-800 border border-danger-300/80',
+};
+
+const TONE_CTA_CLASSES = {
+  featured: 'bg-white text-primary-700',
+  primary: 'bg-[var(--accent-lavender)] text-white',
+  secondary: 'bg-[var(--accent-blue)] text-white',
+  accent: 'bg-[var(--accent-yellow)] text-white',
+  success: 'bg-[var(--accent-mint)] text-white',
+  danger: 'bg-[var(--accent-rose)] text-white',
 };
 
 const TONE_PALETTES = {
-  primary: ['#B9B0D2', '#4B3B78', '#EDEAF5', '#3D2E66'],
-  featured: ['#EDEAF5', '#B9B0D2', '#3D2E66', '#FAF9FD'],
-  secondary: ['#A8CBDD', '#4F8FBB', '#E4F1F8', '#397394'],
-  accent: ['#F9DD82', '#F2C94C', '#FFF6D6', '#D8A91F'],
-  success: ['#A9D8BC', '#2E7D5B', '#F7FCF9', '#1C5038'],
-  danger: ['#F1B4AC', '#C0392B', '#FFF9F8', '#7D261E'],
+  primary: ['#C9C2E8', '#7B6FD0', '#EEEBFB', '#5B4EA8'],
+  featured: ['#ECE9FB', '#C9C2E8', '#3F3278', '#F5F3FF'],
+  secondary: ['#B8D2E8', '#5B93C7', '#E4EFFA', '#4277AA'],
+  accent: ['#F0D78D', '#E0A92E', '#FCF3D6', '#B8841C'],
+  success: ['#A8D9BD', '#4E9A78', '#E3F5EC', '#267B55'],
+  danger: ['#E5AAB6', '#E06C8C', '#FCE7EC', '#A93949'],
 };
 
 function CardIcon({ name, className = 'w-7 h-7' }) {
@@ -133,8 +152,8 @@ function GeometricMotif({ motifIndex = 0, tone = 'primary', featured = false }) 
     <svg
       viewBox="0 0 112 96"
       aria-hidden="true"
-      className={`pointer-events-none select-none absolute bottom-0 right-0 w-28 h-24 ${
-        featured ? 'opacity-35' : 'opacity-85'
+      className={`pointer-events-none select-none absolute bottom-0 right-0 w-24 h-20 ${
+        featured ? 'opacity-25' : 'opacity-65'
       }`}
     >
       {variant === 0 && (
@@ -210,17 +229,17 @@ export function PortalLauncherGrid({
   const firstName = String(greetingName || 'Civitas').trim();
 
   return (
-    <div className="space-y-8">
-      {/* Header Greeting Bersih Sesuai DESIGN fix.md */}
-      <section className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+    <div className="design-page-enter space-y-8">
+      {/* Header Greeting dengan bingkai lavender lembut sesuai referensi */}
+      <section className="rounded-[24px] border border-primary-300/80 bg-primary-50 px-6 py-5 sm:px-7 sm:py-6 flex flex-col md:flex-row md:items-end justify-between gap-4 shadow-[var(--shadow-md)]">
         <div className="space-y-2.5">
-          <h1 className="text-[26px] sm:text-[32px] font-bold leading-tight text-neutral-1000 tracking-tight">
+          <h1 className="text-[26px] sm:text-[32px] font-bold leading-tight text-[var(--text-strong)] tracking-tight">
             {greeting}, {firstName}!
           </h1>
           <div className="flex flex-wrap items-center gap-2">
             {roleLabel && (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-primary-100 text-primary-800 border border-primary-300">
-                <span className="w-1.5 h-1.5 rounded-full bg-primary-500" />
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-primary-700 text-white">
+                <span className="w-1.5 h-1.5 rounded-full bg-accent-300" />
                 <span>{roleLabel}</span>
               </span>
             )}
@@ -228,7 +247,7 @@ export function PortalLauncherGrid({
               <span
                 key={b.label}
                 className={`px-3 py-1 rounded-full text-xs font-semibold ${
-                  b.className || 'bg-neutral-50 text-neutral-700 border border-neutral-300'
+                  b.className || 'bg-white text-[var(--text-body)] border border-primary-300/60'
                 }`}
               >
                 {b.label}
@@ -240,78 +259,68 @@ export function PortalLauncherGrid({
         {headerAction && <div className="shrink-0">{headerAction}</div>}
       </section>
 
-      {/* Grid Kartu Launcher (Tanpa Sidebar) */}
-      <section aria-label="Menu Utama Portal" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+      {/* Grid Kartu Launcher (Pastel Header Band + Curved Overlapping Body) */}
+      <section aria-label="Menu Utama Portal" className="grid grid-cols-1 sm:grid-cols-2 gap-5 sm:gap-6">
         {cards.map((card, idx) => {
           const featured = Boolean(card.featured);
           const tone = card.tone || 'primary';
-          const iconColorClass = featured ? 'text-primary-100' : TONE_ICON_COLORS[tone] || 'text-primary-300';
+          const headerClass = featured ? TONE_HEADER_CLASSES.featured : TONE_HEADER_CLASSES[tone] || TONE_HEADER_CLASSES.primary;
+          const iconBoxClass = featured ? TONE_ICON_BOX_CLASSES.featured : TONE_ICON_BOX_CLASSES[tone] || TONE_ICON_BOX_CLASSES.primary;
+          const ctaClass = featured ? TONE_CTA_CLASSES.featured : TONE_CTA_CLASSES[tone] || TONE_CTA_CLASSES.primary;
           const badgeClass = featured
-            ? 'bg-primary-700 text-neutral-50 border border-primary-300'
+            ? 'bg-white/15 text-white border border-white/30'
             : TONE_BADGE_CLASSES[tone] || TONE_BADGE_CLASSES.primary;
 
-          const baseClassName = `min-h-[216px] rounded-lg p-6 shadow-md transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg relative overflow-hidden flex flex-col justify-between text-left group cursor-pointer ${
-            featured
-              ? 'bg-primary-500 hover:bg-primary-700 text-neutral-50 border border-primary-500'
-              : 'bg-neutral-50 border border-neutral-300 hover:border-primary-300 text-neutral-1000'
-          }`;
+          const baseClassName =
+            `design-card design-card-enter group overflow-hidden flex flex-col text-left cursor-pointer rounded-[24px] border shadow-[var(--shadow-md)] hover:shadow-[var(--shadow-lg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 ${
+              featured ? 'border-primary-700 bg-primary-700' : 'border-[var(--border)] bg-[var(--bg-surface)]'
+            } ${cards.length > 1 && cards.length % 2 === 1 && idx === cards.length - 1 ? 'sm:col-span-2' : ''}`;
+          const animationStyle = { animationDelay: idx < 8 ? `${idx * 40}ms` : '0ms' };
 
           const innerContent = (
             <>
-              <div className="relative z-10 space-y-3">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-h-5.5">
-                    {card.badge && (
-                      <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-semibold ${badgeClass}`}>
-                        {card.badge}
-                      </span>
-                    )}
-                  </div>
-                  <div className={`shrink-0 ${iconColorClass}`}>
-                    <CardIcon name={card.icon} className="w-7 h-7" />
-                  </div>
+              {/* Pita Header Pastel + Ikon Bersih */}
+              <div className={`h-22 px-5 pt-4 pb-6 flex items-start justify-between relative overflow-hidden ${headerClass}`}>
+                <div className={`relative z-10 w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 ${iconBoxClass}`}>
+                  <CardIcon name={card.icon} className="w-6 h-6" />
                 </div>
 
-                <div className="space-y-1.5 pr-4">
-                  <h2
-                    className={`text-[18px] sm:text-[20px] font-bold leading-[1.35] ${
-                      featured ? 'text-neutral-50' : 'text-neutral-1000'
-                    }`}
-                  >
+                {card.badge && (
+                  <span className={`relative z-10 inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-semibold ${badgeClass}`}>
+                    {card.badge}
+                  </span>
+                )}
+
+                <GeometricMotif motifIndex={idx} tone={tone} featured={featured} />
+              </div>
+
+              <div className={`relative -mt-4 rounded-t-[24px] px-5 pt-5 pb-5 flex-1 flex flex-col justify-between gap-4 ${
+                featured ? 'bg-primary-700' : 'bg-[var(--bg-surface)]'
+              }`}>
+                <div className="space-y-1.5">
+                  <h2 className={`text-lg font-semibold leading-snug ${
+                    featured ? 'text-white' : 'text-[var(--text-strong)]'
+                  }`}>
                     {card.title}
                   </h2>
-                  <p
-                    className={`text-xs leading-[1.55] max-w-[82%] ${
-                      featured ? 'text-primary-100' : 'text-neutral-700'
-                    }`}
-                  >
+                  <p className={`text-sm leading-relaxed ${
+                    featured ? 'text-white/80' : 'text-[var(--text-body)]'
+                  }`}>
                     {card.description}
                   </p>
                 </div>
-              </div>
 
-              <div className="relative z-10 pt-4 flex items-center gap-2">
-                <span
-                  className={`inline-flex items-center transition-transform duration-200 group-hover:translate-x-1 ${
-                    featured ? 'text-neutral-50' : 'text-neutral-1000'
-                  }`}
-                >
-                  <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M5 12h14m-5-5l5 5-5 5" />
-                  </svg>
-                </span>
-                {card.external && (
-                  <span
-                    className={`text-[10px] font-semibold ${
-                      featured ? 'text-primary-100' : 'text-neutral-700'
-                    }`}
-                  >
-                    Buka layanan
+                <div className="pt-1 flex items-center justify-between gap-2">
+                  <span className={`inline-flex items-center justify-center rounded-full px-4 py-1.5 text-xs font-semibold ${featured ? 'text-white' : 'text-[var(--text-muted)]'}`}>
+                    {card.ctaLabel || 'Buka Menu'}
                   </span>
-                )}
+                  <span className={`design-card-arrow inline-flex h-10 w-10 items-center justify-center rounded-full ${ctaClass}`}>
+                    <svg className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" aria-hidden="true">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="m9 5 7 7-7 7" />
+                    </svg>
+                  </span>
+                </div>
               </div>
-
-              <GeometricMotif motifIndex={idx} tone={tone} featured={featured} />
             </>
           );
 
@@ -323,7 +332,16 @@ export function PortalLauncherGrid({
                 target="_blank"
                 rel="noopener noreferrer"
                 className={baseClassName}
+                style={animationStyle}
               >
+                {innerContent}
+              </a>
+            );
+          }
+
+          if (card.href && /^https?:\/\//i.test(card.href)) {
+            return (
+              <a key={card.key || card.title} href={card.href} className={baseClassName} style={animationStyle}>
                 {innerContent}
               </a>
             );
@@ -331,7 +349,7 @@ export function PortalLauncherGrid({
 
           if (card.href) {
             return (
-              <Link key={card.key || card.title} href={card.href} className={baseClassName}>
+              <Link key={card.key || card.title} href={card.href} className={baseClassName} style={animationStyle}>
                 {innerContent}
               </Link>
             );
@@ -343,6 +361,7 @@ export function PortalLauncherGrid({
               type="button"
               onClick={card.onClick}
               className={baseClassName}
+              style={animationStyle}
             >
               {innerContent}
             </button>
@@ -367,26 +386,26 @@ export function PortalSubpageHeader({
         <button
           type="button"
           onClick={onBack}
-          className="inline-flex items-center gap-2 rounded-md border border-neutral-300 bg-neutral-50 px-3.5 py-2 text-xs font-semibold text-neutral-1000 shadow-sm hover:bg-neutral-100 transition cursor-pointer"
+        className="design-button inline-flex min-h-11 items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--bg-surface)] px-4 py-2 text-sm font-semibold text-[var(--text-strong)] hover:border-primary-300 hover:bg-primary-50 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500"
         >
-          <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" d="M19 12H5m5-5l-5 5 5 5" />
+          <svg className="w-3.5 h-3.5 text-primary-500" fill="none" stroke="currentColor" strokeWidth="2.2" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
           </svg>
           <span>{backLabel}</span>
         </button>
       </div>
 
-      <div className="rounded-lg border border-neutral-300 bg-neutral-50 p-5 sm:p-6 shadow-md flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="rounded-2xl border border-primary-300/80 bg-primary-100/65 p-5 sm:p-6 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="space-y-1.5">
           {badgeLabel && (
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-primary-100 text-primary-800 border border-primary-300">
+            <span className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full text-xs font-semibold bg-neutral-50 text-primary-800 border border-primary-300/70">
               {badgeLabel}
             </span>
           )}
-          <h1 className="text-[22px] sm:text-[28px] font-bold leading-[1.3] text-neutral-1000 tracking-tight">
+          <h1 className="text-[22px] sm:text-[26px] font-bold leading-snug text-neutral-1000 tracking-tight">
             {title}
           </h1>
-          {description && <p className="text-xs text-neutral-700 leading-relaxed">{description}</p>}
+          {description && <p className="text-xs text-neutral-700 leading-relaxed max-w-2xl">{description}</p>}
         </div>
 
         {actions && <div className="flex flex-wrap items-center gap-2 shrink-0">{actions}</div>}

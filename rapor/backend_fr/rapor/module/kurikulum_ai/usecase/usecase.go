@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -488,5 +489,54 @@ func (u *useCase) GenerateSection(ctx context.Context, actorID string, req domai
 		Notice:     notice,
 		Data:       data,
 		Quota:      quota,
+	}, nil
+}
+
+func (u *useCase) ChatAssist(ctx context.Context, actorID string, req domain.ChatAssistRequest) (*domain.ChatAssistResponse, error) {
+	if len(req.Messages) == 0 || strings.TrimSpace(req.Messages[len(req.Messages)-1].Content) == "" {
+		return nil, errors.New("pesan obrolan tidak boleh kosong")
+	}
+	if len(req.Messages) > 40 {
+		req.Messages = req.Messages[len(req.Messages)-40:]
+	}
+
+	quota, err := u.GetAIQuota(ctx, actorID)
+	if err != nil {
+		return nil, err
+	}
+	if quota.Remaining <= 0 {
+		return nil, fmt.Errorf("kuota asisten AI harian (%d permintaan/hari) untuk akun Anda telah habis; Anda masih dapat menyunting manual", quota.Limit)
+	}
+
+	reply, suggestedTitle, patch, tokensUsed, fromAI, notice, err := u.aiProvider.ChatAssist(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+
+	if fromAI && u.redisClient != nil && strings.TrimSpace(actorID) != "" {
+		key := quotaRedisKey(actorID, quota.Date)
+		_ = u.redisClient.Incr(ctx, key).Err()
+		_ = u.redisClient.Expire(ctx, key, 26*time.Hour).Err()
+		quota, _ = u.GetAIQuota(ctx, actorID)
+	}
+
+	updated := make([]string, 0, len(patch))
+	for k := range patch {
+		updated = append(updated, k)
+	}
+	sort.Strings(updated)
+
+	provider, model, _ := u.aiProvider.ProviderInfo()
+	return &domain.ChatAssistResponse{
+		Reply:          reply,
+		SuggestedTitle: suggestedTitle,
+		Patch:          patch,
+		UpdatedFields:  updated,
+		Provider:       provider,
+		Model:          model,
+		TokensUsed:     tokensUsed,
+		FromAI:         fromAI,
+		Notice:         notice,
+		Quota:          quota,
 	}, nil
 }
