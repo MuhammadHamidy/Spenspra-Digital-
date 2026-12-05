@@ -172,7 +172,7 @@ function TeacherPortalContent() {
     {
       key: 'perangkat',
       title: 'Perangkat Pembelajaran',
-      description: tabByKey.perangkat?.description || 'RPP, RPE, Modul Ajar, CP/TP & AI Generator hemat token.',
+      description: tabByKey.perangkat?.description || 'RPP, RPE, Modul Ajar, CP, TP, ATP, dan sinkronisasi bobot nilai.',
       icon: 'folder',
       tone: 'secondary',
       onClick: () => handleSelectTab('perangkat'),
@@ -423,7 +423,7 @@ function TeacherPortalContent() {
                 <div>
                   <h2 className="text-lg font-bold text-neutral-1000">Folder Perangkat Pembelajaran per Mapel</h2>
                   <p className="text-xs text-neutral-700">
-                    RPP, RPE, Modul Ajar, Capaian Pembelajaran (CP), Tujuan Pembelajaran (TP), &amp; AI Generator hemat token.
+                    RPP, RPE, Modul Ajar, Capaian Pembelajaran (CP), Tujuan Pembelajaran (TP), ATP, dan sinkronisasi bobot nilai.
                   </p>
                 </div>
                 <a
@@ -432,7 +432,7 @@ function TeacherPortalContent() {
                   rel="noopener noreferrer"
                   className="px-4 py-2 rounded-md bg-primary-500 text-xs font-bold text-white hover:bg-primary-700 self-start"
                 >
-                  Buka Perangkat Ajar &amp; AI ↗
+                  Buka Perangkat Pembelajaran ↗
                 </a>
               </div>
 

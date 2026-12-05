@@ -15,7 +15,7 @@ export const TEACHER_PORTAL_TABS = [
     key: 'perangkat',
     label: 'Perangkat Pembelajaran',
     shortLabel: 'Perangkat Ajar',
-    description: 'Folder mapel berisi RPP, RPE, Modul Ajar, CP, TP, ATP & Generator AI hemat token.',
+    description: 'Folder mapel berisi RPP, RPE, Modul Ajar, CP, TP, ATP, dan sinkronisasi bobot nilai.',
   },
   {
     key: 'presensi',

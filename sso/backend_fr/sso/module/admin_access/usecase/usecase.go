@@ -59,7 +59,7 @@ func (u *useCase) GetModuleCatalog() []domain.AdminModuleDefinition {
 			Category:    "Kurikulum",
 			Tone:        "secondary",
 			SubMenus: []domain.AdminSubMenuItem{
-				{Code: "kurikulum_perangkat", Label: "Perangkat Ajar & AI", Href: "/kurikulum/perangkat", TargetApp: "rapor"},
+				{Code: "kurikulum_perangkat", Label: "Perangkat Pembelajaran", Href: "/kurikulum/perangkat", TargetApp: "rapor"},
 				{Code: "kurikulum_monitoring", Label: "Monitoring Penugasan & Checklist", Href: "/kurikulum/monitoring", TargetApp: "rapor"},
 				{Code: "rapor_presensi_jurnal", Label: "Presensi JP & Jurnal Piket", Href: "/presensi/jurnal", TargetApp: "rapor"},
 				{Code: "rapor_jadwal_piket", Label: "Jadwal Mapel & Guru Piket", Href: "/presensi/jadwal-piket", TargetApp: "rapor"},

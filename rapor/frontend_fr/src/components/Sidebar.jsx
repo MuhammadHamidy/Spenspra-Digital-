@@ -139,7 +139,7 @@ function SidebarContent({ mobileOpen = false, onCloseMobile = () => {} }) {
           ),
         },
         {
-          label: 'Perangkat Ajar & AI',
+          label: 'Perangkat Pembelajaran',
           href: '/kurikulum/perangkat',
           icon: (
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -279,7 +279,7 @@ function SidebarContent({ mobileOpen = false, onCloseMobile = () => {} }) {
           ),
         },
         {
-          label: 'Perangkat Ajar & AI',
+          label: 'Perangkat Pembelajaran',
           href: '/kurikulum/perangkat',
           icon: (
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
