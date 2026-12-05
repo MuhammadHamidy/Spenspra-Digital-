@@ -60,10 +60,10 @@ export function useAuth() {
     validateSession();
   }, [validateSession]);
 
-  const login = async (username, password, queueTicket = '') => {
+  const login = async (username, password) => {
     setLoading(true);
     try {
-      const res = await loginUseCase(username, password, queueTicket);
+      const res = await loginUseCase(username, password);
       setUser(res.user);
       return res;
     } catch (err) {

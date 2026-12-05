@@ -1,7 +1,6 @@
 package http
 
 import (
-	"context"
 	"net/http"
 	"strings"
 	"time"
@@ -74,8 +73,6 @@ func (h *AuthHandler) RegisterRoutes(app *fiber.App, authMw *middleware.Authoriz
 
 	auth := api.Group("/auth")
 	auth.Post("/login", h.Login)
-	auth.Post("/queue/enter", h.EnterLoginQueue)
-	auth.Get("/queue/status", h.CheckLoginQueue)
 	auth.Post("/logout", h.Logout)
 	auth.Get("/public-key", h.GetPublicKey)
 
@@ -127,40 +124,7 @@ func (h *AuthHandler) GetPublicKey(c *fiber.Ctx) error {
 	}, "Berhasil mengambil kunci publik SSO"))
 }
 
-func (h *AuthHandler) EnterLoginQueue(c *fiber.Ctx) error {
-	var body struct {
-		TicketID string `json:"ticket_id"`
-	}
-	_ = c.BodyParser(&body)
-
-	status, err := h.useCase.EnterLoginQueue(c.Context(), body.TicketID)
-	if err != nil {
-		return c.Status(http.StatusInternalServerError).JSON(responses.Fail("QUEUE_ERROR", err.Error()))
-	}
-	c.Set("Cache-Control", "no-store")
-	return c.Status(http.StatusOK).JSON(responses.Success(status, "Status antrean login berhasil dimuat"))
-}
-
-func (h *AuthHandler) CheckLoginQueue(c *fiber.Ctx) error {
-	ticketID := c.Query("ticket", "")
-	status, err := h.useCase.CheckLoginQueue(c.Context(), ticketID)
-	if err != nil {
-		return c.Status(http.StatusInternalServerError).JSON(responses.Fail("QUEUE_ERROR", err.Error()))
-	}
-	c.Set("Cache-Control", "no-store")
-	return c.Status(http.StatusOK).JSON(responses.Success(status, "Status antrean login berhasil diperbarui"))
-}
-
 func (h *AuthHandler) Login(c *fiber.Ctx) error {
-	ticketID := strings.Clone(strings.TrimSpace(c.Get("X-Queue-Ticket")))
-	if ticketID != "" {
-		defer func(id string) {
-			relCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-			defer cancel()
-			h.useCase.ReleaseLoginQueueTicket(relCtx, id)
-		}(ticketID)
-	}
-
 	var req domain.LoginRequest
 	if err := c.BodyParser(&req); err != nil {
 		return c.Status(http.StatusBadRequest).JSON(responses.Fail("BAD_REQUEST", err.Error()))

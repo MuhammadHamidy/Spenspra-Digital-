@@ -27,7 +27,6 @@ type useCase struct {
 	pubKeyPem  string
 	mailer     mailer.Mailer
 	cache      redis.UniversalClient
-	memQueue   *inMemoryLoginQueue
 }
 
 func NewUseCase(repo domain.AuthRepository, jwtSecret string, mailer mailer.Mailer, cache redis.UniversalClient) domain.UseCase {
@@ -36,7 +35,6 @@ func NewUseCase(repo domain.AuthRepository, jwtSecret string, mailer mailer.Mail
 		jwtSecret: strings.TrimSpace(jwtSecret),
 		mailer:    mailer,
 		cache:     cache,
-		memQueue:  newInMemoryLoginQueue(),
 	}
 
 	// Coba muat RSA Private Key untuk RS256 asymmetric signing.
