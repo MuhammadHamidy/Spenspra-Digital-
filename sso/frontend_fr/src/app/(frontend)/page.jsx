@@ -42,7 +42,7 @@ const portalGateCards = [
     key: 'portal_siswa',
     title: 'Portal Khusus Siswa',
     description:
-      'Akses jadwal pelajaran, kartu barcode QR, rekap nilai lengkap, grafik performa KKM, poin tatib, prestasi, dan feedback BK.',
+      'Jadwal pelajaran, kalender pendidikan, kartu barcode QR, rekap nilai lengkap, grafik performa KKM, poin tatib, prestasi, dan resume BK.',
     ctaLabel: 'Masuk Portal Siswa',
     href: '/login?app=portal_siswa',
     tone: 'primary',
@@ -51,68 +51,70 @@ const portalGateCards = [
     key: 'portal_guru',
     title: 'Portal Khusus Guru',
     description:
-      'Ruang kerja harian Guru Mapel, Wali Kelas, Guru Piket, Proktor CBT, Guru BK, dan Tim Tatib dalam satu pintu terpadu.',
+      'Ruang kerja pribadi pendidik: kalender pendidikan, perangkat pembelajaran, presensi & jurnal piket, e-Rapor, wali kelas, jabatan, serta kurasi.',
     ctaLabel: 'Masuk Portal Guru',
     href: '/login?app=portal_guru',
     tone: 'secondary',
   },
 ];
 
-const ecosystemCards = [
+const examGateCards = [
   {
-    key: 'elearning',
+    key: 'uts',
+    title: 'Ujian UTS (ASTS)',
+    description:
+      'Asesmen Sumatif Tengah Semester serentak untuk tingkat VII, VIII, dan IX dengan jadwal terjadwal otomatis.',
+    ctaLabel: 'Masuk Ujian UTS',
+    href: '/login?app=uts',
+    tone: 'secondary',
+  },
+  {
+    key: 'uas',
+    title: 'Ujian UAS (ASAS)',
+    description:
+      'Asesmen Sumatif Akhir Semester terawasi Guru Proktor dengan sistem token sesi dan PIN pengawas.',
+    ctaLabel: 'Masuk Ujian UAS',
+    href: '/login?app=uas',
+    tone: 'primary',
+  },
+  {
+    key: 'tka',
+    title: 'Ujian TKA',
+    description:
+      'Tes Kemampuan Akademik sekolah terawasi Guru Proktor dengan pengawasan langsung dan rekap hasil.',
+    ctaLabel: 'Masuk Ujian TKA',
+    href: '/login?app=tka',
+    tone: 'success',
+  },
+];
+
+const publicServiceCards = [
+  {
+    key: 'belajar',
     title: 'Spenspra Belajar',
     description:
-      'Pusat pembelajaran digital terpisah dalam 4 kanal: Materi & UH, UTS, UAS (Proktor), dan Ujian TKA.',
-    ctaLabel: 'Masuk Layanan',
-    href: '/login?app=elearning',
+      'Pusat pembelajaran harian berisi materi pelajaran, tugas kelas, dan Ulangan Harian (UH).',
+    ctaLabel: 'Masuk Belajar',
+    href: '/login?app=belajar',
     tone: 'secondary',
   },
   {
     key: 'konseling',
-    title: 'Bimbingan Konseling',
+    title: 'Bimbingan Konseling (BK)',
     description:
-      'Konsultasi awal bersama Asisten AI hemat token serta penjadwalan tatap muka dengan Guru BK pembina.',
+      'Konsultasi awal bersama Asisten Bot AI BK serta penjadwalan tatap muka dengan Guru BK pembina rombel.',
     ctaLabel: 'Buka Konseling',
     href: '/konseling',
     tone: 'success',
   },
   {
-    key: 'rapor',
-    title: 'e-Rapor Spenspra',
-    description:
-      'Pengelolaan nilai komponen semester, perangkat ajar RPP/Modul, progres kelas, dan pencetakan rapor resmi.',
-    ctaLabel: 'Masuk Layanan',
-    href: '/login?app=rapor',
-    tone: 'accent',
-  },
-  {
     key: 'perpus',
     title: 'e-Perpustakaan',
     description:
-      'Katalog buku fisik dan digital, sirkulasi peminjaman barcode QR, kunjungan, dan repositori karya tulis.',
-    ctaLabel: 'Masuk Layanan',
+      'Katalog buku fisik dan digital, sirkulasi peminjaman barcode QR, kunjungan, dan repositori karya tulis terkurasi.',
+    ctaLabel: 'Masuk Perpustakaan',
     href: '/login?app=perpus',
     tone: 'accent',
-  },
-  {
-    key: 'presensi',
-    title: 'Presensi Digital QR',
-    description:
-      'Pencatatan kehadiran siswa per jam pelajaran & gerbang sekolah, jurnal piket, dan laporan orang tua.',
-    ctaLabel: 'Masuk Layanan',
-    href: '/login?app=presensi',
-    tone: 'success',
-  },
-  {
-    key: 'erapor_external',
-    title: 'e-Rapor Kemdikbud',
-    description:
-      'Portal resmi e-Rapor SMPN 1 Prambon (erapor.spenspra.com) yang dapat dibuka langsung tanpa login SSO.',
-    ctaLabel: 'Buka Langsung ↗',
-    href: 'https://erapor.spenspra.com',
-    external: true,
-    tone: 'primary',
   },
 ];
 
@@ -146,6 +148,42 @@ function ServiceCardIllustration({ type }) {
           <path d="M93 58h6M96 55v6" stroke="#172033" strokeWidth="2" strokeLinecap="round" />
         </svg>
       );
+    case 'uts':
+      return (
+        <svg viewBox="0 0 120 84" className="w-28 h-20" aria-hidden="true">
+          <rect x="24" y="16" width="66" height="52" rx="8" fill="#FFFFFF" stroke="#172033" strokeWidth="2" />
+          <rect x="34" y="24" width="46" height="10" rx="3" fill="#A8CBDD" stroke="#172033" strokeWidth="1.5" />
+          <circle cx="40" cy="44" r="4" fill="#4F8FBB" />
+          <line x1="50" y1="44" x2="78" y2="44" stroke="#172033" strokeWidth="2.2" strokeLinecap="round" />
+          <circle cx="40" cy="56" r="4" fill="#A8CBDD" stroke="#172033" strokeWidth="1.5" />
+          <line x1="50" y1="56" x2="72" y2="56" stroke="#667085" strokeWidth="2" strokeLinecap="round" />
+          <circle cx="90" cy="24" r="11" fill="#F2C94C" stroke="#172033" strokeWidth="1.75" />
+          <path d="M90 19v5l3.5 2" stroke="#172033" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+        </svg>
+      );
+    case 'uas':
+      return (
+        <svg viewBox="0 0 120 84" className="w-28 h-20" aria-hidden="true">
+          <rect x="22" y="16" width="68" height="52" rx="8" fill="#FFFFFF" stroke="#172033" strokeWidth="2" />
+          <rect x="32" y="25" width="48" height="10" rx="3" fill="#B9B0D2" stroke="#172033" strokeWidth="1.5" />
+          <line x1="32" y1="44" x2="64" y2="44" stroke="#172033" strokeWidth="2.2" strokeLinecap="round" />
+          <line x1="32" y1="53" x2="58" y2="53" stroke="#667085" strokeWidth="2" strokeLinecap="round" />
+          <path d="M88 30l12 5v10c0 8-5.5 14.5-12 17-6.5-2.5-12-9-12-17V35l12-5z" fill="#4B3B78" stroke="#172033" strokeWidth="1.75" strokeLinejoin="round" />
+          <path d="M83 46l3.5 3.5 6.5-7" stroke="#FFFFFF" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+        </svg>
+      );
+    case 'tka':
+      return (
+        <svg viewBox="0 0 120 84" className="w-28 h-20" aria-hidden="true">
+          <rect x="22" y="16" width="76" height="52" rx="8" fill="#FFFFFF" stroke="#172033" strokeWidth="2" />
+          <rect x="34" y="42" width="10" height="18" rx="2.5" fill="#A9D8BC" stroke="#172033" strokeWidth="1.5" />
+          <rect x="50" y="34" width="10" height="26" rx="2.5" fill="#2E7D5B" stroke="#172033" strokeWidth="1.5" />
+          <rect x="66" y="26" width="10" height="34" rx="2.5" fill="#4B3B78" stroke="#172033" strokeWidth="1.5" />
+          <circle cx="90" cy="24" r="10" fill="#A9D8BC" stroke="#172033" strokeWidth="1.75" />
+          <path d="M85.5 24l3 3 6-6" stroke="#172033" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+        </svg>
+      );
+    case 'belajar':
     case 'elearning':
       return (
         <svg viewBox="0 0 120 84" className="w-28 h-20" aria-hidden="true">
@@ -315,17 +353,17 @@ function PublicApplicationPortal() {
               Portal Guru
             </Link>
             <a
+              href="#ujian"
+              className="px-3.5 py-1.5 rounded-full text-xs font-semibold text-neutral-700 hover:bg-neutral-50 hover:text-primary-500 transition"
+            >
+              Ujian CBT
+            </a>
+            <a
               href="#layanan"
               className="px-3.5 py-1.5 rounded-full text-xs font-semibold text-neutral-700 hover:bg-neutral-50 hover:text-primary-500 transition"
             >
               Layanan
             </a>
-            <Link
-              href="/konseling"
-              className="px-3.5 py-1.5 rounded-full text-xs font-semibold text-neutral-700 hover:bg-neutral-50 hover:text-primary-500 transition"
-            >
-              Konseling BK
-            </Link>
           </nav>
 
           <div className="flex items-center gap-2 shrink-0">
@@ -351,11 +389,11 @@ function PublicApplicationPortal() {
             Pusat Akses Layanan Pendidikan Sekolah
           </h1>
           <p className="text-xs sm:text-sm leading-relaxed text-neutral-700 font-normal">
-            Pilih gerbang portal pribadi sesuai peran Anda sebagai Siswa atau Guru, atau langsung masuk ke aplikasi layanan pendidikan SMP Negeri 1 Prambon.
+            Masuk ke Portal Pribadi Siswa atau Guru untuk aktivitas harian, akses gerbang Ujian UTS, UAS, dan TKA secara langsung, atau jelajahi layanan umum SMP Negeri 1 Prambon.
           </p>
         </section>
 
-        {/* SECTION 1: GERBANG PORTAL CIVITAS */}
+        {/* SECTION 1: PORTAL PRIBADI CIVITAS */}
         <section aria-label="Gerbang Portal Siswa dan Guru" className="space-y-4">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-[20px] sm:text-[24px] font-bold leading-[1.3] text-neutral-1000">
@@ -371,21 +409,41 @@ function PublicApplicationPortal() {
           </div>
         </section>
 
-        {/* SECTION 2: ZONA LAYANAN EKOSISTEM (2x3) */}
-        <section id="layanan" aria-label="Layanan Ekosistem Sekolah" className="space-y-4">
+        {/* SECTION 2: GERBANG UJIAN SEKOLAH (CBT) */}
+        <section id="ujian" aria-label="Gerbang Ujian Sekolah" className="space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
             <div className="space-y-1">
               <h2 className="text-[20px] sm:text-[24px] font-bold leading-[1.3] text-neutral-1000">
-                Layanan Ekosistem Sekolah
+                Gerbang Ujian Sekolah (CBT)
               </h2>
               <p className="text-xs text-neutral-700">
-                Klik layanan yang dituju untuk langsung menuju halaman pembelajaran, asesmen, perpustakaan, atau konseling.
+                Pilih kanal ujian sesuai jadwal pelaksanaan UTS, UAS, atau TKA sekolah.
               </p>
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {ecosystemCards.map((card) => (
+            {examGateCards.map((card) => (
+              <CurvedServiceCard key={card.key} card={card} />
+            ))}
+          </div>
+        </section>
+
+        {/* SECTION 3: LAYANAN UMUM SEKOLAH */}
+        <section id="layanan" aria-label="Layanan Umum Sekolah" className="space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+            <div className="space-y-1">
+              <h2 className="text-[20px] sm:text-[24px] font-bold leading-[1.3] text-neutral-1000">
+                Layanan Umum Sekolah
+              </h2>
+              <p className="text-xs text-neutral-700">
+                Akses pembelajaran harian, bimbingan konseling, dan perpustakaan digital sekolah.
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+            {publicServiceCards.map((card) => (
               <CurvedServiceCard key={card.key} card={card} />
             ))}
           </div>
@@ -424,33 +482,33 @@ function PublicApplicationPortal() {
             </ul>
           </div>
           <div className="space-y-1.5">
-            <p className="font-bold text-neutral-1000">Pembelajaran &amp; Nilai</p>
+            <p className="font-bold text-neutral-1000">Ujian Sekolah (CBT)</p>
             <ul className="space-y-1 text-neutral-700">
               <li>
-                <Link href="/login?app=elearning" className="hover:text-primary-500">
-                  Spenspra Belajar (CBT)
+                <Link href="/login?app=uts" className="hover:text-primary-500">
+                  Ujian UTS (ASTS)
                 </Link>
               </li>
               <li>
-                <Link href="/login?app=rapor" className="hover:text-primary-500">
-                  e-Rapor Spenspra
+                <Link href="/login?app=uas" className="hover:text-primary-500">
+                  Ujian UAS (ASAS)
                 </Link>
               </li>
               <li>
-                <a
-                  href="https://erapor.spenspra.com"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="hover:text-primary-500"
-                >
-                  e-Rapor Kemdikbud ↗
-                </a>
+                <Link href="/login?app=tka" className="hover:text-primary-500">
+                  Ujian TKA
+                </Link>
               </li>
             </ul>
           </div>
           <div className="space-y-1.5">
             <p className="font-bold text-neutral-1000">Layanan Sekolah</p>
             <ul className="space-y-1 text-neutral-700">
+              <li>
+                <Link href="/login?app=belajar" className="hover:text-primary-500">
+                  Spenspra Belajar
+                </Link>
+              </li>
               <li>
                 <Link href="/konseling" className="hover:text-primary-500">
                   Bimbingan Konseling (BK)
@@ -462,9 +520,14 @@ function PublicApplicationPortal() {
                 </Link>
               </li>
               <li>
-                <Link href="/login?app=presensi" className="hover:text-primary-500">
-                  Presensi Digital QR
-                </Link>
+                <a
+                  href="https://erapor.spenspra.com"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="hover:text-primary-500"
+                >
+                  e-Rapor Kemdikbud ↗
+                </a>
               </li>
             </ul>
           </div>

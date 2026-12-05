@@ -69,6 +69,9 @@ function LoginForm() {
     if (appParam === 'portal_guru' || appParam === 'guru' || redirectUriParam.startsWith('/guru')) return 'Portal Khusus Guru';
     if (appParam === 'konseling' || appParam === 'bk' || redirectUriParam.startsWith('/konseling')) return 'Layanan Bimbingan Konseling (BK)';
     if (appParam === 'rapor' || appParam === 'erapor') return 'e-Rapor Spenspra';
+    if (appParam === 'uts') return 'Ujian UTS (ASTS)';
+    if (appParam === 'uas') return 'Ujian UAS (ASAS)';
+    if (appParam === 'tka') return 'Ujian TKA';
     if (appParam === 'elearning' || appParam === 'belajar') return 'Spenspra Belajar';
     if (appParam === 'perpus' || appParam === 'perpusdig') return 'e-Perpustakaan';
     if (appParam === 'presensi') return 'Presensi Digital QR';
@@ -84,7 +87,7 @@ function LoginForm() {
         setRedirectTarget(getDynamicAppUrl(process.env.NEXT_PUBLIC_RAPOR_URL, 'rapor'));
       } else if (raw.toLowerCase() === 'perpus' || raw.toLowerCase() === 'perpusdig') {
         setRedirectTarget(getDynamicAppUrl(process.env.NEXT_PUBLIC_PERPUS_URL, 'perpus'));
-      } else if (raw.toLowerCase() === 'belajar' || raw.toLowerCase() === 'elearning') {
+      } else if (['belajar', 'elearning', 'uts', 'uas', 'tka'].includes(raw.toLowerCase())) {
         setRedirectTarget(getDynamicAppUrl(process.env.NEXT_PUBLIC_ELEARNING_URL || process.env.NEXT_PUBLIC_BELAJAR_URL, 'belajar'));
       } else {
         setRedirectTarget(raw);
@@ -297,8 +300,8 @@ function LoginForm() {
           return;
         }
 
-        // B. Spenspra Belajar (LMS & CBT e-Ujian)
-        if (['elearning', 'belajar', 'lms', 'cbt', 'ujian'].some((k) => requestedApp.includes(k))) {
+        // B. Spenspra Belajar & Kanal Ujian (UTS, UAS, TKA)
+        if (['uts', 'uas', 'tka'].includes(requestedApp) || ['elearning', 'belajar', 'lms', 'cbt', 'ujian'].some((k) => requestedApp.includes(k))) {
           if (!canAccessApp('elearning')) {
             setError(`Akun dengan peran ${roleName} tidak memiliki hak akses ke layanan Spenspra Belajar.`);
             setLoading(false);
@@ -308,7 +311,28 @@ function LoginForm() {
           const belajarRole = isProctor ? roleName : (isEducator ? 'GURU' : 'SISWA');
           const bPayload = { ...userPayload, roleName: belajarRole, peran: belajarRole };
           const bEncoded = typeof window !== 'undefined' ? btoa(unescape(encodeURIComponent(JSON.stringify(bPayload)))) : '';
-          redirectTo(`${belajarBaseUrl}/sso/callback?access_token=${encodeURIComponent(token)}&institution_id=smpn1prambon&sub=${encodeURIComponent(user?.id || '')}&user=${bEncoded}`);
+          let examRedirectPath = '';
+          if (requestedApp === 'uts') {
+            examRedirectPath = isSiswa
+              ? '/ujian?channel=UTS'
+              : roleName === 'ADMIN_PROKTOR'
+                ? '/guru/monitoring?channel=UTS'
+                : '/guru/ujian?channel=UTS';
+          } else if (requestedApp === 'uas') {
+            examRedirectPath = isSiswa
+              ? '/ujian?channel=UAS'
+              : isProctor
+                ? '/guru/monitoring?channel=UAS'
+                : '/guru/ujian?channel=UAS';
+          } else if (requestedApp === 'tka') {
+            examRedirectPath = isSiswa
+              ? '/ujian?channel=TKA'
+              : isProctor
+                ? '/guru/monitoring?channel=TKA'
+                : '/guru/ujian?channel=TKA';
+          }
+          const redirectQuery = examRedirectPath ? `&redirect=${encodeURIComponent(examRedirectPath)}` : '';
+          redirectTo(`${belajarBaseUrl}/sso/callback?access_token=${encodeURIComponent(token)}&institution_id=smpn1prambon&sub=${encodeURIComponent(user?.id || '')}&user=${bEncoded}${redirectQuery}`);
           return;
         }
 

@@ -523,14 +523,24 @@ function TeacherPortalContent() {
                     Input komponen Tugas, Keaktifan, UH, UTS, UAS, dan tarik nilai CBT dengan patokan bobot dari RPP Anda.
                   </p>
                 </div>
-                <a
-                  href={raporUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="px-4 py-2 rounded-md bg-primary-500 text-xs font-bold text-white hover:bg-primary-700 shrink-0"
-                >
-                  Buka Aplikasi e-Rapor ↗
-                </a>
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <a
+                    href={raporUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-4 py-2 rounded-md bg-primary-500 text-xs font-bold text-white hover:bg-primary-700 shrink-0"
+                  >
+                    Buka Aplikasi e-Rapor ↗
+                  </a>
+                  <a
+                    href="https://erapor.spenspra.com"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-4 py-2 rounded-md border border-neutral-300 bg-neutral-100 text-xs font-bold text-neutral-1000 hover:border-primary-500 shrink-0"
+                  >
+                    e-Rapor Kemdikbud ↗
+                  </a>
+                </div>
               </div>
 
               {capabilities.isWaliKelas && (
