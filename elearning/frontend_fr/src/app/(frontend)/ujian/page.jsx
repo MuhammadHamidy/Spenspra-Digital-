@@ -8,6 +8,7 @@ import StatusBadge from '@/components/StatusBadge';
 import Input from '@/components/Input';
 import ConfirmModal from '@/components/ConfirmModal';
 import AppIcon from '@/components/AppIcon';
+import TimeFrameCalendar from '@/components/TimeFrameCalendar';
 import { elearningApi, isItemForStudent, ensureStudentClassSynced } from '@/lib/elearningApi';
 import { tokenStorage } from '@/lib/common/tokenStorage';
 import {
@@ -27,6 +28,8 @@ function StudentExamsHubContent() {
   const [examSessions, setExamSessions] = useState({});
   const [classAssignments, setClassAssignments] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [viewMode, setViewMode] = useState('calendar'); // 'calendar' | 'list'
+  const [calendarSelectedExam, setCalendarSelectedExam] = useState(null);
 
   useEffect(() => {
     setActiveChannel(queryChannel || 'ALL');
@@ -334,11 +337,37 @@ function StudentExamsHubContent() {
           </p>
         </div>
 
-        {studentClass && (
-          <div className="self-start sm:self-center px-3 py-1.5 rounded-full bg-primary-100 border border-primary-300 text-primary-800 text-xs font-bold flex items-center gap-1.5 shrink-0">
-            <span>Rombel: Kelas {studentClass}</span>
+        <div className="flex flex-wrap items-center gap-2 shrink-0 self-start sm:self-center">
+          <div className="inline-flex items-center rounded-full bg-neutral-100 border border-neutral-300 p-1">
+            <button
+              type="button"
+              onClick={() => setViewMode('calendar')}
+              className={`px-3 py-1 rounded-full text-xs font-semibold transition cursor-pointer ${
+                viewMode === 'calendar'
+                  ? 'bg-primary-500 text-neutral-50 shadow-sm'
+                  : 'text-neutral-700 hover:text-neutral-1000'
+              }`}
+            >
+              Kalender
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('list')}
+              className={`px-3 py-1 rounded-full text-xs font-semibold transition cursor-pointer ${
+                viewMode === 'list'
+                  ? 'bg-primary-500 text-neutral-50 shadow-sm'
+                  : 'text-neutral-700 hover:text-neutral-1000'
+              }`}
+            >
+              Daftar Kartu
+            </button>
           </div>
-        )}
+          {studentClass && (
+            <div className="px-3 py-1.5 rounded-full bg-primary-100 border border-primary-300 text-primary-800 text-xs font-bold flex items-center gap-1.5 shrink-0">
+              <span>Rombel: Kelas {studentClass}</span>
+            </div>
+          )}
+        </div>
       </div>
 
       {/* 4-Channel Switcher Bar */}
@@ -409,8 +438,53 @@ function StudentExamsHubContent() {
         </div>
       </div>
 
-      {/* Exam Cards Grid */}
-      {loading ? (
+      {/* Exam Schedule: TimeFrame Calendar View or Card List View */}
+      {viewMode === 'calendar' ? (
+        <TimeFrameCalendar
+          title="Jadwal Ujian CBT"
+          subtitle="Klik salah satu jadwal ujian pada kalender untuk melihat detail dan mulai mengerjakan."
+          events={filteredExams.map((exam) => {
+            const session = examSessions[exam.id];
+            const isCompleted = session?.status === 'SUBMITTED' || session?.status === 'COMPLETED';
+            const isLocked = session?.status === 'LOCKED';
+            const live = getExamLiveStatus(exam);
+            const ch = resolveExamChannel(exam);
+            const dateStr =
+              exam.scheduledDate ||
+              (exam.startDateTime ? String(exam.startDateTime).split('T')[0] : '') ||
+              new Date().toISOString().split('T')[0];
+            return {
+              id: exam.id,
+              title: exam.title,
+              description: `${exam.subject || 'Mapel'} · Durasi ${exam.durationMinutes || 60} menit`,
+              category: ch,
+              startDate: dateStr,
+              endDate: dateStr,
+              startTime: exam.startTime || '08:00',
+              endTime: exam.endTime || '09:30',
+              isAllDay: false,
+              location: exam.targetGradeLevel ? `Tingkat ${exam.targetGradeLevel}` : `Kelas ${exam.className || studentClass}`,
+              badge: isCompleted ? 'Selesai' : isLocked ? 'Terkunci' : live.label,
+              raw: exam,
+            };
+          })}
+          categories={[
+            { key: 'BELAJAR', label: 'Spenspra Belajar (UH)', tone: 'primary' },
+            { key: 'UTS', label: 'Ujian UTS (ASTS)', tone: 'secondary' },
+            { key: 'UAS', label: 'Ujian UAS (ASAS)', tone: 'accent' },
+            { key: 'TKA', label: 'Ujian TKA', tone: 'success' },
+          ]}
+          initialView="weekly"
+          canCreate={false}
+          loading={loading}
+          onSelectEvent={(card) => setCalendarSelectedExam(card.raw)}
+          emptyMessage={
+            studentClass
+              ? `Tidak ada jadwal ujian CBT untuk Kelas ${studentClass} pada tanggal ini.`
+              : 'Belum ada jadwal ujian pada tanggal ini.'
+          }
+        />
+      ) : loading ? (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {[1, 2, 3, 4].map((i) => (
             <div key={i} className="h-48 bg-neutral-100 rounded-lg animate-pulse border border-neutral-200" />
@@ -735,6 +809,126 @@ function StudentExamsHubContent() {
           </div>
         </div>
       )}
+
+      {/* Modal Detail & Aksi Ujian dari Kalender */}
+      {calendarSelectedExam && (() => {
+        const exam = calendarSelectedExam;
+        const session = examSessions[exam.id];
+        const isCompleted = session?.status === 'SUBMITTED' || session?.status === 'COMPLETED';
+        const isLocked = session?.status === 'LOCKED';
+        const isInProgress = session?.status === 'IN_PROGRESS';
+        const isScoreVisible =
+          exam.showScoreToStudent !== false && !String(exam.description || '').includes('[SCORE:0]');
+        const live = getExamLiveStatus(exam);
+        const chMeta = getChannelMeta(exam);
+
+        return (
+          <div
+            className="fixed inset-0 z-50 bg-neutral-1000/50 flex items-center justify-center p-4"
+            onClick={() => setCalendarSelectedExam(null)}
+          >
+            <div
+              className="w-full max-w-md rounded-xl border border-neutral-300 bg-neutral-50 p-6 space-y-4 shadow-lg"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-start justify-between gap-2 border-b border-neutral-300 pb-3">
+                <div className="space-y-1">
+                  <div className="flex flex-wrap gap-1.5">
+                    <span className={`px-2.5 py-0.5 rounded-full border text-[10px] font-bold ${chMeta.badgeStyle}`}>
+                      {chMeta.shortLabel}
+                    </span>
+                    <span className="px-2.5 py-0.5 rounded-full bg-primary-100 text-primary-800 text-[10px] font-bold">
+                      {exam.subject}
+                    </span>
+                  </div>
+                  <h3 className="text-lg font-bold text-neutral-1000">{exam.title}</h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setCalendarSelectedExam(null)}
+                  className="text-xs font-semibold text-neutral-700 cursor-pointer"
+                >
+                  Tutup
+                </button>
+              </div>
+
+              <div className="p-3 rounded-md bg-neutral-100 border border-neutral-300 space-y-1.5 text-xs">
+                <div className="flex justify-between">
+                  <span className="text-neutral-700">Tanggal:</span>
+                  <strong className="text-neutral-1000">
+                    {exam.scheduledDate || (exam.startDateTime ? exam.startDateTime.split('T')[0] : 'Hari Ini')}
+                  </strong>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-neutral-700">Waktu:</span>
+                  <strong className="text-neutral-1000">
+                    {exam.startTime || '08:00'} – {exam.endTime || '09:30'} WIB
+                  </strong>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-neutral-700">Durasi &amp; Pengajar:</span>
+                  <strong className="text-neutral-1000">
+                    {exam.durationMinutes} Menit · {resolveClassTeacherName(exam)}
+                  </strong>
+                </div>
+              </div>
+
+              {isCompleted && isScoreVisible && (
+                <div className="p-3 rounded-md bg-success-50 border border-success-300 flex items-center justify-between text-xs">
+                  <span className="font-semibold text-success-800">Hasil Penilaian CBT</span>
+                  <strong className="text-xl font-bold text-success-700">
+                    {session.score ?? 0} / 100
+                  </strong>
+                </div>
+              )}
+
+              <div className="pt-1">
+                {isCompleted ? (
+                  <Button variant="outline" size="md" disabled className="w-full font-bold bg-neutral-100 text-neutral-700">
+                    {isScoreVisible ? `Ujian Telah Dikerjakan (Skor: ${session.score ?? '-'})` : 'Ujian Telah Dikerjakan'}
+                  </Button>
+                ) : isLocked ? (
+                  <Button variant="outline" size="md" disabled className="w-full font-bold bg-danger-50 text-danger-500 border-danger-300">
+                    Layar Terkunci - Hubungi Pengawas
+                  </Button>
+                ) : isInProgress ? (
+                  <Button
+                    variant="primary"
+                    size="md"
+                    className="w-full font-bold cursor-pointer"
+                    onClick={() => {
+                      setCalendarSelectedExam(null);
+                      router.push(`/ujian/${exam.id}/run`);
+                    }}
+                  >
+                    ⚡ Lanjutkan Pengerjaan Ujian
+                  </Button>
+                ) : live.canStart ? (
+                  <Button
+                    variant="primary"
+                    size="md"
+                    className="w-full font-bold cursor-pointer"
+                    onClick={() => {
+                      setCalendarSelectedExam(null);
+                      handleOpenTokenModal(exam);
+                    }}
+                  >
+                    🔑 Masukkan Token &amp; Mulai Ujian
+                  </Button>
+                ) : live.status === 'UPCOMING' ? (
+                  <Button variant="outline" size="md" disabled className="w-full font-bold bg-neutral-100 text-neutral-700">
+                    ⏳ Ujian Belum Dimulai ({live.label})
+                  </Button>
+                ) : (
+                  <Button variant="outline" size="md" disabled className="w-full font-bold bg-neutral-100 text-neutral-500">
+                    ⏹️ Waktu Pengerjaan Telah Berakhir
+                  </Button>
+                )}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Confirm Modal Batal Persiapan Ujian */}
       <ConfirmModal

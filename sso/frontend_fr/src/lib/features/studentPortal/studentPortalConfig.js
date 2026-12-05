@@ -17,6 +17,12 @@ export const STUDENT_PORTAL_TABS = [
     description: 'Jadwal pelajaran Senin–Sabtu sesuai rombel kelas aktif beserta nama guru mapel pengampu.',
   },
   {
+    key: 'kalender',
+    label: 'Kalender Pendidikan',
+    shortLabel: 'Kalender',
+    description: 'Agenda kegiatan sekolah, jadwal ujian, hari libur, serta kegiatan siswa resmi.',
+  },
+  {
     key: 'barcode',
     label: 'Kartu Barcode Siswa',
     shortLabel: 'Barcode QR',

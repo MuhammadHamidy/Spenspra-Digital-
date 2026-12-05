@@ -9,6 +9,7 @@ import Modal from '@/components/Modal';
 import StatusBadge from '@/components/StatusBadge';
 import ConfirmModal from '@/components/ConfirmModal';
 import AppIcon from '@/components/AppIcon';
+import TimeFrameCalendar from '@/components/TimeFrameCalendar';
 import MathText from '@/components/MathText';
 import { elearningApi, generateRandomPin } from '@/lib/elearningApi';
 import { tokenStorage } from '@/lib/common/tokenStorage';
@@ -1817,6 +1818,8 @@ function TeacherExamsManagementContent() {
   const [supervisorPin, setSupervisorPin] = useState(() => generateRandomPin(6));
   const [examFilterTab, setExamFilterTab] = useState('ALL'); // 'ALL' | 'SEMESTER_UAS' | 'SEMESTER_UTS' | 'TKA' | 'REGULAR'
   const [examGradeFilter, setExamGradeFilter] = useState('ALL'); // 'ALL' | '7' | '8' | '9'
+  const [examViewMode, setExamViewMode] = useState('calendar'); // 'calendar' | 'list'
+  const [calendarExamPreview, setCalendarExamPreview] = useState(null);
   const [title, setTitle] = useState('');
   const [subject, setSubject] = useState('');
   const [subjectCode, setSubjectCode] = useState('');
@@ -5636,41 +5639,111 @@ function TeacherExamsManagementContent() {
           </button>
         </div>
 
-        {/* Filter Tingkat Kelas (Kelas 7, 8, 9) */}
-        <div className="mt-2.5 flex items-center gap-1.5 flex-wrap">
-          <span className="text-[11px] font-bold text-slate-500 mr-1">Filter Kelas:</span>
-          {[
-            { key: 'ALL', label: 'Semua Kelas' },
-            { key: '7', label: 'Kelas 7' },
-            { key: '8', label: 'Kelas 8' },
-            { key: '9', label: 'Kelas 9' },
-          ].map((g) => {
-            const active = examGradeFilter === g.key;
-            const cnt = g.key === 'ALL'
-              ? scopedExams.filter((ex) => effectiveExamTab === 'ALL' || resolveExamCat(ex) === effectiveExamTab).length
-              : scopedExams.filter((ex) => (effectiveExamTab === 'ALL' || resolveExamCat(ex) === effectiveExamTab) && resolveExamGrade(ex) === g.key).length;
-            return (
-              <button
-                key={g.key}
-                type="button"
-                onClick={() => setExamGradeFilter(g.key)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 border ${
-                  active
-                    ? 'bg-slate-900 text-white border-slate-900 shadow-2xs'
-                    : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300 hover:bg-slate-50'
-                }`}
-              >
-                <span>{g.label}</span>
-                <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
-                  active ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
-                }`}>
-                  {cnt}
-                </span>
-              </button>
-            );
-          })}
+        {/* Filter Tingkat Kelas (Kelas 7, 8, 9) & Switch Tampilan */}
+        <div className="mt-2.5 flex items-center justify-between gap-2 flex-wrap">
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <span className="text-[11px] font-bold text-slate-500 mr-1">Filter Kelas:</span>
+            {[
+              { key: 'ALL', label: 'Semua Kelas' },
+              { key: '7', label: 'Kelas 7' },
+              { key: '8', label: 'Kelas 8' },
+              { key: '9', label: 'Kelas 9' },
+            ].map((g) => {
+              const active = examGradeFilter === g.key;
+              const cnt = g.key === 'ALL'
+                ? scopedExams.filter((ex) => effectiveExamTab === 'ALL' || resolveExamCat(ex) === effectiveExamTab).length
+                : scopedExams.filter((ex) => (effectiveExamTab === 'ALL' || resolveExamCat(ex) === effectiveExamTab) && resolveExamGrade(ex) === g.key).length;
+              return (
+                <button
+                  key={g.key}
+                  type="button"
+                  onClick={() => setExamGradeFilter(g.key)}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 border ${
+                    active
+                      ? 'bg-slate-900 text-white border-slate-900 shadow-2xs'
+                      : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300 hover:bg-slate-50'
+                  }`}
+                >
+                  <span>{g.label}</span>
+                  <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
+                    active ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
+                  }`}>
+                    {cnt}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="inline-flex items-center rounded-full bg-neutral-100 border border-neutral-300 p-1">
+            <button
+              type="button"
+              onClick={() => setExamViewMode('calendar')}
+              className={`px-3 py-1 rounded-full text-xs font-semibold transition cursor-pointer ${
+                examViewMode === 'calendar'
+                  ? 'bg-primary-500 text-neutral-50 shadow-sm'
+                  : 'text-neutral-700 hover:text-neutral-1000'
+              }`}
+            >
+              Tampilan Kalender
+            </button>
+            <button
+              type="button"
+              onClick={() => setExamViewMode('list')}
+              className={`px-3 py-1 rounded-full text-xs font-semibold transition cursor-pointer ${
+                examViewMode === 'list'
+                  ? 'bg-primary-500 text-neutral-50 shadow-sm'
+                  : 'text-neutral-700 hover:text-neutral-1000'
+              }`}
+            >
+              Tampilan Daftar
+            </button>
+          </div>
         </div>
       </div>
+
+      {examViewMode === 'calendar' ? (
+        <TimeFrameCalendar
+          title="Kalender Jadwal Ujian CBT"
+          subtitle="Pantau dan kelola jadwal pelaksanaan UH, UTS, UAS, dan TKA dalam tata letak kalender terstruktur."
+          events={filteredExams.map((ex) => {
+            const st = getExamStatus(ex);
+            const ch = resolveExamChannel(ex);
+            const dateStr =
+              ex.scheduledDate ||
+              (ex.startDateTime ? String(ex.startDateTime).split('T')[0] : '') ||
+              new Date().toISOString().split('T')[0];
+            return {
+              id: ex.id,
+              title: ex.title,
+              description: `${ex.subject || 'Mapel'} · Token: ${ex.token || '-'} · ${ex.durationMinutes || 60} mnt`,
+              category: ch,
+              startDate: dateStr,
+              endDate: dateStr,
+              startTime: ex.startTime || '08:00',
+              endTime: ex.endTime || '09:30',
+              isAllDay: false,
+              location: ex.targetGradeLevel ? `Tingkat ${ex.targetGradeLevel}` : `Kelas ${ex.className || '-'}`,
+              badge: st === 'ACTIVE' ? 'Berlangsung' : st === 'COMPLETED' ? 'Selesai' : 'Terjadwal',
+              raw: ex,
+            };
+          })}
+          categories={[
+            { key: 'BELAJAR', label: 'Spenspra Belajar (UH)', tone: 'primary' },
+            { key: 'UTS', label: 'UTS / ASTS', tone: 'secondary' },
+            { key: 'UAS', label: 'UAS / ASAS · Proktor', tone: 'accent' },
+            { key: 'TKA', label: 'TKA · Proktor', tone: 'success' },
+          ]}
+          initialView="weekly"
+          canCreate={true}
+          createLabel="Buat Jadwal Ujian"
+          onCreateClick={() => handleOpenCreateModal()}
+          onSelectEvent={(card) => setCalendarExamPreview(card.raw)}
+          loading={loading}
+          emptyMessage="Belum ada jadwal ujian CBT pada tanggal ini. Klik '+ Buat Jadwal Ujian' untuk membuat baru."
+        />
+      ) : (
+        <>
 
       {/* MOBILE & TABLET VIEW (< lg): Clean Responsive Cards without text collisions */}
       <div className="lg:hidden space-y-4">
@@ -6064,6 +6137,109 @@ function TeacherExamsManagementContent() {
           </table>
         </div>
       </Card>
+        </>
+      )}
+
+      {/* Modal Aksi Cepat Ujian dari Kalender */}
+      {calendarExamPreview && (
+        <div
+          className="fixed inset-0 z-50 bg-neutral-1000/50 flex items-center justify-center p-4"
+          onClick={() => setCalendarExamPreview(null)}
+        >
+          <div
+            className="w-full max-w-md rounded-xl border border-neutral-300 bg-neutral-50 p-6 space-y-4 shadow-lg"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-2 border-b border-neutral-300 pb-3">
+              <div className="space-y-1">
+                {renderCategoryBadge(calendarExamPreview, true)}
+                <h3 className="text-lg font-bold text-neutral-1000">{calendarExamPreview.title}</h3>
+                <p className="text-xs text-neutral-700">
+                  {calendarExamPreview.subject || '-'} ·{' '}
+                  {calendarExamPreview.targetGradeLevel
+                    ? `Tingkat ${calendarExamPreview.targetGradeLevel}`
+                    : `Kelas ${calendarExamPreview.className || '-'}`}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCalendarExamPreview(null)}
+                className="text-xs font-semibold text-neutral-700 cursor-pointer"
+              >
+                Tutup
+              </button>
+            </div>
+
+            <div className="p-3 rounded-md bg-neutral-100 border border-neutral-300 space-y-1.5 text-xs">
+              <div className="flex justify-between">
+                <span className="text-neutral-700">Tanggal:</span>
+                <strong className="text-neutral-1000">
+                  {calendarExamPreview.scheduledDate ||
+                    (calendarExamPreview.startDateTime
+                      ? calendarExamPreview.startDateTime.split('T')[0]
+                      : '-')}
+                </strong>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-neutral-700">Waktu:</span>
+                <strong className="text-neutral-1000">
+                  {calendarExamPreview.startTime || '08:00'} – {calendarExamPreview.endTime || '09:30'} WIB
+                </strong>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-neutral-700">Token Masuk:</span>
+                <strong className="font-mono text-primary-500">{calendarExamPreview.token || '-'}</strong>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  const ex = calendarExamPreview;
+                  setCalendarExamPreview(null);
+                  handleOpenQuestionEditor(ex);
+                }}
+                className="px-3 py-2 rounded-md bg-primary-500 hover:bg-primary-700 text-xs font-semibold text-neutral-50 cursor-pointer"
+              >
+                Kelola Bank Soal
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const ex = calendarExamPreview;
+                  setCalendarExamPreview(null);
+                  handleOpenEditModal(ex);
+                }}
+                className="px-3 py-2 rounded-md border border-neutral-300 bg-neutral-50 hover:bg-neutral-100 text-xs font-semibold text-neutral-1000 cursor-pointer"
+              >
+                Sunting Jadwal
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setCalendarExamPreview(null);
+                  router.push('/guru/monitoring');
+                }}
+                className="px-3 py-2 rounded-md bg-secondary-500 hover:bg-secondary-700 text-xs font-semibold text-neutral-50 cursor-pointer"
+              >
+                Hasil &amp; Monitoring
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const ex = calendarExamPreview;
+                  setCalendarExamPreview(null);
+                  handleDeleteExam(ex.id, ex.title);
+                }}
+                className="px-3 py-2 rounded-md border border-danger-300 bg-danger-50 text-xs font-semibold text-danger-500 cursor-pointer"
+              >
+                Hapus Ujian
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Confirmation Modal */}
       <ConfirmModal

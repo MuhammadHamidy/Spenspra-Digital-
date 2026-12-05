@@ -8,6 +8,14 @@ import { getRole, isStudentRole, getDefaultLandingPath } from '@/lib/access/port
 import { accountApiAdapter } from '@/lib/features/auth/infrastructure/accountApiAdapter';
 import { buildPortalAppUrl } from '@/lib/features/adminAccess/crossAppUrl';
 import { PortalLauncherGrid, PortalSubpageHeader } from '@/components/PortalLauncherGrid';
+import TimeFrameCalendar from '@/components/TimeFrameCalendar';
+import {
+  AUDIENCE_LABEL_MAP,
+  CALENDAR_CATEGORIES,
+  CATEGORY_LABEL_MAP,
+  calendarApi,
+  toCalendarCardEvent,
+} from '@/lib/features/calendar/calendarApi';
 import {
   STUDENT_PORTAL_TABS,
   VALID_STUDENT_TABS,
@@ -242,6 +250,9 @@ function StudentPortalContent() {
   const [bkAppointments, setBkAppointments] = useState([]);
   const [bkRecords, setBkRecords] = useState([]);
   const [kesiswaanLoading, setKesiswaanLoading] = useState(false);
+  const [calendarEvents, setCalendarEvents] = useState([]);
+  const [calendarLoading, setCalendarLoading] = useState(false);
+  const [selectedCalendarEvent, setSelectedCalendarEvent] = useState(null);
 
   const role = getRole(user);
   const isSiswa = isStudentRole(role);
@@ -405,6 +416,26 @@ function StudentPortalContent() {
     };
   }, [user, isSiswa, studentRecord, period]);
 
+  useEffect(() => {
+    if (!user || !isSiswa) return;
+    let active = true;
+    setCalendarLoading(true);
+    calendarApi
+      .listEvents()
+      .then((rows) => {
+        if (active) setCalendarEvents(Array.isArray(rows) ? rows : []);
+      })
+      .catch(() => {
+        if (active) setCalendarEvents([]);
+      })
+      .finally(() => {
+        if (active) setCalendarLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [user, isSiswa]);
+
   const handleSelectTab = (tabKey) => {
     setActiveTab(tabKey || null);
     router.push(tabKey ? `/siswa?tab=${tabKey}` : '/siswa');
@@ -476,6 +507,15 @@ function StudentPortalContent() {
       icon: 'calendar',
       tone: 'secondary',
       onClick: () => handleSelectTab('jadwal'),
+    },
+    {
+      key: 'kalender',
+      title: 'Kalender Pendidikan',
+      description: 'Agenda resmi kegiatan sekolah, jadwal ujian semester, hari libur & ekstrakurikuler.',
+      icon: 'calendar',
+      tone: 'accent',
+      badge: calendarEvents.length > 0 ? `${calendarEvents.length} Agenda` : '',
+      onClick: () => handleSelectTab('kalender'),
     },
     {
       key: 'barcode',
@@ -1172,8 +1212,87 @@ function StudentPortalContent() {
               </div>
             </div>
           )}
+
+          {/* TAB KALENDER PENDIDIKAN */}
+          {activeTab === 'kalender' && (
+            <TimeFrameCalendar
+              title="Kalender Pendidikan Sekolah"
+              subtitle="Agenda kegiatan sekolah, jadwal ujian, hari libur, dan kegiatan siswa SMPN 1 Prambon."
+              events={calendarEvents.map(toCalendarCardEvent)}
+              categories={CALENDAR_CATEGORIES}
+              initialView="weekly"
+              canCreate={false}
+              loading={calendarLoading}
+              onSelectEvent={(card) => setSelectedCalendarEvent(card.raw)}
+              emptyMessage="Belum ada kegiatan yang dijadwalkan oleh sekolah pada tanggal ini."
+            />
+          )}
           </div>
         </>
+      )}
+
+      {/* Modal Detail Agenda Kalender Pendidikan */}
+      {selectedCalendarEvent && (
+        <div
+          className="fixed inset-0 z-50 bg-neutral-1000/50 flex items-center justify-center p-4"
+          onClick={() => setSelectedCalendarEvent(null)}
+        >
+          <div
+            className="w-full max-w-md rounded-xl border border-neutral-300 bg-neutral-50 p-6 space-y-4 shadow-lg"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-2 border-b border-neutral-300 pb-3">
+              <div className="space-y-1">
+                <div className="flex flex-wrap gap-1.5">
+                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-primary-100 text-primary-800 border border-primary-300">
+                    {CATEGORY_LABEL_MAP[selectedCalendarEvent.category] || selectedCalendarEvent.category}
+                  </span>
+                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-secondary-100 text-secondary-1000 border border-secondary-300">
+                    {AUDIENCE_LABEL_MAP[selectedCalendarEvent.audience] || selectedCalendarEvent.audience}
+                  </span>
+                </div>
+                <h3 className="text-lg font-bold text-neutral-1000">{selectedCalendarEvent.title}</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedCalendarEvent(null)}
+                className="text-xs font-semibold text-neutral-700 cursor-pointer"
+              >
+                Tutup
+              </button>
+            </div>
+            <div className="space-y-2 text-xs text-neutral-700">
+              <p>
+                Tanggal:{' '}
+                <strong className="text-neutral-1000">
+                  {selectedCalendarEvent.start_date}
+                  {selectedCalendarEvent.end_date &&
+                  selectedCalendarEvent.end_date !== selectedCalendarEvent.start_date
+                    ? ` s.d. ${selectedCalendarEvent.end_date}`
+                    : ''}
+                </strong>
+              </p>
+              <p>
+                Waktu:{' '}
+                <strong className="text-neutral-1000">
+                  {selectedCalendarEvent.is_all_day
+                    ? 'Sepanjang Hari'
+                    : `${selectedCalendarEvent.start_time || '07:00'} – ${selectedCalendarEvent.end_time || 'Selesai'} WIB`}
+                </strong>
+              </p>
+              {selectedCalendarEvent.location && (
+                <p>
+                  Lokasi: <strong className="text-neutral-1000">{selectedCalendarEvent.location}</strong>
+                </p>
+              )}
+              {selectedCalendarEvent.description && (
+                <p className="rounded-md border border-neutral-300 bg-neutral-100 p-3 text-neutral-1000 whitespace-pre-wrap leading-relaxed">
+                  {selectedCalendarEvent.description}
+                </p>
+              )}
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Modal Layar Penuh Barcode QR */}

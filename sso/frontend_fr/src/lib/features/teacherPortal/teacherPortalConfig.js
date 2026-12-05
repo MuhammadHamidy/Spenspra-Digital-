@@ -6,6 +6,12 @@ export const TEACHER_PORTAL_TABS = [
     description: 'Jadwal mengajar hari ini, notifikasi in-app, serta pintasan cepat kerja harian guru.',
   },
   {
+    key: 'kalender',
+    label: 'Kalender Pendidikan',
+    shortLabel: 'Kalender',
+    description: 'Agenda kegiatan sekolah, jadwal rapat guru, jadwal ujian, dan hari libur resmi.',
+  },
+  {
     key: 'perangkat',
     label: 'Perangkat Pembelajaran',
     shortLabel: 'Perangkat Ajar',
