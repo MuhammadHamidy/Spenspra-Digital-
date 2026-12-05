@@ -1028,7 +1028,7 @@ export default function CBTExamRunnerPage({ params }) {
       )}
 
       {/* 1. ACCENT HEADER (Tema Brand Spenspra: Deep Violet / Indigo Gradient) */}
-      <header className="bg-gradient-to-r from-[#3B2C63] via-[#4B3B78] to-[#5B3E96] text-white px-4 sm:px-6 py-3.5 relative overflow-hidden sticky top-0 z-30 shadow-md">
+      <header className="bg-gradient-to-r from-[#3B2C63] via-[#4B3B78] to-[#5B3E96] text-white px-4 sm:px-6 py-3.5 overflow-hidden sticky top-0 z-30 shadow-md">
         {/* Dekoratif lingkaran */}
         <div className="absolute right-4 top-[-20px] w-28 h-28 rounded-full bg-white/5 pointer-events-none" />
         <div className="absolute right-16 top-[-10px] w-16 h-16 rounded-full bg-white/5 pointer-events-none" />

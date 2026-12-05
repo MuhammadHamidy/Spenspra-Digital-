@@ -195,6 +195,14 @@ func (m *MockRepository) FindAllStudents(ctx context.Context, className string) 
 	return args.Get(0).([]*domain.Student), args.Error(1)
 }
 
+func (m *MockRepository) FindAllRombel(ctx context.Context) ([]string, error) {
+	args := m.Called(ctx)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).([]string), args.Error(1)
+}
+
 func (m *MockRepository) UpsertMasterPerson(ctx context.Context, personID, personType, fullName, nimNip, nisn, email, phone, className string, isActive bool) error {
 	args := m.Called(ctx, personID, personType, fullName, nimNip, nisn, email, phone, className, isActive)
 	return args.Error(0)
