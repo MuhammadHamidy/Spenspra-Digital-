@@ -60,10 +60,10 @@ export function useAuth() {
     validateSession();
   }, [validateSession]);
 
-  const login = async (username, password) => {
+  const login = async (username, password, queueTicket = '') => {
     setLoading(true);
     try {
-      const res = await loginUseCase(username, password);
+      const res = await loginUseCase(username, password, queueTicket);
       setUser(res.user);
       return res;
     } catch (err) {
@@ -71,9 +71,13 @@ export function useAuth() {
       setUser(null);
       const errStr = (err?.message || '').toLowerCase();
       if (errStr.includes('fetch') || errStr.includes('network') || errStr.includes('koneksi') || errStr.includes('failed to fetch')) {
-        throw new Error('Gagal terhubung ke server backend (Server Offline). Pastikan server backend Go API sudah dijalankan di port 8080.');
+        const netErr = new Error('Gagal terhubung ke server backend (Server Offline). Pastikan server backend Go API sudah dijalankan di port 8080.');
+        if (err?.status) netErr.status = err.status;
+        throw netErr;
       }
-      throw new Error(err.message || 'Login gagal. Periksa kembali NIP/Username dan Kata Sandi Anda.');
+      const outErr = new Error(err.message || 'Login gagal. Periksa kembali NIP/Username dan Kata Sandi Anda.');
+      if (err?.status) outErr.status = err.status;
+      throw outErr;
     } finally {
       setLoading(false);
     }

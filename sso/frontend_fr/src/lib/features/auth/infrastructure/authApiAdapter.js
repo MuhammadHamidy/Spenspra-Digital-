@@ -1,8 +1,25 @@
 import { httpClient } from '@/lib/common/httpClient';
 
 export const authApiAdapter = {
-  login: async (username, password) => {
-    const res = await httpClient.post('/auth/login', { username, password });
+  enterLoginQueue: async (ticketId = '') => {
+    const res = await httpClient.post('/auth/queue/enter', { ticket_id: ticketId }, { timeout: 10000 });
+    return res.data;
+  },
+
+  checkLoginQueue: async (ticketId) => {
+    const res = await httpClient.get(`/auth/queue/status?ticket=${encodeURIComponent(ticketId)}`, { timeout: 10000 });
+    return res.data;
+  },
+
+  login: async (username, password, queueTicket = '') => {
+    const res = await httpClient.post(
+      '/auth/login',
+      { username, password },
+      {
+        timeout: 60000,
+        headers: queueTicket ? { 'X-Queue-Ticket': queueTicket } : {},
+      }
+    );
     return res.data;
   },
 

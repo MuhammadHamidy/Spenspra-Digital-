@@ -582,6 +582,26 @@ export function mapExamItem(e) {
   };
 }
 
+const CLASSES_CACHE_TTL_MS = 5 * 60 * 1000;
+let _classesCache = { data: null, ts: 0 };
+let _classesInFlight = null;
+let _classAssignmentsCache = { data: null, ts: 0 };
+let _classAssignmentsInFlight = null;
+
+function invalidateClassesClientCache() {
+  _classesCache = { data: null, ts: 0 };
+  _classAssignmentsCache = { data: null, ts: 0 };
+}
+
+function extractClassesArray(res) {
+  if (!res) return [];
+  if (Array.isArray(res)) return res;
+  if (Array.isArray(res?.data)) return res.data;
+  if (Array.isArray(res?.data?.classes)) return res.data.classes;
+  if (Array.isArray(res?.classes)) return res.classes;
+  return [];
+}
+
 export const elearningApi = {
   // =================== MATERI ===================
   getMaterials: async (params = {}) => {
@@ -1314,59 +1334,66 @@ export const elearningApi = {
   },
 
   // =================== KELAS / ROMBEL (CLASSES) ===================
-  getClasses: async () => {
-    // Sumber utama adalah master rombel Admin e-Rapor/SSO.
-    const raporBase = getRaporApiBase();
-    const [raporRes, ssoRes, beRes] = await Promise.all([
-      fetchPublicJson(`${raporBase}/school/classes`).catch(() => null),
-      fetchSsoJson('/school/classes').catch(() => null),
-      fetchJson('/school/classes').catch(() => null),
-    ]);
-
-    const rawList = [];
-    if (raporRes?.success && Array.isArray(raporRes.data)) rawList.push(...raporRes.data);
-    else if (Array.isArray(raporRes)) rawList.push(...raporRes);
-    else if (Array.isArray(raporRes?.data?.classes)) rawList.push(...raporRes.data.classes);
-
-    if (rawList.length === 0) {
-      if (ssoRes?.success && Array.isArray(ssoRes.data)) rawList.push(...ssoRes.data);
-      else if (Array.isArray(ssoRes?.data?.classes)) rawList.push(...ssoRes.data.classes);
-      else if (Array.isArray(ssoRes)) rawList.push(...ssoRes);
-      if (beRes?.success && Array.isArray(beRes.data)) rawList.push(...beRes.data);
+  getClasses: async (forceRefresh = false) => {
+    if (!forceRefresh && _classesCache.data && Date.now() - _classesCache.ts < CLASSES_CACHE_TTL_MS) {
+      return _classesCache.data;
+    }
+    if (!forceRefresh && _classesInFlight) {
+      return _classesInFlight;
     }
 
-    const mergedMap = new Map();
-    rawList.forEach((c) => {
-      if (!c) return;
-      const rawName = typeof c === 'string' ? c : (c.name || c.class_name || c.class_code || '');
-      const cleanName = rawName.replace(/^Kelas\s*/i, '').trim().toUpperCase();
-      if (!cleanName) return;
+    _classesInFlight = (async () => {
+      // Sumber utama adalah master rombel Admin e-Rapor/SSO (fallback berurutan, bukan fan-out paralel 3x).
+      const raporBase = getRaporApiBase();
+      let rawList = extractClassesArray(await fetchPublicJson(`${raporBase}/school/classes`).catch(() => null));
 
-      const levelNum = Number(c.level) ||
-        (cleanName.startsWith('VII') || cleanName.startsWith('7') ? 7 :
-         cleanName.startsWith('VIII') || cleanName.startsWith('8') ? 8 :
-         cleanName.startsWith('IX') || cleanName.startsWith('9') ? 9 : 0);
+      if (rawList.length === 0) {
+        rawList = extractClassesArray(await fetchSsoJson('/school/classes').catch(() => null));
+      }
+      if (rawList.length === 0) {
+        rawList = extractClassesArray(await fetchJson('/school/classes').catch(() => null));
+      }
 
-      mergedMap.set(cleanName, {
-        id: c.id || `cls-${cleanName.toLowerCase()}`,
-        name: cleanName,
-        level: levelNum,
-        academicYear: c.academic_year || c.academicYear || '2026/2027',
-        teacherId: c.teacher_id || c.dosen_id || null,
-        teacherName: c.teacher_name || null,
-        courseId: c.course_id || null,
-        courseName: c.course_name || null,
-        courseCode: c.course_code || null,
+      const mergedMap = new Map();
+      rawList.forEach((c) => {
+        if (!c) return;
+        const rawName = typeof c === 'string' ? c : (c.name || c.class_name || c.class_code || '');
+        const cleanName = rawName.replace(/^Kelas\s*/i, '').trim().toUpperCase();
+        if (!cleanName) return;
+
+        const levelNum = Number(c.level) ||
+          (cleanName.startsWith('VII') || cleanName.startsWith('7') ? 7 :
+           cleanName.startsWith('VIII') || cleanName.startsWith('8') ? 8 :
+           cleanName.startsWith('IX') || cleanName.startsWith('9') ? 9 : 0);
+
+        mergedMap.set(cleanName, {
+          id: c.id || `cls-${cleanName.toLowerCase()}`,
+          name: cleanName,
+          level: levelNum,
+          academicYear: c.academic_year || c.academicYear || '2026/2027',
+          teacherId: c.teacher_id || c.dosen_id || null,
+          teacherName: c.teacher_name || null,
+          courseId: c.course_id || null,
+          courseName: c.course_name || null,
+          courseCode: c.course_code || null,
+        });
       });
+
+      const result = Array.from(mergedMap.values()).sort((a, b) => {
+        if (a.level !== b.level) return a.level - b.level;
+        return a.name.localeCompare(b.name, undefined, { numeric: true });
+      });
+
+      if (result.length > 0) {
+        _classesCache = { data: result, ts: Date.now() };
+      }
+      setLocal('classes', result);
+      return result;
+    })().finally(() => {
+      _classesInFlight = null;
     });
 
-    const result = Array.from(mergedMap.values()).sort((a, b) => {
-      if (a.level !== b.level) return a.level - b.level;
-      return a.name.localeCompare(b.name, undefined, { numeric: true });
-    });
-
-    setLocal('classes', result);
-    return result;
+    return _classesInFlight;
   },
 
   createClass: async (payload) => {
@@ -1374,6 +1401,8 @@ export const elearningApi = {
       method: 'POST',
       body: JSON.stringify(payload),
     }).catch(() => {});
+
+    invalidateClassesClientCache();
 
     const list = getLocal('custom_classes', []);
     const cleanName = (payload.name || payload.className || '7A').replace(/^Kelas\s*/i, '').trim().toUpperCase();
@@ -1388,45 +1417,55 @@ export const elearningApi = {
     return newClass;
   },
 
-  getClassAssignments: async () => {
-    try {
-      const ssoBase = getSsoApiBase();
-      const raporBase = getRaporApiBase();
-      const token = tokenStorage.getToken();
-      const authHeaders = {
-        Accept: 'application/json',
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      };
-      const fetchWithAuth = async (url) => {
-        try {
-          const res = await fetch(url, { method: 'GET', headers: authHeaders });
-          if (!res.ok) return null;
-          const json = await res.json();
-          return json?.data || json;
-        } catch {
-          return null;
-        }
-      };
-      const [raporRes, ssoRes, beRes] = await Promise.all([
-        fetchWithAuth(`${raporBase}/school/classes`),
-        fetchWithAuth(`${ssoBase}/school/classes`),
-        fetchJson('/school/classes').then((r) => r?.data || r).catch(() => null),
-      ]);
-      const list = [];
-      const appendList = (res) => {
-        if (!res) return;
-        if (Array.isArray(res)) list.push(...res);
-        else if (Array.isArray(res?.data)) list.push(...res.data);
-        else if (Array.isArray(res?.classes)) list.push(...res.classes);
-      };
-      // Prioritaskan plotting guru pengampu terbaru dari e-Rapor terlebih dahulu, baru SSO & lokal
-      appendList(raporRes);
-      appendList(ssoRes);
-      appendList(beRes);
-      return list;
-    } catch {
-      return [];
+  getClassAssignments: async (forceRefresh = false) => {
+    if (!forceRefresh && _classAssignmentsCache.data && Date.now() - _classAssignmentsCache.ts < CLASSES_CACHE_TTL_MS) {
+      return _classAssignmentsCache.data;
     }
+    if (!forceRefresh && _classAssignmentsInFlight) {
+      return _classAssignmentsInFlight;
+    }
+
+    _classAssignmentsInFlight = (async () => {
+      try {
+        const ssoBase = getSsoApiBase();
+        const raporBase = getRaporApiBase();
+        const token = tokenStorage.getToken();
+        const authHeaders = {
+          Accept: 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        };
+        const fetchWithAuth = async (url) => {
+          try {
+            const res = await fetch(url, { method: 'GET', headers: authHeaders });
+            if (!res.ok) return null;
+            const json = await res.json();
+            return json?.data || json;
+          } catch {
+            return null;
+          }
+        };
+
+        // Prioritaskan plotting guru pengampu terbaru dari e-Rapor terlebih dahulu; fallback berurutan bila kosong.
+        let list = extractClassesArray(await fetchWithAuth(`${raporBase}/school/classes`));
+        if (list.length === 0) {
+          list = extractClassesArray(await fetchWithAuth(`${ssoBase}/school/classes`));
+        }
+        if (list.length === 0) {
+          list = extractClassesArray(await fetchJson('/school/classes').then((r) => r?.data || r).catch(() => null));
+        }
+
+        if (list.length > 0) {
+          _classAssignmentsCache = { data: list, ts: Date.now() };
+        }
+        return list;
+      } catch {
+        return [];
+      }
+    })().finally(() => {
+      _classAssignmentsInFlight = null;
+    });
+
+    return _classAssignmentsInFlight;
   },
 
   getTeacherScope: async (customUser = null) => {
