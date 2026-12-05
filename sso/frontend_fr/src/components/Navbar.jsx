@@ -64,7 +64,7 @@ export default function Navbar({ onToggleMobileSidebar = () => {} }) {
   const breadcrumb = getBreadcrumb();
 
   return (
-    <header className="h-[72px] bg-neutral-50 border-b border-neutral-300 px-5 sm:px-8 flex items-center justify-between sticky top-0 z-30">
+    <header className="h-18 bg-neutral-50 border-b border-neutral-300 px-5 sm:px-8 flex items-center justify-between sticky top-0 z-30">
       {/* Left: Hamburger (mobile) + Breadcrumbs */}
       <div className="flex items-center gap-3">
         <button
@@ -83,7 +83,7 @@ export default function Navbar({ onToggleMobileSidebar = () => {} }) {
             {breadcrumb.section}
           </Link>
           <span className="text-neutral-500">/</span>
-          <span className="text-neutral-1000 font-bold truncate max-w-[160px] sm:max-w-none">{breadcrumb.sub}</span>
+          <span className="text-neutral-1000 font-bold truncate max-w-40 sm:max-w-none">{breadcrumb.sub}</span>
         </div>
       </div>
 

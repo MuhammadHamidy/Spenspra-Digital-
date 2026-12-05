@@ -312,7 +312,7 @@ function PublicApplicationPortal() {
     <main className="min-h-screen bg-neutral-100 font-sans text-neutral-1000 flex flex-col justify-between">
       {/* Minimalist 3-Zone Top Navbar */}
       <header className="sticky top-0 z-30 bg-neutral-50 border-b border-neutral-300">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-5 sm:px-8 h-[72px] gap-4">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-5 sm:px-8 h-18 gap-4">
           <div className="flex items-center gap-3 min-w-0">
             <div className="h-10 w-10 rounded-md bg-neutral-50 p-1 border border-neutral-300 shadow-sm flex items-center justify-center shrink-0">
               <img
@@ -385,7 +385,7 @@ function PublicApplicationPortal() {
             <span className="w-2 h-2 rounded-full bg-accent-500" />
             <span>Single Sign-On Sekolah • Satu Akun Semua Layanan</span>
           </div>
-          <h1 className="text-[28px] sm:text-[32px] font-bold leading-[1.25] text-neutral-1000 tracking-tight">
+          <h1 className="text-[28px] sm:text-[32px] font-bold leading-tight text-neutral-1000 tracking-tight">
             Pusat Akses Layanan Pendidikan Sekolah
           </h1>
           <p className="text-xs sm:text-sm leading-relaxed text-neutral-700 font-normal">

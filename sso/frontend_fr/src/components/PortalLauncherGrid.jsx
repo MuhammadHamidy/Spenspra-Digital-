@@ -214,7 +214,7 @@ export function PortalLauncherGrid({
       {/* Header Greeting Bersih Sesuai DESIGN fix.md */}
       <section className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div className="space-y-2.5">
-          <h1 className="text-[26px] sm:text-[32px] font-bold leading-[1.25] text-neutral-1000 tracking-tight">
+          <h1 className="text-[26px] sm:text-[32px] font-bold leading-tight text-neutral-1000 tracking-tight">
             {greeting}, {firstName}!
           </h1>
           <div className="flex flex-wrap items-center gap-2">
@@ -260,7 +260,7 @@ export function PortalLauncherGrid({
             <>
               <div className="relative z-10 space-y-3">
                 <div className="flex items-start justify-between gap-3">
-                  <div className="min-h-[22px]">
+                  <div className="min-h-5.5">
                     {card.badge && (
                       <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-semibold ${badgeClass}`}>
                         {card.badge}
