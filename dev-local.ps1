@@ -118,6 +118,17 @@ $hasRsaKeys = (Test-Path $privKeyFile) -and (Test-Path $pubKeyFile)
 $jwtPrivPath = if ($hasRsaKeys) { $privKeyFile } else { '' }
 $jwtPubPath = if ($hasRsaKeys) { $pubKeyFile } else { '' }
 
+function Get-NextDevCommand {
+    param([string]$FeDir, [string]$Port)
+    $localNext = Join-Path $FeDir 'node_modules\.bin\next.cmd'
+    $rootNext = Join-Path $root 'node_modules\.bin\next.cmd'
+    $bin = if (Test-Path $localNext) { $localNext } elseif (Test-Path $rootNext) { $rootNext } else { '' }
+    if ($bin) {
+        return "& '$($bin.Replace("'", "''"))' dev -p $Port"
+    }
+    return "npx next dev -p $Port"
+}
+
 if (-not $SkipInfra) {
     Write-Host 'Menyalakan infrastruktur lokal (postgres:5435 & redis:6379)...' -ForegroundColor Cyan
     & docker compose --env-file $envFile -f $composeMain -f $composeInfra up -d --no-build postgres redis
@@ -158,9 +169,10 @@ $moduleSpecs = @{
             WA_API_KEY = $waApiKey
         }
         FeDir = Join-Path $root 'sso\frontend_fr'
-        FeCmd = "npm run dev -- -p $ssoPort"
+        FeCmd = (Get-NextDevCommand (Join-Path $root 'sso\frontend_fr') $ssoPort)
         FeTitle = 'Spenspra SSO Frontend (3000)'
         FeEnv = @{
+            PORT = $ssoPort
             NEXT_PUBLIC_API_URL = "http://localhost:$ssoApiPort/api"
             NEXT_PUBLIC_RAPOR_API_URL = "http://localhost:$raporApiPort/api"
             NEXT_PUBLIC_PERPUS_API_URL = "http://localhost:$perpusApiPort/api"
@@ -195,9 +207,10 @@ $moduleSpecs = @{
             WA_API_KEY = $waApiKey
         }
         FeDir = Join-Path $root 'rapor\frontend_fr'
-        FeCmd = "npm run dev -- -p $raporPort"
+        FeCmd = (Get-NextDevCommand (Join-Path $root 'rapor\frontend_fr') $raporPort)
         FeTitle = 'Spenspra Rapor Frontend (3001)'
         FeEnv = @{
+            PORT = $raporPort
             NEXT_PUBLIC_API_URL = "http://localhost:$raporApiPort/api"
             NEXT_PUBLIC_SSO_LOGIN_URL = "http://localhost:$ssoPort/login"
             NEXT_PUBLIC_RAPOR_URL = "http://localhost:$raporPort"
@@ -219,9 +232,10 @@ $moduleSpecs = @{
             SSO_API_URL = "http://127.0.0.1:$ssoApiPort"
         }
         FeDir = Join-Path $root 'elearning\frontend_fr'
-        FeCmd = "npm run dev -- -p $elearningPort"
+        FeCmd = (Get-NextDevCommand (Join-Path $root 'elearning\frontend_fr') $elearningPort)
         FeTitle = 'Spenspra E-Learning Frontend (3004)'
         FeEnv = @{
+            PORT = $elearningPort
             NEXT_PUBLIC_API_URL = "http://localhost:$elearningApiPort/api"
             NEXT_PUBLIC_SSO_LOGIN_URL = "http://localhost:$ssoPort/login"
             NEXT_PUBLIC_ELEARNING_URL = "http://localhost:$elearningPort"
@@ -246,9 +260,10 @@ $moduleSpecs = @{
             AI_MODEL_BK = $aiModelBk
         }
         FeDir = Join-Path $root 'kesiswaan\frontend_fr'
-        FeCmd = "npm run dev -- -p $kesiswaanPort"
+        FeCmd = (Get-NextDevCommand (Join-Path $root 'kesiswaan\frontend_fr') $kesiswaanPort)
         FeTitle = 'Spenspra Kesiswaan Frontend (3005)'
         FeEnv = @{
+            PORT = $kesiswaanPort
             NEXT_PUBLIC_API_URL = "http://localhost:$ssoApiPort/api"
             NEXT_PUBLIC_SSO_URL = "http://localhost:$ssoPort"
             NEXT_PUBLIC_SSO_LOGIN_URL = "http://localhost:$ssoPort/login"
@@ -272,9 +287,10 @@ $moduleSpecs = @{
             SSO_API_URL = "http://127.0.0.1:$ssoApiPort"
         }
         FeDir = Join-Path $root 'perpus\frontend_fr'
-        FeCmd = "npm run dev -- -p $perpusPort"
+        FeCmd = (Get-NextDevCommand (Join-Path $root 'perpus\frontend_fr') $perpusPort)
         FeTitle = 'Spenspra Perpus Frontend (3002)'
         FeEnv = @{
+            PORT = $perpusPort
             NEXT_PUBLIC_API_URL = "http://localhost:$perpusApiPort/api"
             NEXT_PUBLIC_SSO_LOGIN_URL = "http://localhost:$ssoPort/login"
             NEXT_PUBLIC_PERPUS_URL = "http://localhost:$perpusPort"
@@ -316,8 +332,10 @@ foreach ($mod in $selected) {
 
     $pids += Start-TrackedProcess -Title $spec.ApiTitle -WorkDir $spec.ApiDir -CommandLine $spec.ApiCmd -EnvVars $spec.ApiEnv
 
-    $feNodeModules = Join-Path $spec.FeDir 'node_modules'
-    if (-not (Test-Path $feNodeModules)) {
+    $feHasNext = (Test-Path (Join-Path $spec.FeDir 'node_modules\.bin\next.cmd')) -or (
+        ($mod -ne 'kesiswaan') -and (Test-Path (Join-Path $root 'node_modules\.bin\next.cmd'))
+    )
+    if (-not $feHasNext) {
         Write-Warning ("Frontend '{0}' belum memiliki node_modules. Jalankan 'cd ""{1}""; npm install' saat internet stabil untuk menyalakannya." -f $mod, $spec.FeDir)
     } else {
         $pids += Start-TrackedProcess -Title $spec.FeTitle -WorkDir $spec.FeDir -CommandLine $spec.FeCmd -EnvVars $spec.FeEnv
