@@ -14,374 +14,454 @@ import {
 import SuperAdminDashboard from '@/components/SuperAdminDashboard';
 import { tokenStorage } from '@/lib/common/tokenStorage';
 
-const publicApplications = [
+const TONE_STYLES = {
+  primary: {
+    bannerBg: 'bg-primary-100',
+    pill: 'bg-primary-100 text-primary-800 group-hover:bg-primary-500 group-hover:text-neutral-50',
+  },
+  secondary: {
+    bannerBg: 'bg-secondary-100',
+    pill: 'bg-secondary-100 text-secondary-800 group-hover:bg-secondary-500 group-hover:text-neutral-50',
+  },
+  accent: {
+    bannerBg: 'bg-accent-100',
+    pill: 'bg-accent-100 text-accent-1000 group-hover:bg-accent-500 group-hover:text-neutral-1000',
+  },
+  success: {
+    bannerBg: 'bg-success-50 border-b border-success-300',
+    pill: 'bg-success-50 text-success-800 border border-success-300 group-hover:bg-success-500 group-hover:text-neutral-50',
+  },
+  danger: {
+    bannerBg: 'bg-danger-50 border-b border-danger-300',
+    pill: 'bg-danger-50 text-danger-500 border border-danger-300 group-hover:bg-danger-500 group-hover:text-neutral-50',
+  },
+};
+
+const portalGateCards = [
   {
-    name: 'Spenspra Belajar',
-    badge: '4 Kanal LMS & CBT',
-    description: 'Pusat pembelajaran digital terpisah menjadi 4 kanal: Spenspra Belajar (Materi, Tugas, UH), UTS, UAS (Proktor), dan TKA (Proktor).',
-    features: ['Spenspra Belajar', 'UTS & UAS Proktor', 'Ujian TKA'],
-    key: 'elearning',
-    theme: {
-      badge: 'bg-primary-100 text-primary-800 border-primary-300',
-      iconBg: 'bg-primary-100 text-primary-500 border-primary-300',
-      hoverBorder: 'hover:border-primary-500',
-    },
-    icon: (
-      <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.75" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
-      </svg>
-    ),
+    key: 'portal_siswa',
+    title: 'Portal Khusus Siswa',
+    description:
+      'Akses jadwal pelajaran, kartu barcode QR, rekap nilai lengkap, grafik performa KKM, poin tatib, prestasi, dan feedback BK.',
+    ctaLabel: 'Masuk Portal Siswa',
+    href: '/login?app=portal_siswa',
+    tone: 'primary',
   },
   {
-    name: 'Bimbingan Konseling (BK)',
-    badge: 'Layanan Umum & Bot AI',
-    description: 'Ruang konsultasi awal bersama Asisten AI hemat token serta penjadwalan tatap muka resmi dengan Guru BK pembina rombel.',
-    features: ['Bot AI Konseling', 'Booking per Rombel', 'Feedback Resmi'],
-    key: 'konseling',
-    internalHref: '/konseling',
-    theme: {
-      badge: 'bg-secondary-100 text-secondary-1000 border-secondary-300',
-      iconBg: 'bg-secondary-100 text-secondary-500 border-secondary-300',
-      hoverBorder: 'hover:border-secondary-500',
-    },
-    icon: (
-      <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.75" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" />
-      </svg>
-    ),
-  },
-  {
-    name: 'e-Rapor Spenspra',
-    badge: 'Kurikulum Merdeka',
-    description: 'Pengelolaan nilai komponen semester, perumusan CP/TP & perangkat ajar, monitoring kemajuan nilai kelas, dan pencetakan rapor resmi.',
-    features: ['Buku Induk Walas', 'Penilaian KKM 75', 'Cetak 3-Kolom'],
-    key: 'rapor',
-    theme: {
-      badge: 'bg-primary-100 text-primary-800 border-primary-300',
-      iconBg: 'bg-primary-100 text-primary-500 border-primary-300',
-      hoverBorder: 'hover:border-primary-500',
-    },
-    icon: (
-      <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.75" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-      </svg>
-    ),
-  },
-  {
-    name: 'e-Perpustakaan',
-    badge: 'Pustaka & Karya Tulis',
-    description: 'Katalog buku fisik dan digital sekolah, sirkulasi peminjaman barcode QR, pencatatan kunjungan, dan repositori karya tulis terkurasi.',
-    features: ['Katalog Koleksi', 'Barcode QR', 'Karya Tulis'],
-    key: 'perpus',
-    theme: {
-      badge: 'bg-success-50 text-success-800 border-success-300',
-      iconBg: 'bg-success-50 text-success-500 border-success-300',
-      hoverBorder: 'hover:border-success-500',
-    },
-    icon: (
-      <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.75" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
-      </svg>
-    ),
-  },
-  {
-    name: 'Presensi Digital QR',
-    badge: 'Kehadiran Terpadu',
-    description: 'Pencatatan presensi siswa per jam pelajaran & gerbang sekolah, sinkronisasi ke buku rapor walas, serta laporan kehadiran ke orang tua.',
-    features: ['Scan Barcode QR', 'Jurnal Mengajar', 'Mode Guru Piket'],
-    key: 'presensi',
-    theme: {
-      badge: 'bg-accent-100 text-accent-1000 border-accent-300',
-      iconBg: 'bg-accent-100 text-accent-1000 border-accent-300',
-      hoverBorder: 'hover:border-accent-500',
-    },
-    icon: (
-      <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.75" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
-      </svg>
-    ),
-  },
-  {
-    name: 'e-Rapor Kemdikbud',
-    badge: 'Akses Langsung',
-    description: 'Portal resmi e-Rapor SMPN 1 Prambon (erapor.spenspra.com). Dapat diakses langsung tanpa melalui login SSO.',
-    features: ['Tanpa Login SSO', 'erapor.spenspra.com', 'Rapor Resmi'],
-    key: 'erapor_external',
-    directUrl: 'https://erapor.spenspra.com',
-    theme: {
-      badge: 'bg-success-50 text-success-800 border-success-300',
-      iconBg: 'bg-success-50 text-success-500 border-success-300',
-      hoverBorder: 'hover:border-success-500',
-    },
-    icon: (
-      <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.75" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
-      </svg>
-    ),
+    key: 'portal_guru',
+    title: 'Portal Khusus Guru',
+    description:
+      'Ruang kerja harian Guru Mapel, Wali Kelas, Guru Piket, Proktor CBT, Guru BK, dan Tim Tatib dalam satu pintu terpadu.',
+    ctaLabel: 'Masuk Portal Guru',
+    href: '/login?app=portal_guru',
+    tone: 'secondary',
   },
 ];
+
+const ecosystemCards = [
+  {
+    key: 'elearning',
+    title: 'Spenspra Belajar',
+    description:
+      'Pusat pembelajaran digital terpisah dalam 4 kanal: Materi & UH, UTS, UAS (Proktor), dan Ujian TKA.',
+    ctaLabel: 'Masuk Layanan',
+    href: '/login?app=elearning',
+    tone: 'secondary',
+  },
+  {
+    key: 'konseling',
+    title: 'Bimbingan Konseling',
+    description:
+      'Konsultasi awal bersama Asisten AI hemat token serta penjadwalan tatap muka dengan Guru BK pembina.',
+    ctaLabel: 'Buka Konseling',
+    href: '/konseling',
+    tone: 'success',
+  },
+  {
+    key: 'rapor',
+    title: 'e-Rapor Spenspra',
+    description:
+      'Pengelolaan nilai komponen semester, perangkat ajar RPP/Modul, progres kelas, dan pencetakan rapor resmi.',
+    ctaLabel: 'Masuk Layanan',
+    href: '/login?app=rapor',
+    tone: 'accent',
+  },
+  {
+    key: 'perpus',
+    title: 'e-Perpustakaan',
+    description:
+      'Katalog buku fisik dan digital, sirkulasi peminjaman barcode QR, kunjungan, dan repositori karya tulis.',
+    ctaLabel: 'Masuk Layanan',
+    href: '/login?app=perpus',
+    tone: 'accent',
+  },
+  {
+    key: 'presensi',
+    title: 'Presensi Digital QR',
+    description:
+      'Pencatatan kehadiran siswa per jam pelajaran & gerbang sekolah, jurnal piket, dan laporan orang tua.',
+    ctaLabel: 'Masuk Layanan',
+    href: '/login?app=presensi',
+    tone: 'success',
+  },
+  {
+    key: 'erapor_external',
+    title: 'e-Rapor Kemdikbud',
+    description:
+      'Portal resmi e-Rapor SMPN 1 Prambon (erapor.spenspra.com) yang dapat dibuka langsung tanpa login SSO.',
+    ctaLabel: 'Buka Langsung ↗',
+    href: 'https://erapor.spenspra.com',
+    external: true,
+    tone: 'primary',
+  },
+];
+
+function ServiceCardIllustration({ type }) {
+  switch (type) {
+    case 'portal_siswa':
+      return (
+        <svg viewBox="0 0 120 84" className="w-28 h-20" aria-hidden="true">
+          <rect x="24" y="18" width="72" height="50" rx="8" fill="#FFFFFF" stroke="#172033" strokeWidth="2" />
+          <rect x="34" y="28" width="20" height="22" rx="4" fill="#B9B0D2" stroke="#172033" strokeWidth="1.75" />
+          <circle cx="44" cy="36" r="4" fill="#4B3B78" />
+          <path d="M38 47c1.8-3 10.2-3 12 0" stroke="#172033" strokeWidth="1.75" strokeLinecap="round" fill="none" />
+          <line x1="62" y1="32" x2="86" y2="32" stroke="#4B3B78" strokeWidth="2.5" strokeLinecap="round" />
+          <line x1="62" y1="40" x2="82" y2="40" stroke="#667085" strokeWidth="2" strokeLinecap="round" />
+          <line x1="62" y1="48" x2="76" y2="48" stroke="#667085" strokeWidth="2" strokeLinecap="round" />
+          <circle cx="92" cy="20" r="10" fill="#F2C94C" stroke="#172033" strokeWidth="1.75" />
+          <path d="M88 20l3 3 5-6" stroke="#172033" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+        </svg>
+      );
+    case 'portal_guru':
+      return (
+        <svg viewBox="0 0 120 84" className="w-28 h-20" aria-hidden="true">
+          <rect x="20" y="16" width="80" height="52" rx="8" fill="#FFFFFF" stroke="#172033" strokeWidth="2" />
+          <rect x="28" y="24" width="64" height="12" rx="3" fill="#A8CBDD" stroke="#172033" strokeWidth="1.5" />
+          <circle cx="34" cy="30" r="2" fill="#172033" />
+          <circle cx="41" cy="30" r="2" fill="#172033" />
+          <rect x="28" y="42" width="26" height="18" rx="4" fill="#4F8FBB" stroke="#172033" strokeWidth="1.5" />
+          <line x1="62" y1="45" x2="88" y2="45" stroke="#172033" strokeWidth="2" strokeLinecap="round" />
+          <line x1="62" y1="53" x2="82" y2="53" stroke="#4F8FBB" strokeWidth="2" strokeLinecap="round" />
+          <circle cx="96" cy="58" r="10" fill="#F2C94C" stroke="#172033" strokeWidth="1.75" />
+          <path d="M93 58h6M96 55v6" stroke="#172033" strokeWidth="2" strokeLinecap="round" />
+        </svg>
+      );
+    case 'elearning':
+      return (
+        <svg viewBox="0 0 120 84" className="w-28 h-20" aria-hidden="true">
+          <rect x="22" y="18" width="76" height="46" rx="7" fill="#FFFFFF" stroke="#172033" strokeWidth="2" />
+          <path d="M16 64h88l-4 6H20l-4-6z" fill="#A8CBDD" stroke="#172033" strokeWidth="1.75" strokeLinejoin="round" />
+          <rect x="31" y="26" width="28" height="28" rx="4" fill="#4F8FBB" stroke="#172033" strokeWidth="1.5" />
+          <path d="M41 34l10 6-10 6V34z" fill="#FFFFFF" />
+          <line x1="66" y1="32" x2="88" y2="32" stroke="#172033" strokeWidth="2" strokeLinecap="round" />
+          <line x1="66" y1="40" x2="84" y2="40" stroke="#4F8FBB" strokeWidth="2" strokeLinecap="round" />
+          <line x1="66" y1="48" x2="80" y2="48" stroke="#667085" strokeWidth="2" strokeLinecap="round" />
+        </svg>
+      );
+    case 'konseling':
+      return (
+        <svg viewBox="0 0 120 84" className="w-28 h-20" aria-hidden="true">
+          <rect x="20" y="16" width="54" height="36" rx="10" fill="#FFFFFF" stroke="#172033" strokeWidth="2" />
+          <path d="M30 52l-6 10 14-10" fill="#FFFFFF" stroke="#172033" strokeWidth="2" strokeLinejoin="round" />
+          <line x1="31" y1="29" x2="62" y2="29" stroke="#2E7D5B" strokeWidth="2.5" strokeLinecap="round" />
+          <line x1="31" y1="38" x2="54" y2="38" stroke="#667085" strokeWidth="2" strokeLinecap="round" />
+          <circle cx="84" cy="48" r="18" fill="#A9D8BC" stroke="#172033" strokeWidth="2" />
+          <circle cx="78" cy="46" r="2.2" fill="#172033" />
+          <circle cx="90" cy="46" r="2.2" fill="#172033" />
+          <path d="M78 53c2 2.8 10 2.8 12 0" stroke="#172033" strokeWidth="2" strokeLinecap="round" fill="none" />
+        </svg>
+      );
+    case 'rapor':
+      return (
+        <svg viewBox="0 0 120 84" className="w-28 h-20" aria-hidden="true">
+          <rect x="28" y="14" width="56" height="56" rx="7" fill="#FFFFFF" stroke="#172033" strokeWidth="2" />
+          <rect x="44" y="10" width="24" height="10" rx="3" fill="#F2C94C" stroke="#172033" strokeWidth="1.75" />
+          <rect x="38" y="42" width="8" height="18" rx="2" fill="#4B3B78" />
+          <rect x="52" y="34" width="8" height="26" rx="2" fill="#F2C94C" stroke="#172033" strokeWidth="1.25" />
+          <rect x="66" y="28" width="8" height="32" rx="2" fill="#2E7D5B" />
+          <circle cx="88" cy="54" r="11" fill="#F9DD82" stroke="#172033" strokeWidth="1.75" />
+          <path d="M84 54l3 3 5-6" stroke="#172033" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+        </svg>
+      );
+    case 'perpus':
+      return (
+        <svg viewBox="0 0 120 84" className="w-28 h-20" aria-hidden="true">
+          <rect x="26" y="20" width="16" height="46" rx="3" fill="#F2C94C" stroke="#172033" strokeWidth="1.75" />
+          <rect x="45" y="14" width="18" height="52" rx="3" fill="#FFFFFF" stroke="#172033" strokeWidth="1.75" />
+          <rect x="66" y="22" width="18" height="44" rx="3" fill="#A8CBDD" stroke="#172033" strokeWidth="1.75" />
+          <line x1="20" y1="68" x2="100" y2="68" stroke="#172033" strokeWidth="2.5" strokeLinecap="round" />
+          <circle cx="88" cy="30" r="11" fill="#FFFFFF" stroke="#172033" strokeWidth="1.75" />
+          <path d="M84 30h8M88 26v8" stroke="#4B3B78" strokeWidth="2" strokeLinecap="round" />
+        </svg>
+      );
+    case 'presensi':
+      return (
+        <svg viewBox="0 0 120 84" className="w-28 h-20" aria-hidden="true">
+          <rect x="28" y="16" width="48" height="52" rx="7" fill="#FFFFFF" stroke="#172033" strokeWidth="2" />
+          <rect x="36" y="24" width="12" height="12" rx="2" fill="#2E7D5B" />
+          <rect x="54" y="24" width="12" height="12" rx="2" fill="#A9D8BC" stroke="#172033" strokeWidth="1.25" />
+          <rect x="36" y="42" width="12" height="12" rx="2" fill="#A9D8BC" stroke="#172033" strokeWidth="1.25" />
+          <rect x="54" y="42" width="12" height="12" rx="2" fill="#172033" />
+          <circle cx="84" cy="48" r="13" fill="#A9D8BC" stroke="#172033" strokeWidth="2" />
+          <path d="M79 48l3.5 3.5L90 44" stroke="#172033" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+        </svg>
+      );
+    case 'erapor_external':
+    default:
+      return (
+        <svg viewBox="0 0 120 84" className="w-28 h-20" aria-hidden="true">
+          <rect x="22" y="16" width="76" height="52" rx="8" fill="#FFFFFF" stroke="#172033" strokeWidth="2" />
+          <rect x="30" y="24" width="60" height="10" rx="3" fill="#B9B0D2" />
+          <line x1="30" y1="43" x2="64" y2="43" stroke="#172033" strokeWidth="2" strokeLinecap="round" />
+          <line x1="30" y1="52" x2="54" y2="52" stroke="#667085" strokeWidth="2" strokeLinecap="round" />
+          <circle cx="80" cy="50" r="11" fill="#4B3B78" />
+          <path d="M76 54l8-8m0 0h-6m6 0v6" stroke="#FFFFFF" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+        </svg>
+      );
+  }
+}
+
+function CurvedServiceCard({ card }) {
+  const tone = TONE_STYLES[card.tone] || TONE_STYLES.primary;
+  const linkProps = card.external ? { target: '_blank', rel: 'noopener noreferrer' } : {};
+
+  return (
+    <a
+      href={card.href}
+      {...linkProps}
+      className="group rounded-lg border border-neutral-300 bg-neutral-50 shadow-md overflow-hidden flex flex-col transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg"
+    >
+      {/* Top Pastel Illustration Band */}
+      <div className={`h-32 sm:h-36 px-6 pb-3 flex items-center justify-center ${tone.bannerBg}`}>
+        <div className="transition-transform duration-200 group-hover:scale-105">
+          <ServiceCardIllustration type={card.key} />
+        </div>
+      </div>
+
+      {/* Curved White Overlapping Body */}
+      <div className="relative -mt-4 rounded-t-xl bg-neutral-50 px-6 pt-5 pb-6 flex-1 flex flex-col justify-between gap-5">
+        <div className="space-y-2">
+          <div className="flex items-start justify-between gap-3">
+            <h3 className="text-[18px] sm:text-[20px] font-bold leading-[1.35] text-neutral-1000 group-hover:text-primary-500 transition-colors">
+              {card.title}
+            </h3>
+            <span
+              className="text-base font-semibold text-neutral-700 group-hover:text-primary-500 shrink-0 leading-none pt-1"
+              aria-hidden="true"
+            >
+              +
+            </span>
+          </div>
+          <p className="min-h-14 text-xs leading-[1.6] text-neutral-700 font-normal">
+            {card.description}
+          </p>
+        </div>
+
+        <div className="flex justify-center pt-1">
+          <span
+            className={`inline-flex items-center justify-center rounded-full px-5 py-2 text-xs font-semibold transition-colors ${tone.pill}`}
+          >
+            {card.ctaLabel}
+          </span>
+        </div>
+      </div>
+    </a>
+  );
+}
 
 function PublicApplicationPortal() {
   return (
     <main className="min-h-screen bg-neutral-100 font-sans text-neutral-1000 flex flex-col justify-between">
-      {/* Top Header */}
-      <header className="sticky top-0 z-30 bg-white border-b border-neutral-300">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-5 py-4 sm:px-8 gap-4">
-          <div className="flex items-center gap-3.5 min-w-0">
-            <div className="h-11 w-11 rounded-[10px] bg-white p-1 border border-neutral-300 shadow-xs flex items-center justify-center shrink-0">
-              <img src="/image/new_logo_prambon.png" alt="Logo SMPN 1 Prambon" className="h-full w-full object-contain" />
+      {/* Minimalist Top Navbar */}
+      <header className="sticky top-0 z-30 bg-neutral-50 border-b border-neutral-300">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-3.5 sm:px-8 gap-4">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="h-10 w-10 rounded-md bg-neutral-50 p-1 border border-neutral-300 shadow-sm flex items-center justify-center shrink-0">
+              <img
+                src="/image/new_logo_prambon.png"
+                alt="Logo SMPN 1 Prambon"
+                className="h-full w-full object-contain"
+              />
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <p className="text-sm sm:text-base font-bold text-primary-500 leading-tight tracking-tight truncate">
                   SMP NEGERI 1 PRAMBON
                 </p>
-                <span className="hidden sm:inline-block px-2 py-0.5 rounded-full text-[9px] font-bold bg-primary-100 text-primary-800 border border-primary-300">
-                  AKREDITASI A
+                <span className="hidden sm:inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold bg-primary-100 text-primary-800 border border-primary-300">
+                  Akreditasi A
                 </span>
               </div>
               <p className="text-xs text-neutral-700 truncate">
-                Portal Single Sign-On &amp; Ekosistem Layanan Sekolah
+                Ekosistem Layanan Pendidikan Terpadu
               </p>
             </div>
           </div>
 
+          <nav aria-label="Navigasi Portal Utama" className="hidden md:flex items-center gap-6 text-xs font-semibold text-neutral-700">
+            <Link href="/login?app=portal_siswa" className="hover:text-primary-500 transition-colors">
+              Portal Siswa
+            </Link>
+            <Link href="/login?app=portal_guru" className="hover:text-primary-500 transition-colors">
+              Portal Guru
+            </Link>
+            <a href="#layanan" className="hover:text-primary-500 transition-colors">
+              Layanan
+            </a>
+            <Link href="/konseling" className="hover:text-primary-500 transition-colors">
+              Konseling BK
+            </Link>
+          </nav>
+
           <div className="flex items-center gap-2 shrink-0">
             <Link
-              href="/login?app=portal_siswa"
-              className="hidden sm:inline-flex items-center gap-1.5 rounded-md border border-primary-300 bg-primary-50 px-3.5 py-2 text-xs font-bold text-primary-500 hover:bg-primary-100 transition"
-            >
-              <span>Portal Siswa</span>
-            </Link>
-            <Link
               href="/login?app=admin"
-              className="inline-flex items-center gap-2 rounded-md bg-primary-500 px-4 sm:px-5 py-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-primary-700"
+              className="inline-flex items-center gap-2 rounded-md bg-primary-500 px-4 py-2 text-xs font-semibold text-neutral-50 shadow-sm transition hover:bg-primary-700 active:bg-primary-800"
             >
               <span>Menu Admin</span>
-              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M14 5l7 7m0 0l-7 7m7-7H3" />
-              </svg>
             </Link>
           </div>
         </div>
       </header>
 
-      {/* Main Content */}
-      <div className="mx-auto max-w-7xl w-full px-5 py-8 sm:px-8 sm:py-10 flex-1 space-y-10">
+      {/* Main Content Shell */}
+      <div className="mx-auto max-w-6xl w-full px-5 sm:px-8 py-10 flex-1 space-y-12">
         {/* Hero Headline */}
         <section className="max-w-3xl space-y-2.5">
-          <div className="inline-flex items-center gap-2 rounded-full bg-primary-100 px-3 py-1 text-[11px] font-bold text-primary-800 border border-primary-300">
+          <div className="inline-flex items-center gap-2 rounded-full bg-primary-100 px-3 py-1 text-xs font-semibold text-primary-800 border border-primary-300">
             <span className="w-2 h-2 rounded-full bg-accent-500" />
-            <span>Gerbang Terpisah: Zona Umum, Portal Siswa &amp; Portal Guru</span>
+            <span>Single Sign-On Sekolah • Satu Akun Semua Layanan</span>
           </div>
-          <h1 className="text-2xl sm:text-4xl font-bold leading-tight text-neutral-1000 tracking-tight">
+          <h1 className="text-[28px] sm:text-[32px] font-bold leading-[1.25] text-neutral-1000 tracking-tight">
             Pusat Akses Layanan Pendidikan Sekolah
           </h1>
           <p className="text-xs sm:text-sm leading-relaxed text-neutral-700 font-normal">
-            Pilih gerbang portal sesuai peran Anda: Portal Khusus Siswa untuk memantau nilai, barcode, tatib &amp; konseling; Portal Khusus Guru untuk perangkat ajar &amp; pengajaran; atau layanan umum sekolah.
+            Pilih gerbang portal pribadi sesuai peran Anda sebagai Siswa atau Guru, atau langsung masuk ke aplikasi layanan pendidikan SMP Negeri 1 Prambon.
           </p>
         </section>
 
-        {/* SECTION 1: GERBANG PORTAL KHUSUS SISWA & GURU */}
-        <section aria-label="Portal Khusus Civitas" className="grid gap-5 md:grid-cols-2">
-          {/* Portal Khusus Siswa */}
-          <div className="rounded-xl border-2 border-primary-500 bg-white p-6 shadow-sm flex flex-col justify-between gap-5">
-            <div className="space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-primary-100 text-primary-800 border border-primary-300">
-                  <span className="w-1.5 h-1.5 rounded-full bg-primary-500" />
-                  <span>PORTAL KHUSUS SISWA</span>
-                </span>
-                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-accent-100 text-accent-1000 border border-accent-300">
-                  Wajib Login SSO NISN
-                </span>
-              </div>
-              <h2 className="text-xl font-bold text-neutral-1000">
-                Portal Pribadi Peserta Didik
-              </h2>
-              <p className="text-xs sm:text-sm text-neutral-700 leading-relaxed">
-                Akses terpusat 7 layanan pribadi siswa setelah login SSO: Jadwal Pelajaran, Kartu Barcode QR, Rekap Nilai Lengkap, Grafik Performa Belajar, Poin Pelanggaran, Prestasi, dan Bimbingan Konseling.
-              </p>
-              <div className="flex flex-wrap gap-1.5 pt-1">
-                {[
-                  'Jadwal Pelajaran',
-                  'Kartu Barcode Digital',
-                  'Rekap Nilai (Tugas–TKA)',
-                  'Grafik Performa',
-                  'Poin Pelanggaran',
-                  'Prestasi',
-                  'Feedback BK',
-                ].map((tag) => (
-                  <span
-                    key={tag}
-                    className="px-2 py-0.5 rounded-sm text-[10px] font-semibold bg-neutral-100 text-neutral-1000 border border-neutral-300"
-                  >
-                    {tag}
-                  </span>
-                ))}
-              </div>
-            </div>
-
-            <div className="pt-4 border-t border-neutral-300 flex flex-wrap items-center justify-between gap-3">
-              <span className="text-[11px] font-medium text-neutral-700">
-                Terarah langsung ke <code className="text-primary-500 font-semibold">/siswa</code>
-              </span>
-              <Link
-                href="/login?app=portal_siswa"
-                className="inline-flex items-center gap-2 rounded-md bg-primary-500 px-4 py-2.5 text-xs font-bold text-white hover:bg-primary-700 transition shadow-xs"
-              >
-                <span>Masuk Portal Khusus Siswa</span>
-                <span>→</span>
-              </Link>
-            </div>
+        {/* SECTION 1: GERBANG PORTAL CIVITAS */}
+        <section aria-label="Gerbang Portal Siswa dan Guru" className="space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-[20px] sm:text-[24px] font-bold leading-[1.3] text-neutral-1000">
+              Portal Pribadi Civitas
+            </h2>
+            <span className="text-xs font-semibold text-neutral-700">Siswa &amp; Pendidik</span>
           </div>
 
-          {/* Portal Khusus Guru */}
-          <div className="rounded-xl border-2 border-secondary-500 bg-white p-6 shadow-sm flex flex-col justify-between gap-5">
-            <div className="space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-secondary-100 text-secondary-1000 border border-secondary-300">
-                  <span className="w-1.5 h-1.5 rounded-full bg-secondary-500" />
-                  <span>PORTAL KHUSUS GURU</span>
-                </span>
-                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-neutral-100 text-neutral-700 border border-neutral-300">
-                  Ruang Kerja Pendidik
-                </span>
-              </div>
-              <h2 className="text-xl font-bold text-neutral-1000">
-                Ruang Kerja Terpadu Guru &amp; Jabatan
-              </h2>
-              <p className="text-xs sm:text-sm text-neutral-700 leading-relaxed">
-                Satu meja kerja harian untuk Guru Mapel, Wali Kelas, Guru Piket, Proktor UAS/TKA, Guru BK, dan Tim Tata Tertib sesuai plotting penugasan resmi di SSO.
-              </p>
-              <div className="flex flex-wrap gap-1.5 pt-1">
-                {[
-                  'Perangkat Ajar & RPP',
-                  'Presensi & Mode Piket',
-                  'e-Rapor & Walas',
-                  '4 Kanal CBT & Proktor',
-                  'Ruang BK / Tatib',
-                  'Kurasi Karya Perpus',
-                ].map((tag) => (
-                  <span
-                    key={tag}
-                    className="px-2 py-0.5 rounded-sm text-[10px] font-semibold bg-neutral-100 text-neutral-1000 border border-neutral-300"
-                  >
-                    {tag}
-                  </span>
-                ))}
-              </div>
-            </div>
-
-            <div className="pt-4 border-t border-neutral-300 flex flex-wrap items-center justify-between gap-3">
-              <span className="text-[11px] font-medium text-neutral-700">
-                Terarah langsung ke <code className="text-secondary-500 font-semibold">/guru</code>
-              </span>
-              <Link
-                href="/login?app=portal_guru"
-                className="inline-flex items-center gap-2 rounded-md bg-secondary-500 px-4 py-2.5 text-xs font-bold text-white hover:bg-[#3A759E] transition shadow-xs"
-              >
-                <span>Masuk Portal Khusus Guru</span>
-                <span>→</span>
-              </Link>
-            </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {portalGateCards.map((card) => (
+              <CurvedServiceCard key={card.key} card={card} />
+            ))}
           </div>
         </section>
 
-        {/* SECTION 2: ZONA LAYANAN UMUM (GURU, STAF, & SISWA) */}
-        <section className="space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div>
-              <h2 className="text-lg font-bold text-neutral-1000">
-                Zona Layanan Umum &amp; Aplikasi Ekosistem
+        {/* SECTION 2: ZONA LAYANAN EKOSISTEM (2x3) */}
+        <section id="layanan" aria-label="Layanan Ekosistem Sekolah" className="space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+            <div className="space-y-1">
+              <h2 className="text-[20px] sm:text-[24px] font-bold leading-[1.3] text-neutral-1000">
+                Layanan Ekosistem Sekolah
               </h2>
               <p className="text-xs text-neutral-700">
-                Pilih aplikasi spesifik untuk langsung masuk menuju layanan terkait atau akses Konseling Umum &amp; Bot AI.
+                Klik layanan yang dituju untuk langsung menuju halaman pembelajaran, asesmen, perpustakaan, atau konseling.
               </p>
             </div>
           </div>
 
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3" aria-label="Daftar aplikasi zona umum">
-            {publicApplications.map((app) => {
-              const targetHref = app.directUrl || app.internalHref || `/login?app=${encodeURIComponent(app.key)}`;
-              const isExternalDirect = Boolean(app.directUrl);
-              return (
-                <a
-                  key={app.key}
-                  href={targetHref}
-                  {...(isExternalDirect ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
-                  className={`group rounded-lg border border-neutral-300 bg-white p-5 shadow-xs transition-all duration-200 flex flex-col justify-between ${app.theme.hoverBorder} hover:shadow-md`}
-                >
-                  <div className="space-y-4">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className={`w-11 h-11 rounded-[10px] flex items-center justify-center border transition-transform group-hover:scale-105 ${app.theme.iconBg}`}>
-                        {app.icon}
-                      </div>
-                      <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${app.theme.badge}`}>
-                        {app.badge}
-                      </span>
-                    </div>
-
-                    <div>
-                      <h3 className="text-base font-bold text-neutral-1000 group-hover:text-primary-500 transition-colors">
-                        {app.name}
-                      </h3>
-                      <p className="mt-1.5 min-h-14 text-xs leading-relaxed text-neutral-700">
-                        {app.description}
-                      </p>
-                    </div>
-
-                    <div className="flex items-center gap-1.5 flex-wrap pt-1">
-                      {app.features.map((f, i) => (
-                        <span key={i} className="px-2 py-0.5 rounded-sm text-[10px] font-medium bg-neutral-100 text-neutral-1000 border border-neutral-300">
-                          {f}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="mt-5 pt-3.5 border-t border-neutral-300 flex items-center justify-between text-xs font-bold text-primary-500 group-hover:text-primary-800">
-                    <span>
-                      {isExternalDirect
-                        ? 'Buka Langsung'
-                        : app.internalHref
-                          ? 'Buka Layanan Umum'
-                          : 'Masuk Layanan'}
-                    </span>
-                    <span className="transition-transform group-hover:translate-x-1" aria-hidden="true">
-                      {isExternalDirect ? '↗' : '→'}
-                    </span>
-                  </div>
-                </a>
-              );
-            })}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+            {ecosystemCards.map((card) => (
+              <CurvedServiceCard key={card.key} card={card} />
+            ))}
           </div>
         </section>
-
-        {/* Info Note Banner */}
-        <div className="rounded-lg border border-secondary-300 bg-secondary-100 p-4 text-xs text-secondary-1000 flex items-start sm:items-center gap-3">
-          <div className="w-6 h-6 rounded-sm bg-white text-secondary-1000 border border-secondary-300 flex items-center justify-center shrink-0 font-bold text-xs">
-            i
-          </div>
-          <p className="leading-relaxed">
-            Satu akun untuk semua layanan. Peserta Didik masuk lewat <strong>Portal Khusus Siswa</strong> untuk melihat nilai, kartu barcode, dan konseling; Pendidik masuk lewat <strong>Portal Khusus Guru</strong> untuk ruang kerja mengajar harian.
-          </p>
-        </div>
       </div>
 
-      {/* Footer */}
-      <footer className="border-t border-neutral-300 bg-white py-5 px-5 sm:px-8 text-xs text-neutral-700">
-        <div className="mx-auto max-w-7xl flex flex-col sm:flex-row items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <span className="font-semibold text-neutral-1000">SMP Negeri 1 Prambon</span>
-            <span>•</span>
-            <span>Kabupaten Sidoarjo</span>
-            <span>•</span>
-            <span>NPSN 20501867</span>
+      {/* Multi-Column Info Footer + Bottom Copyright Bar */}
+      <footer className="bg-neutral-50 border-t border-neutral-300 mt-8">
+        <div className="mx-auto max-w-6xl px-5 sm:px-8 py-8 grid grid-cols-2 sm:grid-cols-4 gap-6 text-xs">
+          <div className="col-span-2 sm:col-span-1 space-y-1.5">
+            <p className="font-bold text-neutral-1000">SMP Negeri 1 Prambon</p>
+            <p className="text-neutral-700 leading-relaxed">
+              Kabupaten Sidoarjo, Jawa Timur
+              <br />
+              NPSN 20501867
+            </p>
           </div>
-          <p className="text-[11px] text-neutral-700">
-            Hak Cipta © {new Date().getFullYear()} Spenspra Digital Ecosystem. All rights reserved.
-          </p>
+          <div className="space-y-1.5">
+            <p className="font-bold text-neutral-1000">Portal Civitas</p>
+            <ul className="space-y-1 text-neutral-700">
+              <li>
+                <Link href="/login?app=portal_siswa" className="hover:text-primary-500">
+                  Portal Khusus Siswa
+                </Link>
+              </li>
+              <li>
+                <Link href="/login?app=portal_guru" className="hover:text-primary-500">
+                  Portal Khusus Guru
+                </Link>
+              </li>
+              <li>
+                <Link href="/login?app=admin" className="hover:text-primary-500">
+                  Menu Admin Sekolah
+                </Link>
+              </li>
+            </ul>
+          </div>
+          <div className="space-y-1.5">
+            <p className="font-bold text-neutral-1000">Pembelajaran &amp; Nilai</p>
+            <ul className="space-y-1 text-neutral-700">
+              <li>
+                <Link href="/login?app=elearning" className="hover:text-primary-500">
+                  Spenspra Belajar (CBT)
+                </Link>
+              </li>
+              <li>
+                <Link href="/login?app=rapor" className="hover:text-primary-500">
+                  e-Rapor Spenspra
+                </Link>
+              </li>
+              <li>
+                <a
+                  href="https://erapor.spenspra.com"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="hover:text-primary-500"
+                >
+                  e-Rapor Kemdikbud ↗
+                </a>
+              </li>
+            </ul>
+          </div>
+          <div className="space-y-1.5">
+            <p className="font-bold text-neutral-1000">Layanan Sekolah</p>
+            <ul className="space-y-1 text-neutral-700">
+              <li>
+                <Link href="/konseling" className="hover:text-primary-500">
+                  Bimbingan Konseling (BK)
+                </Link>
+              </li>
+              <li>
+                <Link href="/login?app=perpus" className="hover:text-primary-500">
+                  e-Perpustakaan
+                </Link>
+              </li>
+              <li>
+                <Link href="/login?app=presensi" className="hover:text-primary-500">
+                  Presensi Digital QR
+                </Link>
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <div className="border-t border-neutral-300 bg-neutral-100 py-4 px-5 sm:px-8 text-xs text-neutral-700">
+          <div className="mx-auto max-w-6xl flex flex-col sm:flex-row items-center justify-between gap-2">
+            <span className="font-semibold text-neutral-1000">Spenspra Digital Ecosystem</span>
+            <span>
+              Hak Cipta © {new Date().getFullYear()} SMP Negeri 1 Prambon. All rights reserved.
+            </span>
+          </div>
         </div>
       </footer>
     </main>
