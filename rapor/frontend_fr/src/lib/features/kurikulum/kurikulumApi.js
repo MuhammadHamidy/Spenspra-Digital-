@@ -186,4 +186,102 @@ export const kurikulumApi = {
     a.remove();
     URL.revokeObjectURL(url);
   },
+
+  uploadDocument: async (formData) => {
+    const token = tokenStorage.getToken();
+    try {
+      const res = await fetch(`${BASE_URL}/kurikulum/documents/upload`, {
+        method: 'POST',
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        body: formData,
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        return {
+          success: false,
+          error: { message: json?.error || json?.message || `Gagal mengunggah dokumen (${res.status})` },
+        };
+      }
+      return { success: true, data: json?.data || json };
+    } catch (err) {
+      return { success: false, error: { message: err?.message || 'Koneksi ke server gagal' } };
+    }
+  },
+
+  downloadUploadedFile: async (id, titleFallback = 'Dokumen_Perangkat_Ajar') => {
+    const token = tokenStorage.getToken();
+    const res = await fetch(`${BASE_URL}/kurikulum/documents/${encodeURIComponent(id)}/download`, {
+      method: 'GET',
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!res.ok) {
+      throw new Error(`Gagal mengunduh file dokumen (${res.status})`);
+    }
+    const disposition = res.headers.get('Content-Disposition') || '';
+    const match = disposition.match(/filename="([^"]+)"/i);
+    const filename = match?.[1] || `${titleFallback.replace(/[^a-zA-Z0-9._-]+/g, '_')}.pdf`;
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  },
+
+  listAssignments: async ({ academicYear, semester, activeOnly = false } = {}) => {
+    const q = new URLSearchParams();
+    if (academicYear) q.set('academic_year', academicYear);
+    if (semester) q.set('semester', semester);
+    if (activeOnly) q.set('active_only', 'true');
+    const qs = q.toString();
+    return fetchKurikulumJson(`/kurikulum/assignments${qs ? `?${qs}` : ''}`);
+  },
+
+  createAssignment: async (payload) =>
+    fetchKurikulumJson('/kurikulum/assignments', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  updateAssignment: async (id, payload) =>
+    fetchKurikulumJson(`/kurikulum/assignments/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+
+  deleteAssignment: async (id) =>
+    fetchKurikulumJson(`/kurikulum/assignments/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    }),
+
+  getMonitoringChecklist: async ({ assignmentId, academicYear, semester, subjectCode, search, onlyIncomplete = false } = {}) => {
+    const q = new URLSearchParams();
+    if (assignmentId) q.set('assignment_id', assignmentId);
+    if (academicYear) q.set('academic_year', academicYear);
+    if (semester) q.set('semester', semester);
+    if (subjectCode) q.set('subject_code', subjectCode);
+    if (search) q.set('search', search);
+    if (onlyIncomplete) q.set('only_incomplete', 'true');
+    const qs = q.toString();
+    return fetchKurikulumJson(`/kurikulum/monitoring/checklist${qs ? `?${qs}` : ''}`);
+  },
+
+  sendReminders: async (assignmentId, payload) =>
+    fetchKurikulumJson(`/kurikulum/assignments/${encodeURIComponent(assignmentId)}/remind`, {
+      method: 'POST',
+      body: JSON.stringify(payload || {}),
+    }),
+
+  listReminders: async (assignmentId) =>
+    fetchKurikulumJson(`/kurikulum/assignments/${encodeURIComponent(assignmentId)}/reminders`),
+
+  getMyTasks: async () => fetchKurikulumJson('/kurikulum/my-tasks'),
+
+  markReminderRead: async (reminderId) =>
+    fetchKurikulumJson(`/kurikulum/reminders/${encodeURIComponent(reminderId)}/read`, {
+      method: 'POST',
+    }),
 };

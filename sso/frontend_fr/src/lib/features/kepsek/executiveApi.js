@@ -60,6 +60,7 @@ async function fetchFromApp(app, endpoint) {
 export const executiveApi = {
   fetchAllFivePillars: async () => {
     const [
+      checklistRes,
       docsRes,
       foldersRes,
       journalsRes,
@@ -73,6 +74,7 @@ export const executiveApi = {
       literarySumRes,
       literaryPubRes,
     ] = await Promise.allSettled([
+      fetchFromApp('rapor', '/kurikulum/monitoring/checklist'),
       fetchFromApp('rapor', '/kurikulum/documents'),
       fetchFromApp('rapor', '/kurikulum/folders'),
       fetchFromApp('rapor', '/presensi/journals'),
@@ -91,6 +93,7 @@ export const executiveApi = {
 
     return {
       pilar1Kurikulum: {
+        checklist: val(checklistRes)?.data || null,
         documents: Array.isArray(val(docsRes)?.data) ? val(docsRes).data : [],
         folders: Array.isArray(val(foldersRes)?.data) ? val(foldersRes).data : [],
       },

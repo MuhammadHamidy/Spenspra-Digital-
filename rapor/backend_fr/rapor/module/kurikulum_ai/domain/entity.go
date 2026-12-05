@@ -198,6 +198,17 @@ type Repository interface {
 	Update(ctx context.Context, doc *TeachingDocument) error
 	Delete(ctx context.Context, id string) error
 	UpdateExportedFilePath(ctx context.Context, id, filePath string) error
+
+	ListAssignments(ctx context.Context, academicYear, semester string, activeOnly bool) ([]DocumentAssignment, error)
+	GetAssignmentByID(ctx context.Context, id string) (*DocumentAssignment, error)
+	CreateAssignment(ctx context.Context, a *DocumentAssignment) error
+	UpdateAssignment(ctx context.Context, a *DocumentAssignment) error
+	DeleteAssignment(ctx context.Context, id string) error
+
+	CreateReminder(ctx context.Context, r *AssignmentReminder) error
+	ListRemindersByAssignment(ctx context.Context, assignmentID string) ([]AssignmentReminder, error)
+	ListRemindersForTeacher(ctx context.Context, teacherID, teacherName string, limit int) ([]AssignmentReminder, error)
+	MarkReminderRead(ctx context.Context, reminderID, teacherID, teacherName string) error
 }
 
 type UseCase interface {
@@ -212,6 +223,18 @@ type UseCase interface {
 	ExportDocument(ctx context.Context, docID, format string) (fileName, contentType string, payload []byte, savedPath string, err error)
 	GetAIQuota(ctx context.Context, actorID string) (*AIQuotaInfo, error)
 	GenerateSection(ctx context.Context, actorID string, req GenerateSectionRequest) (*GenerateSectionResponse, error)
+
+	UploadDocument(ctx context.Context, actorID, actorName string, req UploadDocumentRequest, originalFilename string, payload []byte) (*TeachingDocument, error)
+	DownloadUploadedDocument(ctx context.Context, docID string) (fileName, contentType string, payload []byte, err error)
+	ListAssignments(ctx context.Context, academicYear, semester string, activeOnly bool) ([]DocumentAssignment, error)
+	CreateAssignment(ctx context.Context, actorID, actorName string, req SaveAssignmentRequest) (*DocumentAssignment, error)
+	UpdateAssignment(ctx context.Context, id string, req SaveAssignmentRequest) (*DocumentAssignment, error)
+	DeleteAssignment(ctx context.Context, id string) error
+	GetMonitoringChecklist(ctx context.Context, filter ChecklistFilter) (*MonitoringChecklistResponse, error)
+	SendReminders(ctx context.Context, assignmentID, actorID, actorName string, req SendReminderRequest) ([]AssignmentReminder, error)
+	ListReminders(ctx context.Context, assignmentID string) ([]AssignmentReminder, error)
+	GetMyTasksAndReminders(ctx context.Context, actorID, actorUsername, actorName string) (*MyTasksResponse, error)
+	MarkReminderRead(ctx context.Context, reminderID, actorID, actorName string) error
 }
 
 func NormalizeDocType(raw string) (string, error) {

@@ -15,10 +15,13 @@ type repository struct {
 
 func NewRepository(db *gorm.DB) domain.Repository {
 	_ = db.Exec(`CREATE SCHEMA IF NOT EXISTS kurikulum`).Error
-	_ = db.AutoMigrate(&domain.TeachingDocument{})
+	_ = db.AutoMigrate(&domain.TeachingDocument{}, &domain.DocumentAssignment{}, &domain.AssignmentReminder{})
 	_ = db.Exec(`CREATE INDEX IF NOT EXISTS idx_kurikulum_docs_folder ON kurikulum.teaching_documents (academic_year, semester, subject_code, grade_level)`).Error
 	_ = db.Exec(`CREATE INDEX IF NOT EXISTS idx_kurikulum_docs_teacher ON kurikulum.teaching_documents (teacher_sso_id, academic_year, semester)`).Error
 	_ = db.Exec(`CREATE INDEX IF NOT EXISTS idx_kurikulum_docs_shared ON kurikulum.teaching_documents (status, subject_code)`).Error
+	_ = db.Exec(`CREATE INDEX IF NOT EXISTS idx_kurikulum_assign_period ON kurikulum.document_assignments (academic_year, semester, is_active, due_date)`).Error
+	_ = db.Exec(`CREATE INDEX IF NOT EXISTS idx_kurikulum_reminders_assign ON kurikulum.assignment_reminders (assignment_id, sent_at DESC)`).Error
+	_ = db.Exec(`CREATE INDEX IF NOT EXISTS idx_kurikulum_reminders_teacher ON kurikulum.assignment_reminders (teacher_sso_id, read_at, sent_at DESC)`).Error
 	return &repository{db: db}
 }
 

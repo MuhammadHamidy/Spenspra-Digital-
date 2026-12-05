@@ -15,27 +15,35 @@ import (
 	gradeCompDomain "github.com/rapor/rapor-be/rapor/module/grade_components/domain"
 	"github.com/rapor/rapor-be/rapor/module/kurikulum_ai/domain"
 	"github.com/rapor/rapor-be/rapor/module/kurikulum_ai/exporter"
+	parentWaDomain "github.com/rapor/rapor-be/rapor/module/parent_wa/domain"
+	attendanceDomain "github.com/rapor/rapor-be/rapor/module/school_attendances/domain"
 	"github.com/redis/go-redis/v9"
 )
 
 type useCase struct {
-	repo        domain.Repository
-	aiProvider  domain.AIProvider
-	gradeCompUC gradeCompDomain.UseCase
-	redisClient redis.UniversalClient
+	repo         domain.Repository
+	aiProvider   domain.AIProvider
+	gradeCompUC  gradeCompDomain.UseCase
+	attendanceUC attendanceDomain.UseCase
+	waGateway    parentWaDomain.WhatsAppGateway
+	redisClient  redis.UniversalClient
 }
 
 func NewUseCase(
 	repo domain.Repository,
 	aiProvider domain.AIProvider,
 	gradeCompUC gradeCompDomain.UseCase,
+	attendanceUC attendanceDomain.UseCase,
+	waGateway parentWaDomain.WhatsAppGateway,
 	redisClient redis.UniversalClient,
 ) domain.UseCase {
 	return &useCase{
-		repo:        repo,
-		aiProvider:  aiProvider,
-		gradeCompUC: gradeCompUC,
-		redisClient: redisClient,
+		repo:         repo,
+		aiProvider:   aiProvider,
+		gradeCompUC:  gradeCompUC,
+		attendanceUC: attendanceUC,
+		waGateway:    waGateway,
+		redisClient:  redisClient,
 	}
 }
 

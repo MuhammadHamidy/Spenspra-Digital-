@@ -165,11 +165,102 @@ function KepsekDashboardContent() {
 
       {/* PILAR 1: PERANGKAT AJAR */}
       {(activePillar === 'all' || activePillar === 'p1') && (
-        <section className="rounded-[14px] border border-neutral-300 bg-white p-5 space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-bold text-neutral-1000">Pilar 1 — Perangkat Ajar Guru (RPP, RPE, Modul Ajar, CP/TP)</h2>
-            <span className="text-[11px] text-neutral-700">{p1.folders.length} Folder Mapel</span>
+        <section className="rounded-[14px] border border-neutral-300 bg-white p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-bold text-neutral-1000">
+                Pilar 1 — Perangkat Ajar Guru (RPP, RPE, Modul Ajar, CP/TP)
+              </h2>
+              {p1.checklist?.assignment && (
+                <p className="text-[11px] text-neutral-700 mt-0.5">
+                  Penugasan aktif: <strong>{p1.checklist.assignment.title}</strong> · Tenggat:{' '}
+                  {new Date(p1.checklist.assignment.due_date).toLocaleDateString('id-ID', {
+                    day: '2-digit',
+                    month: 'short',
+                    year: 'numeric',
+                  })}
+                </p>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[11px] text-neutral-700">{p1.folders.length} Folder Mapel</span>
+              <a
+                href={`${(process.env.NEXT_PUBLIC_RAPOR_URL || 'https://rapor.spenspra.com').replace(/\/$/, '')}/kurikulum/monitoring`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-3 py-1.5 rounded-md bg-primary-500 text-[11px] font-bold text-white hover:bg-primary-700"
+              >
+                Kelola Checklist &amp; Kirim Pengingat →
+              </a>
+            </div>
           </div>
+
+          {p1.checklist?.assignment && (
+            <div className="rounded-[10px] border border-neutral-300 bg-neutral-50 p-4 space-y-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                <div className="rounded-lg bg-white border border-neutral-300 p-3">
+                  <p className="text-[10px] font-bold text-neutral-700 uppercase">Kepatuhan Penugasan</p>
+                  <p className="mt-1 text-lg font-extrabold text-primary-500">
+                    {Math.round(p1.checklist.summary?.overall_percent || 0)}%
+                  </p>
+                  <p className="text-[11px] text-neutral-700">
+                    {p1.checklist.summary?.complete_teachers || 0} / {p1.checklist.summary?.total_teachers || 0} guru tuntas
+                  </p>
+                </div>
+                <div className="rounded-lg bg-white border border-neutral-300 p-3">
+                  <p className="text-[10px] font-bold text-neutral-700 uppercase">Guru Melewati Tenggat</p>
+                  <p className="mt-1 text-lg font-extrabold text-danger-500">
+                    {p1.checklist.summary?.overdue_teachers || 0}
+                  </p>
+                  <p className="text-[11px] text-neutral-700">
+                    Dari {p1.checklist.summary?.incomplete_teachers || 0} guru yang belum lengkap
+                  </p>
+                </div>
+                <div className="rounded-lg bg-white border border-neutral-300 p-3">
+                  <p className="text-[10px] font-bold text-neutral-700 uppercase">Pengingat Terkirim</p>
+                  <p className="mt-1 text-lg font-extrabold text-neutral-1000">
+                    {p1.checklist.summary?.reminders_sent_count || 0}
+                  </p>
+                  <p className="text-[11px] text-neutral-700">Notifikasi &amp; WhatsApp ke guru</p>
+                </div>
+              </div>
+
+              {(p1.checklist.rows || []).some((r) => !r.is_complete) && (
+                <div className="space-y-1.5">
+                  <p className="text-[11px] font-bold text-neutral-700 uppercase">
+                    Daftar Prioritas Guru Belum Lengkap
+                  </p>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                    {(p1.checklist.rows || [])
+                      .filter((r) => !r.is_complete)
+                      .slice(0, activePillar === 'all' ? 4 : 12)
+                      .map((r) => (
+                        <div
+                          key={r.teacher_sso_id || r.teacher_name}
+                          className="rounded-lg bg-white border border-neutral-300 px-3 py-2 flex items-center justify-between gap-2 text-xs"
+                        >
+                          <div className="min-w-0">
+                            <p className="font-bold text-neutral-1000 truncate">{r.teacher_name}</p>
+                            <p className="text-[11px] text-danger-500 truncate">
+                              Kurang: {(r.missing_doc_types || []).join(', ')}
+                            </p>
+                          </div>
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
+                              r.has_overdue
+                                ? 'bg-danger-50 text-danger-500 border border-[#E6B8B3]'
+                                : 'bg-accent-100 text-accent-1000'
+                            }`}
+                          >
+                            {r.completed_count}/{r.required_count} ({Math.round(r.progress_percent || 0)}%)
+                          </span>
+                        </div>
+                      ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
           {p1.documents.length === 0 ? (
             <p className="text-xs text-neutral-700">Belum ada dokumen perangkat ajar terdata.</p>
           ) : (

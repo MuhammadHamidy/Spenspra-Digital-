@@ -60,7 +60,9 @@ func (h *KurikulumHandler) RegisterRoutes(app *fiber.App, authMw *middleware.Aut
 		api := app.Group("/api/kurikulum", authMw.Authenticate(), requireStaff)
 		api.Get("/folders", h.ListFolders)
 		api.Get("/documents", h.ListDocuments)
+		api.Post("/documents/upload", h.UploadDocument)
 		api.Get("/documents/:id", h.GetDocument)
+		api.Get("/documents/:id/download", h.DownloadUploadedDocument)
 		api.Post("/documents", h.CreateDocument)
 		api.Put("/documents/:id", h.UpdateDocument)
 		api.Delete("/documents/:id", h.DeleteDocument)
@@ -69,6 +71,18 @@ func (h *KurikulumHandler) RegisterRoutes(app *fiber.App, authMw *middleware.Aut
 		api.Get("/documents/:id/export", h.ExportDocument)
 		api.Get("/ai/quota", h.GetAIQuota)
 		api.Post("/ai/generate-section", h.GenerateSection)
+
+		api.Get("/my-tasks", h.GetMyTasks)
+		api.Post("/reminders/:id/read", h.MarkReminderRead)
+
+		mon := app.Group("/api/kurikulum", authMw.Authenticate(), requireAdminOrPrincipal)
+		mon.Get("/assignments", h.ListAssignments)
+		mon.Post("/assignments", h.CreateAssignment)
+		mon.Put("/assignments/:id", h.UpdateAssignment)
+		mon.Delete("/assignments/:id", h.DeleteAssignment)
+		mon.Get("/monitoring/checklist", h.GetMonitoringChecklist)
+		mon.Post("/assignments/:id/remind", h.SendReminders)
+		mon.Get("/assignments/:id/reminders", h.ListReminders)
 	} else {
 		app.Get("/api/kurikulum/folders", h.ListFolders)
 		app.Get("/api/kurikulum/documents", h.ListDocuments)

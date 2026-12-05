@@ -90,6 +90,7 @@ export default function Navbar({ onToggleMobileSidebar = () => {} }) {
     if (pathname.startsWith('/presensi/jurnal')) return { section: 'Presensi', sub: 'Jurnal Mengajar & Guru Piket' };
     if (pathname.startsWith('/presensi/jadwal-piket')) return { section: 'Presensi', sub: 'Jadwal Mapel & Piket Harian' };
     if (pathname.startsWith('/presensi/wa-ortu')) return { section: 'Presensi', sub: 'Laporan WA Orang Tua Pulang' };
+    if (pathname.startsWith('/kurikulum/monitoring')) return { section: 'Kurikulum', sub: 'Monitoring Penugasan & Checklist' };
     if (pathname.startsWith('/kurikulum/perangkat')) return { section: 'Kurikulum', sub: 'Perangkat Pembelajaran & AI' };
     if (pathname.startsWith('/admin/monitoring')) return { section: 'Monitoring', sub: 'Supervisi & Pengesahan' };
     if (pathname.startsWith('/wali-kelas')) return { section: 'Penilaian', sub: 'Wali Kelas' };
