@@ -272,9 +272,9 @@ function CurvedServiceCard({ card }) {
 function PublicApplicationPortal() {
   return (
     <main className="min-h-screen bg-neutral-100 font-sans text-neutral-1000 flex flex-col justify-between">
-      {/* Minimalist Top Navbar */}
+      {/* Minimalist 3-Zone Top Navbar */}
       <header className="sticky top-0 z-30 bg-neutral-50 border-b border-neutral-300">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-3.5 sm:px-8 gap-4">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-5 sm:px-8 h-[72px] gap-4">
           <div className="flex items-center gap-3 min-w-0">
             <div className="h-10 w-10 rounded-md bg-neutral-50 p-1 border border-neutral-300 shadow-sm flex items-center justify-center shrink-0">
               <img
@@ -288,7 +288,7 @@ function PublicApplicationPortal() {
                 <p className="text-sm sm:text-base font-bold text-primary-500 leading-tight tracking-tight truncate">
                   SMP NEGERI 1 PRAMBON
                 </p>
-                <span className="hidden sm:inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold bg-primary-100 text-primary-800 border border-primary-300">
+                <span className="hidden lg:inline-block px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-primary-100 text-primary-800 border border-primary-300">
                   Akreditasi A
                 </span>
               </div>
@@ -298,17 +298,32 @@ function PublicApplicationPortal() {
             </div>
           </div>
 
-          <nav aria-label="Navigasi Portal Utama" className="hidden md:flex items-center gap-6 text-xs font-semibold text-neutral-700">
-            <Link href="/login?app=portal_siswa" className="hover:text-primary-500 transition-colors">
+          <nav
+            aria-label="Navigasi Portal Utama"
+            className="hidden md:inline-flex items-center gap-1 rounded-full bg-neutral-100 border border-neutral-300 p-1"
+          >
+            <Link
+              href="/login?app=portal_siswa"
+              className="px-3.5 py-1.5 rounded-full text-xs font-semibold text-neutral-700 hover:bg-neutral-50 hover:text-primary-500 transition"
+            >
               Portal Siswa
             </Link>
-            <Link href="/login?app=portal_guru" className="hover:text-primary-500 transition-colors">
+            <Link
+              href="/login?app=portal_guru"
+              className="px-3.5 py-1.5 rounded-full text-xs font-semibold text-neutral-700 hover:bg-neutral-50 hover:text-primary-500 transition"
+            >
               Portal Guru
             </Link>
-            <a href="#layanan" className="hover:text-primary-500 transition-colors">
+            <a
+              href="#layanan"
+              className="px-3.5 py-1.5 rounded-full text-xs font-semibold text-neutral-700 hover:bg-neutral-50 hover:text-primary-500 transition"
+            >
               Layanan
             </a>
-            <Link href="/konseling" className="hover:text-primary-500 transition-colors">
+            <Link
+              href="/konseling"
+              className="px-3.5 py-1.5 rounded-full text-xs font-semibold text-neutral-700 hover:bg-neutral-50 hover:text-primary-500 transition"
+            >
               Konseling BK
             </Link>
           </nav>
@@ -316,7 +331,7 @@ function PublicApplicationPortal() {
           <div className="flex items-center gap-2 shrink-0">
             <Link
               href="/login?app=admin"
-              className="inline-flex items-center gap-2 rounded-md bg-primary-500 px-4 py-2 text-xs font-semibold text-neutral-50 shadow-sm transition hover:bg-primary-700 active:bg-primary-800"
+              className="inline-flex items-center gap-2 rounded-full bg-primary-500 px-5 py-2 text-xs font-semibold text-neutral-50 shadow-sm transition hover:bg-primary-700 active:bg-primary-800"
             >
               <span>Menu Admin</span>
             </Link>
