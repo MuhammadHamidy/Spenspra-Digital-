@@ -133,10 +133,6 @@ func (u *useCase) StartStudentExam(ctx context.Context, examID, token, studentID
 		return nil, errors.New("ujian tidak ditemukan")
 	}
 
-	if exam.Token != "" && strings.ToUpper(strings.TrimSpace(token)) != strings.ToUpper(strings.TrimSpace(exam.Token)) {
-		return nil, errors.New("token ujian tidak valid! periksa token dari pengawas")
-	}
-
 	if studentID == "" {
 		studentID = "std-demo"
 	}
@@ -145,6 +141,17 @@ func (u *useCase) StartStudentExam(ctx context.Context, examID, token, studentID
 	}
 	if classCode == "" {
 		classCode = exam.ClassCode
+	}
+
+	// If the student already unlocked and started a session (e.g. entering /ujian/[id]/run
+	// after GetExamDetail stripped exam.Token for security, or refreshing mid-exam),
+	// resume that existing session without rejecting on an empty token.
+	if existing, sErr := u.repo.GetSessionByExamAndStudent(ctx, examID, studentID); sErr == nil && existing != nil {
+		return existing, nil
+	}
+
+	if exam.Token != "" && strings.ToUpper(strings.TrimSpace(token)) != strings.ToUpper(strings.TrimSpace(exam.Token)) {
+		return nil, errors.New("token ujian tidak valid! periksa token dari pengawas")
 	}
 
 	return u.repo.GetOrCreateSession(ctx, examID, studentID, studentName, classCode)
