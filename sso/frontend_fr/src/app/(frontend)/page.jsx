@@ -153,15 +153,15 @@ function PublicApplicationPortal() {
             >
               <span>Portal Siswa</span>
             </Link>
-            <a
-              href="/login"
+            <Link
+              href="/login?app=admin"
               className="inline-flex items-center gap-2 rounded-md bg-primary-500 px-4 sm:px-5 py-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-primary-700"
             >
-              <span>Masuk Akun SSO</span>
+              <span>Menu Admin</span>
               <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M14 5l7 7m0 0l-7 7m7-7H3" />
               </svg>
-            </a>
+            </Link>
           </div>
         </div>
       </header>

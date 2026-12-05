@@ -4,6 +4,7 @@ import React, { useState, Suspense } from 'react';
 import Image from 'next/image';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/lib/features/auth/presentation/useAuth';
+import { tokenStorage } from '@/lib/common/tokenStorage';
 import { getDynamicAppUrl } from '@/lib/common/urlHelper';
 
 function LoginForm() {
@@ -63,6 +64,7 @@ function LoginForm() {
   const redirectUriParam = searchParams.get('redirect_uri') || searchParams.get('redirect') || '';
 
   const getTargetAppName = () => {
+    if (appParam === 'admin' || appParam === 'admin_hub' || redirectUriParam.startsWith('/admin') || redirectUriParam.startsWith('/superadmin')) return 'Menu Khusus Admin Sekolah';
     if (appParam === 'portal_siswa' || appParam === 'siswa' || redirectUriParam.startsWith('/siswa')) return 'Portal Khusus Siswa';
     if (appParam === 'portal_guru' || appParam === 'guru' || redirectUriParam.startsWith('/guru')) return 'Portal Khusus Guru';
     if (appParam === 'konseling' || appParam === 'bk' || redirectUriParam.startsWith('/konseling')) return 'Layanan Bimbingan Konseling (BK)';
@@ -168,7 +170,27 @@ function LoginForm() {
       const isEducator = isProctor || ['GURU', 'WALI_KELAS', 'PENDIDIK', 'GURU_BK', 'GURU_TATIB', 'KEPALA_SEKOLAH', 'TENDIK', 'TENAGA_KEPENDIDIKAN'].includes(roleName);
       const isPureAdmin = ['ADMIN', 'ADMIN_RAPOR', 'ADMIN_ABSENSI', 'ADMIN_PROKTOR', 'ADMIN_PERPUS', 'PUSTAKAWAN'].includes(roleName);
 
-      // 0. PORTAL KHUSUS SISWA / PORTAL KHUSUS GURU / KONSELING
+      // 0. MENU KHUSUS ADMIN / PORTAL KHUSUS SISWA / PORTAL KHUSUS GURU / KONSELING
+      if (requestedApp === 'admin' || requestedApp === 'admin_hub' || requestedApp.startsWith('/admin') || requestedApp.startsWith('/superadmin')) {
+        const isSuper = roleName === 'SUPER_ADMIN' || roleName === 'SUPER-ADMIN';
+        if (!isSuper && !isPureAdmin && !isKepalaSekolah) {
+          tokenStorage.clear();
+          setError('Menu ini khusus Administrator Sekolah. Siswa dan Guru silakan masuk melalui Portal Khusus Siswa, Portal Khusus Guru, atau kartu layanan.');
+          setLoading(false);
+          return;
+        }
+        if (isSuper) {
+          redirectTo('/superadmin');
+          return;
+        }
+        if (isKepalaSekolah) {
+          redirectTo('/kepsek');
+          return;
+        }
+        redirectTo('/admin/hub');
+        return;
+      }
+
       if (requestedApp === 'portal_siswa' || requestedApp === 'siswa' || requestedApp.startsWith('/siswa')) {
         if (!isSiswa) {
           setError('Portal Khusus Siswa hanya dapat diakses menggunakan akun Peserta Didik (NISN).');
