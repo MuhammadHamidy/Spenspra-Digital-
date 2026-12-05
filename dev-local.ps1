@@ -153,7 +153,7 @@ if (-not $SkipInfra) {
 $moduleSpecs = @{
     sso = @{
         ApiDir = Join-Path $root 'sso\backend_fr\sso'
-        ApiCmd = 'go run .'
+        ApiCmd = 'go run . serve'
         ApiTitle = 'Spenspra SSO API (8080)'
         ApiEnv = @{
             APP_NAME = 'sso'
@@ -187,7 +187,7 @@ $moduleSpecs = @{
     }
     rapor = @{
         ApiDir = Join-Path $root 'rapor\backend_fr\rapor'
-        ApiCmd = 'go run .'
+        ApiCmd = 'go run . serve'
         ApiTitle = 'Spenspra Rapor API (8082)'
         ApiEnv = @{
             APP_NAME = 'rapor'
@@ -218,7 +218,7 @@ $moduleSpecs = @{
     }
     elearning = @{
         ApiDir = Join-Path $root 'elearning\backend_fr\elearning'
-        ApiCmd = 'go run .'
+        ApiCmd = 'go run . serve'
         ApiTitle = 'Spenspra E-Learning API (8084)'
         ApiEnv = @{
             APP_NAME = 'elearning'
@@ -273,7 +273,7 @@ $moduleSpecs = @{
     }
     perpus = @{
         ApiDir = Join-Path $root 'perpus\backend_fr\facerec'
-        ApiCmd = 'go run .'
+        ApiCmd = 'go run . serve'
         ApiTitle = 'Spenspra Perpus API (8083)'
         ApiEnv = @{
             APP_NAME = 'perpus'
