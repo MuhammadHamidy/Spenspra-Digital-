@@ -180,11 +180,11 @@ function LoginForm() {
               sessionStorage.removeItem('sso_login_queue_ticket');
             } catch {}
           }
-          const isTransient = [429, 502, 503, 504].includes(Number(loginErr?.status));
+          const isTransient = Boolean(loginErr?.isNetworkError) || [429, 502, 503, 504].includes(Number(loginErr?.status));
           if (!isTransient || attempt === maxAttempts) {
             throw loginErr;
           }
-          setStatusNote('Server sedang padat, mencoba masuk otomatis...');
+          setStatusNote('Koneksi sedang padat, mencoba masuk otomatis...');
           await sleep(2500 + Math.floor(Math.random() * 2000));
           if (unmountedRef.current) return;
         }

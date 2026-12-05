@@ -64,6 +64,7 @@ services:
       APP_NAME: sso
       APP_ENV: production
       APP_PORT: 8080
+      APP_WRITE_WAIT_TIMEOUT: 120s
       APP_POSTGRES_URL: postgres://${DB_USER:-user}:${DB_PASSWORD:-change-me}@postgres:5432/${SSO_DB_NAME:-presdig_sso}?sslmode=disable
       APP_REDIS_ADDRESS: redis:6379
       APP_REDIS_PASSWORD: "${REDIS_PASSWORD:-}"
@@ -176,6 +177,7 @@ services:
       APP_NAME: rapor
       APP_ENV: production
       APP_PORT: 8080
+      APP_WRITE_WAIT_TIMEOUT: 120s
       APP_POSTGRES_URL: postgres://${DB_USER:-user}:${DB_PASSWORD:-change-me}@postgres:5432/${RAPOR_DB_NAME:-presdig_rapor}?sslmode=disable
       APP_REDIS_ADDRESS: redis:6379
       APP_REDIS_PASSWORD: "${REDIS_PASSWORD:-}"
@@ -381,6 +383,7 @@ services:
       APP_NAME: elearning
       APP_ENV: production
       APP_PORT: 8080
+      APP_WRITE_WAIT_TIMEOUT: 120s
       APP_POSTGRES_URL: postgres://${DB_USER:-user}:${DB_PASSWORD:-change-me}@postgres:5432/${ELEARNING_DB_NAME:-presdig_elearning}?sslmode=disable
       APP_REDIS_ADDRESS: redis:6379
       APP_REDIS_PASSWORD: "${REDIS_PASSWORD:-}"

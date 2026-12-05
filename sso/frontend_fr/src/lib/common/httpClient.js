@@ -40,13 +40,22 @@ export async function httpRequest(endpoint, options = {}) {
     }
     return data;
   } catch (err) {
+    const isNetworkFailure = !err?.status;
     const message = err instanceof Error
-      ? (err.name === 'AbortError' ? 'Server sedang padat oleh antrean login. Silakan coba klik Masuk kembali dalam 5 detik.' : err.message)
-      : 'Koneksi ke server backend terputus.';
+      ? (err.name === 'AbortError'
+          ? 'Server sedang padat oleh antrean login. Silakan coba klik Masuk kembali dalam 5 detik.'
+          : err.message)
+      : 'Koneksi ke server terputus sementara.';
     console.warn(`[HTTP Client Warning] Request to ${url} failed:`, message);
     const wrappedErr = new Error(message);
     if (err?.status) wrappedErr.status = err.status;
-    if (err?.name === 'AbortError') wrappedErr.status = 504;
+    if (err?.name === 'AbortError') {
+      wrappedErr.status = 504;
+      wrappedErr.isNetworkError = true;
+    } else if (isNetworkFailure) {
+      wrappedErr.status = 503;
+      wrappedErr.isNetworkError = true;
+    }
     throw wrappedErr;
   } finally {
     clearTimeout(timeoutId);

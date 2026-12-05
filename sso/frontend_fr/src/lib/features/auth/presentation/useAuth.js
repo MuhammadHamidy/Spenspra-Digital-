@@ -70,13 +70,21 @@ export function useAuth() {
       tokenStorage.clear();
       setUser(null);
       const errStr = (err?.message || '').toLowerCase();
-      if (errStr.includes('fetch') || errStr.includes('network') || errStr.includes('koneksi') || errStr.includes('failed to fetch')) {
-        const netErr = new Error('Gagal terhubung ke server backend (Server Offline). Pastikan server backend Go API sudah dijalankan di port 8080.');
-        if (err?.status) netErr.status = err.status;
+      const isNetworkErr = Boolean(err?.isNetworkError)
+        || errStr.includes('fetch')
+        || errStr.includes('load failed')
+        || errStr.includes('network')
+        || errStr.includes('koneksi')
+        || errStr.includes('terputus');
+      if (isNetworkErr) {
+        const netErr = new Error('Koneksi ke server terputus sementara (jaringan HP atau server sedang padat). Silakan tunggu beberapa detik lalu klik Masuk kembali.');
+        netErr.status = err?.status || 503;
+        netErr.isNetworkError = true;
         throw netErr;
       }
       const outErr = new Error(err.message || 'Login gagal. Periksa kembali NIP/Username dan Kata Sandi Anda.');
       if (err?.status) outErr.status = err.status;
+      outErr.isNetworkError = Boolean(err?.isNetworkError);
       throw outErr;
     } finally {
       setLoading(false);
