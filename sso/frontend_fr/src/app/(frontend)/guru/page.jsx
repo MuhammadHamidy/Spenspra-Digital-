@@ -13,6 +13,7 @@ import { useAdminAccess } from '@/lib/features/adminAccess/useAdminAccess';
 import { adminAccessApi } from '@/lib/features/adminAccess/adminAccessApi';
 import { accountApiAdapter } from '@/lib/features/auth/infrastructure/accountApiAdapter';
 import { buildPortalAppUrl } from '@/lib/features/adminAccess/crossAppUrl';
+import { PortalLauncherGrid, PortalSubpageHeader } from '@/components/PortalLauncherGrid';
 import {
   VALID_TEACHER_TABS,
   buildTeacherNavTabs,
@@ -24,8 +25,8 @@ function TeacherPortalContent() {
   const { user, loading } = useAuth();
   const { access } = useAdminAccess(user);
 
-  const rawTab = String(searchParams?.get('tab') || 'beranda').toLowerCase();
-  const [activeTab, setActiveTab] = useState(VALID_TEACHER_TABS.has(rawTab) ? rawTab : 'beranda');
+  const rawTab = String(searchParams?.get('tab') || '').toLowerCase();
+  const [activeTab, setActiveTab] = useState(VALID_TEACHER_TABS.has(rawTab) ? rawTab : null);
   const [period, setPeriod] = useState(null);
   const [notifications, setNotifications] = useState([]);
   const [notifLoading, setNotifLoading] = useState(false);
@@ -36,7 +37,7 @@ function TeacherPortalContent() {
   const navTabs = buildTeacherNavTabs(capabilities);
 
   useEffect(() => {
-    setActiveTab(VALID_TEACHER_TABS.has(rawTab) ? rawTab : 'beranda');
+    setActiveTab(VALID_TEACHER_TABS.has(rawTab) ? rawTab : null);
   }, [rawTab]);
 
   useEffect(() => {
@@ -67,8 +68,8 @@ function TeacherPortalContent() {
   }, [user, isSiswa]);
 
   const handleSelectTab = (tabKey) => {
-    setActiveTab(tabKey);
-    router.replace(tabKey === 'beranda' ? '/guru' : `/guru?tab=${tabKey}`, { scroll: false });
+    setActiveTab(tabKey || null);
+    router.push(tabKey ? `/guru?tab=${tabKey}` : '/guru');
   };
 
   const handleMarkAllRead = async () => {
@@ -111,128 +112,174 @@ function TeacherPortalContent() {
   const raporUrl = buildPortalAppUrl('rapor', '/', user);
   const perpusUrl = buildPortalAppUrl('perpus', '/', user);
 
+  const unreadNotifCount = notifications.filter((n) => !n.is_read).length;
+  const tabByKey = Object.fromEntries(navTabs.map((t) => [t.key, t]));
+  const monitoringUrl = buildPortalAppUrl('rapor', '/kurikulum/monitoring', user);
+
+  const teacherMetaBadges = [
+    {
+      label: `NIP ${displayNip}`,
+    },
+    ...(capabilities.isProctor
+      ? [{ label: 'Proktor UAS/TKA', className: 'bg-accent-100 text-accent-1000 border border-accent-300' }]
+      : []),
+    ...(capabilities.isWaliKelas
+      ? [{ label: 'Wali Kelas', className: 'bg-secondary-100 text-secondary-1000 border border-secondary-300' }]
+      : []),
+    ...(period?.year
+      ? [{ label: `T.A ${period.year} · Semester ${period.semester || 'AKTIF'}` }]
+      : []),
+  ];
+
+  const teacherLauncherCards = [
+    {
+      key: 'beranda',
+      title: 'Beranda Hari Ini',
+      description: tabByKey.beranda?.description || 'Ringkasan pengajaran, notifikasi masuk, dan pintasan kerja.',
+      icon: 'dashboard',
+      tone: 'primary',
+      featured: true,
+      badge: unreadNotifCount > 0 ? `${unreadNotifCount} Notifikasi` : '',
+      onClick: () => handleSelectTab('beranda'),
+    },
+    {
+      key: 'perangkat',
+      title: 'Perangkat Pembelajaran',
+      description: tabByKey.perangkat?.description || 'RPP, RPE, Modul Ajar, CP/TP & AI Generator hemat token.',
+      icon: 'folder',
+      tone: 'secondary',
+      onClick: () => handleSelectTab('perangkat'),
+    },
+    {
+      key: 'presensi',
+      title: 'Presensi & Jurnal Piket',
+      description: tabByKey.presensi?.description || 'Buka sesi presensi per jam pelajaran & mode Guru Piket.',
+      icon: 'check',
+      tone: 'success',
+      onClick: () => handleSelectTab('presensi'),
+    },
+    {
+      key: 'rapor',
+      title: 'e-Rapor & Penilaian',
+      description: tabByKey.rapor?.description || 'Input nilai komponen semester & pengelolaan buku induk Walas.',
+      icon: 'clipboard',
+      tone: 'accent',
+      badge: tabByKey.rapor?.badge || '',
+      onClick: () => handleSelectTab('rapor'),
+    },
+    {
+      key: 'cbt',
+      title: 'Spenspra Belajar & CBT',
+      description: tabByKey.cbt?.description || 'Kelola materi, tugas, UH, UTS, serta panel Proktor UAS & TKA.',
+      icon: 'academic',
+      tone: 'primary',
+      badge: tabByKey.cbt?.badge || '',
+      onClick: () => handleSelectTab('cbt'),
+    },
+    {
+      key: 'jabatan',
+      title: 'Ruang Jabatan Khusus',
+      description: tabByKey.jabatan?.description || 'Panel tugas BK, Tim Tata Tertib, Proktor, & Kepala Sekolah.',
+      icon: 'briefcase',
+      tone: 'danger',
+      badge: tabByKey.jabatan?.badge || '',
+      onClick: () => handleSelectTab('jabatan'),
+    },
+    {
+      key: 'karya',
+      title: 'Karya Tulis & Kurasi',
+      description: tabByKey.karya?.description || 'Unggah karya tulis guru serta kurasi naskah siswa e-Perpus.',
+      icon: 'library',
+      tone: 'success',
+      onClick: () => handleSelectTab('karya'),
+    },
+    ...(capabilities.isKepalaSekolah
+      ? [
+          {
+            key: 'kepsek',
+            title: 'Dashboard Eksekutif 5 Pilar',
+            description: 'Pantau ringkasan 5 pilar akademik, presensi, literasi, kesiswaan & karya tulis.',
+            icon: 'chart',
+            tone: 'primary',
+            href: '/kepsek',
+          },
+        ]
+      : []),
+    ...(capabilities.isUnifiedAdmin
+      ? [
+          {
+            key: 'admin_hub',
+            title: 'Unified Admin Hub',
+            description: 'Kelola administrasi terpusat sekolah, hak akses, dan sub-menu unit.',
+            icon: 'shield',
+            tone: 'secondary',
+            href: '/admin/hub',
+          },
+        ]
+      : []),
+    ...(capabilities.isKepalaSekolah || capabilities.isUnifiedAdmin
+      ? [
+          {
+            key: 'monitoring_perangkat',
+            title: 'Monitoring Perangkat Ajar',
+            description: 'Checklist penugasan RPP/Modul/RPE guru, tenggat waktu & pengingat otomatis.',
+            icon: 'check',
+            tone: 'accent',
+            href: monitoringUrl,
+            external: true,
+          },
+        ]
+      : []),
+  ];
+
   return (
     <div className="space-y-6">
-      {/* Header Profil Guru */}
-      <section className="rounded-xl border border-neutral-300 bg-white p-5 sm:p-6 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="space-y-1.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-secondary-100 text-secondary-1000 border border-secondary-300">
-              <span className="w-1.5 h-1.5 rounded-full bg-secondary-500" />
-              <span>Portal Khusus Guru</span>
-            </span>
-            {capabilities.isProctor && (
-              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-accent-100 text-accent-1000 border border-accent-300">
-                Proktor UAS/TKA
-              </span>
-            )}
-            {capabilities.isWaliKelas && (
-              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-primary-100 text-primary-800 border border-primary-300">
-                Wali Kelas
-              </span>
-            )}
-            {period?.year && (
-              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-neutral-100 text-neutral-700 border border-neutral-300">
-                T.A {period.year} · Semester {period.semester || 'AKTIF'}
-              </span>
-            )}
-          </div>
-          <h1 className="text-xl sm:text-2xl font-bold text-neutral-1000 tracking-tight">
-            {displayName}
-          </h1>
-          <p className="text-xs text-neutral-700">
-            NIP/ID: <span className="font-mono font-semibold text-neutral-1000">{displayNip}</span> · {activeTabMeta.description}
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          {capabilities.isKepalaSekolah && (
-            <Link
-              href="/kepsek"
-              className="px-3.5 py-2 rounded-md bg-success-500 text-xs font-bold text-white hover:bg-[#236348]"
-            >
-              Dashboard Eksekutif 5 Pilar →
-            </Link>
-          )}
-          {capabilities.isUnifiedAdmin && (
-            <Link
-              href="/admin/hub"
-              className="px-3.5 py-2 rounded-md border border-primary-300 bg-primary-50 text-xs font-bold text-primary-500 hover:bg-primary-100"
-            >
-              Unified Admin Hub →
-            </Link>
-          )}
-          <a
-            href={cbtUhUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="px-4 py-2 rounded-md bg-primary-500 text-xs font-bold text-white hover:bg-primary-700"
-          >
-            Spenspra Belajar ↗
-          </a>
-        </div>
-      </section>
-
-      {/* Mobile Tab Strip */}
-      <div className="lg:hidden overflow-x-auto pb-1">
-        <div className="inline-flex items-center gap-1.5 bg-white p-1.5 rounded-lg border border-neutral-300 min-w-max">
-          {navTabs.map((tab) => {
-            const active = activeTab === tab.key;
-            return (
-              <button
-                key={tab.key}
-                type="button"
-                onClick={() => handleSelectTab(tab.key)}
-                className={`px-3 py-2 rounded-md text-xs font-bold whitespace-nowrap cursor-pointer transition ${
-                  active
-                    ? 'bg-primary-500 text-white'
-                    : 'text-neutral-700 hover:bg-neutral-100 hover:text-neutral-1000'
-                }`}
-              >
-                {tab.shortLabel}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Main 2-Column Workspace */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Desktop Sidebar Tabs (7 Contextual Tabs) */}
-        <aside className="hidden lg:block lg:col-span-3 rounded-lg border border-neutral-300 bg-white p-3 shadow-xs space-y-1 sticky top-24">
-          <p className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-neutral-500">
-            Ruang Kerja Guru
-          </p>
-          {navTabs.map((tab) => {
-            const active = activeTab === tab.key;
-            return (
-              <button
-                key={tab.key}
-                type="button"
-                onClick={() => handleSelectTab(tab.key)}
-                className={`w-full text-left px-3 py-2.5 rounded-md text-xs font-semibold transition flex items-center justify-between gap-2 cursor-pointer ${
-                  active
-                    ? 'bg-primary-500 text-white shadow-xs'
-                    : 'text-neutral-700 hover:bg-primary-50 hover:text-primary-800'
-                }`}
-              >
-                <span className="truncate">{tab.label}</span>
-                {tab.badge && (
-                  <span
-                    className={`px-1.5 py-0.5 rounded-full text-[9px] font-bold shrink-0 ${
-                      active ? 'bg-white/20 text-white' : 'bg-accent-100 text-accent-1000'
-                    }`}
+      {!activeTab ? (
+        <PortalLauncherGrid
+          greetingName={displayName}
+          roleLabel="Portal Khusus Guru"
+          metaBadges={teacherMetaBadges}
+          cards={teacherLauncherCards}
+        />
+      ) : (
+        <>
+          <PortalSubpageHeader
+            backLabel="Kembali ke Menu Portal Guru"
+            onBack={() => handleSelectTab(null)}
+            badgeLabel={`Portal Guru · NIP ${displayNip}`}
+            title={activeTabMeta.label}
+            description={activeTabMeta.description}
+            actions={
+              <>
+                {capabilities.isKepalaSekolah && (
+                  <Link
+                    href="/kepsek"
+                    className="px-3.5 py-2 rounded-md bg-success-500 text-xs font-semibold text-neutral-50 hover:bg-success-800"
                   >
-                    {tab.badge}
-                  </span>
+                    Dashboard Eksekutif 5 Pilar →
+                  </Link>
                 )}
-              </button>
-            );
-          })}
-        </aside>
+                {capabilities.isUnifiedAdmin && (
+                  <Link
+                    href="/admin/hub"
+                    className="px-3.5 py-2 rounded-md border border-primary-300 bg-primary-50 text-xs font-semibold text-primary-500 hover:bg-primary-100"
+                  >
+                    Unified Admin Hub →
+                  </Link>
+                )}
+                <a
+                  href={cbtUhUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-4 py-2 rounded-md bg-primary-500 text-xs font-semibold text-neutral-50 hover:bg-primary-700"
+                >
+                  Spenspra Belajar ↗
+                </a>
+              </>
+            }
+          />
 
-        {/* Tab Body */}
-        <div className="lg:col-span-9 space-y-5">
+          <div className="space-y-6">
           {/* TAB 1: BERANDA HARI INI */}
           {activeTab === 'beranda' && (
             <>
@@ -649,8 +696,9 @@ function TeacherPortalContent() {
               </div>
             </div>
           )}
-        </div>
-      </div>
+          </div>
+        </>
+      )}
     </div>
   );
 }

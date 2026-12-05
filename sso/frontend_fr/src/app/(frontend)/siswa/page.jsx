@@ -7,6 +7,7 @@ import { useAuth } from '@/lib/features/auth/presentation/useAuth';
 import { getRole, isStudentRole, getDefaultLandingPath } from '@/lib/access/portalAccess';
 import { accountApiAdapter } from '@/lib/features/auth/infrastructure/accountApiAdapter';
 import { buildPortalAppUrl } from '@/lib/features/adminAccess/crossAppUrl';
+import { PortalLauncherGrid, PortalSubpageHeader } from '@/components/PortalLauncherGrid';
 import {
   STUDENT_PORTAL_TABS,
   VALID_STUDENT_TABS,
@@ -221,8 +222,8 @@ function StudentPortalContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { user, loading } = useAuth();
-  const rawTab = String(searchParams?.get('tab') || 'beranda').toLowerCase();
-  const [activeTab, setActiveTab] = useState(VALID_STUDENT_TABS.has(rawTab) ? rawTab : 'beranda');
+  const rawTab = String(searchParams?.get('tab') || '').toLowerCase();
+  const [activeTab, setActiveTab] = useState(VALID_STUDENT_TABS.has(rawTab) ? rawTab : null);
   const [period, setPeriod] = useState(null);
   const [studentRecord, setStudentRecord] = useState(null);
   const [recordLoading, setRecordLoading] = useState(false);
@@ -246,7 +247,7 @@ function StudentPortalContent() {
   const isSiswa = isStudentRole(role);
 
   useEffect(() => {
-    setActiveTab(VALID_STUDENT_TABS.has(rawTab) ? rawTab : 'beranda');
+    setActiveTab(VALID_STUDENT_TABS.has(rawTab) ? rawTab : null);
   }, [rawTab]);
 
   useEffect(() => {
@@ -405,8 +406,8 @@ function StudentPortalContent() {
   }, [user, isSiswa, studentRecord, period]);
 
   const handleSelectTab = (tabKey) => {
-    setActiveTab(tabKey);
-    router.replace(tabKey === 'beranda' ? '/siswa' : `/siswa?tab=${tabKey}`, { scroll: false });
+    setActiveTab(tabKey || null);
+    router.push(tabKey ? `/siswa?tab=${tabKey}` : '/siswa');
   };
 
   if (loading || !user) {
@@ -458,106 +459,140 @@ function StudentPortalContent() {
   const perpusUrl = buildPortalAppUrl('perpus', '/', user);
   const raporUrl = buildPortalAppUrl('rapor', '/', user);
 
+  const studentLauncherCards = [
+    {
+      key: 'beranda',
+      title: 'Beranda & Performa',
+      description: 'Ringkasan profil belajar, akses ujian CBT, serta grafik tren nilai terhadap KKM.',
+      icon: 'dashboard',
+      tone: 'primary',
+      featured: true,
+      onClick: () => handleSelectTab('beranda'),
+    },
+    {
+      key: 'jadwal',
+      title: 'Jadwal Pelajaran',
+      description: 'Jadwal pelajaran Senin–Sabtu sesuai rombel kelas aktif beserta guru mapel.',
+      icon: 'calendar',
+      tone: 'secondary',
+      onClick: () => handleSelectTab('jadwal'),
+    },
+    {
+      key: 'barcode',
+      title: 'Kartu Barcode QR',
+      description: 'Kartu identitas QR digital resmi untuk presensi harian & e-Perpustakaan.',
+      icon: 'qr',
+      tone: 'accent',
+      onClick: () => handleSelectTab('barcode'),
+    },
+    {
+      key: 'nilai',
+      title: 'Rekap Nilai Lengkap',
+      description: 'Pantau nilai Tugas, Keaktifan, UH, UTS, UAS, dan TKA setiap mata pelajaran.',
+      icon: 'chart',
+      tone: 'success',
+      onClick: () => handleSelectTab('nilai'),
+    },
+    {
+      key: 'pelanggaran',
+      title: 'Poin Pelanggaran',
+      description: 'Catatan kedisiplinan tata tertib sekolah dan akumulasi poin pembinaan.',
+      icon: 'shield',
+      tone: 'danger',
+      badge: violationRecap.total_points > 0 ? `${violationRecap.total_points} Poin` : '',
+      onClick: () => handleSelectTab('pelanggaran'),
+    },
+    {
+      key: 'prestasi',
+      title: 'Catatan Prestasi',
+      description: 'Daftar kejuaraan, penghargaan akademik/non-akademik, dan sertifikat terverifikasi.',
+      icon: 'trophy',
+      tone: 'accent',
+      badge: achievements.length > 0 ? `${achievements.length} Prestasi` : '',
+      onClick: () => handleSelectTab('prestasi'),
+    },
+    {
+      key: 'bk',
+      title: 'Bimbingan Konseling',
+      description: 'Booking sesi konseling Guru BK rombelmu serta lihat resume & feedback resmi.',
+      icon: 'chat',
+      tone: 'primary',
+      onClick: () => handleSelectTab('bk'),
+    },
+    {
+      key: 'cbt',
+      title: 'Spenspra Belajar (CBT)',
+      description: 'Masuk ke pusat materi ajar, tugas mandiri, Ulangan Harian, UTS, UAS & TKA.',
+      icon: 'academic',
+      tone: 'secondary',
+      href: cbtBelajarUrl,
+      external: true,
+    },
+    {
+      key: 'perpus',
+      title: 'e-Perpustakaan',
+      description: 'Jelajahi koleksi buku digital dan kirim karya tulis ke kurator sekolah.',
+      icon: 'library',
+      tone: 'success',
+      href: perpusUrl,
+      external: true,
+    },
+  ];
+
+  const studentMetaBadges = [
+    {
+      label: `Kelas ${displayClass}`,
+      className: 'bg-secondary-100 text-secondary-1000 border border-secondary-300',
+    },
+    {
+      label: `NISN ${displayNisn}`,
+    },
+    ...(period?.year
+      ? [{ label: `T.A ${period.year} · Semester ${period.semester || 'AKTIF'}` }]
+      : []),
+  ];
+
   return (
     <div className="space-y-6">
-      {/* Header Identitas Siswa */}
-      <section className="rounded-xl border border-neutral-300 bg-white p-5 sm:p-6 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="space-y-1.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-primary-100 text-primary-800 border border-primary-300">
-              <span className="w-1.5 h-1.5 rounded-full bg-primary-500" />
-              <span>Portal Khusus Siswa</span>
-            </span>
-            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-secondary-100 text-secondary-1000 border border-secondary-300">
-              Kelas {displayClass}
-            </span>
-            {period?.year && (
-              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-neutral-100 text-neutral-700 border border-neutral-300">
-                T.A {period.year} · Semester {period.semester || 'AKTIF'}
-              </span>
-            )}
-          </div>
-          <h1 className="text-xl sm:text-2xl font-bold text-neutral-1000 tracking-tight">
-            {displayName}
-          </h1>
-          <p className="text-xs text-neutral-700">
-            NISN: <span className="font-mono font-semibold text-neutral-1000">{displayNisn}</span> · {activeTabMeta.description}
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={() => handleSelectTab('barcode')}
-            className="px-3.5 py-2 rounded-md border border-primary-300 bg-primary-50 text-xs font-bold text-primary-500 hover:bg-primary-100 cursor-pointer"
-          >
-            Kartu Barcode QR
-          </button>
-          <a
-            href={cbtBelajarUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="px-4 py-2 rounded-md bg-primary-500 text-xs font-bold text-white hover:bg-primary-700"
-          >
-            Spenspra Belajar ↗
-          </a>
-        </div>
-      </section>
-
-      {/* Mobile Horizontal Tabs */}
-      <div className="lg:hidden overflow-x-auto pb-1">
-        <div className="inline-flex items-center gap-1.5 bg-white p-1.5 rounded-lg border border-neutral-300 min-w-max">
-          {STUDENT_PORTAL_TABS.map((tab) => {
-            const active = activeTab === tab.key;
-            return (
-              <button
-                key={tab.key}
-                type="button"
-                onClick={() => handleSelectTab(tab.key)}
-                className={`px-3 py-2 rounded-md text-xs font-bold whitespace-nowrap cursor-pointer transition ${
-                  active
-                    ? 'bg-primary-500 text-white'
-                    : 'text-neutral-700 hover:bg-neutral-100 hover:text-neutral-1000'
-                }`}
-              >
-                {tab.shortLabel}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Main 2-Column Workspace */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Desktop Sidebar Tabs (7 Menus) */}
-        <aside className="hidden lg:block lg:col-span-3 rounded-lg border border-neutral-300 bg-white p-3 shadow-xs space-y-1 sticky top-24">
-          <p className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-neutral-500">
-            7 Menu Portal Siswa
-          </p>
-          {STUDENT_PORTAL_TABS.map((tab) => {
-            const active = activeTab === tab.key;
-            return (
-              <button
-                key={tab.key}
-                type="button"
-                onClick={() => handleSelectTab(tab.key)}
-                className={`w-full text-left px-3 py-2.5 rounded-md text-xs font-semibold transition flex items-center justify-between gap-2 cursor-pointer ${
-                  active
-                    ? 'bg-primary-500 text-white shadow-xs'
-                    : 'text-neutral-700 hover:bg-primary-50 hover:text-primary-800'
-                }`}
-              >
-                <span className="truncate">{tab.label}</span>
-                {tab.key === 'prestasi' && !active && (
-                  <span className="w-2 h-2 rounded-full bg-accent-500 shrink-0" />
+      {!activeTab ? (
+        <PortalLauncherGrid
+          greetingName={displayName}
+          roleLabel="Portal Khusus Siswa"
+          metaBadges={studentMetaBadges}
+          cards={studentLauncherCards}
+        />
+      ) : (
+        <>
+          <PortalSubpageHeader
+            backLabel="Kembali ke Menu Portal Siswa"
+            onBack={() => handleSelectTab(null)}
+            badgeLabel={`Portal Siswa · Kelas ${displayClass} · NISN ${displayNisn}`}
+            title={activeTabMeta.label}
+            description={activeTabMeta.description}
+            actions={
+              <>
+                {activeTab !== 'barcode' && (
+                  <button
+                    type="button"
+                    onClick={() => handleSelectTab('barcode')}
+                    className="px-3.5 py-2 rounded-md border border-primary-300 bg-primary-50 text-xs font-semibold text-primary-500 hover:bg-primary-100 cursor-pointer"
+                  >
+                    Kartu Barcode QR
+                  </button>
                 )}
-              </button>
-            );
-          })}
-        </aside>
+                <a
+                  href={cbtBelajarUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-4 py-2 rounded-md bg-primary-500 text-xs font-semibold text-neutral-50 hover:bg-primary-700"
+                >
+                  Spenspra Belajar ↗
+                </a>
+              </>
+            }
+          />
 
-        {/* Tab Content Panel */}
-        <div className="lg:col-span-9 space-y-5">
+          <div className="space-y-6">
           {/* TAB 1: BERANDA & GRAFIK PERFORMA */}
           {activeTab === 'beranda' && (
             <>
@@ -1137,8 +1172,9 @@ function StudentPortalContent() {
               </div>
             </div>
           )}
-        </div>
-      </div>
+          </div>
+        </>
+      )}
 
       {/* Modal Layar Penuh Barcode QR */}
       {isBarcodeZoomOpen && barcodeUrl && (

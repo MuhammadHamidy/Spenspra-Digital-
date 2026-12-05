@@ -15,7 +15,7 @@ export const metadata = {
 export default function RootLayout({ children }) {
   return (
     <html lang="id">
-      <body className="antialiased bg-slate-50 text-slate-800 min-h-screen font-sans">
+      <body className="antialiased bg-neutral-100 text-neutral-1000 min-h-screen font-sans">
         <AppRouterCacheProvider>
           <ThemeRegistry>
             <AppLayoutWrapper>{children}</AppLayoutWrapper>
