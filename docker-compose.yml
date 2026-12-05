@@ -94,6 +94,10 @@ services:
         limits:
           cpus: '1.5'
           memory: 768M
+    ulimits:
+      nofile:
+        soft: 65535
+        hard: 65535
     networks: [spenspra]
 
   sso-frontend:
@@ -394,6 +398,10 @@ services:
         limits:
           cpus: '1.5'
           memory: 768M
+    ulimits:
+      nofile:
+        soft: 65535
+        hard: 65535
     networks: [spenspra]
 
   elearning-frontend:
@@ -471,6 +479,10 @@ services:
         limits:
           cpus: '1.0'
           memory: 256M
+    ulimits:
+      nofile:
+        soft: 65535
+        hard: 65535
     networks: [spenspra]
 
 volumes:
