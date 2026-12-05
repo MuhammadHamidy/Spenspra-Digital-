@@ -73,14 +73,16 @@ func (u *useCase) ImportStudentsFromExcel(ctx context.Context, fileReader io.Rea
 
 	var errorList []domain.ImportErrorDetail
 	type validStudentRow struct {
-		ID        string
-		Username  string
-		FullName  string
-		NISN      string
-		ClassName string
-		ClassIDs  []string
-		Gender    string
-		Phone     string
+		ID          string
+		Username    string
+		FullName    string
+		NISN        string
+		ClassName   string
+		ClassIDs    []string
+		Gender      string
+		Phone       string
+		ParentPhone string
+		ParentName  string
 	}
 	var validRows []validStudentRow
 	seenNISN := make(map[string]int)
@@ -108,6 +110,7 @@ func (u *useCase) ImportStudentsFromExcel(ctx context.Context, fileReader io.Rea
 		className := cellValue(row, columns.className)
 		gender, genderError := normalizeGender(cellValue(row, columns.gender))
 		parentPhone := cellValue(row, columns.parentPhone)
+		parentName := cellValue(row, columns.parentName)
 
 		if genderError != "" {
 			errorList = append(errorList, domain.ImportErrorDetail{
@@ -153,14 +156,16 @@ func (u *useCase) ImportStudentsFromExcel(ctx context.Context, fileReader io.Rea
 		}
 
 		validRows = append(validRows, validStudentRow{
-			ID:        uuid.New().String(),
-			Username:  "siswa_" + nisn,
-			FullName:  fullName,
-			NISN:      nisn,
-			ClassName: cleanClassName,
-			ClassIDs:  classIDs,
-			Gender:    gender,
-			Phone:     parentPhone,
+			ID:          uuid.New().String(),
+			Username:    "siswa_" + nisn,
+			FullName:    fullName,
+			NISN:        nisn,
+			ClassName:   cleanClassName,
+			ClassIDs:    classIDs,
+			Gender:      gender,
+			Phone:       parentPhone,
+			ParentPhone: parentPhone,
+			ParentName:  parentName,
 		})
 	}
 
@@ -191,11 +196,12 @@ func (u *useCase) ImportStudentsFromExcel(ctx context.Context, fileReader io.Rea
 			if err == nil {
 				studentID = existing.ID
 				updates := map[string]interface{}{
-					"full_name":  vr.FullName,
-					"class_name": vr.ClassName,
-					"phone":      vr.Phone,
-					"gender":     vr.Gender,
-					"updated_at": now,
+					"full_name":    vr.FullName,
+					"class_name":   vr.ClassName,
+					"phone":        vr.Phone,
+					"parent_phone": vr.ParentPhone,
+					"gender":       vr.Gender,
+					"updated_at":   now,
 				}
 				if existing.PersonID == nil || *existing.PersonID == "" {
 					updates["person_id"] = studentID
@@ -218,6 +224,9 @@ func (u *useCase) ImportStudentsFromExcel(ctx context.Context, fileReader io.Rea
 					"nisn":           vr.NISN,
 					"class_name":     vr.ClassName,
 					"phone":          vr.Phone,
+					"parent_phone":   vr.ParentPhone,
+					"parent_name":    vr.ParentName,
+					"student_status": "ACTIVE",
 					"barcode_token":  barcodeToken,
 					"barcode_status": "ACTIVE",
 					"is_active":      true,
@@ -227,27 +236,43 @@ func (u *useCase) ImportStudentsFromExcel(ctx context.Context, fileReader io.Rea
 				if err := tx.Table("school_people").Create(personData).Error; err != nil {
 					return fmt.Errorf("gagal insert school_people siswa %s: %w", vr.FullName, err)
 				}
+			} else if err == nil && personCount > 0 {
+				personUpd := map[string]interface{}{
+					"full_name":  vr.FullName,
+					"class_name": vr.ClassName,
+					"updated_at": now,
+				}
+				if vr.ParentPhone != "" {
+					personUpd["phone"] = vr.ParentPhone
+					personUpd["parent_phone"] = vr.ParentPhone
+				}
+				if vr.ParentName != "" {
+					personUpd["parent_name"] = vr.ParentName
+				}
+				_ = tx.Table("school_people").Where("id = ? OR nisn = ?", studentID, vr.NISN).Updates(personUpd).Error
 			}
 
 			// 2. Insert ke accounts jika siswa baru
 			if studentID == vr.ID {
 				accountData := map[string]interface{}{
-					"id":            vr.ID,
-					"person_id":     vr.ID,
+					"id":               vr.ID,
+					"person_id":        vr.ID,
 					"username":         vr.Username,
 					"password_hash":    string(hashedPwd),
 					"initial_password": "password123",
 					"email":            fmt.Sprintf("%s@siswa.sekolah.sch.id", vr.NISN),
-					"full_name":     vr.FullName,
-					"role_id":       "role-siswa",
-					"nim_nip":       "NISN. " + vr.NISN,
-					"nisn":          vr.NISN,
-					"phone":         vr.Phone,
-					"class_name":    vr.ClassName,
-					"gender":        vr.Gender,
-					"is_active":     true,
-					"created_at":    now,
-					"updated_at":    now,
+					"full_name":        vr.FullName,
+					"role_id":          "role-siswa",
+					"nim_nip":          "NISN. " + vr.NISN,
+					"nisn":             vr.NISN,
+					"phone":            vr.Phone,
+					"parent_phone":     vr.ParentPhone,
+					"student_status":   "ACTIVE",
+					"class_name":       vr.ClassName,
+					"gender":           vr.Gender,
+					"is_active":        true,
+					"created_at":       now,
+					"updated_at":       now,
 				}
 				if err := tx.Table("accounts").Create(accountData).Error; err != nil {
 					return fmt.Errorf("gagal insert siswa %s (NISN: %s): %w", vr.FullName, vr.NISN, err)
@@ -380,23 +405,26 @@ type studentColumns struct {
 	className   int
 	gender      int
 	parentPhone int
+	parentName  int
 }
 
 func detectStudentColumns(header []string) studentColumns {
-	columns := studentColumns{nisn: 0, fullName: 1, className: 2, gender: 3, parentPhone: 4}
+	columns := studentColumns{nisn: 0, fullName: 1, className: 2, gender: 3, parentPhone: 4, parentName: 5}
 	for index, value := range header {
 		normalized := strings.ToUpper(strings.TrimSpace(value))
 		normalized = strings.NewReplacer(" ", "", "_", "", "-", "", "(", "", ")", "", "/", "").Replace(normalized)
 		switch {
 		case strings.Contains(normalized, "NISN"):
 			columns.nisn = index
+		case strings.Contains(normalized, "NAMAORANGTUA") || strings.Contains(normalized, "NAMAWALI") || strings.Contains(normalized, "NAMAORTU"):
+			columns.parentName = index
 		case strings.Contains(normalized, "NAMALENGKAP") || normalized == "NAMA":
 			columns.fullName = index
 		case strings.Contains(normalized, "KODEKELAS") || normalized == "KELAS" || strings.Contains(normalized, "ROMBEL"):
 			columns.className = index
 		case strings.Contains(normalized, "JENISKELAMIN") || strings.Contains(normalized, "GENDER"):
 			columns.gender = index
-		case strings.Contains(normalized, "NOHP") || strings.Contains(normalized, "TELEPON"):
+		case strings.Contains(normalized, "NOHP") || strings.Contains(normalized, "NOWA") || strings.Contains(normalized, "WHATSAPP") || strings.Contains(normalized, "TELEPON"):
 			columns.parentPhone = index
 		}
 	}
@@ -779,7 +807,7 @@ func (u *useCase) GenerateStudentTemplateExcel() ([]byte, error) {
 	sheet := "Data_Siswa"
 	f.SetSheetName("Sheet1", sheet)
 
-	headers := []string{"NISN (Wajib)", "Nama Lengkap (Wajib)", "Kode Kelas (Contoh: VII-A)", "Jenis Kelamin (L/P)", "No HP Orang Tua"}
+	headers := []string{"NISN (Wajib)", "Nama Lengkap (Wajib)", "Kode Kelas (Contoh: VII-A)", "Jenis Kelamin (L/P)", "No WA Orang Tua", "Nama Orang Tua / Wali"}
 	for colIdx, h := range headers {
 		cell, _ := excelize.CoordinatesToCellName(colIdx+1, 1)
 		_ = f.SetCellValue(sheet, cell, h)
@@ -791,12 +819,14 @@ func (u *useCase) GenerateStudentTemplateExcel() ([]byte, error) {
 	_ = f.SetCellValue(sheet, "C2", "VII-D")
 	_ = f.SetCellValue(sheet, "D2", "L")
 	_ = f.SetCellValue(sheet, "E2", "081298765432")
+	_ = f.SetCellValue(sheet, "F2", "Bapak Ahmad Pratama")
 
 	_ = f.SetCellValue(sheet, "A3", "0081293821")
 	_ = f.SetCellValue(sheet, "B3", "Aisyah Putri Azzahra")
 	_ = f.SetCellValue(sheet, "C3", "VII-D")
 	_ = f.SetCellValue(sheet, "D3", "P")
 	_ = f.SetCellValue(sheet, "E3", "081298765433")
+	_ = f.SetCellValue(sheet, "F3", "Ibu Siti Aminah")
 
 	var buf bytes.Buffer
 	if err := f.Write(&buf); err != nil {

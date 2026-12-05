@@ -95,6 +95,10 @@ function SidebarContent({ mobileOpen = false, onCloseMobile = () => {} }) {
               label: 'Nilai TKA',
               href: '/penilaian/tka',
             },
+            {
+              label: 'Nilai Akhir Komponen',
+              href: '/penilaian/komponen',
+            },
           ],
         },
         {
@@ -104,6 +108,51 @@ function SidebarContent({ mobileOpen = false, onCloseMobile = () => {} }) {
           icon: (
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
+            </svg>
+          ),
+        },
+        {
+          label: 'Presensi & Jurnal JP',
+          href: '/presensi/jurnal',
+          icon: (
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          ),
+        },
+        {
+          label: 'Jadwal & Guru Piket',
+          href: '/presensi/jadwal-piket',
+          icon: (
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+            </svg>
+          ),
+        },
+        {
+          label: 'WA Orang Tua Pulang',
+          href: '/presensi/wa-ortu',
+          icon: (
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+            </svg>
+          ),
+        },
+        {
+          label: 'Perangkat Ajar & AI',
+          href: '/kurikulum/perangkat',
+          icon: (
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+            </svg>
+          ),
+        },
+        {
+          label: 'Monitoring Perangkat Ajar',
+          href: '/kurikulum/monitoring',
+          icon: (
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2m-6 9l2 2 4-4" />
             </svg>
           ),
         },
@@ -185,11 +234,65 @@ function SidebarContent({ mobileOpen = false, onCloseMobile = () => {} }) {
           ],
         },
         {
+          label: 'Nilai Akhir Komponen',
+          href: '/penilaian/komponen',
+          icon: (
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
+          ),
+        },
+        {
           label: 'Rekapitulasi Nilai Walas',
           href: '/wali-kelas',
           icon: (
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
+            </svg>
+          ),
+        },
+        {
+          label: 'Presensi & Jurnal JP',
+          href: '/presensi/jurnal',
+          icon: (
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          ),
+        },
+        {
+          label: 'Jadwal & Guru Piket',
+          href: '/presensi/jadwal-piket',
+          icon: (
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+            </svg>
+          ),
+        },
+        {
+          label: 'WA Orang Tua Pulang',
+          href: '/presensi/wa-ortu',
+          icon: (
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+            </svg>
+          ),
+        },
+        {
+          label: 'Perangkat Ajar & AI',
+          href: '/kurikulum/perangkat',
+          icon: (
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+            </svg>
+          ),
+        },
+        {
+          label: 'Monitoring Perangkat Ajar',
+          href: '/kurikulum/monitoring',
+          icon: (
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2m-6 9l2 2 4-4" />
             </svg>
           ),
         },
@@ -261,6 +364,42 @@ function SidebarContent({ mobileOpen = false, onCloseMobile = () => {} }) {
             </svg>
           ),
         },
+        {
+          label: 'Pantau Jurnal & Piket',
+          href: '/presensi/jurnal',
+          icon: (
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          ),
+        },
+        {
+          label: 'Pantau Log WA Pulang',
+          href: '/presensi/wa-ortu',
+          icon: (
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+            </svg>
+          ),
+        },
+        {
+          label: 'Pantau Perangkat Ajar',
+          href: '/kurikulum/perangkat',
+          icon: (
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+            </svg>
+          ),
+        },
+        {
+          label: 'Checklist Penugasan Guru',
+          href: '/kurikulum/monitoring',
+          icon: (
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2m-6 9l2 2 4-4" />
+            </svg>
+          ),
+        },
       ],
     },
   ];
@@ -303,11 +442,11 @@ function SidebarContent({ mobileOpen = false, onCloseMobile = () => {} }) {
                 />
               </div>
               <div className="min-w-0">
-                <h1 className="text-[#4B3B78] font-bold text-sm tracking-tight leading-tight truncate">
+                <h1 className="text-primary-500 font-bold text-sm tracking-tight leading-tight truncate">
                   SMPN 1 PRAMBON
                 </h1>
                 <div className="flex items-center gap-1.5 mt-0.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#F2C94C]"></span>
+                  <span className="w-1.5 h-1.5 rounded-full bg-accent-500"></span>
                   <p className="text-[11px] font-semibold text-slate-600 truncate">
                     e-Rapor Spenspra
                   </p>
@@ -347,12 +486,12 @@ function SidebarContent({ mobileOpen = false, onCloseMobile = () => {} }) {
                             onClick={() => toggleSubMenu(item.key || item.label.toLowerCase())}
                             className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition-all group cursor-pointer ${
                               active
-                                ? 'bg-[#EDEAF5] text-[#3D2E66] font-bold'
-                                : 'text-slate-700 hover:text-[#3D2E66] hover:bg-[#FAF9FD]'
+                                ? 'bg-primary-100 text-primary-700 font-bold'
+                                : 'text-slate-700 hover:text-primary-700 hover:bg-primary-50'
                             }`}
                           >
                             <div className="flex items-center gap-2.5 min-w-0">
-                              <span className={`shrink-0 transition-colors ${active ? 'text-[#4B3B78]' : 'text-slate-400 group-hover:text-[#4B3B78]'}`}>
+                              <span className={`shrink-0 transition-colors ${active ? 'text-primary-500' : 'text-slate-400 group-hover:text-primary-500'}`}>
                                 {item.icon}
                               </span>
                               <span className="truncate">{item.label}</span>
@@ -372,7 +511,7 @@ function SidebarContent({ mobileOpen = false, onCloseMobile = () => {} }) {
 
                           {/* Sub-menu Dropdown List */}
                           {isOpen && (
-                            <div className="ml-5 pl-2.5 border-l-2 border-[#B9B0D2] space-y-1 py-1 animate-in fade-in duration-150">
+                            <div className="ml-5 pl-2.5 border-l-2 border-primary-300 space-y-1 py-1 animate-in fade-in duration-150">
                               {item.subItems.map((sub) => {
                                 const subActive = isSubItemActive(sub);
                                 return (
@@ -382,8 +521,8 @@ function SidebarContent({ mobileOpen = false, onCloseMobile = () => {} }) {
                                     onClick={onCloseMobile}
                                     className={`flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs transition-colors ${
                                       subActive
-                                        ? 'bg-[#4B3B78] text-white font-bold shadow-2xs'
-                                        : 'text-slate-600 hover:text-[#3D2E66] hover:bg-[#FAF9FD] font-medium'
+                                        ? 'bg-primary-500 text-white font-bold shadow-2xs'
+                                        : 'text-slate-600 hover:text-primary-700 hover:bg-primary-50 font-medium'
                                     }`}
                                   >
                                     <span className="truncate">{sub.label}</span>
@@ -406,14 +545,14 @@ function SidebarContent({ mobileOpen = false, onCloseMobile = () => {} }) {
                         onClick={onCloseMobile}
                         className={`flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition-all group ${
                           active
-                            ? 'bg-[#4B3B78] text-white font-semibold shadow-xs'
-                            : 'text-slate-600 hover:text-[#3D2E66] hover:bg-[#FAF9FD]'
+                            ? 'bg-primary-500 text-white font-semibold shadow-xs'
+                            : 'text-slate-600 hover:text-primary-700 hover:bg-primary-50'
                         }`}
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
                           <span
                             className={`shrink-0 transition-colors ${
-                              active ? 'text-white' : 'text-slate-400 group-hover:text-[#4B3B78]'
+                              active ? 'text-white' : 'text-slate-400 group-hover:text-primary-500'
                             }`}
                           >
                             {item.icon}

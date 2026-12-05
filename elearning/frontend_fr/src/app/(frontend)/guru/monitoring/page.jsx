@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, Suspense } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import Card from '@/components/Card';
 import Button from '@/components/Button';
 import StatusBadge from '@/components/StatusBadge';
@@ -10,6 +11,14 @@ import AppIcon from '@/components/AppIcon';
 import MathText from '@/components/MathText';
 import { elearningApi, extractGradeLevelDigit, normalizeClassCode } from '@/lib/elearningApi';
 import { tokenStorage } from '@/lib/common/tokenStorage';
+import {
+  CBT_CHANNELS_LIST,
+  categoryToChannel,
+  channelToCategory,
+  getChannelMeta,
+  normalizeChannel,
+  resolveExamChannel,
+} from '@/lib/features/cbtChannels/channelConfig';
 
 // Pemeriksaan apakah sebuah event benar-benar merupakan pelanggaran kecurangan siswa
 const isActualCheatingViolation = (type) => {
@@ -122,12 +131,18 @@ const resolveStudentAnswer = (q, idx, answersObj) => {
   return null;
 };
 
-export default function LiveProctoringMonitoringPage() {
+function LiveProctoringMonitoringContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const queryChannel = normalizeChannel(searchParams?.get('channel') || '');
+  const queryExamId = searchParams?.get('examId') || '';
   const [user, setUser] = useState(null);
   const [exams, setExams] = useState([]);
-  const [selectedExamId, setSelectedExamId] = useState('');
+  const [selectedExamId, setSelectedExamId] = useState(queryExamId);
   const [isExamPickerOpen, setIsExamPickerOpen] = useState(false);
-  const [examPickerCategory, setExamPickerCategory] = useState('ALL');
+  const [examPickerCategory, setExamPickerCategory] = useState(
+    queryChannel ? channelToCategory(queryChannel) : 'ALL'
+  );
   const [examPickerSearch, setExamPickerSearch] = useState('');
   const examPickerRef = React.useRef(null);
 
@@ -150,24 +165,21 @@ export default function LiveProctoringMonitoringPage() {
   }, [isExamPickerOpen]);
 
   const getExamMeta = (ex) => {
-    if (!ex) return { cat: 'REGULAR', badge: 'Reguler', badgeCls: 'bg-slate-100 text-slate-700 border-slate-200', target: '-' };
-    const rawCat = String(ex.examCategory || ex.exam_category || '').toUpperCase();
-    let cat = 'REGULAR';
-    if (['SEMESTER_UAS', 'SEMESTER_UTS', 'TKA', 'REGULAR'].includes(rawCat)) cat = rawCat;
-    else if (/\btka\b/i.test(ex.title || '') || /\btka\b/i.test(ex.token || '')) cat = 'TKA';
-    else if (/\b(asts|uts|pts|sts)\b/i.test(ex.title || '') || /\b(asts|uts|pts|sts)\b/i.test(ex.token || '')) cat = 'SEMESTER_UTS';
-    else if (ex.isCoordinatorExam || ex.targetGradeLevel) cat = 'SEMESTER_UAS';
-
-    const metaMap = {
-      SEMESTER_UAS: { badge: 'ASAS', badgeCls: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
-      SEMESTER_UTS: { badge: 'ASTS', badgeCls: 'bg-sky-50 text-sky-700 border-sky-200' },
-      TKA: { badge: 'TKA', badgeCls: 'bg-violet-50 text-violet-700 border-violet-200' },
-      REGULAR: { badge: 'Reguler', badgeCls: 'bg-slate-100 text-slate-700 border-slate-200' },
-    };
+    if (!ex) return { cat: 'REGULAR', ch: 'BELAJAR', badge: 'UH', badgeCls: 'bg-primary-100 text-primary-800 border-primary-300', target: '-', requiresProctor: false };
+    const ch = resolveExamChannel(ex);
+    const chMeta = getChannelMeta(ch);
+    const cat = chMeta.category;
     const target = ex.targetGradeLevel
       ? `Tingkat ${ex.targetGradeLevel}`
       : (ex.className ? String(ex.className).replace(/\s*\([^)]*\)/g, '').trim() : '-');
-    return { cat, ...metaMap[cat], target };
+    return {
+      cat,
+      ch,
+      badge: chMeta.shortLabel,
+      badgeCls: chMeta.badgeStyle,
+      target,
+      requiresProctor: chMeta.requiresProctor,
+    };
   };
   const [sessions, setSessions] = useState([]);
   const [classStudents, setClassStudents] = useState([]);
@@ -197,29 +209,65 @@ export default function LiveProctoringMonitoringPage() {
     loadExamsList();
   }, []);
 
+  const pickBestExamForChannel = (list, cat) => {
+    const pool = cat && cat !== 'ALL'
+      ? list.filter((ex) => channelToCategory(resolveExamChannel(ex)) === cat)
+      : list;
+    if (pool.length === 0) return null;
+    const now = new Date();
+    const todayStr = now.toISOString().split('T')[0];
+    return (
+      pool.find((ex) => {
+        if (ex.status === 'ACTIVE') return true;
+        if (ex.scheduledDate === todayStr) return true;
+        if (ex.startDateTime && ex.endDateTime) {
+          const start = new Date(ex.startDateTime);
+          const end = new Date(ex.endDateTime);
+          return now >= start && now <= end;
+        }
+        return false;
+      }) || pool[0]
+    );
+  };
+
+  useEffect(() => {
+    const nextCat = queryChannel ? channelToCategory(queryChannel) : 'ALL';
+    setExamPickerCategory(nextCat);
+    if (queryExamId) {
+      setSelectedExamId(queryExamId);
+      return;
+    }
+    if (exams.length > 0 && nextCat !== 'ALL') {
+      const currentMeta = selectedExamId ? getExamMeta(exams.find((e) => e.id === selectedExamId)) : null;
+      if (!currentMeta || currentMeta.cat !== nextCat) {
+        const best = pickBestExamForChannel(exams, nextCat);
+        if (best) setSelectedExamId(best.id);
+      }
+    }
+  }, [queryChannel, queryExamId, exams]);
+
+  const handleSelectChannelStrip = (chKey) => {
+    const nextCat = chKey === 'ALL' ? 'ALL' : channelToCategory(chKey);
+    setExamPickerCategory(nextCat);
+    const best = pickBestExamForChannel(exams, nextCat);
+    if (best) setSelectedExamId(best.id);
+    router.replace(chKey === 'ALL' ? '/guru/monitoring' : `/guru/monitoring?channel=${chKey}`, { scroll: false });
+  };
+
   const loadExamsList = async () => {
     try {
       const data = await elearningApi.getExams();
       const list = data || [];
       setExams(list);
 
-      if (list.length > 0 && !selectedExamId) {
-        // Automatically detect active exam or scheduled exam for today
-        const now = new Date();
-        const todayStr = now.toISOString().split('T')[0];
-
-        const activeExam = list.find((ex) => {
-          if (ex.status === 'ACTIVE') return true;
-          if (ex.scheduledDate === todayStr) return true;
-          if (ex.startDateTime && ex.endDateTime) {
-            const start = new Date(ex.startDateTime);
-            const end = new Date(ex.endDateTime);
-            return now >= start && now <= end;
-          }
-          return false;
-        });
-
-        setSelectedExamId(activeExam ? activeExam.id : list[0].id);
+      if (list.length > 0) {
+        if (queryExamId && list.some((ex) => ex.id === queryExamId)) {
+          setSelectedExamId(queryExamId);
+        } else if (!selectedExamId) {
+          const initialCat = queryChannel ? channelToCategory(queryChannel) : 'ALL';
+          const activeExam = pickBestExamForChannel(list, initialCat) || list[0];
+          setSelectedExamId(activeExam.id);
+        }
       }
     } catch (e) {
       console.error('Failed to load exams list:', e);
@@ -887,7 +935,7 @@ export default function LiveProctoringMonitoringPage() {
     return (
       <div className="space-y-6 max-w-5xl mx-auto pb-24 animate-in fade-in duration-200">
         {/* Top Header & Navigation Bar */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-5 rounded-[12px] border border-neutral-200 shadow-2xs">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-5 rounded-lg border border-neutral-200 shadow-2xs">
           <div className="space-y-1.5">
             <button
               onClick={() => setActiveStudentAnswers(null)}
@@ -1763,7 +1811,7 @@ export default function LiveProctoringMonitoringPage() {
         </div>
 
         {notice && (
-          <div className="fixed bottom-5 right-5 z-50 bg-neutral-900 text-white px-4 py-2.5 rounded-[8px] text-xs font-medium shadow-lg animate-in fade-in">
+          <div className="fixed bottom-5 right-5 z-50 bg-neutral-900 text-white px-4 py-2.5 rounded-md text-xs font-medium shadow-lg animate-in fade-in">
             {notice}
           </div>
         )}
@@ -1774,24 +1822,33 @@ export default function LiveProctoringMonitoringPage() {
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-10">
       {/* Header Bar */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-5 rounded-[12px] border border-neutral-200">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2 flex-wrap">
-            <h1 className="text-xl sm:text-2xl font-bold text-neutral-900 tracking-tight">
-              Live Proctoring Pengawas CBT
-            </h1>
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-[999px] text-[11px] font-bold bg-danger-50 text-danger-700 border border-danger-200">
-              <span className="w-2 h-2 rounded-full bg-danger-500 animate-ping" />
-              Live Anti-Cheat
-            </span>
+      <div className="bg-white p-5 rounded-lg border border-neutral-300 space-y-4">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-2 flex-wrap">
+              <h1 className="text-xl sm:text-2xl font-bold text-neutral-1000 tracking-tight">
+                Live Proctoring &amp; Rekap Nilai CBT
+              </h1>
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-danger-50 text-danger-500 border border-danger-300">
+                <span className="w-2 h-2 rounded-full bg-danger-500 animate-ping" />
+                Live Anti-Cheat
+              </span>
+              {(String(user?.roleName || user?.role || user?.role_name || '').toUpperCase().includes('PROKTOR') ||
+                String(user?.roleName || user?.role || user?.role_name || '').toUpperCase().includes('KOORDINATOR') ||
+                String(user?.roleName || user?.role || user?.role_name || '').toUpperCase().includes('ADMIN') ||
+                getExamMeta(selectedExam).requiresProctor) && (
+                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-accent-100 text-accent-1000 border border-accent-300">
+                  Mode Proktor Aktif · Pengawasan, Buka Kunci PIN &amp; Rekap Nilai Siswa
+                </span>
+              )}
+            </div>
+            <p className="text-xs text-neutral-600">
+              Audit aktivitas siswa secara real-time, buka kunci pengawas, koreksi esai, hitung ulang nilai, dan ekspor hasil per kanal ujian.
+            </p>
           </div>
-          <p className="text-xs text-neutral-500">
-            Audit aktivitas siswa secara real-time: deteksi tab switch, keluar fullscreen, dan otomatis kunci layar ujian jika melebihi toleransi.
-          </p>
-        </div>
 
-        {/* Modern Searchable & Categorized Exam Session Picker */}
-        <div ref={examPickerRef} className="relative w-full md:w-auto self-start md:self-center">
+          {/* Modern Searchable & Categorized Exam Session Picker */}
+          <div ref={examPickerRef} className="relative w-full md:w-auto self-start md:self-center">
           {(() => {
             const activeMeta = getExamMeta(selectedExam);
             const filteredPickerExams = (exams || []).filter((ex) => {
@@ -1946,13 +2003,61 @@ export default function LiveProctoringMonitoringPage() {
               </>
             );
           })()}
+          </div>
+        </div>
+
+        {/* 4-Channel Filter Strip */}
+        <div className="pt-3 border-t border-neutral-300 max-w-full overflow-x-auto">
+          <div className="inline-flex items-center gap-1.5 min-w-max">
+            <span className="text-[11px] font-bold text-neutral-600 mr-1">Kanal Ujian:</span>
+            <button
+              type="button"
+              onClick={() => handleSelectChannelStrip('ALL')}
+              className={`px-3 py-1.5 rounded-md text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5 border ${
+                examPickerCategory === 'ALL'
+                  ? 'bg-primary-500 text-white border-primary-500'
+                  : 'bg-neutral-100 text-neutral-600 border-neutral-300 hover:bg-white hover:text-neutral-1000'
+              }`}
+            >
+              <span>Semua Kanal</span>
+              <span className={`px-1.5 py-0.5 rounded-full text-[10px] ${examPickerCategory === 'ALL' ? 'bg-white/20 text-white' : 'bg-white text-neutral-600'}`}>
+                {exams.length}
+              </span>
+            </button>
+            {CBT_CHANNELS_LIST.map((ch) => {
+              const isActive = examPickerCategory === ch.category;
+              const cnt = exams.filter((e) => getExamMeta(e).cat === ch.category).length;
+              return (
+                <button
+                  key={ch.key}
+                  type="button"
+                  onClick={() => handleSelectChannelStrip(ch.key)}
+                  className={`px-3 py-1.5 rounded-md text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5 border ${
+                    isActive
+                      ? `${ch.activeTabClass} border-transparent`
+                      : 'bg-neutral-100 text-neutral-600 border-neutral-300 hover:bg-white hover:text-neutral-1000'
+                  }`}
+                >
+                  <span>{ch.label}</span>
+                  {ch.requiresProctor && (
+                    <span className={`px-1.5 py-0.5 rounded-full text-[9px] font-bold ${isActive ? 'bg-white/20 text-white' : 'bg-accent-100 text-accent-1000'}`}>
+                      Proktor
+                    </span>
+                  )}
+                  <span className={`px-1.5 py-0.5 rounded-full text-[10px] ${isActive ? 'bg-white/20 text-white' : 'bg-white text-neutral-600'}`}>
+                    {cnt}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
 
       {/* KPI Stats Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
         {/* Total Roster */}
-        <Card noPadding className="p-4 bg-white border border-neutral-200 rounded-[12px] hover:border-neutral-300 transition-colors">
+        <Card noPadding className="p-4 bg-white border border-neutral-200 rounded-lg hover:border-neutral-300 transition-colors">
           <div className="flex items-center justify-between">
             <p className="text-[11px] font-semibold text-neutral-500">Total Siswa Kelas</p>
             <AppIcon name="student" color="blue" size={18} />
@@ -1964,7 +2069,7 @@ export default function LiveProctoringMonitoringPage() {
         </Card>
 
         {/* In Progress */}
-        <Card noPadding className="p-4 bg-white border border-secondary-200 rounded-[12px] hover:border-secondary-300 transition-colors">
+        <Card noPadding className="p-4 bg-white border border-secondary-200 rounded-lg hover:border-secondary-300 transition-colors">
           <div className="flex items-center justify-between">
             <p className="text-[11px] font-semibold text-secondary-700">Sedang Mengerjakan</p>
             <span className="w-2 h-2 rounded-full bg-secondary-500 animate-pulse" />
@@ -1974,7 +2079,7 @@ export default function LiveProctoringMonitoringPage() {
         </Card>
 
         {/* Screen Locked */}
-        <Card noPadding className="p-4 bg-danger-50/50 border border-danger-200 rounded-[12px] hover:border-danger-300 transition-colors">
+        <Card noPadding className="p-4 bg-danger-50/50 border border-danger-200 rounded-lg hover:border-danger-300 transition-colors">
           <div className="flex items-center justify-between">
             <p className="text-[11px] font-semibold text-danger-700">Layar Terkunci</p>
             <AppIcon name="lock" color="red" size={18} />
@@ -1984,7 +2089,7 @@ export default function LiveProctoringMonitoringPage() {
         </Card>
 
         {/* Completed */}
-        <Card noPadding className="p-4 bg-white border border-success-200 rounded-[12px] hover:border-success-300 transition-colors">
+        <Card noPadding className="p-4 bg-white border border-success-200 rounded-lg hover:border-success-300 transition-colors">
           <div className="flex items-center justify-between">
             <p className="text-[11px] font-semibold text-success-700">Telah Selesai</p>
             <AppIcon name="circle-tick" color="green" size={18} />
@@ -1994,7 +2099,7 @@ export default function LiveProctoringMonitoringPage() {
         </Card>
 
         {/* Violations Count */}
-        <Card noPadding className="p-4 bg-amber-50/50 border border-amber-200 rounded-[12px] col-span-2 sm:col-span-1">
+        <Card noPadding className="p-4 bg-amber-50/50 border border-amber-200 rounded-lg col-span-2 sm:col-span-1">
           <div className="flex items-center justify-between">
             <p className="text-[11px] font-semibold text-amber-800">Total Pelanggaran</p>
             <AppIcon name="caution" color="yellow" size={18} />
@@ -2007,7 +2112,7 @@ export default function LiveProctoringMonitoringPage() {
       </div>
 
       {/* Main Roster Table */}
-      <Card noPadding className="overflow-hidden border border-neutral-200 bg-white rounded-[12px]">
+      <Card noPadding className="overflow-hidden border border-neutral-200 bg-white rounded-lg">
         {/* Table Toolbar */}
         <div className="p-4 border-b border-neutral-100 flex flex-col md:flex-row md:items-center justify-between gap-3 bg-neutral-50/60">
           <div className="flex items-center gap-3 flex-wrap">
@@ -2055,7 +2160,7 @@ export default function LiveProctoringMonitoringPage() {
                 placeholder="Cari nama atau NISN siswa..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full text-xs px-3.5 py-2 rounded-xl border-2 border-slate-200 bg-white font-medium text-slate-800 placeholder:text-slate-400 focus:outline-hidden focus:border-[#4B3B78] focus:ring-4 focus:ring-[#4B3B78]/10 shadow-2xs transition-all"
+                className="w-full text-xs px-3.5 py-2 rounded-xl border-2 border-slate-200 bg-white font-medium text-slate-800 placeholder:text-slate-400 focus:outline-hidden focus:border-primary-500 focus:ring-4 focus:ring-primary-500/10 shadow-2xs transition-all"
               />
             </div>
 
@@ -2125,7 +2230,7 @@ export default function LiveProctoringMonitoringPage() {
                   <span
                     className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
                       isActive
-                        ? 'bg-[#4B3B78] text-white'
+                        ? 'bg-primary-500 text-white'
                         : tab.danger
                         ? 'bg-rose-100 text-rose-700'
                         : tab.highlight
@@ -2175,7 +2280,7 @@ export default function LiveProctoringMonitoringPage() {
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-center gap-2.5 min-w-0">
                       <div
-                        className={`w-8 h-8 rounded-[8px] flex items-center justify-center font-bold text-xs shrink-0 ${
+                        className={`w-8 h-8 rounded-md flex items-center justify-center font-bold text-xs shrink-0 ${
                           isLocked
                             ? 'bg-danger-600 text-white'
                             : isSubmitted
@@ -2351,7 +2456,7 @@ export default function LiveProctoringMonitoringPage() {
                       <td className="py-3 px-4 font-semibold text-neutral-900">
                         <div className="flex items-center gap-2.5">
                           <div
-                            className={`w-7 h-7 rounded-[8px] flex items-center justify-center font-bold text-xs shrink-0 ${
+                            className={`w-7 h-7 rounded-md flex items-center justify-center font-bold text-xs shrink-0 ${
                               isLocked
                                 ? 'bg-danger-600 text-white'
                                 : isSubmitted
@@ -2364,7 +2469,7 @@ export default function LiveProctoringMonitoringPage() {
                             {s.studentName.charAt(0)}
                           </div>
                           <div className="space-y-0.5">
-                            <p className="font-bold text-neutral-900 truncate max-w-[200px]">
+                            <p className="font-bold text-neutral-900 truncate max-w-50">
                               {s.studentName}
                             </p>
                             <p className="text-[10px] text-neutral-400 font-mono">
@@ -2427,7 +2532,7 @@ export default function LiveProctoringMonitoringPage() {
                                 {new Date(lastViolation.timestamp).toLocaleTimeString('id-ID')} WIB
                               </span>
                             </div>
-                            <p className="text-[11px] text-neutral-700 line-clamp-1 max-w-[260px]" title={formatViolationDesc(lastViolation.description, lastViolation.type)}>
+                            <p className="text-[11px] text-neutral-700 line-clamp-1 max-w-65" title={formatViolationDesc(lastViolation.description, lastViolation.type)}>
                               {formatViolationDesc(lastViolation.description, lastViolation.type)}
                             </p>
                           </div>
@@ -2617,7 +2722,7 @@ export default function LiveProctoringMonitoringPage() {
       </Modal>
 
       {notice && (
-        <div className="fixed bottom-5 right-5 z-50 bg-neutral-900 text-white px-4 py-2.5 rounded-[8px] text-xs font-medium shadow-lg animate-in fade-in">
+        <div className="fixed bottom-5 right-5 z-50 bg-neutral-900 text-white px-4 py-2.5 rounded-md text-xs font-medium shadow-lg animate-in fade-in">
           {notice}
         </div>
       )}
@@ -2628,5 +2733,13 @@ export default function LiveProctoringMonitoringPage() {
         onCancel={() => setConfirmModal((prev) => ({ ...prev, isOpen: false }))}
       />
     </div>
+  );
+}
+
+export default function LiveProctoringMonitoringPage() {
+  return (
+    <Suspense fallback={<div className="p-6 text-xs text-neutral-600">Memuat live proctoring CBT...</div>}>
+      <LiveProctoringMonitoringContent />
+    </Suspense>
   );
 }

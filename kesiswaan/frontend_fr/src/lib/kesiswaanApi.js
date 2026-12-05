@@ -1,0 +1,243 @@
+import { getSsoPortalBaseUrl, tokenStorage } from './tokenStorage';
+
+function getKesiswaanApiBases() {
+  const bases = [];
+  if (process.env.NEXT_PUBLIC_KESISWAAN_API_URL) {
+    bases.push(process.env.NEXT_PUBLIC_KESISWAAN_API_URL);
+  }
+  if (typeof window !== 'undefined') {
+    const { origin, hostname } = window.location;
+    bases.push(`${origin}/api/kesiswaan`);
+    if (hostname.includes('localhost') || hostname === '127.0.0.1') {
+      bases.push('http://localhost:8085/api/kesiswaan');
+    }
+  }
+  bases.push('http://localhost:8085/api/kesiswaan');
+  return [...new Set(bases.map((b) => String(b || '').replace(/\/+$/, '')).filter(Boolean))];
+}
+
+function getSsoApiBases() {
+  const bases = [];
+  if (process.env.NEXT_PUBLIC_API_URL) {
+    bases.push(process.env.NEXT_PUBLIC_API_URL);
+  }
+  const ssoUrl = getSsoPortalBaseUrl();
+  if (ssoUrl) {
+    bases.push(`${ssoUrl}/api`);
+  }
+  if (typeof window !== 'undefined') {
+    const { hostname } = window.location;
+    if (hostname.includes('localhost') || hostname === '127.0.0.1') {
+      bases.push('http://localhost:8080/api');
+    }
+  }
+  return [...new Set(bases.map((b) => String(b || '').replace(/\/+$/, '')).filter(Boolean))];
+}
+
+async function fetchJsonWithFallback(bases, endpoint, options = {}) {
+  const token = tokenStorage.getToken();
+  const cleanEndpoint = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
+  const headers = {
+    'Content-Type': 'application/json',
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...(options.headers || {}),
+  };
+
+  for (const base of bases) {
+    try {
+      const res = await fetch(`${base}${cleanEndpoint}`, { ...options, headers });
+      const json = await res.json();
+      if (res.status !== 404 || json?.error) {
+        return json;
+      }
+    } catch {
+      // Coba kandidat URL berikutnya
+    }
+  }
+
+  return {
+    success: false,
+    error: { code: 'NETWORK_ERROR', message: 'Layanan API belum dapat dijangkau.' },
+  };
+}
+
+function fetchKesiswaanJson(endpoint, options = {}) {
+  return fetchJsonWithFallback(getKesiswaanApiBases(), endpoint, options);
+}
+
+export const VIOLATION_LEVELS = [
+  { code: 'RINGAN', label: 'Ringan', badgeClass: 'bg-[#FFF6D6] text-[#5C4305] border-[#F9DD82]' },
+  { code: 'SEDANG', label: 'Sedang', badgeClass: 'bg-[#E4F1F8] text-[#183A4B] border-[#A8CBDD]' },
+  { code: 'BERAT', label: 'Berat', badgeClass: 'bg-[#FFF9F8] text-[#C0392B] border-[#E6B8B3]' },
+];
+
+export const ACHIEVEMENT_LEVELS = ['SEKOLAH', 'KECAMATAN', 'KABUPATEN', 'PROVINSI', 'NASIONAL'];
+export const BK_CATEGORIES = ['PRIBADI', 'SOSIAL', 'BELAJAR', 'KARIR'];
+export const APPOINTMENT_STATUSES = ['PENDING', 'CONFIRMED', 'RESCHEDULED', 'COMPLETED', 'CANCELLED'];
+
+export const kesiswaanApi = {
+  // ---- Master Orang & Periode dari SSO API ----
+  listSchoolPeople: async (personType = '') => {
+    const q = personType ? `?person_type=${encodeURIComponent(personType)}` : '';
+    const res = await fetchJsonWithFallback(getSsoApiBases(), `/master/people${q}`);
+    return Array.isArray(res?.data) ? res.data : Array.isArray(res) ? res : [];
+  },
+
+  getAcademicPeriod: async () => {
+    const res = await fetchJsonWithFallback(getSsoApiBases(), '/public/academic-period');
+    if (res?.success && res.data?.year) {
+      return { year: res.data.year, semester: res.data.semester || 'GANJIL' };
+    }
+    const local = tokenStorage.getActivePeriod();
+    return { year: local.academicYear, semester: local.semester };
+  },
+
+  // ---- Tatib & Prestasi ----
+  listCategories: async (activeOnly = false) =>
+    fetchKesiswaanJson(`/discipline/categories${activeOnly ? '?active_only=true' : ''}`),
+
+  createCategory: async (payload) =>
+    fetchKesiswaanJson('/discipline/categories', { method: 'POST', body: JSON.stringify(payload) }),
+
+  updateCategory: async (id, payload) =>
+    fetchKesiswaanJson(`/discipline/categories/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+
+  deleteCategory: async (id) =>
+    fetchKesiswaanJson(`/discipline/categories/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+
+  listViolations: async (params = {}) => {
+    const q = new URLSearchParams();
+    if (params.className) q.set('class_name', params.className);
+    if (params.level) q.set('level', params.level);
+    if (params.studentId) q.set('student_id', params.studentId);
+    if (params.nisn) q.set('nisn', params.nisn);
+    const qs = q.toString();
+    return fetchKesiswaanJson(`/discipline/violations${qs ? `?${qs}` : ''}`);
+  },
+
+  recordViolation: async (payload) =>
+    fetchKesiswaanJson('/discipline/violations', { method: 'POST', body: JSON.stringify(payload) }),
+
+  deleteViolation: async (id) =>
+    fetchKesiswaanJson(`/discipline/violations/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+
+  getMyViolations: async ({ nisn = '', academicYear = '', semester = '' } = {}) => {
+    const q = new URLSearchParams();
+    if (nisn && nisn !== '-') q.set('nisn', nisn);
+    if (academicYear) q.set('academic_year', academicYear);
+    if (semester) q.set('semester', semester);
+    const qs = q.toString();
+    return fetchKesiswaanJson(`/discipline/me${qs ? `?${qs}` : ''}`);
+  },
+
+  getDisciplineSummary: async () => fetchKesiswaanJson('/discipline/summary'),
+
+  listAchievements: async (params = {}) => {
+    const q = new URLSearchParams();
+    if (params.className) q.set('class_name', params.className);
+    if (params.level) q.set('level', params.level);
+    const qs = q.toString();
+    return fetchKesiswaanJson(`/achievements${qs ? `?${qs}` : ''}`);
+  },
+
+  recordAchievement: async (payload) =>
+    fetchKesiswaanJson('/achievements', { method: 'POST', body: JSON.stringify(payload) }),
+
+  deleteAchievement: async (id) =>
+    fetchKesiswaanJson(`/achievements/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+
+  getMyAchievements: async ({ nisn = '' } = {}) => {
+    const q = new URLSearchParams();
+    if (nisn && nisn !== '-') q.set('nisn', nisn);
+    const qs = q.toString();
+    return fetchKesiswaanJson(`/achievements/me${qs ? `?${qs}` : ''}`);
+  },
+
+  // ---- BK: Plotting Rombel ----
+  listPlots: async ({ academicYear = '', semester = '' } = {}) => {
+    const q = new URLSearchParams();
+    if (academicYear) q.set('academic_year', academicYear);
+    if (semester) q.set('semester', semester);
+    const qs = q.toString();
+    return fetchKesiswaanJson(`/bk/plots${qs ? `?${qs}` : ''}`);
+  },
+
+  findMyClassPlot: async ({ className = '', academicYear = '', semester = '' } = {}) => {
+    const q = new URLSearchParams();
+    if (className) q.set('class_name', className);
+    if (academicYear) q.set('academic_year', academicYear);
+    if (semester) q.set('semester', semester);
+    return fetchKesiswaanJson(`/bk/plots/my-class?${q.toString()}`);
+  },
+
+  upsertPlot: async (payload) =>
+    fetchKesiswaanJson('/bk/plots', { method: 'POST', body: JSON.stringify(payload) }),
+
+  deletePlot: async (id) =>
+    fetchKesiswaanJson(`/bk/plots/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+
+  // ---- BK: Chatbot AI + 0-Token Crisis Filter ----
+  listMyAISessions: async () => fetchKesiswaanJson('/bk/ai/sessions'),
+
+  listCrisisAISessions: async () => fetchKesiswaanJson('/bk/ai/sessions/crisis'),
+
+  createAISession: async (payload) =>
+    fetchKesiswaanJson('/bk/ai/sessions', { method: 'POST', body: JSON.stringify(payload) }),
+
+  getAISessionDetail: async (id) =>
+    fetchKesiswaanJson(`/bk/ai/sessions/${encodeURIComponent(id)}`),
+
+  sendAIMessage: async (sessionId, content) =>
+    fetchKesiswaanJson(`/bk/ai/sessions/${encodeURIComponent(sessionId)}/messages`, {
+      method: 'POST',
+      body: JSON.stringify({ content }),
+    }),
+
+  // ---- BK: Appointment Booking ----
+  listAppointments: async (params = {}) => {
+    const q = new URLSearchParams();
+    if (params.status) q.set('status', params.status);
+    if (params.counselorSsoId) q.set('counselor_sso_id', params.counselorSsoId);
+    if (params.studentSsoId) q.set('student_sso_id', params.studentSsoId);
+    const qs = q.toString();
+    return fetchKesiswaanJson(`/bk/appointments${qs ? `?${qs}` : ''}`);
+  },
+
+  createAppointment: async (payload) =>
+    fetchKesiswaanJson('/bk/appointments', { method: 'POST', body: JSON.stringify(payload) }),
+
+  updateAppointment: async (id, payload) =>
+    fetchKesiswaanJson(`/bk/appointments/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+
+  // ---- BK: Session Records (Dual Privacy) ----
+  listMyPublicRecords: async ({ nisn = '' } = {}) => {
+    const q = new URLSearchParams();
+    if (nisn && nisn !== '-') q.set('nisn', nisn);
+    const qs = q.toString();
+    return fetchKesiswaanJson(`/bk/records/me${qs ? `?${qs}` : ''}`);
+  },
+
+  listCounselorRecords: async (params = {}) => {
+    const q = new URLSearchParams();
+    if (params.studentSsoId) q.set('student_sso_id', params.studentSsoId);
+    if (params.nisn) q.set('nisn', params.nisn);
+    if (params.counselorSsoId) q.set('counselor_sso_id', params.counselorSsoId);
+    const qs = q.toString();
+    return fetchKesiswaanJson(`/bk/records${qs ? `?${qs}` : ''}`);
+  },
+
+  createSessionRecord: async (payload) =>
+    fetchKesiswaanJson('/bk/records', { method: 'POST', body: JSON.stringify(payload) }),
+
+  updateSessionRecord: async (id, payload) =>
+    fetchKesiswaanJson(`/bk/records/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+};

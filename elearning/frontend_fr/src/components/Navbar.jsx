@@ -1,15 +1,17 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, Suspense } from 'react';
 import Link from 'next/link';
-import { useRouter, usePathname } from 'next/navigation';
+import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import { tokenStorage } from '@/lib/common/tokenStorage';
+import { getChannelMeta, normalizeChannel } from '@/lib/features/cbtChannels/channelConfig';
 import ProfileModal from './ProfileModal';
 import ConfirmModal from './ConfirmModal';
 
-export default function Navbar({ onToggleMobileSidebar = () => {} }) {
+function NavbarContent({ onToggleMobileSidebar = () => {} }) {
   const router = useRouter();
   const pathname = usePathname();
+  const searchParams = useSearchParams();
   const [currentDateStr, setCurrentDateStr] = useState('');
   const [user, setUser] = useState(null);
 
@@ -80,17 +82,37 @@ export default function Navbar({ onToggleMobileSidebar = () => {} }) {
     };
   }, [isDropdownOpen]);
 
+  const activeChannel = normalizeChannel(searchParams?.get('channel') || '');
+  const activeChannelMeta = activeChannel ? getChannelMeta(activeChannel) : null;
+
   const getBreadcrumb = () => {
-    if (pathname === '/') return { section: 'Spenspra Belajar', sub: 'Ringkasan Utama' };
+    if (pathname === '/') return { section: 'Spenspra Belajar', sub: 'Ringkasan 4 Kanal CBT & LMS' };
     if (pathname.startsWith('/sso/callback')) return { section: 'Autentikasi SSO', sub: 'Menyelesaikan Autentikasi' };
-    if (pathname.startsWith('/materi')) return { section: 'Materi Belajar', sub: 'Daftar Materi Pembelajaran' };
-    if (pathname.startsWith('/tugas')) return { section: 'Tugas Siswa', sub: 'Daftar Penugasan & PR' };
+    if (pathname.startsWith('/materi')) return { section: 'Spenspra Belajar', sub: 'Daftar Materi Pembelajaran' };
+    if (pathname.startsWith('/tugas')) return { section: 'Spenspra Belajar', sub: 'Daftar Penugasan & PR' };
     if (pathname.includes('/ujian/') && pathname.includes('/run')) return { section: 'e-Ujian CBT', sub: 'Pengerjaan Ujian (Proctoring Aktif)' };
-    if (pathname.startsWith('/ujian')) return { section: 'e-Ujian CBT', sub: 'Jadwal & Token Ujian' };
-    if (pathname.startsWith('/guru/materi')) return { section: 'Manajemen Belajar', sub: 'Kelola Materi Kelas' };
-    if (pathname.startsWith('/guru/tugas')) return { section: 'Manajemen Belajar', sub: 'Bank Tugas & Penilaian' };
-    if (pathname.startsWith('/guru/ujian')) return { section: 'e-Ujian CBT', sub: 'Bank Soal & Pengaturan' };
-    if (pathname.startsWith('/guru/monitoring')) return { section: 'e-Ujian CBT', sub: 'Live Proctoring & Anti-Cheat' };
+    if (pathname.startsWith('/ujian')) {
+      return {
+        section: activeChannelMeta ? activeChannelMeta.label : 'e-Ujian CBT',
+        sub: activeChannelMeta?.requiresProctor ? 'Jadwal & Token Pengawas (Proktor)' : 'Jadwal & Token Ujian',
+      };
+    }
+    if (pathname.startsWith('/guru/materi')) return { section: 'Spenspra Belajar', sub: 'Kelola Materi Kelas' };
+    if (pathname.startsWith('/guru/tugas')) return { section: 'Spenspra Belajar', sub: 'Bank Tugas & Penilaian' };
+    if (pathname.startsWith('/guru/ujian')) {
+      return {
+        section: activeChannelMeta ? activeChannelMeta.label : 'Bank Soal & Jadwal CBT',
+        sub: activeChannelMeta?.requiresProctor ? 'Kanal Terawasi Proktor & PIN' : 'Kelola Soal & Jadwal',
+      };
+    }
+    if (pathname.startsWith('/guru/monitoring')) {
+      return {
+        section: activeChannelMeta
+          ? `${activeChannelMeta.label}${activeChannelMeta.requiresProctor ? ' (Proktor)' : ''}`
+          : 'e-Ujian CBT',
+        sub: 'Live Proctoring & Nilai',
+      };
+    }
     if (pathname.startsWith('/profile')) return { section: 'Pengaturan', sub: 'Profil Akun' };
     return { section: 'Spenspra Belajar', sub: 'SMP Negeri 1 Prambon' };
   };
@@ -150,7 +172,7 @@ export default function Navbar({ onToggleMobileSidebar = () => {} }) {
           </button>
 
           <div className="flex items-center gap-2 text-xs text-slate-500">
-            <Link href="/" className="hover:text-[#4B3B78] transition-colors font-medium">
+            <Link href="/" className="hover:text-primary-500 transition-colors font-medium">
               {breadcrumb.section}
             </Link>
             <span className="text-slate-300">/</span>
@@ -177,21 +199,21 @@ export default function Navbar({ onToggleMobileSidebar = () => {} }) {
               onClick={() => setIsDropdownOpen((prev) => !prev)}
               aria-expanded={isDropdownOpen}
               aria-haspopup="true"
-              className="flex items-center gap-2.5 p-1.5 rounded-xl hover:bg-slate-100/80 active:bg-slate-200/70 transition-all cursor-pointer group focus:outline-none focus:ring-2 focus:ring-[#4B3B78]/20"
+              className="flex items-center gap-2.5 p-1.5 rounded-xl hover:bg-slate-100/80 active:bg-slate-200/70 transition-all cursor-pointer group focus:outline-none focus:ring-2 focus:ring-primary-500/20"
               title="Klik untuk membuka menu profil & kata sandi"
             >
-              <div className="w-9 h-9 rounded-full bg-[#EDEAF5] group-hover:bg-[#B9B0D2]/40 text-[#4B3B78] border border-[#B9B0D2]/50 flex items-center justify-center shadow-xs transition-all duration-200 overflow-hidden">
+              <div className="w-9 h-9 rounded-full bg-primary-100 group-hover:bg-primary-300/40 text-primary-500 border border-primary-300/50 flex items-center justify-center shadow-xs transition-all duration-200 overflow-hidden">
                 {user?.avatar || user?.photo ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={user.avatar || user.photo} alt="Profil" className="w-full h-full object-cover" />
                 ) : (
-                  <svg className="w-5 h-5 text-[#4B3B78]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <svg className="w-5 h-5 text-primary-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
                   </svg>
                 )}
               </div>
-              <div className="hidden md:block text-left text-xs max-w-[160px]">
-                <p className="font-semibold text-slate-800 leading-tight truncate group-hover:text-[#4B3B78] transition-colors">
+              <div className="hidden md:block text-left text-xs max-w-40">
+                <p className="font-semibold text-slate-800 leading-tight truncate group-hover:text-primary-500 transition-colors">
                   {displayName}
                 </p>
                 <p className="text-[11px] text-slate-500 truncate">
@@ -201,7 +223,7 @@ export default function Navbar({ onToggleMobileSidebar = () => {} }) {
               {/* Chevron icon */}
               <svg
                 className={`w-3.5 h-3.5 text-slate-400 group-hover:text-slate-600 transition-transform duration-200 hidden sm:block ${
-                  isDropdownOpen ? 'rotate-180 text-[#4B3B78]' : ''
+                  isDropdownOpen ? 'rotate-180 text-primary-500' : ''
                 }`}
                 fill="none"
                 stroke="currentColor"
@@ -286,7 +308,7 @@ export default function Navbar({ onToggleMobileSidebar = () => {} }) {
                       setIsDropdownOpen(false);
                       setIsLogoutConfirmOpen(true);
                     }}
-                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-[8px] text-danger-500 hover:bg-danger-50 font-medium transition cursor-pointer text-left text-xs"
+                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-md text-danger-500 hover:bg-danger-50 font-medium transition cursor-pointer text-left text-xs"
                   >
                     <svg className="w-4 h-4 text-danger-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
@@ -319,5 +341,13 @@ export default function Navbar({ onToggleMobileSidebar = () => {} }) {
         onCancel={() => setIsLogoutConfirmOpen(false)}
       />
     </>
+  );
+}
+
+export default function Navbar({ onToggleMobileSidebar = () => {} }) {
+  return (
+    <Suspense fallback={<header className="h-16 bg-white border-b border-neutral-300 px-4 sm:px-6 lg:px-8" />}>
+      <NavbarContent onToggleMobileSidebar={onToggleMobileSidebar} />
+    </Suspense>
   );
 }

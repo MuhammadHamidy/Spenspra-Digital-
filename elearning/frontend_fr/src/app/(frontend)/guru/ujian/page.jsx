@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import React, { useState, useEffect, Suspense } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import Card from '@/components/Card';
 import Button from '@/components/Button';
 import Input from '@/components/Input';
@@ -12,6 +12,13 @@ import AppIcon from '@/components/AppIcon';
 import MathText from '@/components/MathText';
 import { elearningApi, generateRandomPin } from '@/lib/elearningApi';
 import { tokenStorage } from '@/lib/common/tokenStorage';
+import {
+  categoryToChannel,
+  channelToCategory,
+  getChannelMeta,
+  normalizeChannel,
+  resolveExamChannel,
+} from '@/lib/features/cbtChannels/channelConfig';
 import mammoth from 'mammoth';
 import JSZip from 'jszip';
 import {
@@ -1780,8 +1787,10 @@ const stripImportMeta = (question) => {
   return rest;
 };
 
-export default function TeacherExamsManagementPage() {
+function TeacherExamsManagementContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const queryChannel = normalizeChannel(searchParams?.get('channel') || '');
   const [user, setUser] = useState(null);
   const [exams, setExams] = useState([]);
   const [subjects, setSubjects] = useState([]);
@@ -1877,6 +1886,24 @@ export default function TeacherExamsManagementPage() {
   const [scheduleClock, setScheduleClock] = useState(() => new Date());
 
   useEffect(() => {
+    if (queryChannel) {
+      setExamFilterTab(channelToCategory(queryChannel));
+    } else if (searchParams && !searchParams.get('channel')) {
+      setExamFilterTab('ALL');
+    }
+  }, [queryChannel, searchParams]);
+
+  const handleSelectExamFilterTab = (nextCat) => {
+    setExamFilterTab(nextCat);
+    if (nextCat === 'ALL') {
+      router.replace('/guru/ujian', { scroll: false });
+      return;
+    }
+    const ch = categoryToChannel(nextCat);
+    router.replace(`/guru/ujian?channel=${ch}`, { scroll: false });
+  };
+
+  useEffect(() => {
     loadInitialData();
   }, []);
 
@@ -1967,14 +1994,21 @@ export default function TeacherExamsManagementPage() {
     userRoleStr.includes('PROKTOR') ||
     userRoleStr.includes('ADMIN') ||
     userRoleStr.includes('KURIKULUM') ||
-    userRoleStr.includes('KEPALA')
+    userRoleStr.includes('KEPALA') ||
+    userRoleStr.includes('KOORDINATOR')
   );
 
   const handleOpenCreateModal = () => {
     const defaultSubj = subjects[0] || { name: '', code: '' };
     setEditingExamId(null);
     setTitle('');
-    setExamCategory(canManageSchoolExams ? 'SEMESTER_UAS' : 'REGULAR');
+    const activeCatFromTab =
+      examFilterTab && examFilterTab !== 'ALL' ? examFilterTab : '';
+    const chosenCat = canManageSchoolExams
+      ? (activeCatFromTab || 'SEMESTER_UAS')
+      : 'REGULAR';
+    const chosenMeta = getChannelMeta(categoryToChannel(chosenCat));
+    setExamCategory(chosenCat);
     setTargetGradeLevel('7');
     setSupervisorPin(generateRandomPin(6));
     setSubject(defaultSubj.name || '');
@@ -1989,9 +2023,7 @@ export default function TeacherExamsManagementPage() {
     const endStr = `${pad(endObj.getHours())}:${pad(endObj.getMinutes())}`;
 
     setToken(
-      canManageSchoolExams
-        ? `ASAS${Math.random().toString(36).substring(2, 6).toUpperCase()}`
-        : `UH${Math.random().toString(36).substring(2, 6).toUpperCase()}`
+      `${chosenMeta.tokenPrefix || 'UH'}${Math.random().toString(36).substring(2, 6).toUpperCase()}`
     );
     setExamDate(now.toISOString().split('T')[0]);
     setStartTime(startStr);
@@ -2072,6 +2104,7 @@ export default function TeacherExamsManagementPage() {
         ? `Tingkat ${targetGradeLevel} (${parallelClasses.length > 0 ? parallelClasses.join(', ') : 'Semua Rombel'})`
         : className;
 
+      const activeChannel = categoryToChannel(examCategory);
       const payload = {
         title: title.trim(),
         subject,
@@ -2082,6 +2115,10 @@ export default function TeacherExamsManagementPage() {
         class_code: effectiveClassName,
         examCategory,
         exam_category: examCategory,
+        examChannel: activeChannel,
+        exam_channel: activeChannel,
+        requiresProctor: activeChannel === 'UAS' || activeChannel === 'TKA',
+        requires_proctor: activeChannel === 'UAS' || activeChannel === 'TKA',
         targetGradeLevel: isUas ? targetGradeLevel : '',
         target_grade_level: isUas ? targetGradeLevel : '',
         targetClasses: isUas ? parallelClasses : [className],
@@ -3797,7 +3834,7 @@ export default function TeacherExamsManagementPage() {
                                               <span className={`font-black ${checked ? 'text-white' : 'text-violet-700'}`}>
                                                 {checked ? '✓' : '+'} {opt.letter}.
                                               </span>
-                                              <span className="max-w-[260px] truncate">{opt.text}</span>
+                                              <span className="max-w-65 truncate">{opt.text}</span>
                                             </button>
                                           );
                                         })}
@@ -4960,8 +4997,10 @@ export default function TeacherExamsManagementPage() {
                 {[
                   {
                     key: 'SEMESTER_UAS',
-                    title: 'Ujian UAS / ASAS Semester (Koordinator)',
-                    desc: '1 Guru PJ membuat soal untuk seluruh rombel paralel tingkat (7, 8, atau 9). Nilai otomatis siap disinkron ke e-Rapor UAS.',
+                    title: 'Ujian UAS / ASAS Semester (Proktor)',
+                    desc: '1 Guru PJ/Proktor membuat soal untuk seluruh rombel paralel tingkat (7, 8, atau 9). Menggunakan Guru Proktor & PIN Pengawas.',
+                    proctorLabel: 'Menggunakan Guru Proktor + PIN Pengawas',
+                    proctorCls: 'bg-accent-100 text-accent-1000 border-accent-300',
                     icon: 'medal',
                     tokenPrefix: 'ASAS',
                     isCoord: true,
@@ -4969,25 +5008,31 @@ export default function TeacherExamsManagementPage() {
                   {
                     key: 'SEMESTER_UTS',
                     title: 'Ujian UTS / ASTS Tengah Semester',
-                    desc: 'Asesmen Sumatif Tengah Semester serentak tingkat (7, 8, atau 9). Nilai siap disinkron ke e-Rapor PTS/STS.',
+                    desc: 'Asesmen Sumatif Tengah Semester serentak tingkat (7, 8, atau 9). Nilai siap disinkron ke e-Rapor UTS/STS.',
+                    proctorLabel: 'Tanpa Proktor Khusus (Guru Mapel / Kelas)',
+                    proctorCls: 'bg-secondary-100 text-secondary-1000 border-secondary-300',
                     icon: 'schedule',
                     tokenPrefix: 'ASTS',
                     isCoord: true,
                   },
                   {
                     key: 'TKA',
-                    title: 'Ujian TKA (Tes Kemampuan Akademik)',
-                    desc: 'Tryout / Tes Kemampuan Akademik serentak tingkat sekolah (Tingkat 7, 8, atau 9) berbasis CBT.',
+                    title: 'Ujian TKA (Tes Kemampuan Akademik · Proktor)',
+                    desc: 'Tes Kemampuan Akademik serentak tingkat sekolah (7, 8, atau 9) terawasi Guru Proktor + PIN Pengawas.',
+                    proctorLabel: 'Menggunakan Guru Proktor + PIN Pengawas',
+                    proctorCls: 'bg-accent-100 text-accent-1000 border-accent-300',
                     icon: 'survey',
                     tokenPrefix: 'TKA',
                     isCoord: true,
                   },
                   {
                     key: 'REGULAR',
-                    title: 'Ujian Reguler / Harian',
-                    desc: 'Ulangan harian atau kuis mandiri per rombel kelas yang diajar guru bersangkutan.',
+                    title: 'Spenspra Belajar — Ulangan Harian (UH)',
+                    desc: 'Ulangan harian atau kuis mandiri per rombel kelas yang diajar guru mapel bersangkutan.',
+                    proctorLabel: 'Tanpa Proktor Khusus (Guru Mapel / Kelas)',
+                    proctorCls: 'bg-neutral-100 text-neutral-600 border-neutral-300',
                     icon: 'course',
-                    tokenPrefix: '',
+                    tokenPrefix: 'UH',
                     isCoord: false,
                   },
                 ]
@@ -5002,14 +5047,14 @@ export default function TeacherExamsManagementPage() {
                         setExamCategory(cat.key);
                         if (cat.isCoord) {
                           if (!supervisorPin) setSupervisorPin(generateRandomPin(6));
-                          if (!editingExamId && (!token || /^(ASAS|ASTS|TKA)[A-Z0-9]{4}$/.test(token))) {
-                            setToken(`${cat.tokenPrefix}${Math.random().toString(36).substring(2, 6).toUpperCase()}`);
-                          }
+                        }
+                        if (!editingExamId && (!token || /^(ASAS|ASTS|TKA|UH)[A-Z0-9]{4}$/.test(token))) {
+                          setToken(`${cat.tokenPrefix}${Math.random().toString(36).substring(2, 6).toUpperCase()}`);
                         }
                       }}
                       className={`p-4 rounded-2xl border-2 text-left transition-all duration-150 cursor-pointer flex items-start gap-3.5 ${
                         active
-                          ? 'border-primary-500 bg-primary-500/5 ring-2 ring-primary-500/20 shadow-xs text-slate-900'
+                          ? 'border-primary-500 bg-primary-100/40 ring-2 ring-primary-500/20 shadow-xs text-slate-900'
                           : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50 text-slate-600 shadow-2xs'
                       }`}
                     >
@@ -5027,6 +5072,9 @@ export default function TeacherExamsManagementPage() {
                             {active && <span className="w-1.5 h-1.5 rounded-full bg-white"></span>}
                           </span>
                         </div>
+                        <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold border ${cat.proctorCls}`}>
+                          {cat.proctorLabel}
+                        </span>
                         <p className="text-[11px] text-slate-500 leading-snug">
                           {cat.desc}
                         </p>
@@ -5393,16 +5441,14 @@ export default function TeacherExamsManagementPage() {
   }
 
   const resolveExamCat = (ex) => {
-    if (['SEMESTER_UAS', 'SEMESTER_UTS', 'TKA', 'REGULAR'].includes(ex.examCategory)) {
-      return ex.examCategory;
-    }
-    return ex.isCoordinatorExam || Boolean(ex.targetGradeLevel) ? 'SEMESTER_UAS' : 'REGULAR';
+    const ch = resolveExamChannel(ex);
+    return channelToCategory(ch);
   };
 
-  // Guru biasa (non-Proktor & non-Admin) hanya melihat dan mengelola Ujian Reguler / Ulangan Harian
+  // Guru biasa dapat melihat jadwal sesuai kanal (namun hanya mengelola soal reguler/UH miliknya; UAS/TKA/UTS dikelola Proktor/Admin)
   const scopedExams = canManageSchoolExams
     ? exams
-    : exams.filter((e) => resolveExamCat(e) === 'REGULAR');
+    : exams;
 
   const uasCount = scopedExams.filter((e) => resolveExamCat(e) === 'SEMESTER_UAS').length;
   const utsCount = scopedExams.filter((e) => resolveExamCat(e) === 'SEMESTER_UTS').length;
@@ -5421,7 +5467,8 @@ export default function TeacherExamsManagementPage() {
     return '';
   };
 
-  const effectiveExamTab = canManageSchoolExams ? examFilterTab : 'REGULAR';
+  const effectiveExamTab = canManageSchoolExams ? examFilterTab : (examFilterTab || 'REGULAR');
+  const currentChannelMeta = effectiveExamTab !== 'ALL' ? getChannelMeta(categoryToChannel(effectiveExamTab)) : null;
 
   const filteredExams = scopedExams.filter((ex) => {
     if (effectiveExamTab !== 'ALL' && resolveExamCat(ex) !== effectiveExamTab) return false;
@@ -5430,41 +5477,18 @@ export default function TeacherExamsManagementPage() {
   });
 
   const renderCategoryBadge = (ex, compact = false) => {
-    const cat = resolveExamCat(ex);
-    const lvl = ex.targetGradeLevel || '7';
+    const chMeta = getChannelMeta(ex);
+    const lvl = ex.targetGradeLevel || '';
     const baseCls = compact
       ? 'inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold border whitespace-nowrap'
       : 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold border whitespace-nowrap';
-    const iconSize = compact ? 11 : 13;
-
-    if (cat === 'SEMESTER_UAS') {
-      return (
-        <span className={`${baseCls} bg-primary-50 text-primary-700 border-primary-200`}>
-          <AppIcon name="medal" color="blue" size={iconSize} />
-          <span>ASAS TK. {lvl}</span>
-        </span>
-      );
-    }
-    if (cat === 'SEMESTER_UTS') {
-      return (
-        <span className={`${baseCls} bg-sky-50 text-sky-700 border-sky-200`}>
-          <AppIcon name="medal" color="blue" size={iconSize} />
-          <span>ASTS / UTS TK. {lvl}</span>
-        </span>
-      );
-    }
-    if (cat === 'TKA') {
-      return (
-        <span className={`${baseCls} bg-violet-50 text-violet-700 border-violet-200`}>
-          <AppIcon name="medal" color="purple" size={iconSize} />
-          <span>TKA TK. {lvl}</span>
-        </span>
-      );
-    }
     return (
-      <span className={`${baseCls} bg-neutral-100 text-neutral-700 border-neutral-200`}>
-        <AppIcon name="course" color="grey" size={iconSize} />
-        <span>{compact ? 'Reguler' : 'Ujian Reguler'}</span>
+      <span className={`${baseCls} ${chMeta.badgeStyle}`}>
+        <span>
+          {chMeta.shortLabel}
+          {lvl ? ` TK. ${lvl}` : ''}
+          {chMeta.requiresProctor ? ' · Proktor' : ''}
+        </span>
       </span>
     );
   };
@@ -5474,13 +5498,22 @@ export default function TeacherExamsManagementPage() {
       {/* Header & Tabs */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="text-xl sm:text-2xl font-bold text-neutral-900 tracking-tight">
-            Bank Soal & Jadwal e-Ujian (CBT)
-          </h1>
-          <p className="text-xs sm:text-sm text-neutral-500 mt-0.5">
-            {canManageSchoolExams
-              ? 'Kelola ujian reguler, UAS / ASAS, UTS / ASTS, dan TKA serentak tingkat sekolah terintegrasi SSO & e-Rapor.'
-              : 'Kelola ulangan harian dan kuis CBT untuk rombel kelas yang Anda ampu.'}
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-xl sm:text-2xl font-bold text-neutral-1000 tracking-tight">
+              {currentChannelMeta ? currentChannelMeta.label : 'Bank Soal & 4 Kanal CBT'}
+            </h1>
+            {currentChannelMeta?.requiresProctor && (
+              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-accent-100 text-accent-1000 border border-accent-300">
+                Kanal Proktor + Akses Nilai
+              </span>
+            )}
+          </div>
+          <p className="text-xs sm:text-sm text-neutral-600 mt-0.5">
+            {currentChannelMeta
+              ? currentChannelMeta.description
+              : canManageSchoolExams
+                ? 'Kelola kanal Spenspra Belajar (UH), Ujian UTS, Ujian UAS (Proktor), dan TKA (Proktor) terintegrasi SSO & e-Rapor.'
+                : 'Kelola Ulangan Harian (Spenspra Belajar) untuk rombel yang Anda ampu, serta pantau jadwal UTS, UAS, dan TKA.'}
           </p>
         </div>
 
@@ -5491,103 +5524,114 @@ export default function TeacherExamsManagementPage() {
           className="w-full sm:w-auto justify-center shadow-xs cursor-pointer flex items-center gap-1.5 font-bold whitespace-nowrap shrink-0"
         >
           <AppIcon name="circle-add" color="white" size={16} />
-          <span>Buat Jadwal Ujian</span>
+          <span>{currentChannelMeta ? `Buat ${currentChannelMeta.shortLabel}` : 'Buat Jadwal Ujian'}</span>
         </Button>
       </div>
+
+      {!canManageSchoolExams && (effectiveExamTab === 'SEMESTER_UAS' || effectiveExamTab === 'TKA' || effectiveExamTab === 'SEMESTER_UTS') && (
+        <div className="p-3.5 rounded-lg bg-secondary-100 border border-secondary-300 text-secondary-1000 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <span>
+            <strong>Informasi Kanal Sekolah:</strong> Pembuatan bank soal {currentChannelMeta?.label} dikelola oleh <strong>Guru Proktor / Koordinator</strong>. Anda tetap dapat membuat Ulangan Harian di kanal <strong>Spenspra Belajar (UH)</strong> atau memantau hasil di <strong>Live Monitoring</strong>.
+          </span>
+          <button
+            type="button"
+            onClick={() => handleSelectExamFilterTab('REGULAR')}
+            className="px-3 py-1.5 rounded-md bg-primary-500 text-white text-[11px] font-bold shrink-0 cursor-pointer"
+          >
+            Buka Spenspra Belajar (UH)
+          </button>
+        </div>
+      )}
 
       {/* Filter Tabs Segmented Control (Responsive Horizontal Scroll on Mobile) */}
       <div className="max-w-full overflow-x-auto pb-1">
         <div className="bg-slate-100 p-1.5 rounded-2xl inline-flex items-center gap-1.5 border border-slate-200/90 shadow-2xs min-w-max">
-          {canManageSchoolExams && (
-            <>
-              <button
-                type="button"
-                onClick={() => setExamFilterTab('ALL')}
-                className={`px-3.5 sm:px-4 py-2 rounded-xl text-xs font-bold transition-all duration-150 cursor-pointer flex items-center gap-2 whitespace-nowrap shrink-0 ${
-                  examFilterTab === 'ALL'
-                    ? 'bg-white text-slate-900 shadow-xs border border-slate-200/80'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
-                }`}
-              >
-                <span>Semua Ujian</span>
-                <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                  examFilterTab === 'ALL' ? 'bg-slate-100 text-slate-800' : 'bg-slate-200/80 text-slate-600'
-                }`}>
-                  {scopedExams.length}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setExamFilterTab('SEMESTER_UAS')}
-                className={`px-3.5 sm:px-4 py-2 rounded-xl text-xs font-bold transition-all duration-150 cursor-pointer flex items-center gap-2 whitespace-nowrap shrink-0 ${
-                  examFilterTab === 'SEMESTER_UAS'
-                    ? 'bg-primary-500 text-white shadow-xs'
-                    : 'text-slate-600 hover:text-primary-500 hover:bg-white/60'
-                }`}
-              >
-                <AppIcon name="medal" color={examFilterTab === 'SEMESTER_UAS' ? 'white' : 'blue'} size={14} />
-                <span>UAS / ASAS</span>
-                <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                  examFilterTab === 'SEMESTER_UAS' ? 'bg-white/20 text-white' : 'bg-slate-200/80 text-slate-600'
-                }`}>
-                  {uasCount}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setExamFilterTab('SEMESTER_UTS')}
-                className={`px-3.5 sm:px-4 py-2 rounded-xl text-xs font-bold transition-all duration-150 cursor-pointer flex items-center gap-2 whitespace-nowrap shrink-0 ${
-                  examFilterTab === 'SEMESTER_UTS'
-                    ? 'bg-sky-600 text-white shadow-xs'
-                    : 'text-slate-600 hover:text-sky-700 hover:bg-white/60'
-                }`}
-              >
-                <AppIcon name="medal" color={examFilterTab === 'SEMESTER_UTS' ? 'white' : 'blue'} size={14} />
-                <span>UTS / ASTS</span>
-                <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                  examFilterTab === 'SEMESTER_UTS' ? 'bg-white/20 text-white' : 'bg-slate-200/80 text-slate-600'
-                }`}>
-                  {utsCount}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setExamFilterTab('TKA')}
-                className={`px-3.5 sm:px-4 py-2 rounded-xl text-xs font-bold transition-all duration-150 cursor-pointer flex items-center gap-2 whitespace-nowrap shrink-0 ${
-                  examFilterTab === 'TKA'
-                    ? 'bg-violet-600 text-white shadow-xs'
-                    : 'text-slate-600 hover:text-violet-700 hover:bg-white/60'
-                }`}
-              >
-                <AppIcon name="medal" color={examFilterTab === 'TKA' ? 'white' : 'purple'} size={14} />
-                <span>TKA</span>
-                <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                  examFilterTab === 'TKA' ? 'bg-white/20 text-white' : 'bg-slate-200/80 text-slate-600'
-                }`}>
-                  {tkaCount}
-                </span>
-              </button>
-            </>
-          )}
-
           <button
             type="button"
-            onClick={() => setExamFilterTab('REGULAR')}
+            onClick={() => handleSelectExamFilterTab('ALL')}
             className={`px-3.5 sm:px-4 py-2 rounded-xl text-xs font-bold transition-all duration-150 cursor-pointer flex items-center gap-2 whitespace-nowrap shrink-0 ${
-              effectiveExamTab === 'REGULAR'
+              effectiveExamTab === 'ALL'
                 ? 'bg-white text-slate-900 shadow-xs border border-slate-200/80'
                 : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
             }`}
           >
-            <AppIcon name="course" color={effectiveExamTab === 'REGULAR' ? 'purple' : 'grey'} size={14} />
-            <span>Reguler / Harian</span>
+            <span>Semua Kanal</span>
             <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-              effectiveExamTab === 'REGULAR' ? 'bg-slate-100 text-slate-800' : 'bg-slate-200/80 text-slate-600'
+              effectiveExamTab === 'ALL' ? 'bg-slate-100 text-slate-800' : 'bg-slate-200/80 text-slate-600'
+            }`}>
+              {scopedExams.length}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleSelectExamFilterTab('REGULAR')}
+            className={`px-3.5 sm:px-4 py-2 rounded-xl text-xs font-bold transition-all duration-150 cursor-pointer flex items-center gap-2 whitespace-nowrap shrink-0 ${
+              effectiveExamTab === 'REGULAR'
+                ? 'bg-primary-500 text-white shadow-xs'
+                : 'text-slate-600 hover:text-primary-500 hover:bg-white/60'
+            }`}
+          >
+            <AppIcon name="course" color={effectiveExamTab === 'REGULAR' ? 'white' : 'grey'} size={14} />
+            <span>Spenspra Belajar (UH)</span>
+            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+              effectiveExamTab === 'REGULAR' ? 'bg-white/20 text-white' : 'bg-slate-200/80 text-slate-600'
             }`}>
               {regularCount}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleSelectExamFilterTab('SEMESTER_UTS')}
+            className={`px-3.5 sm:px-4 py-2 rounded-xl text-xs font-bold transition-all duration-150 cursor-pointer flex items-center gap-2 whitespace-nowrap shrink-0 ${
+              effectiveExamTab === 'SEMESTER_UTS'
+                ? 'bg-secondary-500 text-white shadow-xs'
+                : 'text-slate-600 hover:text-secondary-500 hover:bg-white/60'
+            }`}
+          >
+            <AppIcon name="medal" color={effectiveExamTab === 'SEMESTER_UTS' ? 'white' : 'blue'} size={14} />
+            <span>UTS / ASTS</span>
+            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+              effectiveExamTab === 'SEMESTER_UTS' ? 'bg-white/20 text-white' : 'bg-slate-200/80 text-slate-600'
+            }`}>
+              {utsCount}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleSelectExamFilterTab('SEMESTER_UAS')}
+            className={`px-3.5 sm:px-4 py-2 rounded-xl text-xs font-bold transition-all duration-150 cursor-pointer flex items-center gap-2 whitespace-nowrap shrink-0 ${
+              effectiveExamTab === 'SEMESTER_UAS'
+                ? 'bg-primary-500 text-white shadow-xs'
+                : 'text-slate-600 hover:text-primary-500 hover:bg-white/60'
+            }`}
+          >
+            <AppIcon name="medal" color={effectiveExamTab === 'SEMESTER_UAS' ? 'white' : 'blue'} size={14} />
+            <span>UAS / ASAS · Proktor</span>
+            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+              effectiveExamTab === 'SEMESTER_UAS' ? 'bg-white/20 text-white' : 'bg-slate-200/80 text-slate-600'
+            }`}>
+              {uasCount}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleSelectExamFilterTab('TKA')}
+            className={`px-3.5 sm:px-4 py-2 rounded-xl text-xs font-bold transition-all duration-150 cursor-pointer flex items-center gap-2 whitespace-nowrap shrink-0 ${
+              effectiveExamTab === 'TKA'
+                ? 'bg-success-500 text-white shadow-xs'
+                : 'text-slate-600 hover:text-success-500 hover:bg-white/60'
+            }`}
+          >
+            <AppIcon name="medal" color={effectiveExamTab === 'TKA' ? 'white' : 'purple'} size={14} />
+            <span>TKA · Proktor</span>
+            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+              effectiveExamTab === 'TKA' ? 'bg-white/20 text-white' : 'bg-slate-200/80 text-slate-600'
+            }`}>
+              {tkaCount}
             </span>
           </button>
         </div>
@@ -6027,5 +6071,13 @@ export default function TeacherExamsManagementPage() {
         onCancel={() => setConfirmModal((prev) => ({ ...prev, isOpen: false }))}
       />
     </div>
+  );
+}
+
+export default function TeacherExamsManagementPage() {
+  return (
+    <Suspense fallback={<div className="p-6 text-xs text-neutral-600">Memuat manajemen kanal CBT...</div>}>
+      <TeacherExamsManagementContent />
+    </Suspense>
   );
 }

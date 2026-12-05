@@ -16,12 +16,15 @@ export function getDynamicAppUrl(envVal, appSubdomain) {
       return `${protocol}//${appSubdomain}.spenspra.sch.id`;
     }
     if (hostname.includes('localhost') || hostname === '127.0.0.1') {
+      if (envVal && (hostname === 'localhost' || hostname === '127.0.0.1') && envVal.includes('localhost:')) {
+        return envVal;
+      }
       const portSuffix = port ? `:${port}` : '';
       return `${protocol}//${appSubdomain}.localhost${portSuffix}`;
     }
     const parts = hostname.split('.');
     if (parts.length >= 2) {
-      if (['sso', 'rapor', 'perpus', 'belajar'].includes(parts[0])) {
+      if (['sso', 'rapor', 'perpus', 'belajar', 'kesiswaan'].includes(parts[0])) {
         parts[0] = appSubdomain;
       } else {
         parts.unshift(appSubdomain);

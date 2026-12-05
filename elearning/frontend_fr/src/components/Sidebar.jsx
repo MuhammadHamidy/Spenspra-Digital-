@@ -5,22 +5,12 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { tokenStorage } from '@/lib/common/tokenStorage';
+import { normalizeChannel } from '@/lib/features/cbtChannels/channelConfig';
+
 function SidebarContent({ mobileOpen = false, onCloseMobile = () => {} }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const [user, setUser] = useState(null);
-
-  const [openSubMenus, setOpenSubMenus] = useState({
-    lms: true,
-    cbt: true,
-  });
-
-  const toggleSubMenu = (menuKey) => {
-    setOpenSubMenus((prev) => ({
-      ...prev,
-      [menuKey]: !prev[menuKey],
-    }));
-  };
 
   useEffect(() => {
     const currentUser = tokenStorage.getUser();
@@ -29,25 +19,31 @@ function SidebarContent({ mobileOpen = false, onCloseMobile = () => {} }) {
 
   const role = String(user?.roleName || user?.role || user?.role_name || '').toUpperCase();
   const isSiswa = role.includes('SISWA') || role.includes('STUDENT');
-  const isAdmin = role.includes('ADMIN') || role === 'SUPER_ADMIN' || role === 'PROKTOR' || role === 'KOORDINATOR_UAS';
+  const isAdmin =
+    role.includes('ADMIN') ||
+    role === 'SUPER_ADMIN' ||
+    role === 'PROKTOR' ||
+    role === 'KOORDINATOR_UAS' ||
+    role === 'GURU_PROKTOR';
   const isKepalaSekolah = role.includes('KEPALA');
-  const isGuru = !isAdmin && !isKepalaSekolah && !isSiswa;
 
-  // Helper check status aktif
+  const activeChannel = normalizeChannel(searchParams?.get('channel') || '');
+
   const isItemActive = (item) => {
-    if (item.subItems) {
-      return item.subItems.some((sub) => pathname === sub.href);
+    const [targetPath, queryStr] = String(item.href || '').split('?');
+    if (queryStr) {
+      const params = new URLSearchParams(queryStr);
+      const itemChannel = normalizeChannel(params.get('channel') || '');
+      return pathname === targetPath && activeChannel === itemChannel;
     }
-    if (item.href === '/') return pathname === '/';
-    return pathname === item.href || (item.href !== '/' && pathname.startsWith(item.href));
+    if (targetPath === '/') return pathname === '/';
+    return pathname === targetPath || (targetPath !== '/' && pathname.startsWith(targetPath));
   };
 
-  const isSubItemActive = (sub) => pathname === sub.href;
-
-  // ================= 1. MENU SISWA =================
+  // ================= 1. MENU SISWA (TERPISAH 4 KANAL) =================
   const studentMenuSections = [
     {
-      section: 'Portal Belajar Siswa',
+      section: 'Spenspra Belajar',
       items: [
         {
           label: 'Dashboard Belajar',
@@ -77,12 +73,47 @@ function SidebarContent({ mobileOpen = false, onCloseMobile = () => {} }) {
           ),
         },
         {
-          label: 'e-Ujian (CBT Online)',
-          href: '/ujian',
-          badge: 'Anti-Cheat',
+          label: 'Ulangan Harian (UH)',
+          href: '/ujian?channel=BELAJAR',
+          icon: (
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
+          ),
+        },
+      ],
+    },
+    {
+      section: 'Ujian Sekolah (CBT)',
+      items: [
+        {
+          label: 'Ujian UTS (ASTS)',
+          href: '/ujian?channel=UTS',
+          icon: (
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+            </svg>
+          ),
+        },
+        {
+          label: 'Ujian UAS (ASAS)',
+          href: '/ujian?channel=UAS',
+          badge: 'Proktor',
+          badgeColor: 'bg-accent-100 text-accent-1000',
           icon: (
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+            </svg>
+          ),
+        },
+        {
+          label: 'Ujian TKA',
+          href: '/ujian?channel=TKA',
+          badge: 'Proktor',
+          badgeColor: 'bg-accent-100 text-accent-1000',
+          icon: (
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
             </svg>
           ),
         },
@@ -90,10 +121,10 @@ function SidebarContent({ mobileOpen = false, onCloseMobile = () => {} }) {
     },
   ];
 
-  // ================= 2. MENU GURU =================
+  // ================= 2. MENU GURU (TERPISAH 4 KANAL) =================
   const teacherMenuSections = [
     {
-      section: 'Utama',
+      section: 'Spenspra Belajar (Mapel)',
       items: [
         {
           label: 'Dashboard Guru',
@@ -104,11 +135,6 @@ function SidebarContent({ mobileOpen = false, onCloseMobile = () => {} }) {
             </svg>
           ),
         },
-      ],
-    },
-    {
-      section: 'Manajemen Belajar (LMS)',
-      items: [
         {
           label: 'Kelola Materi Kelas',
           href: '/guru/materi',
@@ -127,14 +153,9 @@ function SidebarContent({ mobileOpen = false, onCloseMobile = () => {} }) {
             </svg>
           ),
         },
-      ],
-    },
-    {
-      section: 'e-Ujian & Anti-Cheat (CBT)',
-      items: [
         {
-          label: 'Bank Soal & Jadwal Ujian',
-          href: '/guru/ujian',
+          label: 'Ulangan Harian (UH)',
+          href: '/guru/ujian?channel=BELAJAR',
           icon: (
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
@@ -142,10 +163,56 @@ function SidebarContent({ mobileOpen = false, onCloseMobile = () => {} }) {
           ),
         },
         {
-          label: 'Live Proctoring Monitor',
-          href: '/guru/monitoring',
+          label: 'Monitor & Nilai UH',
+          href: '/guru/monitoring?channel=BELAJAR',
+          icon: (
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+            </svg>
+          ),
+        },
+      ],
+    },
+    {
+      section: 'Kanal Ujian Sekolah',
+      items: [
+        {
+          label: 'Ujian UTS (ASTS)',
+          href: '/guru/ujian?channel=UTS',
+          icon: (
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+            </svg>
+          ),
+        },
+        {
+          label: 'Ujian UAS (ASAS)',
+          href: '/guru/ujian?channel=UAS',
+          badge: 'Proktor',
+          badgeColor: 'bg-accent-100 text-accent-1000',
+          icon: (
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+            </svg>
+          ),
+        },
+        {
+          label: 'Ujian TKA',
+          href: '/guru/ujian?channel=TKA',
+          badge: 'Proktor',
+          badgeColor: 'bg-accent-100 text-accent-1000',
+          icon: (
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+            </svg>
+          ),
+        },
+        {
+          label: 'Live Proctoring & Nilai',
+          href: '/guru/monitoring?channel=UAS',
           badge: 'Live',
-          badgeColor: 'bg-[#C0392B] text-white',
+          badgeColor: 'bg-danger-500 text-white',
           icon: (
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
@@ -157,13 +224,13 @@ function SidebarContent({ mobileOpen = false, onCloseMobile = () => {} }) {
     },
   ];
 
-  // ================= 3. MENU ADMINISTRATOR =================
+  // ================= 3. MENU ADMIN / PROKTOR / KEPSEK =================
   const adminMenuSections = [
     {
       section: 'Utama',
       items: [
         {
-          label: 'Dashboard Admin LMS',
+          label: 'Dashboard LMS & CBT',
           href: '/',
           icon: (
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -174,7 +241,7 @@ function SidebarContent({ mobileOpen = false, onCloseMobile = () => {} }) {
       ],
     },
     {
-      section: 'Supervisi LMS & CBT',
+      section: 'Spenspra Belajar',
       items: [
         {
           label: 'Bank Materi Sekolah',
@@ -195,19 +262,67 @@ function SidebarContent({ mobileOpen = false, onCloseMobile = () => {} }) {
           ),
         },
         {
-          label: 'Jadwal & Bank Ujian',
-          href: '/guru/ujian',
+          label: 'Ulangan Harian (UH)',
+          href: '/guru/ujian?channel=BELAJAR',
           icon: (
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
             </svg>
           ),
         },
+      ],
+    },
+    {
+      section: 'Kanal Ujian & Proktor',
+      items: [
         {
-          label: 'Live Proctoring Anti-Cheat',
-          href: '/guru/monitoring',
-          badge: 'Anti-Cheat',
-          badgeColor: 'bg-[#C0392B] text-white',
+          label: 'Jadwal & Bank UTS',
+          href: '/guru/ujian?channel=UTS',
+          icon: (
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+            </svg>
+          ),
+        },
+        {
+          label: 'Jadwal & Bank UAS',
+          href: '/guru/ujian?channel=UAS',
+          badge: 'Proktor',
+          badgeColor: 'bg-accent-100 text-accent-1000',
+          icon: (
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+            </svg>
+          ),
+        },
+        {
+          label: 'Jadwal & Bank TKA',
+          href: '/guru/ujian?channel=TKA',
+          badge: 'Proktor',
+          badgeColor: 'bg-accent-100 text-accent-1000',
+          icon: (
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+            </svg>
+          ),
+        },
+        {
+          label: 'Proktor Live & Nilai UAS',
+          href: '/guru/monitoring?channel=UAS',
+          badge: 'Live',
+          badgeColor: 'bg-danger-500 text-white',
+          icon: (
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+            </svg>
+          ),
+        },
+        {
+          label: 'Proktor Live & Nilai TKA',
+          href: '/guru/monitoring?channel=TKA',
+          badge: 'Live',
+          badgeColor: 'bg-danger-500 text-white',
           icon: (
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
@@ -219,27 +334,31 @@ function SidebarContent({ mobileOpen = false, onCloseMobile = () => {} }) {
     },
   ];
 
-  let menuSections = isSiswa ? studentMenuSections : isAdmin || isKepalaSekolah ? adminMenuSections : teacherMenuSections;
+  const menuSections = isSiswa
+    ? studentMenuSections
+    : isAdmin || isKepalaSekolah
+      ? adminMenuSections
+      : teacherMenuSections;
 
   return (
     <>
       {mobileOpen && (
         <div
           onClick={onCloseMobile}
-          className="fixed inset-0 bg-neutral-1000/50 backdrop-blur-xs z-40 md:hidden animate-in fade-in"
+          className="fixed inset-0 bg-neutral-1000/40 backdrop-blur-xs z-40 md:hidden"
         />
       )}
 
       <aside
-        className={`fixed md:sticky top-0 inset-y-0 left-0 z-50 md:z-30 w-64 bg-white text-neutral-800 flex flex-col justify-between min-h-screen shrink-0 select-none border-r border-neutral-200 shadow-xl md:shadow-xs transition-transform duration-300 ease-in-out ${
+        className={`fixed md:sticky top-0 inset-y-0 left-0 z-50 md:z-30 w-64 bg-white text-neutral-1000 flex flex-col justify-between min-h-screen shrink-0 select-none border-r border-neutral-300 shadow-md md:shadow-xs transition-transform duration-300 ease-in-out ${
           mobileOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'
         }`}
       >
         <div className="overflow-y-auto flex-1">
           {/* Header Branding */}
-          <div className="px-4 py-3.5 border-b border-neutral-100 flex items-center justify-between bg-gradient-to-r from-primary-50/50 to-white">
+          <div className="px-4 py-3.5 border-b border-neutral-300 flex items-center justify-between bg-white">
             <div className="flex items-center gap-3 min-w-0">
-              <div className="w-10 h-10 rounded-[8px] bg-white p-1 shadow-xs border border-neutral-200 flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-md bg-white p-1 shadow-xs border border-neutral-300 flex items-center justify-center shrink-0">
                 <Image
                   src="/image/new_logo_prambon.png"
                   alt="Logo SMP Negeri 1 Prambon"
@@ -254,9 +373,9 @@ function SidebarContent({ mobileOpen = false, onCloseMobile = () => {} }) {
                   SMPN 1 PRAMBON
                 </h1>
                 <div className="flex items-center gap-1.5 mt-0.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-accent-500 animate-pulse"></span>
+                  <span className="w-1.5 h-1.5 rounded-full bg-accent-500" />
                   <p className="text-[11px] font-semibold text-neutral-600 truncate">
-                    Spenspra Belajar
+                    Spenspra Belajar & CBT
                   </p>
                 </div>
               </div>
@@ -265,7 +384,7 @@ function SidebarContent({ mobileOpen = false, onCloseMobile = () => {} }) {
             <button
               type="button"
               onClick={onCloseMobile}
-              className="md:hidden p-1.5 rounded-[6px] text-neutral-400 hover:text-neutral-700 hover:bg-neutral-100 cursor-pointer"
+              className="md:hidden p-1.5 rounded-sm text-neutral-600 hover:text-neutral-1000 hover:bg-neutral-100 cursor-pointer"
             >
               ✕
             </button>
@@ -275,7 +394,7 @@ function SidebarContent({ mobileOpen = false, onCloseMobile = () => {} }) {
           <nav className="p-3 space-y-4">
             {menuSections.map((sec, idx) => (
               <div key={idx}>
-                <p className="px-3 text-[10px] font-bold uppercase tracking-wider text-neutral-400 mb-1.5">
+                <p className="px-3 text-[10px] font-bold uppercase tracking-wider text-neutral-500 mb-1.5">
                   {sec.section}
                 </p>
                 <div className="space-y-1">
@@ -287,16 +406,16 @@ function SidebarContent({ mobileOpen = false, onCloseMobile = () => {} }) {
                         key={item.href}
                         href={item.href}
                         onClick={onCloseMobile}
-                        className={`flex items-center justify-between px-3 py-2.5 rounded-[8px] text-xs font-medium transition-all group ${
+                        className={`flex items-center justify-between px-3 py-2.5 rounded-md text-xs font-medium transition-colors group ${
                           active
                             ? 'bg-primary-500 text-white font-semibold shadow-xs'
-                            : 'text-neutral-700 hover:text-primary-600 hover:bg-primary-50'
+                            : 'text-neutral-600 hover:text-primary-700 hover:bg-primary-100/60'
                         }`}
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
                           <span
                             className={`shrink-0 transition-colors ${
-                              active ? 'text-white' : 'text-neutral-400 group-hover:text-primary-500'
+                              active ? 'text-white' : 'text-neutral-500 group-hover:text-primary-500'
                             }`}
                           >
                             {item.icon}
@@ -306,8 +425,10 @@ function SidebarContent({ mobileOpen = false, onCloseMobile = () => {} }) {
 
                         {item.badge && (
                           <span
-                            className={`shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded-[999px] ${
-                              item.badgeColor || 'bg-accent-500 text-neutral-900'
+                            className={`shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded-full ${
+                              active && !item.badgeColor?.includes('C0392B')
+                                ? 'bg-white/20 text-white'
+                                : item.badgeColor || 'bg-accent-100 text-accent-1000'
                             }`}
                           >
                             {item.badge}
@@ -321,7 +442,6 @@ function SidebarContent({ mobileOpen = false, onCloseMobile = () => {} }) {
             ))}
           </nav>
         </div>
-
       </aside>
     </>
   );
@@ -329,7 +449,7 @@ function SidebarContent({ mobileOpen = false, onCloseMobile = () => {} }) {
 
 export default function Sidebar({ mobileOpen = false, onCloseMobile = () => {} }) {
   return (
-    <Suspense fallback={<aside className="hidden md:block w-64 bg-white border-r border-neutral-200 min-h-screen shrink-0" />}>
+    <Suspense fallback={<aside className="hidden md:block w-64 bg-white border-r border-neutral-300 min-h-screen shrink-0" />}>
       <SidebarContent mobileOpen={mobileOpen} onCloseMobile={onCloseMobile} />
     </Suspense>
   );

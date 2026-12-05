@@ -4,6 +4,7 @@ import React, { useState, Suspense } from 'react';
 import Image from 'next/image';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/lib/features/auth/presentation/useAuth';
+import { tokenStorage } from '@/lib/common/tokenStorage';
 import { getDynamicAppUrl } from '@/lib/common/urlHelper';
 
 function LoginForm() {
@@ -63,6 +64,10 @@ function LoginForm() {
   const redirectUriParam = searchParams.get('redirect_uri') || searchParams.get('redirect') || '';
 
   const getTargetAppName = () => {
+    if (appParam === 'admin' || appParam === 'admin_hub' || redirectUriParam.startsWith('/admin') || redirectUriParam.startsWith('/superadmin')) return 'Menu Khusus Admin Sekolah';
+    if (appParam === 'portal_siswa' || appParam === 'siswa' || redirectUriParam.startsWith('/siswa')) return 'Portal Khusus Siswa';
+    if (appParam === 'portal_guru' || appParam === 'guru' || redirectUriParam.startsWith('/guru')) return 'Portal Khusus Guru';
+    if (appParam === 'konseling' || appParam === 'bk' || redirectUriParam.startsWith('/konseling')) return 'Layanan Bimbingan Konseling (BK)';
     if (appParam === 'rapor' || appParam === 'erapor') return 'e-Rapor Spenspra';
     if (appParam === 'elearning' || appParam === 'belajar') return 'Spenspra Belajar';
     if (appParam === 'perpus' || appParam === 'perpusdig') return 'e-Perpustakaan';
@@ -161,7 +166,63 @@ function LoginForm() {
       const isProctor = ['PROKTOR', 'ADMIN_PROKTOR', 'KOORDINATOR_UAS', 'GURU_PROKTOR'].includes(roleName);
       const isDualGuruProctor = ['PROKTOR', 'GURU_PROKTOR', 'KOORDINATOR_UAS'].includes(roleName);
       const isKepalaSekolah = roleName === 'KEPALA_SEKOLAH';
-      const isEducator = isProctor || ['GURU', 'WALI_KELAS', 'PENDIDIK', 'KEPALA_SEKOLAH', 'TENDIK', 'TENAGA_KEPENDIDIKAN'].includes(roleName);
+      const isSiswa = roleName.includes('SISWA') || roleName.includes('STUDENT');
+      const isEducator = isProctor || ['GURU', 'WALI_KELAS', 'PENDIDIK', 'GURU_BK', 'GURU_TATIB', 'KEPALA_SEKOLAH', 'TENDIK', 'TENAGA_KEPENDIDIKAN'].includes(roleName);
+      const isPureAdmin = ['ADMIN', 'ADMIN_RAPOR', 'ADMIN_ABSENSI', 'ADMIN_PROKTOR', 'ADMIN_PERPUS', 'PUSTAKAWAN'].includes(roleName);
+
+      // 0. MENU KHUSUS ADMIN / PORTAL KHUSUS SISWA / PORTAL KHUSUS GURU / KONSELING
+      if (requestedApp === 'admin' || requestedApp === 'admin_hub' || requestedApp.startsWith('/admin') || requestedApp.startsWith('/superadmin')) {
+        const isSuper = roleName === 'SUPER_ADMIN' || roleName === 'SUPER-ADMIN';
+        if (!isSuper && !isPureAdmin && !isKepalaSekolah) {
+          tokenStorage.clear();
+          setError('Menu ini khusus Administrator Sekolah. Siswa dan Guru silakan masuk melalui Portal Khusus Siswa, Portal Khusus Guru, atau kartu layanan.');
+          setLoading(false);
+          return;
+        }
+        if (isSuper) {
+          redirectTo('/superadmin');
+          return;
+        }
+        if (isKepalaSekolah) {
+          redirectTo('/kepsek');
+          return;
+        }
+        redirectTo('/admin/hub');
+        return;
+      }
+
+      if (requestedApp === 'portal_siswa' || requestedApp === 'siswa' || requestedApp.startsWith('/siswa')) {
+        if (!isSiswa) {
+          setError('Portal Khusus Siswa hanya dapat diakses menggunakan akun Peserta Didik (NISN).');
+          setLoading(false);
+          return;
+        }
+        redirectTo('/siswa');
+        return;
+      }
+
+      if (requestedApp === 'portal_guru' || requestedApp === 'guru' || requestedApp.startsWith('/guru')) {
+        if (!isEducator && !isPureAdmin) {
+          setError('Portal Khusus Guru hanya dapat diakses menggunakan akun Guru / Pendidik.');
+          setLoading(false);
+          return;
+        }
+        redirectTo('/guru');
+        return;
+      }
+
+      if (requestedApp === 'konseling' || requestedApp === 'bk' || requestedApp.startsWith('/konseling')) {
+        if (isSiswa) {
+          redirectTo('/siswa?tab=bk');
+          return;
+        }
+        if (isEducator) {
+          redirectTo('/guru?tab=jabatan');
+          return;
+        }
+        redirectTo('/konseling');
+        return;
+      }
 
       // Matriks izin akses aplikasi per peran
       const canAccessApp = (appKey) => {
@@ -290,8 +351,20 @@ function LoginForm() {
         }
       }
 
-      // 5. Default Civitas (Guru / Siswa / Tendik) jika tidak memilih aplikasi spesifik:
-      // Kembalikan ke Dashboard Awal / Menu Utama SSO ('/') agar pengguna dapat memilih aplikasi tujuan dengan tepat.
+      // 5. Default Civitas (Siswa / Guru / Admin) jika tidak memilih aplikasi satelit spesifik:
+      // Arahkan langsung ke Portal Khusus Siswa (/siswa), Portal Khusus Guru (/guru), atau Unified Admin Hub (/admin/hub).
+      if (isSiswa) {
+        redirectTo('/siswa');
+        return;
+      }
+      if (isEducator) {
+        redirectTo('/guru');
+        return;
+      }
+      if (isPureAdmin) {
+        redirectTo('/admin/hub');
+        return;
+      }
       redirectTo('/');
       return;
     } catch (err) {
@@ -305,7 +378,7 @@ function LoginForm() {
   };
 
   return (
-    <div className="w-full max-w-[420px] bg-white rounded-2xl shadow-xl border border-slate-200 p-8 sm:p-9">
+    <div className="w-full max-w-105 bg-white rounded-2xl shadow-xl border border-slate-200 p-8 sm:p-9">
       {/* Header Identitas & Logo Sekolah (Vertikal Terpusat Tanpa Deskripsi Panjang) */}
       <div className="flex flex-col items-center text-center mb-6">
         <div className="w-16 h-16 bg-white rounded-2xl p-2 shadow-2xs border border-slate-200 flex items-center justify-center mb-3">
@@ -382,7 +455,7 @@ function LoginForm() {
             disabled={loading}
             autoComplete="username"
             placeholder="Masukkan Username, NIP, atau NISN"
-            className="w-full rounded-md border border-slate-300 bg-white px-3.5 py-2.5 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#4B3B78]/20 focus:border-[#4B3B78] transition disabled:bg-slate-50 disabled:text-slate-500"
+            className="w-full rounded-md border border-slate-300 bg-white px-3.5 py-2.5 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition disabled:bg-slate-50 disabled:text-slate-500"
           />
         </div>
 
@@ -399,7 +472,7 @@ function LoginForm() {
               disabled={loading}
               autoComplete="current-password"
               placeholder="Masukkan kata sandi akun"
-              className="w-full rounded-md border border-slate-300 bg-white pl-3.5 pr-10 py-2.5 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#4B3B78]/20 focus:border-[#4B3B78] transition disabled:bg-slate-50 disabled:text-slate-500"
+              className="w-full rounded-md border border-slate-300 bg-white pl-3.5 pr-10 py-2.5 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition disabled:bg-slate-50 disabled:text-slate-500"
             />
             <button
               type="button"
@@ -423,7 +496,7 @@ function LoginForm() {
         </div>
 
         {error && (
-          <div className="rounded-md border border-[#F1B4AC] bg-[#FFF9F8] p-3 text-xs text-[#C0392B] flex items-start gap-2">
+          <div className="rounded-md border border-danger-300 bg-danger-50 p-3 text-xs text-danger-500 flex items-start gap-2">
             <span>⚠️</span>
             <span>{error}</span>
           </div>
@@ -432,7 +505,7 @@ function LoginForm() {
         <button
           type="submit"
           disabled={loading}
-          className="w-full rounded-md bg-[#4B3B78] py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-[#3D2E66] active:bg-[#30264F] transition disabled:opacity-60 cursor-pointer"
+          className="w-full rounded-md bg-primary-500 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-primary-700 active:bg-primary-800 transition disabled:opacity-60 cursor-pointer"
         >
           {loading ? (statusNote || 'Memverifikasi Sesi SSO...') : 'Masuk ke Akun'}
         </button>
@@ -441,7 +514,7 @@ function LoginForm() {
       <div className="mt-5 pt-4 border-t border-slate-100 flex flex-col items-center gap-2 text-center">
         <a
           href="/?logout=1"
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#4B3B78] hover:text-[#30264F] transition"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary-500 hover:text-primary-800 transition"
         >
           <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />

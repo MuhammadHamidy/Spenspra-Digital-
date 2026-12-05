@@ -163,6 +163,8 @@ function MasterDataContent() {
     nip: '',
     email: '',
     phone: '',
+    parent_phone: '',
+    parent_name: '',
     class_name: '',
     password: '',
   });
@@ -649,6 +651,8 @@ function MasterDataContent() {
       nip: '',
       email: '',
       phone: '',
+      parent_phone: '',
+      parent_name: '',
       class_name: '',
       password: '',
     });
@@ -665,6 +669,8 @@ function MasterDataContent() {
       nip: p.nip || '',
       email: p.email || '',
       phone: p.phone || '',
+      parent_phone: p.parent_phone || p.phone || '',
+      parent_name: p.parent_name || '',
       class_name: p.class_name || '',
       password: pwd || '',
     });
@@ -731,7 +737,9 @@ const generateUsernameFromName = (name) => {
           nisn: isSiswa ? cleanNisn : '',
           nip: isSiswa ? '' : cleanNip,
           email: defaultEmail,
-          phone: personForm.phone?.trim() || '',
+          phone: (personForm.phone?.trim() || personForm.parent_phone?.trim() || ''),
+          parent_phone: personForm.parent_phone?.trim() || '',
+          parent_name: personForm.parent_name?.trim() || '',
           class_name: personForm.class_name?.trim() || '',
           person_type: personForm.person_type,
         });
@@ -745,7 +753,7 @@ const generateUsernameFromName = (name) => {
             await accountApiAdapter.update(matchingAcc.id, {
               full_name: rawFullName,
               email: defaultEmail,
-              phone: personForm.phone?.trim() || '',
+              phone: (personForm.phone?.trim() || personForm.parent_phone?.trim() || ''),
               class_name: personForm.class_name?.trim() || '',
               password: passToSave,
             });
@@ -1734,9 +1742,9 @@ const generateUsernameFromName = (name) => {
 
           <div className="rounded-2xl border border-slate-200 bg-white shadow-xs overflow-hidden">
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[700px] text-left text-xs">
+              <table className="w-full min-w-175 text-left text-xs">
               <thead>
-                <tr className="border-b border-[#E5E7EB] bg-[#F8F9FC] text-[#667085] font-semibold text-xs uppercase tracking-wider">
+                <tr className="border-b border-neutral-300 bg-neutral-100 text-neutral-700 font-semibold text-xs uppercase tracking-wider">
                   <th className="py-3 px-3 w-10 text-center">
                     <input
                       type="checkbox"
@@ -1756,10 +1764,10 @@ const generateUsernameFromName = (name) => {
                   <th className="py-3 px-4 text-center">Aksi</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E5E7EB]">
+              <tbody className="divide-y divide-neutral-300">
                 {paginatedStaff.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="py-8 text-center text-[#98A2B3]">
+                    <td colSpan={6} className="py-8 text-center text-neutral-500">
                       Tidak ada pendidik atau staf yang sesuai dengan filter atau pencarian.
                     </td>
                   </tr>
@@ -1772,7 +1780,7 @@ const generateUsernameFromName = (name) => {
                         className={
                           isSelected
                             ? 'bg-rose-50/40 hover:bg-rose-50/60 transition'
-                            : 'hover:bg-[#FAF9FD] transition'
+                            : 'hover:bg-primary-50 transition'
                         }
                       >
                         <td className="py-3.5 px-3 text-center">
@@ -1785,29 +1793,29 @@ const generateUsernameFromName = (name) => {
                         </td>
                         <td className="py-3.5 px-4">
                           <div className="flex items-center gap-3">
-                            <div className="w-9 h-9 rounded-full bg-[#EDEAF5] text-[#3D2E66] font-bold text-xs flex items-center justify-center shrink-0">
+                            <div className="w-9 h-9 rounded-full bg-primary-100 text-primary-700 font-bold text-xs flex items-center justify-center shrink-0">
                               {p.full_name?.slice(0, 2).toUpperCase() || 'GT'}
                             </div>
                             <div>
-                              <div className="font-bold text-[#172033] text-sm">{p.full_name}</div>
+                              <div className="font-bold text-neutral-1000 text-sm">{p.full_name}</div>
                               {p.nip ? (
-                                <div className="text-[11px] font-mono text-[#667085]">NIP: {p.nip}</div>
+                                <div className="text-[11px] font-mono text-neutral-700">NIP: {p.nip}</div>
                               ) : (
-                                <div className="text-[10px] text-[#A97E0D] font-medium">Tanpa NIP (Akun Nama)</div>
+                                <div className="text-[10px] text-accent-800 font-medium">Tanpa NIP (Akun Nama)</div>
                               )}
                             </div>
                           </div>
                         </td>
                         <td className="py-3.5 px-4">
-                          <span className="rounded-full bg-[#EDEAF5] px-2.5 py-0.5 text-[11px] font-semibold text-[#30264F]">
+                          <span className="rounded-full bg-primary-100 px-2.5 py-0.5 text-[11px] font-semibold text-primary-800">
                             {p.person_type}
                           </span>
                         </td>
                         <td className="py-3.5 px-4">
-                          <div className="text-[#172033] font-medium">{p.email || '-'}</div>
-                          <div className="text-[#667085] font-mono text-[11px]">{p.phone || '-'}</div>
+                          <div className="text-neutral-1000 font-medium">{p.email || '-'}</div>
+                          <div className="text-neutral-700 font-mono text-[11px]">{p.phone || '-'}</div>
                         </td>
-                        <td className="py-3.5 px-4 font-mono text-[#4F8FBB] font-semibold">
+                        <td className="py-3.5 px-4 font-mono text-secondary-500 font-semibold">
                           {p.barcode_token}
                         </td>
                         <td className="py-3.5 px-4 text-center">
@@ -1815,7 +1823,7 @@ const generateUsernameFromName = (name) => {
                             <button
                               type="button"
                               onClick={() => handleOpenDetailStaff(p)}
-                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#4B3B78] hover:bg-[#3D2E66] active:bg-[#30264F] text-white text-xs font-semibold transition shadow-xs cursor-pointer"
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary-500 hover:bg-primary-700 active:bg-primary-800 text-white text-xs font-semibold transition shadow-xs cursor-pointer"
                             >
                               <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
@@ -2154,6 +2162,28 @@ const generateUsernameFromName = (name) => {
                         </option>
                       ))}
                     </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">No. WhatsApp Orang Tua (untuk Laporan Kehadiran)</label>
+                    <input
+                      type="tel"
+                      placeholder="081234567890"
+                      value={personForm.parent_phone || ''}
+                      onChange={(e) => setPersonForm({ ...personForm, parent_phone: e.target.value, phone: e.target.value })}
+                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Nama Orang Tua / Wali (Opsional)</label>
+                    <input
+                      type="text"
+                      placeholder="Nama orang tua / wali murid"
+                      value={personForm.parent_name || ''}
+                      onChange={(e) => setPersonForm({ ...personForm, parent_name: e.target.value })}
+                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    />
                   </div>
                 </>
               ) : (
@@ -2544,7 +2574,7 @@ const generateUsernameFromName = (name) => {
                 </button>
                 <button
                   type="submit"
-                  className="rounded-xl bg-[#4B3B78] px-5 py-2 text-xs font-bold text-white hover:bg-[#3D2E66] shadow-xs cursor-pointer"
+                  className="rounded-xl bg-primary-500 px-5 py-2 text-xs font-bold text-white hover:bg-primary-700 shadow-xs cursor-pointer"
                 >
                   Terapkan & Simpan
                 </button>
@@ -2561,12 +2591,12 @@ const generateUsernameFromName = (name) => {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-xs animate-in fade-in">
           <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl max-h-[90vh] overflow-y-auto">
             {/* Header Modal */}
-            <div className="flex items-start justify-between border-b border-[#E5E7EB] pb-3">
+            <div className="flex items-start justify-between border-b border-neutral-300 pb-3">
               <div>
-                <h3 className="text-base font-bold text-[#172033]">
+                <h3 className="text-base font-bold text-neutral-1000">
                   Detail Profil & Kredensial Pendidik
                 </h3>
-                <p className="text-xs text-[#667085] mt-0.5">
+                <p className="text-xs text-neutral-700 mt-0.5">
                   Rincian identitas lengkap dan informasi akses login SSO civitas sekolah.
                 </p>
               </div>
@@ -2584,29 +2614,29 @@ const generateUsernameFromName = (name) => {
 
             <div className="mt-5 space-y-4">
               {/* Card Profil Utama */}
-              <div className="p-4 rounded-xl bg-[#F8F9FC] border border-[#E5E7EB] flex items-center gap-3.5">
-                <div className="w-12 h-12 rounded-full bg-[#EDEAF5] text-[#4B3B78] font-black text-base flex items-center justify-center shrink-0 border border-[#CBD5E1]">
+              <div className="p-4 rounded-xl bg-neutral-100 border border-neutral-300 flex items-center gap-3.5">
+                <div className="w-12 h-12 rounded-full bg-primary-100 text-primary-500 font-black text-base flex items-center justify-center shrink-0 border border-[#CBD5E1]">
                   {detailStaffModal.full_name?.slice(0, 2).toUpperCase() || 'GT'}
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <h4 className="font-bold text-[#172033] text-base leading-snug truncate">
+                    <h4 className="font-bold text-neutral-1000 text-base leading-snug truncate">
                       {detailStaffModal.full_name}
                     </h4>
-                    <span className="rounded-full bg-[#EDEAF5] px-2.5 py-0.5 text-[11px] font-semibold text-[#30264F] border border-[#7C6FA0]/30">
+                    <span className="rounded-full bg-primary-100 px-2.5 py-0.5 text-[11px] font-semibold text-primary-800 border border-[#7C6FA0]/30">
                       {detailStaffModal.person_type}
                     </span>
                   </div>
-                  <div className="text-xs font-mono text-[#667085] mt-0.5">
+                  <div className="text-xs font-mono text-neutral-700 mt-0.5">
                     {detailStaffModal.nip ? `NIP: ${detailStaffModal.nip}` : 'Tanpa NIP (Pendidik Terdaftar)'}
                   </div>
                 </div>
               </div>
 
               {/* Box Kredensial Akun SSO */}
-              <div className="rounded-xl border border-[#EDEAF5] bg-gradient-to-br from-[#FAF9FD] to-white p-4 space-y-3">
-                <div className="flex items-center justify-between border-b border-[#E5E7EB] pb-2">
-                  <div className="flex items-center gap-1.5 font-bold text-xs text-[#30264F]">
+              <div className="rounded-xl border border-primary-100 bg-gradient-to-br from-primary-50 to-white p-4 space-y-3">
+                <div className="flex items-center justify-between border-b border-neutral-300 pb-2">
+                  <div className="flex items-center gap-1.5 font-bold text-xs text-primary-800">
                     <span>🔐</span>
                     <span>Kredensial Akun Login SSO</span>
                   </div>
@@ -2620,7 +2650,7 @@ const generateUsernameFromName = (name) => {
                       navigator.clipboard.writeText(msg);
                       setNotice('Format kredensial akun berhasil disalin ke clipboard.');
                     }}
-                    className="inline-flex items-center gap-1 text-[11px] font-bold text-[#4B3B78] hover:text-[#30264F] cursor-pointer"
+                    className="inline-flex items-center gap-1 text-[11px] font-bold text-primary-500 hover:text-primary-800 cursor-pointer"
                   >
                     <span>📋</span>
                     <span>Salin Info Lengkap</span>
@@ -2630,9 +2660,9 @@ const generateUsernameFromName = (name) => {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                   {/* Kolom Username */}
                   <div className="space-y-1">
-                    <span className="text-[11px] font-medium text-[#667085]">Username SSO:</span>
+                    <span className="text-[11px] font-medium text-neutral-700">Username SSO:</span>
                     <div className="flex items-center justify-between gap-1 p-2 bg-white rounded-lg border border-[#CBD5E1]">
-                      <span className="font-mono font-bold text-[#172033] truncate">
+                      <span className="font-mono font-bold text-neutral-1000 truncate">
                         {getStaffUsername(detailStaffModal)}
                       </span>
                       <button
@@ -2642,7 +2672,7 @@ const generateUsernameFromName = (name) => {
                           setNotice('Username disalin.');
 
                         }}
-                        className="text-slate-400 hover:text-[#4B3B78] text-xs p-1 cursor-pointer"
+                        className="text-slate-400 hover:text-primary-500 text-xs p-1 cursor-pointer"
                         title="Salin Username"
                       >
                         📋
@@ -2652,9 +2682,9 @@ const generateUsernameFromName = (name) => {
 
                   {/* Kolom Password */}
                   <div className="space-y-1">
-                    <span className="text-[11px] font-medium text-[#667085]">Kata Sandi SSO:</span>
+                    <span className="text-[11px] font-medium text-neutral-700">Kata Sandi SSO:</span>
                     <div className="flex items-center justify-between gap-1 p-2 bg-white rounded-lg border border-[#CBD5E1]">
-                      <span className="font-mono font-bold text-[#172033] truncate">
+                      <span className="font-mono font-bold text-neutral-1000 truncate">
                         {showDetailPassword ? getStaffPassword(detailStaffModal) : '••••••••••••'}
                       </span>
                       <div className="flex items-center gap-0.5">
@@ -2673,7 +2703,7 @@ const generateUsernameFromName = (name) => {
                             setNotice('Kata sandi disalin.');
 
                           }}
-                          className="text-slate-400 hover:text-[#4B3B78] text-xs p-1 cursor-pointer"
+                          className="text-slate-400 hover:text-primary-500 text-xs p-1 cursor-pointer"
                           title="Salin Kata Sandi"
                         >
                           📋
@@ -2691,7 +2721,7 @@ const generateUsernameFromName = (name) => {
                       setIsDetailStaffModalOpen(false);
                       handleOpenPasswordModal(target);
                     }}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#7C6FA0] bg-white text-[#4B3B78] hover:bg-[#EDEAF5] text-xs font-bold transition shadow-2xs cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#7C6FA0] bg-white text-primary-500 hover:bg-primary-100 text-xs font-bold transition shadow-2xs cursor-pointer"
                   >
                     <span>🔑</span>
                     <span>Ubah / Atur Kata Sandi</span>
@@ -2701,20 +2731,20 @@ const generateUsernameFromName = (name) => {
 
               {/* Data Kontak & Barcode */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                <div className="p-3 rounded-xl bg-[#F8F9FC] border border-[#E5E7EB] space-y-1">
-                  <span className="text-[11px] font-semibold text-[#667085]">Email Civitas:</span>
-                  <div className="font-medium text-[#172033] break-all">{detailStaffModal.email || '-'}</div>
+                <div className="p-3 rounded-xl bg-neutral-100 border border-neutral-300 space-y-1">
+                  <span className="text-[11px] font-semibold text-neutral-700">Email Civitas:</span>
+                  <div className="font-medium text-neutral-1000 break-all">{detailStaffModal.email || '-'}</div>
                 </div>
-                <div className="p-3 rounded-xl bg-[#F8F9FC] border border-[#E5E7EB] space-y-1">
-                  <span className="text-[11px] font-semibold text-[#667085]">Nomor HP / WhatsApp:</span>
-                  <div className="font-mono font-medium text-[#172033]">{detailStaffModal.phone || '-'}</div>
+                <div className="p-3 rounded-xl bg-neutral-100 border border-neutral-300 space-y-1">
+                  <span className="text-[11px] font-semibold text-neutral-700">Nomor HP / WhatsApp:</span>
+                  <div className="font-mono font-medium text-neutral-1000">{detailStaffModal.phone || '-'}</div>
                 </div>
               </div>
 
               {/* Barcode Token Card */}
-              <div className="p-3 rounded-xl bg-[#F8F9FC] border border-[#E5E7EB] space-y-1.5">
+              <div className="p-3 rounded-xl bg-neutral-100 border border-neutral-300 space-y-1.5">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="font-semibold text-[#667085]">Barcode Token Kartu Digital:</span>
+                  <span className="font-semibold text-neutral-700">Barcode Token Kartu Digital:</span>
                   <button
                     type="button"
                     onClick={() => {
@@ -2722,19 +2752,19 @@ const generateUsernameFromName = (name) => {
                       setNotice('Barcode token disalin.');
 
                     }}
-                    className="text-[11px] text-[#4F8FBB] hover:underline font-semibold cursor-pointer"
+                    className="text-[11px] text-secondary-500 hover:underline font-semibold cursor-pointer"
                   >
                     Salin Token
                   </button>
                 </div>
-                <div className="font-mono text-xs text-[#4F8FBB] font-bold break-all bg-white p-2 rounded-lg border border-[#BBD6E8]">
+                <div className="font-mono text-xs text-secondary-500 font-bold break-all bg-white p-2 rounded-lg border border-[#BBD6E8]">
                   {detailStaffModal.barcode_token || '-'}
                 </div>
               </div>
             </div>
 
             {/* Footer Aksi Modal */}
-            <div className="mt-6 pt-4 border-t border-[#E5E7EB] flex flex-wrap items-center justify-between gap-2">
+            <div className="mt-6 pt-4 border-t border-neutral-300 flex flex-wrap items-center justify-between gap-2">
               <button
                 type="button"
                 onClick={() => {
@@ -2757,7 +2787,7 @@ const generateUsernameFromName = (name) => {
                     setDetailStaffModal(null);
                     handleOpenEditPerson(target);
                   }}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold text-[#4B3B78] bg-[#EDEAF5] hover:bg-[#DDD8EE] transition cursor-pointer"
+                  className="px-4 py-2 rounded-xl text-xs font-semibold text-primary-500 bg-primary-100 hover:bg-[#DDD8EE] transition cursor-pointer"
                 >
                   ✏️ Edit Data
                 </button>
@@ -2767,7 +2797,7 @@ const generateUsernameFromName = (name) => {
                     setIsDetailStaffModalOpen(false);
                     setDetailStaffModal(null);
                   }}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-[#4B3B78] hover:bg-[#3D2E66] transition shadow-xs cursor-pointer"
+                  className="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-primary-500 hover:bg-primary-700 transition shadow-xs cursor-pointer"
                 >
                   Tutup
                 </button>
@@ -2886,7 +2916,7 @@ const generateUsernameFromName = (name) => {
                 </button>
                 <button
                   type="submit"
-                  className="rounded-xl bg-[#4B3B78] px-5 py-2 text-xs font-bold text-white hover:bg-[#3D2E66] shadow-xs cursor-pointer"
+                  className="rounded-xl bg-primary-500 px-5 py-2 text-xs font-bold text-white hover:bg-primary-700 shadow-xs cursor-pointer"
                 >
                   Simpan Perubahan Sandi
                 </button>
@@ -2916,7 +2946,7 @@ export default function MasterDataPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-[400px] flex items-center justify-center p-8 text-slate-500 text-sm">
+        <div className="min-h-100 flex items-center justify-center p-8 text-slate-500 text-sm">
           <div className="inline-flex items-center gap-2">
             <span className="w-5 h-5 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
             <span>Memuat Modul Data Master...</span>

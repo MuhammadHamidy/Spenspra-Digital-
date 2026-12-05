@@ -86,6 +86,12 @@ export default function Navbar({ onToggleMobileSidebar = () => {} }) {
     if (pathname.startsWith('/penilaian/pts')) return { section: 'Penilaian', sub: 'Input Nilai USTS' };
     if (pathname.startsWith('/penilaian/uas')) return { section: 'Penilaian', sub: 'Input Nilai UAS / ASAS' };
     if (pathname.startsWith('/penilaian/tka')) return { section: 'Penilaian', sub: 'Hasil Ujian TKA' };
+    if (pathname.startsWith('/penilaian/komponen')) return { section: 'Penilaian', sub: 'Nilai Akhir Komponen & Bobot' };
+    if (pathname.startsWith('/presensi/jurnal')) return { section: 'Presensi', sub: 'Jurnal Mengajar & Guru Piket' };
+    if (pathname.startsWith('/presensi/jadwal-piket')) return { section: 'Presensi', sub: 'Jadwal Mapel & Piket Harian' };
+    if (pathname.startsWith('/presensi/wa-ortu')) return { section: 'Presensi', sub: 'Laporan WA Orang Tua Pulang' };
+    if (pathname.startsWith('/kurikulum/monitoring')) return { section: 'Kurikulum', sub: 'Monitoring Penugasan & Checklist' };
+    if (pathname.startsWith('/kurikulum/perangkat')) return { section: 'Kurikulum', sub: 'Perangkat Pembelajaran & AI' };
     if (pathname.startsWith('/admin/monitoring')) return { section: 'Monitoring', sub: 'Supervisi & Pengesahan' };
     if (pathname.startsWith('/wali-kelas')) return { section: 'Penilaian', sub: 'Wali Kelas' };
     if (pathname.includes('/attendance/session/')) return { section: 'Presensi', sub: 'Pemindai QR Kelas' };
@@ -161,7 +167,7 @@ export default function Navbar({ onToggleMobileSidebar = () => {} }) {
           </button>
 
           <div className="flex items-center gap-2 text-xs text-slate-500">
-            <Link href="/" className="hover:text-[#4B3B78] transition-colors font-medium">
+            <Link href="/" className="hover:text-primary-500 transition-colors font-medium">
               {breadcrumb.section}
             </Link>
             <span className="text-slate-300">/</span>
@@ -188,21 +194,21 @@ export default function Navbar({ onToggleMobileSidebar = () => {} }) {
               onClick={() => setIsDropdownOpen((prev) => !prev)}
               aria-expanded={isDropdownOpen}
               aria-haspopup="true"
-              className="flex items-center gap-2.5 p-1.5 rounded-xl hover:bg-slate-100/80 active:bg-slate-200/70 transition-all cursor-pointer group focus:outline-none focus:ring-2 focus:ring-[#4B3B78]/20"
+              className="flex items-center gap-2.5 p-1.5 rounded-xl hover:bg-slate-100/80 active:bg-slate-200/70 transition-all cursor-pointer group focus:outline-none focus:ring-2 focus:ring-primary-500/20"
               title="Klik untuk membuka menu profil & kata sandi"
             >
-              <div className="w-9 h-9 rounded-full bg-[#EDEAF5] group-hover:bg-[#B9B0D2]/40 text-[#4B3B78] border border-[#B9B0D2]/50 flex items-center justify-center shadow-xs transition-all duration-200 overflow-hidden">
+              <div className="w-9 h-9 rounded-full bg-primary-100 group-hover:bg-primary-300/40 text-primary-500 border border-primary-300/50 flex items-center justify-center shadow-xs transition-all duration-200 overflow-hidden">
                 {user?.avatar || user?.photo ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={user.avatar || user.photo} alt="Profil" className="w-full h-full object-cover" />
                 ) : (
-                  <svg className="w-5 h-5 text-[#4B3B78]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <svg className="w-5 h-5 text-primary-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
                   </svg>
                 )}
               </div>
-              <div className="hidden md:block text-left text-xs max-w-[160px]">
-                <p className="font-semibold text-slate-800 leading-tight truncate group-hover:text-[#4B3B78] transition-colors">
+              <div className="hidden md:block text-left text-xs max-w-40">
+                <p className="font-semibold text-slate-800 leading-tight truncate group-hover:text-primary-500 transition-colors">
                   {displayName}
                 </p>
                 <p className="text-[11px] text-slate-500 truncate">
@@ -212,7 +218,7 @@ export default function Navbar({ onToggleMobileSidebar = () => {} }) {
               {/* Chevron icon */}
               <svg
                 className={`w-3.5 h-3.5 text-slate-400 group-hover:text-slate-600 transition-transform duration-200 hidden sm:block ${
-                  isDropdownOpen ? 'rotate-180 text-[#4B3B78]' : ''
+                  isDropdownOpen ? 'rotate-180 text-primary-500' : ''
                 }`}
                 fill="none"
                 stroke="currentColor"
@@ -297,7 +303,7 @@ export default function Navbar({ onToggleMobileSidebar = () => {} }) {
                       setIsDropdownOpen(false);
                       setIsLogoutConfirmOpen(true);
                     }}
-                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-[8px] text-danger-500 hover:bg-danger-50 font-medium transition cursor-pointer text-left text-xs"
+                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-md text-danger-500 hover:bg-danger-50 font-medium transition cursor-pointer text-left text-xs"
                   >
                     <svg className="w-4 h-4 text-danger-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />

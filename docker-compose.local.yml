@@ -29,17 +29,21 @@ services:
         NEXT_PUBLIC_RAPOR_API_URL: ${RAPOR_PUBLIC_API_URL:-http://localhost:8082/api}
         NEXT_PUBLIC_PERPUS_API_URL: ${PERPUS_PUBLIC_API_URL:-http://localhost:8083/api}
         NEXT_PUBLIC_ELEARNING_API_URL: ${ELEARNING_PUBLIC_API_URL:-http://localhost:8084/api}
+        NEXT_PUBLIC_KESISWAAN_API_URL: ${KESISWAAN_PUBLIC_API_URL:-http://localhost:8085/api/kesiswaan}
         NEXT_PUBLIC_RAPOR_URL: ${RAPOR_PUBLIC_URL:-http://localhost:3001}
         NEXT_PUBLIC_PERPUS_URL: ${PERPUS_PUBLIC_URL:-http://localhost:3002}
         NEXT_PUBLIC_ELEARNING_URL: ${ELEARNING_PUBLIC_URL:-http://localhost:3004}
+        NEXT_PUBLIC_KESISWAAN_URL: ${KESISWAAN_PUBLIC_URL:-http://localhost:3005}
     environment:
       NEXT_PUBLIC_API_URL: ${SSO_PUBLIC_API_URL:-http://localhost:8080/api}
       NEXT_PUBLIC_RAPOR_API_URL: ${RAPOR_PUBLIC_API_URL:-http://localhost:8082/api}
       NEXT_PUBLIC_PERPUS_API_URL: ${PERPUS_PUBLIC_API_URL:-http://localhost:8083/api}
       NEXT_PUBLIC_ELEARNING_API_URL: ${ELEARNING_PUBLIC_API_URL:-http://localhost:8084/api}
+      NEXT_PUBLIC_KESISWAAN_API_URL: ${KESISWAAN_PUBLIC_API_URL:-http://localhost:8085/api/kesiswaan}
       NEXT_PUBLIC_RAPOR_URL: ${RAPOR_PUBLIC_URL:-http://localhost:3001}
       NEXT_PUBLIC_PERPUS_URL: ${PERPUS_PUBLIC_URL:-http://localhost:3002}
       NEXT_PUBLIC_ELEARNING_URL: ${ELEARNING_PUBLIC_URL:-http://localhost:3004}
+      NEXT_PUBLIC_KESISWAAN_URL: ${KESISWAAN_PUBLIC_URL:-http://localhost:3005}
       APP_PORTAL_URL: ${APP_PORTAL_URL:-http://localhost:3000/login}
     ports:
       - "${SSO_PORT:-3000}:3000"
@@ -94,6 +98,27 @@ services:
       NEXT_PUBLIC_ELEARNING_URL: ${ELEARNING_PUBLIC_URL:-http://localhost:3004}
     ports:
       - "${ELEARNING_PORT:-3004}:3000"
+
+  kesiswaan-api:
+    ports:
+      - "${KESISWAAN_API_PORT:-8085}:8080"
+
+  kesiswaan-frontend:
+    build:
+      args:
+        NEXT_PUBLIC_API_URL: ${SSO_PUBLIC_API_URL:-http://localhost:8080/api}
+        NEXT_PUBLIC_SSO_URL: ${SSO_PUBLIC_URL:-http://localhost:3000}
+        NEXT_PUBLIC_SSO_LOGIN_URL: ${SSO_LOGIN_URL:-http://localhost:3000/login}
+        NEXT_PUBLIC_KESISWAAN_API_URL: ${KESISWAAN_PUBLIC_API_URL:-http://localhost:8085/api/kesiswaan}
+        NEXT_PUBLIC_KESISWAAN_URL: ${KESISWAAN_PUBLIC_URL:-http://localhost:3005}
+    environment:
+      NEXT_PUBLIC_API_URL: ${SSO_PUBLIC_API_URL:-http://localhost:8080/api}
+      NEXT_PUBLIC_SSO_URL: ${SSO_PUBLIC_URL:-http://localhost:3000}
+      NEXT_PUBLIC_SSO_LOGIN_URL: ${SSO_LOGIN_URL:-http://localhost:3000/login}
+      NEXT_PUBLIC_KESISWAAN_API_URL: ${KESISWAAN_PUBLIC_API_URL:-http://localhost:8085/api/kesiswaan}
+      NEXT_PUBLIC_KESISWAAN_URL: ${KESISWAAN_PUBLIC_URL:-http://localhost:3005}
+    ports:
+      - "${KESISWAAN_PORT:-3005}:3000"
 
   nginx:
     profiles:
