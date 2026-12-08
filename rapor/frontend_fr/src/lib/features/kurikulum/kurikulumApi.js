@@ -62,6 +62,8 @@ async function fetchKurikulumJson(endpoint, options = {}) {
 export const DOC_TYPES = [
   { code: 'RPP', label: 'RPP' },
   { code: 'MODUL_AJAR', label: 'Modul Ajar' },
+  { code: 'BEDAH_CP', label: 'Bedah CP' },
+  { code: 'LKPD', label: 'LKPD' },
   { code: 'RPE', label: 'RPE (Pekan Efektif)' },
   { code: 'CP', label: 'Capaian Pembelajaran (CP)' },
   { code: 'TP', label: 'Tujuan Pembelajaran (TP)' },
@@ -69,6 +71,54 @@ export const DOC_TYPES = [
   { code: 'PROTA', label: 'Program Tahunan (Prota)' },
   { code: 'PROMES', label: 'Program Semester (Promes)' },
 ];
+
+export function formatDocStatusLabel(status) {
+  switch (String(status || '').toUpperCase()) {
+    case 'PUBLISHED':
+      return 'Diterbitkan';
+    case 'ARCHIVED':
+      return 'Diarsipkan';
+    default:
+      return 'Draf';
+  }
+}
+
+export function formatDocTypeLabel(code) {
+  const up = String(code || '').toUpperCase();
+  return DOC_TYPES.find((d) => d.code === up)?.label || up || 'Perangkat Ajar';
+}
+
+export function buildSmartDocTitle({ docType, subjectName, gradeLevel, topic } = {}) {
+  const typeLabel = formatDocTypeLabel(docType || 'MODUL_AJAR');
+  const subj = String(subjectName || '').trim() || 'Mata Pelajaran';
+  const grade = String(gradeLevel || '').trim() || '7';
+  const topicTrim = String(topic || '').trim();
+  if (topicTrim) {
+    return `${typeLabel} ${subj} — ${topicTrim} (Kelas ${grade})`;
+  }
+  return `${typeLabel} ${subj} — Kelas ${grade}`;
+}
+
+export function parseTemplateSchema(raw) {
+  if (!raw) return null;
+  try {
+    const obj = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    if (obj && Array.isArray(obj.sections)) return obj;
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function parseTemplateValues(raw) {
+  if (!raw) return {};
+  try {
+    const obj = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    return obj && typeof obj === 'object' && !Array.isArray(obj) ? obj : {};
+  } catch {
+    return {};
+  }
+}
 
 export const AI_SECTIONS = [
   { key: 'CP_TP', label: 'Generate CP & TP', desc: 'Capaian & Tujuan Pembelajaran inti' },
@@ -338,5 +388,154 @@ export const kurikulumApi = {
   markReminderRead: async (reminderId) =>
     fetchKurikulumJson(`/kurikulum/reminders/${encodeURIComponent(reminderId)}/read`, {
       method: 'POST',
+    }),
+
+  listQuotaOverrides: async () => fetchKurikulumJson('/kurikulum/ai/quota/overrides'),
+
+  upsertQuotaOverride: async (payload) =>
+    fetchKurikulumJson('/kurikulum/ai/quota/override', {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+
+  deleteQuotaOverride: async (id) =>
+    fetchKurikulumJson(`/kurikulum/ai/quota/override/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    }),
+
+  listTemplates: async ({ docType = '', status = '' } = {}) => {
+    const q = new URLSearchParams();
+    if (docType) q.set('doc_type', docType);
+    if (status) q.set('status', status);
+    const qs = q.toString();
+    return fetchKurikulumJson(`/kurikulum/templates${qs ? `?${qs}` : ''}`);
+  },
+
+  getTemplate: async (id) => fetchKurikulumJson(`/kurikulum/templates/${encodeURIComponent(id)}`),
+
+  uploadTemplate: async (formData) => {
+    const currentUser = tokenStorage.getUser();
+    const userId = currentUser?.id || '';
+    const token = tokenStorage.getToken();
+    try {
+      const res = await fetchWithFallback('/kurikulum/templates/upload', {
+        method: 'POST',
+        headers: {
+          ...(userId ? { 'X-User-Id': userId } : {}),
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: formData,
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || json?.success === false) {
+        return {
+          success: false,
+          error: {
+            message:
+              json?.error?.message ||
+              (typeof json?.error === 'string' ? json.error : '') ||
+              json?.message ||
+              `Gagal mengunggah template DOCX (${res.status})`,
+          },
+        };
+      }
+      return { success: true, data: json?.data || json };
+    } catch (err) {
+      return { success: false, error: { message: err?.message || 'Koneksi ke server gagal' } };
+    }
+  },
+
+  updateTemplate: async (id, payload) =>
+    fetchKurikulumJson(`/kurikulum/templates/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+
+  previewTemplate: async (id, format = 'html', values = null, titleFallback = 'Pratinjau_Template') => {
+    const currentUser = tokenStorage.getUser();
+    const userId = currentUser?.id || '';
+    const token = tokenStorage.getToken();
+    const res = await fetchWithFallback(
+      `/kurikulum/templates/${encodeURIComponent(id)}/preview?format=${encodeURIComponent(format)}`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(userId ? { 'X-User-Id': userId } : {}),
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ format, ...(values ? { values } : {}) }),
+      }
+    );
+    if (!res.ok) {
+      throw new Error(`Gagal memuat pratinjau template (${res.status})`);
+    }
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    if (format === 'html') {
+      window.open(url, '_blank', 'noopener,noreferrer');
+      setTimeout(() => URL.revokeObjectURL(url), 15000);
+      return;
+    }
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${String(titleFallback || 'Pratinjau_Template').replace(/[^a-zA-Z0-9_-]+/g, '_')}.docx`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  },
+
+  deleteTemplate: async (id) =>
+    fetchKurikulumJson(`/kurikulum/templates/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    }),
+
+  getTeachingContext: async ({ academicYear = '', semester = '' } = {}) => {
+    const q = new URLSearchParams();
+    if (academicYear) q.set('academic_year', academicYear);
+    if (semester) q.set('semester', semester);
+    const qs = q.toString();
+    return fetchKurikulumJson(`/kurikulum/context/my-teaching${qs ? `?${qs}` : ''}`);
+  },
+
+  listAISessions: async ({ documentId = '', templateId = '' } = {}) => {
+    const q = new URLSearchParams();
+    if (documentId) q.set('document_id', documentId);
+    if (templateId) q.set('template_id', templateId);
+    const qs = q.toString();
+    return fetchKurikulumJson(`/kurikulum/ai/sessions${qs ? `?${qs}` : ''}`);
+  },
+
+  createAISession: async (payload) =>
+    fetchKurikulumJson('/kurikulum/ai/sessions', {
+      method: 'POST',
+      body: JSON.stringify(payload || {}),
+    }),
+
+  getAISession: async (id) => fetchKurikulumJson(`/kurikulum/ai/sessions/${encodeURIComponent(id)}`),
+
+  sendSessionMessage: async (id, payload) =>
+    fetchKurikulumJson(`/kurikulum/ai/sessions/${encodeURIComponent(id)}/message`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  fillTemplateFromSession: async (id, payload) =>
+    fetchKurikulumJson(`/kurikulum/ai/sessions/${encodeURIComponent(id)}/fill-template`, {
+      method: 'POST',
+      body: JSON.stringify(payload || {}),
+    }),
+
+  reviseSessionField: async (id, payload) =>
+    fetchKurikulumJson(`/kurikulum/ai/sessions/${encodeURIComponent(id)}/revise-field`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  checkSessionConsistency: async (id, payload) =>
+    fetchKurikulumJson(`/kurikulum/ai/sessions/${encodeURIComponent(id)}/check-consistency`, {
+      method: 'POST',
+      body: JSON.stringify(payload || {}),
     }),
 };
