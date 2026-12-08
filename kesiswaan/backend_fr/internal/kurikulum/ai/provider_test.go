@@ -2,6 +2,9 @@ package ai
 
 import (
 	"context"
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/spenspra/kesiswaan-be/internal/kurikulum/domain"
@@ -20,15 +23,15 @@ func TestChatAssist_GreetingAsksClarificationWithEmptyPatch(t *testing.T) {
 		},
 	}
 
-	reply, title, patch, tokens, fromAI, _, err := p.ChatAssist(context.Background(), req)
+	reply, title, patch, usage, fromAI, _, err := p.ChatAssist(context.Background(), req)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	if fromAI {
 		t.Fatalf("expected fromAI=false when apiKey empty")
 	}
-	if tokens != 0 {
-		t.Fatalf("expected tokens=0, got %d", tokens)
+	if usage.TotalTokens != 0 {
+		t.Fatalf("expected tokens=0, got %+v", usage)
 	}
 	if reply == "" {
 		t.Fatalf("expected non-empty reply")
@@ -115,5 +118,66 @@ func TestSanitizeTeachingContentPatch_FiltersDisallowedAndInvalidFields(t *testi
 	}
 	if _, hasHacked := ident["hacked_key"]; hasHacked {
 		t.Fatalf("disallowed identitas key hacked_key should be stripped")
+	}
+}
+
+func TestNewGeminiProvider_ModelSelectionAndFallback(t *testing.T) {
+	t.Setenv("AI_MODEL_DOC", "gemini-2.5-flash")
+	t.Setenv("AI_MODEL_CHAT", "gemini-2.5-flash-lite")
+	p := NewGeminiProvider()
+	if got := p.ModelForAction(domain.AIActionChatRingan); got != "gemini-2.5-flash-lite" {
+		t.Fatalf("expected AI_MODEL_CHAT for chat_ringan, got %q", got)
+	}
+	if got := p.ModelForAction(domain.AIActionIsiTemplate); got != "gemini-2.5-flash" {
+		t.Fatalf("expected AI_MODEL_DOC for isi_template, got %q", got)
+	}
+
+	t.Setenv("AI_MODEL_CHAT", "")
+	p2 := NewGeminiProvider()
+	if got := p2.ModelForAction(domain.AIActionChatRingan); got != "gemini-2.5-flash" {
+		t.Fatalf("expected fallback to AI_MODEL_DOC when AI_MODEL_CHAT empty, got %q", got)
+	}
+}
+
+func TestChatAssist_ParsesRealUsageMetadataAndUsesChatModel(t *testing.T) {
+	var hitPath string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hitPath = r.URL.Path
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{
+			"candidates": [{"content": {"parts": [{"text": "{\"reply\":\"Siap, mari bahas tujuan pembelajaran.\",\"suggested_title\":\"\",\"patch\":{}}"}]}}],
+			"usageMetadata": {"promptTokenCount": 145, "candidatesTokenCount": 55, "totalTokenCount": 200}
+		}`))
+	}))
+	defer srv.Close()
+
+	p := &GeminiProvider{
+		provider:   "gemini",
+		model:      "gemini-2.5-flash",
+		chatModel:  "gemini-2.5-flash-lite",
+		apiKey:     "test-dummy-key",
+		endpoint:   srv.URL,
+		httpClient: srv.Client(),
+	}
+
+	reply, _, _, usage, fromAI, _, err := p.ChatAssist(context.Background(), domain.ChatAssistRequest{
+		DocType:     domain.DocTypeRPP,
+		SubjectCode: "INF",
+		SubjectName: "Informatika",
+		GradeLevel:  "7",
+		Semester:    "GANJIL",
+		Messages:    []domain.ChatAssistMessage{{Role: "user", Content: "Halo"}},
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !fromAI || reply == "" {
+		t.Fatalf("expected fromAI=true with non-empty reply, got fromAI=%v reply=%q", fromAI, reply)
+	}
+	if !strings.Contains(hitPath, "gemini-2.5-flash-lite:generateContent") {
+		t.Fatalf("expected chat request to hit AI_MODEL_CHAT, got path %q", hitPath)
+	}
+	if usage.InputTokens != 145 || usage.OutputTokens != 55 || usage.TotalTokens != 200 {
+		t.Fatalf("expected real usageMetadata (145, 55, 200), got %+v", usage)
 	}
 }

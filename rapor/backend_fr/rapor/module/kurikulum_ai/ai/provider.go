@@ -17,32 +17,44 @@ import (
 type GeminiProvider struct {
 	provider   string
 	model      string
+	chatModel  string
 	apiKey     string
 	endpoint   string
 	httpClient *http.Client
 }
 
+func firstNonEmptyEnv(keys ...string) string {
+	for _, k := range keys {
+		if v := strings.TrimSpace(os.Getenv(k)); v != "" {
+			return v
+		}
+	}
+	return ""
+}
+
 func NewGeminiProvider() domain.AIProvider {
-	provider := strings.TrimSpace(os.Getenv("AI_PROVIDER"))
+	provider := firstNonEmptyEnv("AI_PROVIDER")
 	if provider == "" {
 		provider = "gemini"
 	}
-	model := strings.TrimSpace(os.Getenv("AI_MODEL"))
-	if model == "" {
-		model = "gemini-2.5-flash"
+	docModel := firstNonEmptyEnv("AI_MODEL_DOC", "AI_MODEL", "GEMINI_MODEL")
+	if docModel == "" {
+		docModel = "gemini-2.5-flash"
 	}
-	apiKey := strings.TrimSpace(os.Getenv("AI_API_KEY"))
-	if apiKey == "" {
-		apiKey = strings.TrimSpace(os.Getenv("GEMINI_API_KEY"))
+	chatModel := firstNonEmptyEnv("AI_MODEL_CHAT")
+	if chatModel == "" {
+		chatModel = docModel
 	}
-	endpoint := strings.TrimSpace(os.Getenv("AI_API_BASE_URL"))
+	apiKey := firstNonEmptyEnv("AI_API_KEY", "GEMINI_API_KEY")
+	endpoint := firstNonEmptyEnv("AI_API_BASE_URL")
 	if endpoint == "" {
 		endpoint = "https://generativelanguage.googleapis.com/v1beta/models"
 	}
 
 	return &GeminiProvider{
 		provider:   provider,
-		model:      model,
+		model:      docModel,
+		chatModel:  chatModel,
 		apiKey:     apiKey,
 		endpoint:   strings.TrimRight(endpoint, "/"),
 		httpClient: &http.Client{Timeout: 25 * time.Second},
@@ -51,6 +63,19 @@ func NewGeminiProvider() domain.AIProvider {
 
 func (p *GeminiProvider) ProviderInfo() (string, string, bool) {
 	return p.provider, p.model, p.apiKey != ""
+}
+
+func (p *GeminiProvider) ModelForAction(action string) string {
+	switch strings.ToLower(strings.TrimSpace(action)) {
+	case domain.AIActionChatRingan:
+		if strings.TrimSpace(p.chatModel) != "" {
+			return p.chatModel
+		}
+	}
+	if strings.TrimSpace(p.model) != "" {
+		return p.model
+	}
+	return "gemini-2.5-flash"
 }
 
 func BuildLocalTemplateSection(req domain.GenerateSectionRequest) map[string]interface{} {
@@ -156,14 +181,16 @@ func stripMarkdownJSONFence(raw string) string {
 func (p *GeminiProvider) GenerateSection(
 	ctx context.Context,
 	req domain.GenerateSectionRequest,
-) (map[string]interface{}, int, bool, string, error) {
+) (map[string]interface{}, domain.TokenUsage, bool, string, error) {
+	var zeroUsage domain.TokenUsage
 	if p.apiKey == "" {
 		data := BuildLocalTemplateSection(req)
-		return data, 0, false, "AI_API_KEY belum diset di backend; draf kerangka Kurikulum Merdeka lokal (0 token) siap disunting.", nil
+		return data, zeroUsage, false, "AI_API_KEY belum diset di backend; draf kerangka Kurikulum Merdeka lokal (0 token) siap disunting.", nil
 	}
 
 	prompt, maxTokens := domain.BuildModularPrompt(req)
-	url := fmt.Sprintf("%s/%s:generateContent?key=%s", p.endpoint, p.model, p.apiKey)
+	model := p.ModelForAction(domain.AIActionGenerateBagian)
+	url := fmt.Sprintf("%s/%s:generateContent?key=%s", p.endpoint, model, p.apiKey)
 
 	payload := map[string]interface{}{
 		"contents": []map[string]interface{}{
@@ -183,24 +210,24 @@ func (p *GeminiProvider) GenerateSection(
 
 	rawBody, err := json.Marshal(payload)
 	if err != nil {
-		return BuildLocalTemplateSection(req), 0, false, "Fallback kerangka lokal digunakan.", nil
+		return BuildLocalTemplateSection(req), zeroUsage, false, "Fallback kerangka lokal digunakan.", nil
 	}
 
 	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(rawBody))
 	if err != nil {
-		return BuildLocalTemplateSection(req), 0, false, "Fallback kerangka lokal digunakan.", nil
+		return BuildLocalTemplateSection(req), zeroUsage, false, "Fallback kerangka lokal digunakan.", nil
 	}
 	httpReq.Header.Set("Content-Type", "application/json")
 
 	resp, err := p.httpClient.Do(httpReq)
 	if err != nil {
-		return BuildLocalTemplateSection(req), 0, false, fmt.Sprintf("Koneksi AI gagal (%v); menggunakan draf kerangka lokal (0 token).", err), nil
+		return BuildLocalTemplateSection(req), zeroUsage, false, fmt.Sprintf("Koneksi AI gagal (%v); menggunakan draf kerangka lokal (0 token).", err), nil
 	}
 	defer resp.Body.Close()
 
 	respBytes, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return BuildLocalTemplateSection(req), 0, false, fmt.Sprintf("Layanan AI HTTP %d; menggunakan draf kerangka lokal (0 token).", resp.StatusCode), nil
+		return BuildLocalTemplateSection(req), zeroUsage, false, fmt.Sprintf("Layanan AI HTTP %d; menggunakan draf kerangka lokal (0 token).", resp.StatusCode), nil
 	}
 
 	var geminiResp struct {
@@ -212,19 +239,30 @@ func (p *GeminiProvider) GenerateSection(
 			} `json:"content"`
 		} `json:"candidates"`
 		UsageMetadata struct {
-			TotalTokenCount int `json:"totalTokenCount"`
+			PromptTokenCount     int `json:"promptTokenCount"`
+			CandidatesTokenCount int `json:"candidatesTokenCount"`
+			TotalTokenCount      int `json:"totalTokenCount"`
 		} `json:"usageMetadata"`
 	}
 
 	if err := json.Unmarshal(respBytes, &geminiResp); err != nil || len(geminiResp.Candidates) == 0 || len(geminiResp.Candidates[0].Content.Parts) == 0 {
-		return BuildLocalTemplateSection(req), 0, false, "Respons AI tidak dapat dibaca; menggunakan draf kerangka lokal (0 token).", nil
+		return BuildLocalTemplateSection(req), zeroUsage, false, "Respons AI tidak dapat dibaca; menggunakan draf kerangka lokal (0 token).", nil
+	}
+
+	usage := domain.TokenUsage{
+		InputTokens:  geminiResp.UsageMetadata.PromptTokenCount,
+		OutputTokens: geminiResp.UsageMetadata.CandidatesTokenCount,
+		TotalTokens:  geminiResp.UsageMetadata.TotalTokenCount,
+	}
+	if usage.TotalTokens == 0 && (usage.InputTokens+usage.OutputTokens) > 0 {
+		usage.TotalTokens = usage.InputTokens + usage.OutputTokens
 	}
 
 	rawJSON := stripMarkdownJSONFence(geminiResp.Candidates[0].Content.Parts[0].Text)
 	var parsed map[string]interface{}
 	if err := json.Unmarshal([]byte(rawJSON), &parsed); err != nil {
-		return BuildLocalTemplateSection(req), geminiResp.UsageMetadata.TotalTokenCount, false, "Format JSON AI tidak sesuai; menggunakan draf kerangka lokal.", nil
+		return BuildLocalTemplateSection(req), usage, false, "Format JSON AI tidak sesuai; menggunakan draf kerangka lokal.", nil
 	}
 
-	return parsed, geminiResp.UsageMetadata.TotalTokenCount, true, "", nil
+	return parsed, usage, true, "", nil
 }

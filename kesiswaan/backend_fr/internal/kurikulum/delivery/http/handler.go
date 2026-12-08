@@ -2,6 +2,7 @@ package http
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"strings"
 
@@ -87,6 +88,11 @@ func (h *KurikulumHandler) RegisterRoutes(app *fiber.App, authMw *middleware.Aut
 
 	api.Get("/my-tasks", h.GetMyTasks)
 	api.Post("/reminders/:id/read", h.MarkReminderRead)
+
+	adminQuota := app.Group("/api/kesiswaan/kurikulum", authMw.Authenticate(), requireAdminOrWakakur)
+	adminQuota.Get("/ai/quota/overrides", h.ListQuotaOverrides)
+	adminQuota.Put("/ai/quota/override", h.UpsertQuotaOverride)
+	adminQuota.Delete("/ai/quota/override/:id", h.DeleteQuotaOverride)
 
 	mon := app.Group("/api/kesiswaan/kurikulum", authMw.Authenticate(), requireAdminOrPrincipal)
 	mon.Get("/assignments", h.ListAssignments)
@@ -209,12 +215,54 @@ func (h *KurikulumHandler) ExportDocument(c *fiber.Ctx) error {
 	return c.Send(payload)
 }
 
+func quotaExceededJSON(qErr *domain.AIQuotaExceededError) fiber.Map {
+	return fiber.Map{
+		"success": false,
+		"error": fiber.Map{
+			"code":              qErr.Code,
+			"scope":             qErr.Scope,
+			"message":           qErr.Message,
+			"required_points":   qErr.RequiredPoints,
+			"remaining_daily":   qErr.RemainingDaily,
+			"remaining_monthly": qErr.RemainingMonthly,
+			"reset_at":          qErr.ResetAt,
+		},
+	}
+}
+
 func (h *KurikulumHandler) GetAIQuota(c *fiber.Ctx) error {
 	q, err := h.useCase.GetAIQuota(c.Context(), actorID(c))
 	if err != nil {
 		return c.Status(http.StatusInternalServerError).JSON(failResp("QUOTA_ERROR", err.Error()))
 	}
-	return c.Status(http.StatusOK).JSON(okResp(q, "Kuota AI harian berhasil dimuat"))
+	return c.Status(http.StatusOK).JSON(okResp(q, "Kuota AI berhasil dimuat"))
+}
+
+func (h *KurikulumHandler) ListQuotaOverrides(c *fiber.Ctx) error {
+	list, err := h.useCase.ListQuotaOverrides(c.Context())
+	if err != nil {
+		return c.Status(http.StatusInternalServerError).JSON(failResp("QUOTA_OVERRIDE_ERROR", err.Error()))
+	}
+	return c.Status(http.StatusOK).JSON(okResp(list, "Daftar penyesuaian kuota AI berhasil dimuat"))
+}
+
+func (h *KurikulumHandler) UpsertQuotaOverride(c *fiber.Ctx) error {
+	var req domain.SaveQuotaOverrideRequest
+	if err := c.BodyParser(&req); err != nil {
+		return c.Status(http.StatusBadRequest).JSON(failResp("BAD_REQUEST", err.Error()))
+	}
+	ov, err := h.useCase.UpsertQuotaOverride(c.Context(), actorID(c), req)
+	if err != nil {
+		return c.Status(http.StatusBadRequest).JSON(failResp("QUOTA_OVERRIDE_ERROR", err.Error()))
+	}
+	return c.Status(http.StatusOK).JSON(okResp(ov, "Penyesuaian kuota AI berhasil disimpan"))
+}
+
+func (h *KurikulumHandler) DeleteQuotaOverride(c *fiber.Ctx) error {
+	if err := h.useCase.DeleteQuotaOverride(c.Context(), paramStr(c, "id")); err != nil {
+		return c.Status(http.StatusBadRequest).JSON(failResp("QUOTA_OVERRIDE_ERROR", err.Error()))
+	}
+	return c.Status(http.StatusOK).JSON(okResp(nil, "Penyesuaian kuota AI berhasil dihapus"))
 }
 
 func (h *KurikulumHandler) GenerateSection(c *fiber.Ctx) error {
@@ -224,6 +272,10 @@ func (h *KurikulumHandler) GenerateSection(c *fiber.Ctx) error {
 	}
 	res, err := h.useCase.GenerateSection(c.Context(), actorID(c), req)
 	if err != nil {
+		var qErr *domain.AIQuotaExceededError
+		if errors.As(err, &qErr) {
+			return c.Status(http.StatusTooManyRequests).JSON(quotaExceededJSON(qErr))
+		}
 		return c.Status(http.StatusBadRequest).JSON(failResp("AI_GENERATE_ERROR", err.Error()))
 	}
 	return c.Status(http.StatusOK).JSON(okResp(res, "Bagian perangkat ajar berhasil disusun"))
@@ -236,6 +288,10 @@ func (h *KurikulumHandler) ChatAssist(c *fiber.Ctx) error {
 	}
 	res, err := h.useCase.ChatAssist(c.Context(), actorID(c), req)
 	if err != nil {
+		var qErr *domain.AIQuotaExceededError
+		if errors.As(err, &qErr) {
+			return c.Status(http.StatusTooManyRequests).JSON(quotaExceededJSON(qErr))
+		}
 		return c.Status(http.StatusBadRequest).JSON(failResp("AI_CHAT_ERROR", err.Error()))
 	}
 	return c.Status(http.StatusOK).JSON(okResp(res, "Asisten perangkat ajar membalas"))

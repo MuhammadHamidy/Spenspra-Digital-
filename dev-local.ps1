@@ -108,6 +108,7 @@ $aiProvider = Get-Cfg 'AI_PROVIDER' 'gemini'
 $geminiApiKey = Get-Cfg 'GEMINI_API_KEY' ''
 $aiApiKey = Get-Cfg 'AI_API_KEY' $geminiApiKey
 $aiModelDoc = Get-Cfg 'AI_MODEL_DOC' 'gemini-2.5-flash'
+$aiModelChat = Get-Cfg 'AI_MODEL_CHAT' 'gemini-2.5-flash-lite'
 $aiModelBk = Get-Cfg 'AI_MODEL_BK' 'gemini-2.5-flash-lite'
 $geminiModel = Get-Cfg 'GEMINI_MODEL' $aiModelBk
 $waApiKey = Get-Cfg 'WA_API_KEY' ''
@@ -258,6 +259,8 @@ $moduleSpecs = @{
             RAPOR_API_URL = "http://127.0.0.1:$raporApiPort"
             GEMINI_API_KEY = $geminiApiKey
             GEMINI_MODEL = $geminiModel
+            AI_MODEL_DOC = $aiModelDoc
+            AI_MODEL_CHAT = $aiModelChat
             AI_MODEL_BK = $aiModelBk
         }
         FeDir = Join-Path $root 'kesiswaan\frontend_fr'

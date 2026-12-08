@@ -375,7 +375,7 @@ func (c *Client) GetAcademicPeriod(ctx context.Context) (*AcademicPeriod, error)
 		Success bool            `json:"success"`
 		Data    *AcademicPeriod `json:"data"`
 	}
-	if err := c.doJSON(ctx, http.MethodGet, c.ssoBaseURL+"/api/public/academic-period", "", nil, &env); err != nil {
+	if err := c.doJSON(ctx, http.MethodGet, c.ssoBaseURL+"/api/academic-period", "", nil, &env); err != nil {
 		return nil, err
 	}
 	if env.Data != nil {

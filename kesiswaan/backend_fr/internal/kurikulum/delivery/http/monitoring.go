@@ -11,17 +11,29 @@ import (
 	"github.com/spenspra/kesiswaan-be/internal/middleware"
 )
 
+func requireAdminOrWakakur(c *fiber.Ctx) error {
+	role := strings.ToUpper(actorRole(c))
+	switch role {
+	case "ADMIN", "WAKA_KURIKULUM":
+		return c.Next()
+	default:
+		return c.Status(http.StatusForbidden).JSON(
+			failResp("FORBIDDEN", "akses hanya untuk Admin atau Wakakur"),
+		)
+	}
+}
+
 func requireAdminOrPrincipal(c *fiber.Ctx) error {
 	role := strings.ToUpper(actorRole(c))
 	switch role {
-	case "ADMIN", "KEPALA_SEKOLAH", "WAKA_KESISWAAN", "KESISWAAN":
+	case "ADMIN", "WAKA_KURIKULUM", "KEPALA_SEKOLAH", "WAKA_KESISWAAN", "KESISWAAN":
 		return c.Next()
 	default:
 		if middleware.IsPrincipalRole(role) {
 			return c.Next()
 		}
 		return c.Status(http.StatusForbidden).JSON(
-			failResp("FORBIDDEN", "akses hanya untuk Admin Kurikulum / Kesiswaan atau Kepala Sekolah"),
+			failResp("FORBIDDEN", "akses hanya untuk Admin Kurikulum / Wakakur / Kesiswaan atau Kepala Sekolah"),
 		)
 	}
 }

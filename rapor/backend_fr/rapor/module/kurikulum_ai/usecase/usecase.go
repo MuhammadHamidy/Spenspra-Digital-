@@ -7,9 +7,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
-	"sort"
-	"strconv"
 	"strings"
 	"time"
 
@@ -56,22 +53,9 @@ func newID(prefix string) string {
 	return prefix + "-" + hex.EncodeToString(b)
 }
 
-func dailyQuotaLimit() int {
-	if raw := strings.TrimSpace(os.Getenv("AI_DAILY_QUOTA_PER_TEACHER")); raw != "" {
-		if n, err := strconv.Atoi(raw); err == nil && n > 0 {
-			return n
-		}
-	}
-	return 20
-}
-
-func quotaRedisKey(teacherID, dateStr string) string {
-	return fmt.Sprintf("ai:quota:kurikulum:%s:%s", teacherID, dateStr)
-}
-
-func todayWIBStr() string {
+func nowWIB() time.Time {
 	wib := time.FixedZone("WIB", 7*3600)
-	return time.Now().In(wib).Format("2006-01-02")
+	return time.Now().In(wib)
 }
 
 func normalizeYear(v string) string {
@@ -101,7 +85,7 @@ func normalizeStatus(v string) string {
 
 func isAdminRole(role string) bool {
 	switch strings.ToUpper(strings.TrimSpace(role)) {
-	case "ADMIN_RAPOR", "SUPER_ADMIN", "ADMIN", "KEPALA_SEKOLAH":
+	case "ADMIN", "KEPALA_SEKOLAH":
 		return true
 	default:
 		return false
@@ -422,121 +406,4 @@ func (u *useCase) ExportDocument(ctx context.Context, docID, format string) (str
 	}
 	fileName := fmt.Sprintf("%s_%s_Kls%s.docx", doc.DocType, safeSubj, doc.GradeLevel)
 	return fileName, "application/vnd.openxmlformats-officedocument.wordprocessingml.document", rawBytes, savedPath, nil
-}
-
-func (u *useCase) GetAIQuota(ctx context.Context, actorID string) (*domain.AIQuotaInfo, error) {
-	dateStr := todayWIBStr()
-	limit := dailyQuotaLimit()
-	used := 0
-
-	if u.redisClient != nil && strings.TrimSpace(actorID) != "" {
-		if val, err := u.redisClient.Get(ctx, quotaRedisKey(actorID, dateStr)).Int(); err == nil && val > 0 {
-			used = val
-		}
-	}
-	rem := limit - used
-	if rem < 0 {
-		rem = 0
-	}
-
-	provider, model, configured := u.aiProvider.ProviderInfo()
-	return &domain.AIQuotaInfo{
-		Date:       dateStr,
-		Used:       used,
-		Limit:      limit,
-		Remaining:  rem,
-		Provider:   provider,
-		Model:      model,
-		Configured: configured,
-	}, nil
-}
-
-func (u *useCase) GenerateSection(ctx context.Context, actorID string, req domain.GenerateSectionRequest) (*domain.GenerateSectionResponse, error) {
-	if _, err := domain.NormalizeGenerateSection(req.Section); err != nil {
-		return nil, err
-	}
-	if strings.TrimSpace(req.SubjectCode) == "" && strings.TrimSpace(req.SubjectName) == "" {
-		return nil, errors.New("pilih mata pelajaran terlebih dahulu sebelum generate AI")
-	}
-
-	quota, err := u.GetAIQuota(ctx, actorID)
-	if err != nil {
-		return nil, err
-	}
-	if quota.Remaining <= 0 {
-		return nil, fmt.Errorf("kuota generate AI harian (%d permintaan/hari) untuk akun Anda telah habis; Anda masih dapat menyunting manual atau melakukan clone dokumen", quota.Limit)
-	}
-
-	data, tokensUsed, fromAI, notice, err := u.aiProvider.GenerateSection(ctx, req)
-	if err != nil {
-		return nil, err
-	}
-
-	if fromAI && u.redisClient != nil && strings.TrimSpace(actorID) != "" {
-		key := quotaRedisKey(actorID, quota.Date)
-		_ = u.redisClient.Incr(ctx, key).Err()
-		_ = u.redisClient.Expire(ctx, key, 26*time.Hour).Err()
-		quota, _ = u.GetAIQuota(ctx, actorID)
-	}
-
-	provider, model, _ := u.aiProvider.ProviderInfo()
-	return &domain.GenerateSectionResponse{
-		Section:    strings.ToUpper(strings.TrimSpace(req.Section)),
-		Provider:   provider,
-		Model:      model,
-		TokensUsed: tokensUsed,
-		FromAI:     fromAI,
-		Notice:     notice,
-		Data:       data,
-		Quota:      quota,
-	}, nil
-}
-
-func (u *useCase) ChatAssist(ctx context.Context, actorID string, req domain.ChatAssistRequest) (*domain.ChatAssistResponse, error) {
-	if len(req.Messages) == 0 || strings.TrimSpace(req.Messages[len(req.Messages)-1].Content) == "" {
-		return nil, errors.New("pesan obrolan tidak boleh kosong")
-	}
-	if len(req.Messages) > 40 {
-		req.Messages = req.Messages[len(req.Messages)-40:]
-	}
-
-	quota, err := u.GetAIQuota(ctx, actorID)
-	if err != nil {
-		return nil, err
-	}
-	if quota.Remaining <= 0 {
-		return nil, fmt.Errorf("kuota asisten AI harian (%d permintaan/hari) untuk akun Anda telah habis; Anda masih dapat menyunting manual", quota.Limit)
-	}
-
-	reply, suggestedTitle, patch, tokensUsed, fromAI, notice, err := u.aiProvider.ChatAssist(ctx, req)
-	if err != nil {
-		return nil, err
-	}
-
-	if fromAI && u.redisClient != nil && strings.TrimSpace(actorID) != "" {
-		key := quotaRedisKey(actorID, quota.Date)
-		_ = u.redisClient.Incr(ctx, key).Err()
-		_ = u.redisClient.Expire(ctx, key, 26*time.Hour).Err()
-		quota, _ = u.GetAIQuota(ctx, actorID)
-	}
-
-	updated := make([]string, 0, len(patch))
-	for k := range patch {
-		updated = append(updated, k)
-	}
-	sort.Strings(updated)
-
-	provider, model, _ := u.aiProvider.ProviderInfo()
-	return &domain.ChatAssistResponse{
-		Reply:          reply,
-		SuggestedTitle: suggestedTitle,
-		Patch:          patch,
-		UpdatedFields:  updated,
-		Provider:       provider,
-		Model:          model,
-		TokensUsed:     tokensUsed,
-		FromAI:         fromAI,
-		Notice:         notice,
-		Quota:          quota,
-	}, nil
 }

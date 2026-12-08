@@ -125,13 +125,19 @@ type SubjectFolderSummary struct {
 }
 
 type AIQuotaInfo struct {
-	Date      string `json:"date"`
-	Used      int    `json:"used"`
-	Limit     int    `json:"limit"`
-	Remaining int    `json:"remaining"`
-	Provider  string `json:"provider"`
-	Model     string `json:"model"`
-	Configured bool  `json:"configured"`
+	Date           string           `json:"date"`
+	Used           int              `json:"used"`
+	Limit          int              `json:"limit"`
+	Remaining      int              `json:"remaining"`
+	Provider       string           `json:"provider"`
+	Model          string           `json:"model"`
+	DocModel       string           `json:"doc_model,omitempty"`
+	ChatModel      string           `json:"chat_model,omitempty"`
+	Configured     bool             `json:"configured"`
+	Monthly        *AIQuotaBucket   `json:"monthly,omitempty"`
+	Daily          *AIQuotaBucket   `json:"daily,omitempty"`
+	ActionWeights  map[string]int   `json:"action_weights,omitempty"`
+	ActiveOverride *AIQuotaOverride `json:"active_override,omitempty"`
 }
 
 type GenerateSectionRequest struct {
@@ -146,14 +152,17 @@ type GenerateSectionRequest struct {
 }
 
 type GenerateSectionResponse struct {
-	Section    string                 `json:"section"`
-	Provider   string                 `json:"provider"`
-	Model      string                 `json:"model"`
-	TokensUsed int                    `json:"tokens_used"`
-	FromAI     bool                   `json:"from_ai"`
-	Notice     string                 `json:"notice,omitempty"`
-	Data       map[string]interface{} `json:"data"`
-	Quota      *AIQuotaInfo           `json:"quota,omitempty"`
+	Section      string                 `json:"section"`
+	Provider     string                 `json:"provider"`
+	Model        string                 `json:"model"`
+	TokensUsed   int                    `json:"tokens_used"`
+	InputTokens  int                    `json:"input_tokens,omitempty"`
+	OutputTokens int                    `json:"output_tokens,omitempty"`
+	PointsUsed   int                    `json:"points_used"`
+	FromAI       bool                   `json:"from_ai"`
+	Notice       string                 `json:"notice,omitempty"`
+	Data         map[string]interface{} `json:"data"`
+	Quota        *AIQuotaInfo           `json:"quota,omitempty"`
 }
 
 type SaveDocumentRequest struct {
@@ -209,6 +218,9 @@ type ChatAssistResponse struct {
 	Provider       string                 `json:"provider"`
 	Model          string                 `json:"model"`
 	TokensUsed     int                    `json:"tokens_used"`
+	InputTokens    int                    `json:"input_tokens,omitempty"`
+	OutputTokens   int                    `json:"output_tokens,omitempty"`
+	PointsUsed     int                    `json:"points_used"`
 	FromAI         bool                   `json:"from_ai"`
 	Notice         string                 `json:"notice,omitempty"`
 	Quota          *AIQuotaInfo           `json:"quota,omitempty"`
@@ -216,8 +228,9 @@ type ChatAssistResponse struct {
 
 type AIProvider interface {
 	ProviderInfo() (provider string, model string, configured bool)
-	GenerateSection(ctx context.Context, req GenerateSectionRequest) (data map[string]interface{}, tokensUsed int, fromAI bool, notice string, err error)
-	ChatAssist(ctx context.Context, req ChatAssistRequest) (reply string, suggestedTitle string, patch map[string]interface{}, tokensUsed int, fromAI bool, notice string, err error)
+	ModelForAction(action string) string
+	GenerateSection(ctx context.Context, req GenerateSectionRequest) (data map[string]interface{}, usage TokenUsage, fromAI bool, notice string, err error)
+	ChatAssist(ctx context.Context, req ChatAssistRequest) (reply string, suggestedTitle string, patch map[string]interface{}, usage TokenUsage, fromAI bool, notice string, err error)
 }
 
 type Repository interface {
@@ -239,6 +252,13 @@ type Repository interface {
 	ListRemindersByAssignment(ctx context.Context, assignmentID string) ([]AssignmentReminder, error)
 	ListRemindersForTeacher(ctx context.Context, teacherID, teacherName string, limit int) ([]AssignmentReminder, error)
 	MarkReminderRead(ctx context.Context, reminderID, teacherID, teacherName string) error
+
+	ReserveAIQuota(ctx context.Context, entry *AIUsageLog, defaultMonthly, defaultDaily int, monthStart, dayStart, monthReset, dayReset time.Time) (effMonthly, effDaily, usedMonthly, usedDaily int, activeOverride *AIQuotaOverride, err error)
+	FinalizeAIUsage(ctx context.Context, id, status, model string, tokenIn, tokenOut, finalPoints int) error
+	GetAIQuotaSnapshot(ctx context.Context, guruID string, defaultMonthly, defaultDaily int, monthStart, dayStart time.Time) (effMonthly, effDaily, usedMonthly, usedDaily int, activeOverride *AIQuotaOverride, err error)
+	ListQuotaOverrides(ctx context.Context) ([]AIQuotaOverride, error)
+	UpsertQuotaOverride(ctx context.Context, ov *AIQuotaOverride) error
+	DeleteQuotaOverride(ctx context.Context, id string) error
 }
 
 type UseCase interface {
@@ -252,6 +272,9 @@ type UseCase interface {
 	SyncWeightsToRapor(ctx context.Context, actorID, docID string, req SyncWeightsRequest) (int, error)
 	ExportDocument(ctx context.Context, docID, format string) (fileName, contentType string, payload []byte, savedPath string, err error)
 	GetAIQuota(ctx context.Context, actorID string) (*AIQuotaInfo, error)
+	ListQuotaOverrides(ctx context.Context) ([]AIQuotaOverride, error)
+	UpsertQuotaOverride(ctx context.Context, actorID string, req SaveQuotaOverrideRequest) (*AIQuotaOverride, error)
+	DeleteQuotaOverride(ctx context.Context, id string) error
 	GenerateSection(ctx context.Context, actorID string, req GenerateSectionRequest) (*GenerateSectionResponse, error)
 	ChatAssist(ctx context.Context, actorID string, req ChatAssistRequest) (*ChatAssistResponse, error)
 

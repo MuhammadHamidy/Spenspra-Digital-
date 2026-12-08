@@ -11,14 +11,26 @@ import (
 	"github.com/rapor/rapor-be/rapor/module/kurikulum_ai/domain"
 )
 
-func requireAdminOrPrincipal(c *fiber.Ctx) error {
+func requireAdminOrWakakur(c *fiber.Ctx) error {
 	role := strings.ToUpper(actorRole(c))
 	switch role {
-	case "ADMIN", "ADMIN_RAPOR", "SUPER_ADMIN", "KEPALA_SEKOLAH":
+	case "ADMIN", "WAKA_KURIKULUM":
 		return c.Next()
 	default:
 		return c.Status(http.StatusForbidden).JSON(
-			responses.Fail("FORBIDDEN", "akses hanya untuk Admin Kurikulum / Admin e-Rapor atau Kepala Sekolah"),
+			responses.Fail("FORBIDDEN", "akses hanya untuk Admin atau Wakakur"),
+		)
+	}
+}
+
+func requireAdminOrPrincipal(c *fiber.Ctx) error {
+	role := strings.ToUpper(actorRole(c))
+	switch role {
+	case "ADMIN", "WAKA_KURIKULUM", "KEPALA_SEKOLAH":
+		return c.Next()
+	default:
+		return c.Status(http.StatusForbidden).JSON(
+			responses.Fail("FORBIDDEN", "akses hanya untuk Admin Kurikulum / Wakakur atau Kepala Sekolah"),
 		)
 	}
 }

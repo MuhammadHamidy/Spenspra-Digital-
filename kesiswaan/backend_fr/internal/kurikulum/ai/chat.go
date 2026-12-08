@@ -368,25 +368,26 @@ Balas HANYA dengan JSON valid: {"reply":"...","suggested_title":"...","patch":{.
 		docTypeLabel(req.DocType), req.SubjectName, req.SubjectCode, req.GradeLevel, req.Semester, req.CurrentTitle, string(ctxJSON))
 }
 
-func (p *GeminiProvider) callGemini(ctx context.Context, payload map[string]interface{}) (string, int, error) {
-	url := fmt.Sprintf("%s/%s:generateContent?key=%s", p.endpoint, p.model, p.apiKey)
+func (p *GeminiProvider) callGemini(ctx context.Context, model string, payload map[string]interface{}) (string, domain.TokenUsage, error) {
+	var zero domain.TokenUsage
+	url := fmt.Sprintf("%s/%s:generateContent?key=%s", p.endpoint, model, p.apiKey)
 	rawBody, err := json.Marshal(payload)
 	if err != nil {
-		return "", 0, err
+		return "", zero, err
 	}
 	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(rawBody))
 	if err != nil {
-		return "", 0, err
+		return "", zero, err
 	}
 	httpReq.Header.Set("Content-Type", "application/json")
 	resp, err := p.httpClient.Do(httpReq)
 	if err != nil {
-		return "", 0, err
+		return "", zero, err
 	}
 	defer resp.Body.Close()
 	respBytes, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return "", 0, fmt.Errorf("layanan AI HTTP %d", resp.StatusCode)
+		return "", zero, fmt.Errorf("layanan AI HTTP %d", resp.StatusCode)
 	}
 	var geminiResp struct {
 		Candidates []struct {
@@ -397,22 +398,33 @@ func (p *GeminiProvider) callGemini(ctx context.Context, payload map[string]inte
 			} `json:"content"`
 		} `json:"candidates"`
 		UsageMetadata struct {
-			TotalTokenCount int `json:"totalTokenCount"`
+			PromptTokenCount     int `json:"promptTokenCount"`
+			CandidatesTokenCount int `json:"candidatesTokenCount"`
+			TotalTokenCount      int `json:"totalTokenCount"`
 		} `json:"usageMetadata"`
 	}
 	if err := json.Unmarshal(respBytes, &geminiResp); err != nil || len(geminiResp.Candidates) == 0 || len(geminiResp.Candidates[0].Content.Parts) == 0 {
-		return "", 0, errors.New("respons AI tidak dapat dibaca")
+		return "", zero, errors.New("respons AI tidak dapat dibaca")
 	}
-	return geminiResp.Candidates[0].Content.Parts[0].Text, geminiResp.UsageMetadata.TotalTokenCount, nil
+	usage := domain.TokenUsage{
+		InputTokens:  geminiResp.UsageMetadata.PromptTokenCount,
+		OutputTokens: geminiResp.UsageMetadata.CandidatesTokenCount,
+		TotalTokens:  geminiResp.UsageMetadata.TotalTokenCount,
+	}
+	if usage.TotalTokens == 0 && (usage.InputTokens+usage.OutputTokens) > 0 {
+		usage.TotalTokens = usage.InputTokens + usage.OutputTokens
+	}
+	return geminiResp.Candidates[0].Content.Parts[0].Text, usage, nil
 }
 
 func (p *GeminiProvider) ChatAssist(
 	ctx context.Context,
 	req domain.ChatAssistRequest,
-) (string, string, map[string]interface{}, int, bool, string, error) {
+) (string, string, map[string]interface{}, domain.TokenUsage, bool, string, error) {
+	var zero domain.TokenUsage
 	if p.apiKey == "" {
 		reply, title, patch := buildFallbackChatReply(req)
-		return reply, title, patch, 0, false, "AI_API_KEY belum diset; asisten memakai kerangka lokal Kurikulum Merdeka (0 token).", nil
+		return reply, title, patch, zero, false, "AI_API_KEY belum diset; asisten memakai kerangka lokal Kurikulum Merdeka (0 token).", nil
 	}
 
 	msgs := req.Messages
@@ -439,7 +451,7 @@ func (p *GeminiProvider) ChatAssist(
 	}
 	if len(contents) == 0 {
 		reply, title, patch := buildFallbackChatReply(req)
-		return reply, title, patch, 0, false, "", nil
+		return reply, title, patch, zero, false, "", nil
 	}
 
 	payload := map[string]interface{}{
@@ -454,10 +466,10 @@ func (p *GeminiProvider) ChatAssist(
 		},
 	}
 
-	text, tokens, err := p.callGemini(ctx, payload)
+	text, usage, err := p.callGemini(ctx, p.ModelForAction(domain.AIActionChatRingan), payload)
 	if err != nil {
 		reply, title, patch := buildFallbackChatReply(req)
-		return reply, title, patch, 0, false, fmt.Sprintf("Koneksi AI gagal (%v); asisten memakai kerangka lokal (0 token).", err), nil
+		return reply, title, patch, zero, false, fmt.Sprintf("Koneksi AI gagal (%v); asisten memakai kerangka lokal (0 token).", err), nil
 	}
 
 	var parsed struct {
@@ -467,8 +479,8 @@ func (p *GeminiProvider) ChatAssist(
 	}
 	if err := json.Unmarshal([]byte(stripMarkdownJSONFence(text)), &parsed); err != nil || strings.TrimSpace(parsed.Reply) == "" {
 		reply, title, patch := buildFallbackChatReply(req)
-		return reply, title, patch, tokens, false, "Format jawaban AI tidak sesuai; asisten memakai kerangka lokal.", nil
+		return reply, title, patch, usage, false, "Format jawaban AI tidak sesuai; asisten memakai kerangka lokal.", nil
 	}
 
-	return strings.TrimSpace(parsed.Reply), strings.TrimSpace(parsed.SuggestedTitle), sanitizeTeachingContentPatch(parsed.Patch), tokens, true, "", nil
+	return strings.TrimSpace(parsed.Reply), strings.TrimSpace(parsed.SuggestedTitle), sanitizeTeachingContentPatch(parsed.Patch), usage, true, "", nil
 }
