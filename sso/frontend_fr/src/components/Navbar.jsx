@@ -41,20 +41,26 @@ export default function Navbar({ onToggleMobileSidebar = () => {} }) {
   }, []);
 
   const getBreadcrumb = () => {
-    if (pathname === '/superadmin') return { section: 'Panel Super Admin', sub: 'Pusat Kendali Ekosistem' };
+    if (pathname === '/superadmin') return { section: 'Admin Sekolah', sub: 'Pusat Kendali Digital' };
     if (pathname === '/dashboard') return { section: 'Portal Civitas', sub: 'Layanan Sekolah' };
     if (pathname.startsWith('/siswa')) return { section: 'Portal Khusus Siswa', sub: 'Ruang Pribadi Peserta Didik' };
     if (pathname.startsWith('/guru')) return { section: 'Portal Khusus Guru', sub: 'Ruang Kerja Pendidik Terpadu' };
     if (pathname.startsWith('/konseling')) return { section: 'Bimbingan Konseling', sub: 'Layanan BK & Bot AI' };
     if (pathname === '/') return { section: 'SSO Spenspra', sub: 'Beranda' };
     if (pathname.startsWith('/admin/hub')) return { section: 'Admin Hub', sub: 'Beranda Terpadu' };
-    if (pathname.startsWith('/admin/sub-admin')) return { section: 'Admin Hub', sub: 'Delegasi Sub-Admin' };
     if (pathname.startsWith('/admin/master-data')) return { section: 'Panel Admin', sub: 'Data Master' };
     if (pathname.startsWith('/admin/kalender')) return { section: 'Panel Admin', sub: 'Kalender Pendidikan' };
     if (pathname.startsWith('/admin/promotions')) return { section: 'Panel Admin', sub: 'Kenaikan Kelas & Mutasi' };
     if (pathname.startsWith('/admin/app-access')) return { section: 'Panel Admin', sub: 'Akses Aplikasi' };
     if (pathname.startsWith('/admin/import')) return { section: 'Panel Admin', sub: 'Import Excel' };
     if (pathname.startsWith('/admin/audit-log')) return { section: 'Panel Admin', sub: 'Audit Log' };
+    if (pathname.startsWith('/admin/erapor/teachers')) return { section: 'Pengelolaan e-Rapor', sub: 'Data Guru & Walas' };
+    if (pathname.startsWith('/admin/erapor/schedule')) return { section: 'Pengelolaan e-Rapor', sub: 'Pengampu Mata Pelajaran' };
+    if (pathname.startsWith('/admin/erapor/subjects')) return { section: 'Pengelolaan e-Rapor', sub: 'Mata Pelajaran Rapor' };
+    if (pathname.startsWith('/admin/erapor/monitoring')) return { section: 'Pengelolaan e-Rapor', sub: 'Monitoring & Supervisi' };
+    if (pathname.startsWith('/admin/erapor/komponen')) return { section: 'Pengelolaan e-Rapor', sub: 'Nilai Akhir Komponen' };
+    if (pathname.startsWith('/admin/erapor/wali-kelas')) return { section: 'Pengelolaan e-Rapor', sub: 'Rekapitulasi Nilai Walas' };
+    if (pathname.startsWith('/admin/erapor/backup')) return { section: 'Pengelolaan e-Rapor', sub: 'Backup & Restore Data' };
     if (pathname.startsWith('/students')) return { section: 'Layanan Identitas', sub: 'Kartu QR / Barcode' };
     if (pathname.startsWith('/profile')) return { section: 'Akun', sub: 'Profil Pengguna' };
     if (pathname.startsWith('/docs')) return { section: 'Bantuan', sub: 'Dokumentasi SSO' };
@@ -70,7 +76,7 @@ export default function Navbar({ onToggleMobileSidebar = () => {} }) {
         <button
           type="button"
           onClick={onToggleMobileSidebar}
-          className="md:hidden p-2 rounded-md text-neutral-700 hover:text-neutral-1000 hover:bg-neutral-100 transition-colors focus:outline-none focus:ring-2 focus:ring-primary-500 cursor-pointer"
+          className="design-button md:hidden min-h-11 min-w-11 p-2 rounded-full text-neutral-700 hover:text-neutral-1000 hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 cursor-pointer"
           aria-label="Buka Menu Navigasi"
         >
           <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -92,7 +98,7 @@ export default function Navbar({ onToggleMobileSidebar = () => {} }) {
         <button
           type="button"
           onClick={() => setIsProfileDropdownOpen(!isProfileDropdownOpen)}
-          className="inline-flex items-center gap-2.5 rounded-full border border-neutral-300 bg-neutral-50 hover:border-primary-300 pl-3 pr-2 py-1 shadow-sm transition cursor-pointer focus:outline-none"
+          className="design-button inline-flex min-h-11 items-center gap-2.5 rounded-full border border-neutral-300 bg-neutral-50 hover:border-primary-300 pl-3 pr-2 py-1 shadow-sm cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500"
           title="Buka Menu Profil & Akun"
         >
           <div className="hidden md:block text-right">
@@ -100,7 +106,7 @@ export default function Navbar({ onToggleMobileSidebar = () => {} }) {
               {user?.fullName || user?.full_name || user?.username || 'Pengguna'}
             </p>
             <p className="text-[10px] text-neutral-700 uppercase tracking-wider font-semibold">
-              {role === 'SUPER_ADMIN' ? 'Super Administrator' : role}
+              {role === 'ADMIN' ? 'Admin Sekolah' : role}
             </p>
           </div>
 
@@ -137,7 +143,7 @@ export default function Navbar({ onToggleMobileSidebar = () => {} }) {
               </p>
               <div className="mt-1.5">
                 <span className="rounded-full bg-primary-100 px-2.5 py-0.5 text-[10px] font-semibold text-primary-800 uppercase tracking-wider border border-primary-300">
-                  {role === 'SUPER_ADMIN' ? 'Super Administrator' : role}
+                  {role === 'ADMIN' ? 'Admin Sekolah' : role}
                 </span>
               </div>
             </div>
@@ -155,7 +161,7 @@ export default function Navbar({ onToggleMobileSidebar = () => {} }) {
                 </div>
               </Link>
 
-              {Boolean(user?.roleName === 'SUPER_ADMIN' || user?.roleName === 'ADMIN' || user?.roleName === 'ADMIN_PERPUS') && (
+              {Boolean(user?.roleName === 'ADMIN') && (
                 <Link
                   href="/students"
                   onClick={() => setIsProfileDropdownOpen(false)}

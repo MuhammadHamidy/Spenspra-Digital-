@@ -8,7 +8,7 @@ import { useAuth } from '@/lib/features/auth/presentation/useAuth';
 import { getRole } from '@/lib/access/portalAccess';
 import { resolveAdminMenuHref } from '@/lib/features/adminAccess/crossAppUrl';
 
-const FALLBACK_SUPERADMIN_MENUS = [
+const FALLBACK_ADMIN_MENUS = [
   {
     code: 'sso_identity',
     label: 'Identitas & Akses SSO',
@@ -20,10 +20,24 @@ const FALLBACK_SUPERADMIN_MENUS = [
       { code: 'kalender_pendidikan', label: 'Kalender Pendidikan', href: '/admin/kalender', target_app: 'sso' },
       { code: 'class_promotion', label: 'Kenaikan Kelas & Mutasi', href: '/admin/promotions', target_app: 'sso' },
       { code: 'app_access', label: 'Akses Aplikasi', href: '/admin/app-access', target_app: 'sso' },
-      { code: 'sub_admin', label: 'Delegasi Sub-Admin', href: '/admin/sub-admin', target_app: 'sso' },
       { code: 'barcodes', label: 'Kartu QR / Barcode', href: '/students', target_app: 'sso' },
       { code: 'import_excel', label: 'Import Excel', href: '/admin/import', target_app: 'sso' },
       { code: 'audit_log', label: 'Audit Log', href: '/admin/audit-log', target_app: 'sso' },
+    ],
+  },
+  {
+    code: 'akademik_rapor',
+    label: 'Pengelolaan e-Rapor',
+    sub_menus: [
+      { code: 'rapor_teachers', label: 'Data Guru & Walas', href: '/admin/erapor/teachers', target_app: 'sso' },
+      { code: 'rapor_classes', label: 'Pengampu Mata Pelajaran', href: '/admin/erapor/schedule', target_app: 'sso' },
+      { code: 'rapor_courses', label: 'Mata Pelajaran Rapor', href: '/admin/erapor/subjects', target_app: 'sso' },
+      { code: 'rapor_monitoring_teachers', label: 'Progres Nilai & Tenggat Guru', href: '/admin/erapor/monitoring?tab=TEACHERS', target_app: 'sso' },
+      { code: 'rapor_monitoring_matrix', label: 'Matriks Kelengkapan Rombel', href: '/admin/erapor/monitoring?tab=MATRIX', target_app: 'sso' },
+      { code: 'rapor_monitoring_endorsements', label: 'Pengesahan Rapor Kepala Sekolah', href: '/admin/erapor/monitoring?tab=ENDORSEMENTS', target_app: 'sso' },
+      { code: 'rapor_komponen', label: 'Nilai Akhir Komponen', href: '/admin/erapor/komponen', target_app: 'sso' },
+      { code: 'rapor_walas', label: 'Rekapitulasi Nilai Walas', href: '/admin/erapor/wali-kelas', target_app: 'sso' },
+      { code: 'rapor_backup', label: 'Backup & Restore Data', href: '/admin/erapor/backup', target_app: 'sso' },
     ],
   },
 ];
@@ -42,7 +56,7 @@ function SidebarContent({ mobileOpen = false, onCloseMobile = () => {}, access =
   const searchParams = useSearchParams();
   const { user } = useAuth();
   const role = getRole(user);
-  const isSuperAdmin = role === 'SUPER_ADMIN';
+  const isAdmin = role === 'ADMIN';
 
   const [openGroups, setOpenGroups] = useState({
     sso_identity: true,
@@ -63,15 +77,16 @@ function SidebarContent({ mobileOpen = false, onCloseMobile = () => {}, access =
   const menus =
     Array.isArray(access?.menus) && access.menus.length > 0
       ? access.menus
-      : isSuperAdmin
-      ? FALLBACK_SUPERADMIN_MENUS
+      : isAdmin
+      ? FALLBACK_ADMIN_MENUS
       : [];
 
   const isSubMenuActive = (sub) => {
     if (!sub || sub.target_app !== 'sso') return false;
     if (sub.href.includes('?tab=')) {
-      const targetTab = sub.href.split('?tab=')[1];
-      return pathname.startsWith('/admin/master-data') && (currentTab || 'rombel').toLowerCase() === targetTab.toLowerCase();
+      const [basePath, targetTab] = sub.href.split('?tab=');
+      const defaultTab = basePath.includes('/monitoring') ? 'TEACHERS' : 'rombel';
+      return pathname.startsWith(basePath) && (currentTab || defaultTab).toLowerCase() === targetTab.toLowerCase();
     }
     if (sub.href.includes('?section=')) {
       const targetSec = sub.href.split('?section=')[1];
@@ -91,15 +106,15 @@ function SidebarContent({ mobileOpen = false, onCloseMobile = () => {}, access =
       )}
 
       <aside
-        className={`fixed inset-y-0 left-0 z-50 md:sticky md:top-0 flex min-h-screen w-64 shrink-0 select-none flex-col justify-between border-r border-neutral-300 bg-white text-neutral-1000 shadow-lg md:shadow-sm transition-transform duration-300 ease-in-out ${
+        className={`fixed inset-y-0 left-0 z-50 md:sticky md:top-0 flex min-h-screen w-[260px] shrink-0 select-none flex-col justify-between border-r border-primary-900/30 bg-primary-700 text-white shadow-lg md:shadow-sm transition-transform duration-300 ease-in-out ${
           mobileOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'
         }`}
       >
         <div className="flex-1 overflow-y-auto">
           {/* Brand Header (Clean solid surface sesuai DESIGN fix.md) */}
-          <div className="flex items-center justify-between border-b border-neutral-300 bg-white px-4 py-3.5">
+          <div className="flex items-center justify-between border-b border-white/15 px-4 py-3.5">
             <div className="flex items-center gap-3 min-w-0">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-neutral-300 bg-white p-1 shadow-xs">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/20 bg-white p-1 shadow-sm">
                 <Image
                   src="/image/new_logo_prambon.png"
                   alt="Logo SMP Negeri 1 Prambon"
@@ -110,10 +125,10 @@ function SidebarContent({ mobileOpen = false, onCloseMobile = () => {}, access =
                 />
               </div>
               <div className="min-w-0">
-                <h1 className="truncate text-sm font-bold leading-tight tracking-tight text-primary-500">
+                <h1 className="truncate text-sm font-bold leading-tight tracking-tight text-white">
                   SMPN 1 PRAMBON
                 </h1>
-                <p className="mt-0.5 truncate text-[11px] font-semibold text-neutral-700">
+                <p className="mt-0.5 truncate text-[11px] font-semibold text-white/70">
                   Unified Admin Hub
                 </p>
               </div>
@@ -122,7 +137,7 @@ function SidebarContent({ mobileOpen = false, onCloseMobile = () => {}, access =
             <button
               type="button"
               onClick={onCloseMobile}
-              className="md:hidden p-1.5 rounded-lg text-neutral-500 hover:text-neutral-1000 hover:bg-neutral-100 transition-colors"
+              className="design-button md:hidden min-h-11 min-w-11 rounded-full text-white/70 hover:text-white hover:bg-white/10"
               aria-label="Tutup Menu"
             >
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -135,32 +150,32 @@ function SidebarContent({ mobileOpen = false, onCloseMobile = () => {}, access =
           <nav className="space-y-4 p-3">
             {/* Section: Utama */}
             <div>
-              <p className="mb-1.5 px-3 text-[10px] font-bold uppercase tracking-wider text-neutral-500">
+              <p className="mb-1.5 px-3 text-[10px] font-bold uppercase tracking-wider text-white/60">
                 Utama
               </p>
               <div className="space-y-0.5">
-                {isSuperAdmin && (
+                {isAdmin && (
                   <Link
                     href="/superadmin"
                     onClick={onCloseMobile}
-                    className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium transition-all ${
+                    className={`flex items-center gap-2.5 rounded-full px-3 py-2 text-xs font-medium transition-all ${
                       pathname === '/superadmin' || pathname === '/'
-                        ? 'bg-primary-500 font-semibold text-white shadow-xs'
-                        : 'text-neutral-700 hover:bg-primary-50 hover:text-primary-700'
+                        ? 'bg-primary-500 font-semibold text-white shadow-sm'
+                        : 'text-white/75 hover:bg-white/10 hover:text-white'
                     }`}
                   >
                     <span className="w-4 text-center text-sm">⌂</span>
-                    <span className="truncate">Beranda Super Admin</span>
+                    <span className="truncate">Beranda Admin</span>
                   </Link>
                 )}
 
                 <Link
                   href="/admin/hub"
                   onClick={onCloseMobile}
-                  className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium transition-all ${
+                  className={`flex items-center gap-2.5 rounded-full px-3 py-2 text-xs font-medium transition-all ${
                     pathname === '/admin/hub' && !currentSection
-                      ? 'bg-primary-500 font-semibold text-white shadow-xs'
-                      : 'text-neutral-700 hover:bg-primary-50 hover:text-primary-700'
+                      ? 'bg-primary-500 font-semibold text-white shadow-sm'
+                      : 'text-white/75 hover:bg-white/10 hover:text-white'
                   }`}
                 >
                   <span className="w-4 text-center text-sm">🏛️</span>
@@ -172,7 +187,7 @@ function SidebarContent({ mobileOpen = false, onCloseMobile = () => {}, access =
             {/* Section: Modul Terdelegasi dari Backend */}
             {menus.length > 0 && (
               <div>
-                <p className="mb-1.5 px-3 text-[10px] font-bold uppercase tracking-wider text-neutral-500">
+                <p className="mb-1.5 px-3 text-[10px] font-bold uppercase tracking-wider text-white/60">
                   Modul Administrasi
                 </p>
                 <div className="space-y-1.5">
@@ -186,10 +201,10 @@ function SidebarContent({ mobileOpen = false, onCloseMobile = () => {}, access =
                         <button
                           type="button"
                           onClick={() => toggleGroup(mod.code)}
-                          className={`w-full flex items-center justify-between rounded-lg px-3 py-2 text-xs font-semibold transition-all cursor-pointer ${
+                          className={`w-full flex items-center justify-between rounded-xl px-3 py-2 text-xs font-semibold transition-all cursor-pointer ${
                             hasActiveChild
-                              ? 'bg-primary-100 text-primary-700'
-                              : 'text-neutral-800 hover:bg-primary-50 hover:text-primary-700'
+                              ? 'bg-white/15 text-white'
+                              : 'text-white/75 hover:bg-white/10 hover:text-white'
                           }`}
                         >
                           <span className="flex items-center gap-2.5 min-w-0">
@@ -209,7 +224,7 @@ function SidebarContent({ mobileOpen = false, onCloseMobile = () => {}, access =
                         </button>
 
                         {isOpen && Array.isArray(mod.sub_menus) && mod.sub_menus.length > 0 && (
-                          <div className="pl-5 pr-1 pt-1 pb-1 space-y-1 border-l-2 border-primary-300 ml-4 my-1">
+                          <div className="pl-5 pr-1 pt-1 pb-1 space-y-1 border-l-2 border-white/25 ml-4 my-1">
                             {mod.sub_menus.map((sub) => {
                               const resolved = resolveAdminMenuHref(sub, user);
                               const active = isSubMenuActive(sub);
@@ -222,13 +237,13 @@ function SidebarContent({ mobileOpen = false, onCloseMobile = () => {}, access =
                                     target="_blank"
                                     rel="noopener noreferrer"
                                     onClick={onCloseMobile}
-                                    className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md text-[11px] font-medium text-neutral-700 hover:text-primary-700 hover:bg-primary-50 transition-all"
+                                    className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-full text-[11px] font-medium text-white/70 hover:text-white hover:bg-white/10 transition-all"
                                   >
                                     <span className="flex items-center gap-2 min-w-0">
                                       <span className="w-1.5 h-1.5 rounded-full bg-secondary-500 shrink-0" />
                                       <span className="truncate">{sub.label}</span>
                                     </span>
-                                    <span className="text-[10px] text-neutral-500 shrink-0">↗</span>
+                                    <span className="text-[10px] text-white/60 shrink-0">↗</span>
                                   </a>
                                 );
                               }
@@ -238,16 +253,16 @@ function SidebarContent({ mobileOpen = false, onCloseMobile = () => {}, access =
                                   key={`${mod.code}-${sub.code}`}
                                   href={resolved.href}
                                   onClick={onCloseMobile}
-                                  className={`flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md text-[11px] font-medium transition-all ${
+                                  className={`flex items-center justify-between gap-2 px-2.5 py-2 rounded-full text-[11px] font-medium transition-all ${
                                     active
-                                      ? 'bg-primary-500 text-white font-semibold shadow-xs'
-                                      : 'text-neutral-700 hover:text-primary-700 hover:bg-primary-50'
+                                      ? 'bg-primary-500 text-white font-semibold shadow-sm'
+                                      : 'text-white/70 hover:text-white hover:bg-white/10'
                                   }`}
                                 >
                                   <span className="flex items-center gap-2 min-w-0">
                                     <span
                                       className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                                        active ? 'bg-white' : 'bg-neutral-500'
+                                        active ? 'bg-white' : 'bg-white/45'
                                       }`}
                                     />
                                     <span className="truncate">{sub.label}</span>
@@ -271,7 +286,7 @@ function SidebarContent({ mobileOpen = false, onCloseMobile = () => {}, access =
 
             {/* Section: Akun */}
             <div>
-              <p className="mb-1.5 px-3 text-[10px] font-bold uppercase tracking-wider text-neutral-500">
+              <p className="mb-1.5 px-3 text-[10px] font-bold uppercase tracking-wider text-white/60">
                 Akun
               </p>
               <div className="space-y-0.5">
@@ -285,10 +300,10 @@ function SidebarContent({ mobileOpen = false, onCloseMobile = () => {}, access =
                       key={href}
                       href={href}
                       onClick={onCloseMobile}
-                      className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium transition-all ${
+                      className={`flex items-center gap-2.5 rounded-full px-3 py-2 text-xs font-medium transition-all ${
                         active
-                          ? 'bg-primary-500 font-semibold text-white shadow-xs'
-                          : 'text-neutral-700 hover:bg-primary-50 hover:text-primary-700'
+                          ? 'bg-primary-500 font-semibold text-white shadow-sm'
+                          : 'text-white/75 hover:bg-white/10 hover:text-white'
                       }`}
                     >
                       <span className="w-4 text-center text-sm">{icon}</span>
@@ -309,7 +324,7 @@ export default function Sidebar(props) {
   return (
     <Suspense
       fallback={
-        <aside className="hidden md:block w-64 bg-white border-r border-neutral-300 min-h-screen shrink-0" />
+        <aside className="hidden md:block w-[260px] bg-primary-700 border-r border-primary-900/30 min-h-screen shrink-0" />
       }
     >
       <SidebarContent {...props} />

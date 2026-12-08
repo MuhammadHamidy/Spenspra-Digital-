@@ -21,7 +21,7 @@ func (u *useCase) GetModuleCatalog() []domain.AdminModuleDefinition {
 		{
 			Code:        "sso_identity",
 			Label:       "Identitas & Akses SSO",
-			Description: "Kelola rombel, data siswa/guru, kartu QR/barcode, impor Excel, akses aplikasi, delegasi sub-admin, dan audit log.",
+			Description: "Kelola rombel, data siswa/guru, kartu QR/barcode, impor Excel, akses aplikasi, dan audit log.",
 			Category:    "Pusat Identitas",
 			Tone:        "primary",
 			SubMenus: []domain.AdminSubMenuItem{
@@ -32,7 +32,6 @@ func (u *useCase) GetModuleCatalog() []domain.AdminModuleDefinition {
 				{Code: "kalender_pendidikan", Label: "Kalender Pendidikan", Href: "/admin/kalender", TargetApp: "sso"},
 				{Code: "class_promotion", Label: "Kenaikan Kelas & Mutasi", Href: "/admin/promotions", TargetApp: "sso"},
 				{Code: "app_access", Label: "Akses Aplikasi", Href: "/admin/app-access", TargetApp: "sso"},
-				{Code: "sub_admin", Label: "Delegasi Sub-Admin", Href: "/admin/sub-admin", TargetApp: "sso"},
 				{Code: "barcodes", Label: "Kartu QR / Barcode", Href: "/students", TargetApp: "sso"},
 				{Code: "import_excel", Label: "Import Excel", Href: "/admin/import", TargetApp: "sso"},
 				{Code: "audit_log", Label: "Audit Log", Href: "/admin/audit-log", TargetApp: "sso"},
@@ -40,30 +39,34 @@ func (u *useCase) GetModuleCatalog() []domain.AdminModuleDefinition {
 		},
 		{
 			Code:        "akademik_rapor",
-			Label:       "Akademik & e-Rapor",
-			Description: "Kelola mata pelajaran, plotting guru pengampu–kelas, penetapan wali kelas, serta pantau progres & kunci nilai rapor.",
+			Label:       "Pengelolaan e-Rapor",
+			Description: "Kelola data guru & walas, pengampu mata pelajaran, mapel rapor, monitoring progres & kunci rapor, nilai akhir komponen, rekapitulasi walas, dan backup data.",
 			Category:    "Akademik",
 			Tone:        "primary",
 			SubMenus: []domain.AdminSubMenuItem{
-				{Code: "rapor_courses", Label: "Mata Pelajaran", Href: "/admin/subjects", TargetApp: "rapor"},
-				{Code: "rapor_classes", Label: "Plotting Guru & Kelas", Href: "/admin/schedule", TargetApp: "rapor"},
-				{Code: "rapor_komponen", Label: "Nilai Akhir Komponen", Href: "/penilaian/komponen", TargetApp: "rapor"},
-				{Code: "rapor_teachers", Label: "Wali Kelas & Pengampu", Href: "/admin/teachers", TargetApp: "rapor"},
-				{Code: "rapor_monitoring", Label: "Progres & Kunci Rapor", Href: "/admin/monitoring", TargetApp: "rapor"},
+				{Code: "rapor_teachers", Label: "Data Guru & Walas", Href: "/admin/erapor/teachers", TargetApp: "sso"},
+				{Code: "rapor_classes", Label: "Pengampu Mata Pelajaran", Href: "/admin/erapor/schedule", TargetApp: "sso"},
+				{Code: "rapor_courses", Label: "Mata Pelajaran Rapor", Href: "/admin/erapor/subjects", TargetApp: "sso"},
+				{Code: "rapor_monitoring_teachers", Label: "Progres Nilai & Tenggat Guru", Href: "/admin/erapor/monitoring?tab=TEACHERS", TargetApp: "sso"},
+				{Code: "rapor_monitoring_matrix", Label: "Matriks Kelengkapan Rombel", Href: "/admin/erapor/monitoring?tab=MATRIX", TargetApp: "sso"},
+				{Code: "rapor_monitoring_endorsements", Label: "Pengesahan Rapor Kepala Sekolah", Href: "/admin/erapor/monitoring?tab=ENDORSEMENTS", TargetApp: "sso"},
+				{Code: "rapor_komponen", Label: "Nilai Akhir Komponen", Href: "/admin/erapor/komponen", TargetApp: "sso"},
+				{Code: "rapor_walas", Label: "Rekapitulasi Nilai Walas", Href: "/admin/erapor/wali-kelas", TargetApp: "sso"},
+				{Code: "rapor_backup", Label: "Backup & Restore Data", Href: "/admin/erapor/backup", TargetApp: "sso"},
 			},
 		},
 		{
 			Code:        "kurikulum_presensi",
 			Label:       "Kurikulum, Piket & Presensi",
-			Description: "Kelola jadwal pelajaran, jadwal guru piket harian, progres perangkat ajar, presensi per mapel/JP, dan laporan WA orang tua.",
+			Description: "Kelola jadwal pelajaran, jadwal guru piket harian, progres perangkat ajar, presensi per mapel/JP, dan rekap kehadiran harian untuk orang tua.",
 			Category:    "Kurikulum",
 			Tone:        "secondary",
 			SubMenus: []domain.AdminSubMenuItem{
-				{Code: "kurikulum_perangkat", Label: "Perangkat Pembelajaran", Href: "/kurikulum/perangkat", TargetApp: "rapor"},
-				{Code: "kurikulum_monitoring", Label: "Monitoring Penugasan & Checklist", Href: "/kurikulum/monitoring", TargetApp: "rapor"},
-				{Code: "rapor_presensi_jurnal", Label: "Presensi JP & Jurnal Piket", Href: "/presensi/jurnal", TargetApp: "rapor"},
-				{Code: "rapor_jadwal_piket", Label: "Jadwal Mapel & Guru Piket", Href: "/presensi/jadwal-piket", TargetApp: "rapor"},
-				{Code: "rapor_wa_ortu", Label: "WA Orang Tua Pulang", Href: "/presensi/wa-ortu", TargetApp: "rapor"},
+				{Code: "kurikulum_perangkat", Label: "Perangkat Pembelajaran", Href: "/kurikulum/perangkat", TargetApp: "kesiswaan"},
+				{Code: "kurikulum_monitoring", Label: "Monitoring Penugasan & Checklist", Href: "/kurikulum/monitoring", TargetApp: "kesiswaan"},
+				{Code: "rapor_presensi_jurnal", Label: "Presensi JP & Jurnal Piket", Href: "/presensi/jurnal", TargetApp: "kesiswaan"},
+				{Code: "rapor_jadwal_piket", Label: "Jadwal Mapel & Guru Piket", Href: "/presensi/jadwal-piket", TargetApp: "kesiswaan"},
+				{Code: "rapor_wa_ortu", Label: "Rekap Kehadiran Harian", Href: "/presensi/wa-ortu", TargetApp: "kesiswaan"},
 			},
 		},
 		{
@@ -88,8 +91,8 @@ func (u *useCase) GetModuleCatalog() []domain.AdminModuleDefinition {
 			Category:    "Kesiswaan",
 			Tone:        "accent",
 			SubMenus: []domain.AdminSubMenuItem{
-				{Code: "kesiswaan_tatib", Label: "Katalog Poin & Pelanggaran", Href: "/tatib", TargetApp: "kesiswaan"},
-				{Code: "kesiswaan_prestasi", Label: "Catatan Prestasi Siswa", Href: "/tatib?tab=prestasi", TargetApp: "kesiswaan"},
+				{Code: "kesiswaan_tatib", Label: "Katalog Poin & Pelanggaran", Href: "/ketertiban", TargetApp: "kesiswaan"},
+				{Code: "kesiswaan_prestasi", Label: "Catatan Prestasi Siswa", Href: "/ketertiban?tab=prestasi", TargetApp: "kesiswaan"},
 				{Code: "kesiswaan_bk_panel", Label: "Plotting & Konseling BK", Href: "/bk/panel", TargetApp: "kesiswaan"},
 			},
 		},
@@ -108,14 +111,6 @@ func (u *useCase) GetModuleCatalog() []domain.AdminModuleDefinition {
 	}
 }
 
-func validModuleSet(catalog []domain.AdminModuleDefinition) map[string]bool {
-	set := make(map[string]bool, len(catalog))
-	for _, m := range catalog {
-		set[m.Code] = true
-	}
-	return set
-}
-
 func roleDefaultPermissions(roleUpper string) map[string]domain.EffectiveModulePermission {
 	out := make(map[string]domain.EffectiveModulePermission)
 	addFull := func(code string) {
@@ -130,65 +125,20 @@ func roleDefaultPermissions(roleUpper string) map[string]domain.EffectiveModuleP
 	}
 
 	switch roleUpper {
-	case "SUPER_ADMIN":
+	case "ADMIN":
 		for _, code := range []string{"sso_identity", "akademik_rapor", "kurikulum_presensi", "cbt_proktor", "kesiswaan_bk", "perpus_literasi"} {
 			addFull(code)
 		}
-	case "ADMIN":
-		addFull("sso_identity")
-		addFull("akademik_rapor")
-	case "ADMIN_RAPOR":
-		addFull("akademik_rapor")
-	case "ADMIN_ABSENSI":
-		addFull("kurikulum_presensi")
-	case "ADMIN_PROKTOR", "PROKTOR", "KOORDINATOR_UAS":
-		addFull("cbt_proktor")
-	case "ADMIN_PERPUS", "PUSTAKAWAN":
-		addFull("perpus_literasi")
 	}
 	return out
 }
 
-func isAdminLikeRole(roleUpper string) bool {
-	switch roleUpper {
-	case "SUPER_ADMIN", "ADMIN", "ADMIN_RAPOR", "ADMIN_ABSENSI", "ADMIN_PROKTOR", "ADMIN_PERPUS", "PUSTAKAWAN":
-		return true
-	default:
-		return false
-	}
-}
-
 func (u *useCase) GetMyAccess(ctx context.Context, userID, roleName string) (*domain.UserAccessResponse, error) {
 	roleUpper := strings.ToUpper(strings.TrimSpace(roleName))
-	isSuper := roleUpper == "SUPER_ADMIN"
+	isCentralAdmin := roleUpper == "ADMIN"
 	catalog := u.GetModuleCatalog()
 
 	effectiveMap := roleDefaultPermissions(roleUpper)
-	hasExplicitDB := false
-
-	if !isSuper && strings.TrimSpace(userID) != "" {
-		dbRows, err := u.repo.ListPermissionsByUserID(ctx, userID)
-		if err == nil && len(dbRows) > 0 {
-			hasExplicitDB = true
-			for _, row := range dbRows {
-				if row == nil || strings.TrimSpace(row.ModuleCode) == "" {
-					continue
-				}
-				canView := row.CanView || row.CanCreate || row.CanEdit || row.CanDelete
-				if !canView {
-					continue
-				}
-				effectiveMap[row.ModuleCode] = domain.EffectiveModulePermission{
-					ModuleCode: row.ModuleCode,
-					CanView:    canView,
-					CanCreate:  row.CanCreate,
-					CanEdit:    row.CanEdit,
-					CanDelete:  row.CanDelete,
-					Source:     "DELEGATED",
-				}
-			}
-		}
-	}
 
 	permissions := make([]domain.EffectiveModulePermission, 0, len(catalog))
 	menus := make([]domain.AdminModuleDefinition, 0, len(catalog))
@@ -196,19 +146,7 @@ func (u *useCase) GetMyAccess(ctx context.Context, userID, roleName string) (*do
 	for _, mod := range catalog {
 		if eff, ok := effectiveMap[mod.Code]; ok && eff.CanView {
 			permissions = append(permissions, eff)
-
-			filteredMod := mod
-			if !isSuper {
-				subFiltered := make([]domain.AdminSubMenuItem, 0, len(mod.SubMenus))
-				for _, sub := range mod.SubMenus {
-					if sub.Code == "sub_admin" {
-						continue
-					}
-					subFiltered = append(subFiltered, sub)
-				}
-				filteredMod.SubMenus = subFiltered
-			}
-			menus = append(menus, filteredMod)
+			menus = append(menus, mod)
 		}
 	}
 
@@ -217,65 +155,17 @@ func (u *useCase) GetMyAccess(ctx context.Context, userID, roleName string) (*do
 		unread, _ = u.repo.CountUnreadNotifications(ctx, userID)
 	}
 
-	isUnifiedAdmin := isSuper || (len(menus) > 0 && (isAdminLikeRole(roleUpper) || hasExplicitDB))
+	isUnifiedAdmin := isCentralAdmin
 
 	return &domain.UserAccessResponse{
 		UserID:              userID,
 		RoleName:            roleUpper,
-		IsSuperAdmin:        isSuper,
+		IsSuperAdmin:        false,
 		IsUnifiedAdmin:      isUnifiedAdmin,
 		Permissions:         permissions,
 		Menus:               menus,
 		UnreadNotifications: unread,
 	}, nil
-}
-
-func (u *useCase) ListAllPermissions(ctx context.Context) ([]*domain.AdminPermission, error) {
-	return u.repo.ListAllPermissions(ctx)
-}
-
-func (u *useCase) GetUserPermissions(ctx context.Context, userID string) ([]*domain.AdminPermission, error) {
-	if strings.TrimSpace(userID) == "" {
-		return nil, errors.New("user_id wajib diisi")
-	}
-	return u.repo.ListPermissionsByUserID(ctx, userID)
-}
-
-func (u *useCase) UpdateUserPermissions(ctx context.Context, userID, grantedBy string, items []domain.PermissionInput) ([]*domain.AdminPermission, error) {
-	cleanUID := strings.TrimSpace(userID)
-	if cleanUID == "" {
-		return nil, errors.New("user_id wajib diisi")
-	}
-
-	valid := validModuleSet(u.GetModuleCatalog())
-	entities := make([]*domain.AdminPermission, 0, len(items))
-	seen := make(map[string]bool)
-
-	for _, item := range items {
-		code := strings.TrimSpace(item.ModuleCode)
-		if !valid[code] || seen[code] {
-			continue
-		}
-		seen[code] = true
-		canView := item.CanView || item.CanCreate || item.CanEdit || item.CanDelete
-		if !canView {
-			continue
-		}
-		entities = append(entities, &domain.AdminPermission{
-			UserID:     cleanUID,
-			ModuleCode: code,
-			CanView:    true,
-			CanCreate:  item.CanCreate,
-			CanEdit:    item.CanEdit,
-			CanDelete:  item.CanDelete,
-			GrantedBy:  grantedBy,
-		})
-	}
-
-	if err := u.repo.ReplaceUserPermissions(ctx, cleanUID, grantedBy, entities); err != nil {
-		return nil, err
-	}
-	return u.repo.ListPermissionsByUserID(ctx, cleanUID)
 }
 
 func (u *useCase) GetNotifications(ctx context.Context, userID string, limit int) ([]*domain.Notification, error) {
