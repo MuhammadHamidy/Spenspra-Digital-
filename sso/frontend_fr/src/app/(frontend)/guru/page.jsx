@@ -6,7 +6,9 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/lib/features/auth/presentation/useAuth';
 import {
   getRole,
+  isAdminRole,
   isStudentRole,
+  isTeacherPortalRole,
   getTeacherCapabilities,
 } from '@/lib/access/portalAccess';
 import { useAdminAccess } from '@/lib/features/adminAccess/useAdminAccess';
@@ -14,6 +16,7 @@ import { adminAccessApi } from '@/lib/features/adminAccess/adminAccessApi';
 import { accountApiAdapter } from '@/lib/features/auth/infrastructure/accountApiAdapter';
 import { buildPortalAppUrl } from '@/lib/features/adminAccess/crossAppUrl';
 import { PortalLauncherGrid, PortalSubpageHeader } from '@/components/PortalLauncherGrid';
+import PortalAccountActions from '@/components/PortalAccountActions';
 import TimeFrameCalendar from '@/components/TimeFrameCalendar';
 import Skeleton from '@/components/Skeleton';
 import { ToastContainer, useToast } from '@/components/Toast';
@@ -40,7 +43,7 @@ function TeacherPortalLoadingSkeleton() {
           <Skeleton className="h-7 w-24 rounded-full" />
         </div>
       </section>
-      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 sm:gap-6" aria-hidden="true">
+      <div className="grid grid-cols-1 gap-5 md:grid-cols-2 md:gap-6" aria-hidden="true">
         {Array.from({ length: 5 }, (_, index) => (
           <div
             key={index}
@@ -96,7 +99,9 @@ function TeacherPortalContent() {
   const [selectedCalendarEvent, setSelectedCalendarEvent] = useState(null);
 
   const role = getRole(user);
+  const isAdmin = isAdminRole(role);
   const isSiswa = isStudentRole(role);
+  const isTeacher = isTeacherPortalRole(role);
   const capabilities = getTeacherCapabilities(user, access);
   const navTabs = buildTeacherNavTabs(capabilities);
 
@@ -109,13 +114,13 @@ function TeacherPortalContent() {
       router.replace('/login?app=portal_guru');
       return;
     }
-    if (!loading && user && isSiswa) {
-      router.replace('/siswa');
+    if (!loading && user && !isTeacher) {
+      router.replace(isAdmin ? '/superadmin' : isSiswa ? '/siswa' : '/');
     }
-  }, [loading, user, isSiswa, router]);
+  }, [loading, user, isAdmin, isSiswa, isTeacher, router]);
 
   useEffect(() => {
-    if (!user || isSiswa) return;
+    if (!user || !isTeacher) return;
     accountApiAdapter
       .getAcademicPeriod()
       .then((p) => {
@@ -136,7 +141,7 @@ function TeacherPortalContent() {
       .then((rows) => setCalendarEvents(Array.isArray(rows) ? rows : []))
       .catch(() => setCalendarEvents([]))
       .finally(() => setCalendarLoading(false));
-  }, [user, isSiswa]);
+  }, [user, isTeacher]);
 
   const handleSelectTab = (tabKey) => {
     setActiveTab(tabKey || null);
@@ -153,7 +158,7 @@ function TeacherPortalContent() {
     }
   };
 
-  if (loading || !user || isSiswa) {
+  if (loading || !user || !isTeacher) {
     return <TeacherPortalLoadingSkeleton />;
   }
 
@@ -168,17 +173,27 @@ function TeacherPortalContent() {
 
   const activeTabMeta = navTabs.find((t) => t.key === activeTab) || navTabs[0];
 
-  const perangkatUrl = buildPortalAppUrl('rapor', '/kurikulum/perangkat', user);
-  const presensiUrl = buildPortalAppUrl('rapor', '/presensi/jurnal', user);
-  const raporUrl = buildPortalAppUrl('rapor', '/penilaian/pts', user);
+  const perangkatUrl = buildPortalAppUrl('kesiswaan', '/kurikulum/perangkat', user);
+  const presensiUrl = buildPortalAppUrl('kesiswaan', '/presensi/jurnal', user);
+  const jadwalPiketUrl = buildPortalAppUrl('kesiswaan', '/presensi/jadwal-piket', user);
+  const rekapKehadiranUrl = buildPortalAppUrl('kesiswaan', '/presensi/wa-ortu', user);
+  const raporUrl = buildPortalAppUrl('rapor', '/', user);
+  const nilaiUstsUrl = buildPortalAppUrl('rapor', '/penilaian/pts', user);
+  const nilaiUasUrl = buildPortalAppUrl('rapor', '/penilaian/uas', user);
+  const nilaiTkaUrl = buildPortalAppUrl('rapor', '/penilaian/tka', user);
+  const nilaiKomponenUrl = buildPortalAppUrl('rapor', '/penilaian/komponen', user);
+  const waliKelasUrl = buildPortalAppUrl('rapor', '/wali-kelas', user);
   const perpusKaryaUrl = buildPortalAppUrl('perpus', '/karya-tulis', user);
   const cbtMonitorUasUrl = buildPortalAppUrl('elearning', '/guru/monitoring?channel=UAS', user);
+  const cbtUhUrl = buildPortalAppUrl('elearning', '/guru/ujian?channel=BELAJAR', user);
+  const cbtUtsUrl = buildPortalAppUrl('elearning', '/guru/ujian?channel=UTS', user);
+  const cbtTkaUrl = buildPortalAppUrl('elearning', '/guru/monitoring?channel=TKA', user);
   const bkPanelUrl = buildPortalAppUrl('kesiswaan', '/bk/panel', user);
-  const tatibUrl = buildPortalAppUrl('kesiswaan', '/tatib', user);
+  const ketertibanUrl = buildPortalAppUrl('kesiswaan', '/ketertiban', user);
 
   const unreadNotifCount = notifications.filter((n) => !n.is_read).length;
   const tabByKey = Object.fromEntries(navTabs.map((t) => [t.key, t]));
-  const monitoringUrl = buildPortalAppUrl('rapor', '/kurikulum/monitoring', user);
+  const monitoringUrl = buildPortalAppUrl('kesiswaan', '/kurikulum/monitoring', user);
 
   const specialRoleCards = [
     ...(capabilities.isGuruBK
@@ -198,28 +213,28 @@ function TeacherPortalContent() {
     ...(capabilities.isGuruTatib
       ? [
           {
-            key: 'tim_tatib',
-            title: 'Tata Tertib & Prestasi',
+            key: 'tim_ketertiban',
+            title: 'Ketertiban & Prestasi',
             description: 'Catat pelanggaran atau prestasi siswa via NISN/QR secara langsung.',
             icon: 'shield',
             tone: 'danger',
-            badge: 'Tim Tatib',
-            ctaLabel: 'Buka Input Tatib',
-            href: tatibUrl,
+            badge: 'Tim Ketertiban',
+            ctaLabel: 'Buka Input Ketertiban',
+            href: ketertibanUrl,
           },
         ]
       : []),
     ...(capabilities.isProctor
       ? [
           {
-            key: 'proktor_cbt',
-            title: 'Live Proctoring Ujian',
-            description: 'Pantau sesi pengawasan UAS & TKA serta verifikasi progres peserta ujian.',
-            icon: 'academic',
+            key: 'proktor_jabatan',
+            title: 'Ruang Jabatan Proktor',
+            description: 'Buka panel tugas khusus proktor dan pengelolaan sesi ujian.',
+            icon: 'briefcase',
             tone: 'accent',
             badge: 'Proktor',
-            ctaLabel: 'Buka Proctoring',
-            href: cbtMonitorUasUrl,
+            ctaLabel: 'Buka Ruang Proktor',
+            onClick: () => handleSelectTab('jabatan'),
           },
         ]
       : []),
@@ -263,21 +278,130 @@ function TeacherPortalContent() {
     },
     {
       key: 'presensi',
-      title: 'Presensi & Jurnal Piket',
-      description: tabByKey.presensi?.description || 'Buka sesi presensi per jam pelajaran & mode Guru Piket.',
+      title: 'Presensi & Jurnal JP',
+      description: tabByKey.presensi?.description || 'Kelola presensi kelas dan jurnal mengajar per jam pelajaran.',
       icon: 'check',
       tone: 'success',
       ctaLabel: 'Buka Presensi',
       href: presensiUrl,
     },
     {
-      key: 'rapor',
-      title: 'e-Rapor & Penilaian',
-      description: tabByKey.rapor?.description || 'Input nilai komponen semester & pengelolaan buku induk Walas.',
+      key: 'jadwal_piket',
+      title: 'Jadwal & Guru Piket',
+      description: 'Lihat jadwal mengajar dan tugas Guru Piket harian.',
+      icon: 'calendar',
+      tone: 'primary',
+      ctaLabel: 'Buka Jadwal',
+      href: jadwalPiketUrl,
+    },
+    {
+      key: 'rekap_kehadiran_harian',
+      title: 'Rekap Kehadiran Harian',
+      description: 'Kelola informasi rekap kehadiran harian siswa untuk disampaikan kepada orang tua melalui WhatsApp.',
+      icon: 'chat',
+      tone: 'success',
+      ctaLabel: 'Buka Rekap Kehadiran',
+      href: rekapKehadiranUrl,
+    },
+    {
+      key: 'nilai_usts',
+      title: 'Input Nilai USTS',
+      description: 'Masukkan dan kelola nilai USTS untuk mata pelajaran yang Anda ampu.',
       icon: 'clipboard',
       tone: 'accent',
-      badge: tabByKey.rapor?.badge || '',
-      ctaLabel: 'Buka e-Rapor',
+      ctaLabel: 'Input Nilai USTS',
+      href: nilaiUstsUrl,
+    },
+    {
+      key: 'nilai_uas',
+      title: 'Input Nilai UAS',
+      description: 'Masukkan dan kelola nilai UAS untuk mata pelajaran yang Anda ampu.',
+      icon: 'clipboard',
+      tone: 'primary',
+      ctaLabel: 'Input Nilai UAS',
+      href: nilaiUasUrl,
+    },
+    {
+      key: 'nilai_tka',
+      title: 'Nilai TKA',
+      description: 'Tinjau dan kelola nilai TKA untuk mata pelajaran yang Anda ampu.',
+      icon: 'chart',
+      tone: 'secondary',
+      ctaLabel: 'Buka Nilai TKA',
+      href: nilaiTkaUrl,
+    },
+    {
+      key: 'nilai_komponen',
+      title: 'Nilai Akhir Komponen',
+      description: 'Kelola nilai akhir komponen penilaian semester.',
+      icon: 'clipboard',
+      tone: 'secondary',
+      ctaLabel: 'Buka Nilai Komponen',
+      href: nilaiKomponenUrl,
+    },
+    ...(capabilities.isWaliKelas
+      ? [
+          {
+            key: 'wali_kelas',
+            title: 'Wali Kelas',
+            description: 'Kelola rekap nilai dan informasi siswa pada kelas binaan.',
+            icon: 'academic',
+            tone: 'accent',
+            badge: 'Wali Kelas',
+            ctaLabel: 'Buka Wali Kelas',
+            href: waliKelasUrl,
+          },
+        ]
+      : []),
+    {
+      key: 'ulangan_harian',
+      title: 'Ulangan Harian (UH)',
+      description: 'Kelola dan pantau Ulangan Harian untuk mata pelajaran yang Anda ampu.',
+      icon: 'academic',
+      tone: 'secondary',
+      ctaLabel: 'Buka Ulangan Harian',
+      href: cbtUhUrl,
+    },
+    {
+      key: 'uts',
+      title: 'Ujian UTS (ASTS)',
+      description: 'Kelola dan pantau ujian UTS untuk mata pelajaran dan rombel yang Anda ampu.',
+      icon: 'clipboard',
+      tone: 'accent',
+      ctaLabel: 'Buka Ujian UTS',
+      href: cbtUtsUrl,
+    },
+    ...(capabilities.isProctor
+      ? [
+          {
+            key: 'uas',
+            title: 'Ujian UAS (ASAS)',
+            description: 'Kelola dan pantau ujian UAS sesuai penugasan proktor Anda.',
+            icon: 'shield',
+            tone: 'primary',
+            badge: 'Proktor',
+            ctaLabel: 'Buka Ujian UAS',
+            href: cbtMonitorUasUrl,
+          },
+          {
+            key: 'tka',
+            title: 'Ujian TKA',
+            description: 'Kelola dan pantau ujian TKA sesuai penugasan proktor Anda.',
+            icon: 'chart',
+            tone: 'success',
+            badge: 'Proktor',
+            ctaLabel: 'Buka Ujian TKA',
+            href: cbtTkaUrl,
+          },
+        ]
+      : []),
+    {
+      key: 'rapor',
+      title: 'e-Rapor',
+      description: 'Lihat ringkasan hasil belajar dan rekap rapor semester.',
+      icon: 'clipboard',
+      tone: 'accent',
+      ctaLabel: 'Buka Ringkasan e-Rapor',
       href: raporUrl,
     },
     ...(specialRoleCards.length === 1
@@ -382,8 +506,10 @@ function TeacherPortalContent() {
             title={activeTabMeta.label}
             description={activeTabMeta.description}
             actions={
-              capabilities.isKepalaSekolah || capabilities.isUnifiedAdmin ? (
-                <>
+              <>
+                <PortalAccountActions />
+                {capabilities.isKepalaSekolah || capabilities.isUnifiedAdmin ? (
+                  <>
                   {capabilities.isKepalaSekolah && (
                     <Link
                       href="/kepsek"
@@ -400,8 +526,9 @@ function TeacherPortalContent() {
                       Unified Admin Hub
                     </Link>
                   )}
-                </>
-              ) : null
+                  </>
+                ) : null}
+              </>
             }
           />
 
@@ -500,7 +627,7 @@ function TeacherPortalContent() {
                             <p className="text-[11px] text-neutral-700">{n.body}</p>
                           </div>
                           {!n.is_read && (
-                            <span className="w-2 h-2 rounded-full bg-primary-500 shrink-0 mt-1.5" />
+                            <span className="w-2 h-2 rounded-full bg-primary-700 shrink-0 mt-1.5" />
                           )}
                         </div>
                       ))}
@@ -523,7 +650,7 @@ function TeacherPortalContent() {
                 </div>
                 <a
                   href={perangkatUrl}
-                  className="px-4 py-2 rounded-full bg-primary-500 text-xs font-bold text-neutral-50 hover:bg-primary-700 self-start shrink-0"
+                  className="px-4 py-2 rounded-full bg-primary-700 text-xs font-bold text-neutral-50 hover:bg-primary-900 self-start shrink-0"
                 >
                   Buka Perangkat Pembelajaran
                 </a>
@@ -578,7 +705,7 @@ function TeacherPortalContent() {
                   </div>
                   <a
                     href={presensiUrl}
-                    className="inline-flex items-center justify-center px-4 py-2 rounded-full bg-primary-500 text-xs font-bold text-neutral-50 hover:bg-primary-700 self-start"
+                    className="inline-flex items-center justify-center px-4 py-2 rounded-full bg-primary-700 text-xs font-bold text-neutral-50 hover:bg-primary-900 self-start"
                   >
                     Buka Presensi &amp; Jurnal Piket
                   </a>
@@ -594,7 +721,7 @@ function TeacherPortalContent() {
                     </p>
                   </div>
                   <a
-                    href={buildPortalAppUrl('rapor', '/presensi/jadwal-piket', user)}
+                    href={jadwalPiketUrl}
                     className="inline-flex items-center justify-center px-4 py-2 rounded-full border border-secondary-500 bg-neutral-50 text-xs font-bold text-secondary-1000 hover:bg-secondary-100 self-start"
                   >
                     Lihat Jadwal &amp; Piket
@@ -617,7 +744,7 @@ function TeacherPortalContent() {
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
                   <a
                     href={raporUrl}
-                    className="px-4 py-2 rounded-full bg-primary-500 text-xs font-bold text-neutral-50 hover:bg-primary-700 shrink-0"
+                    className="px-4 py-2 rounded-full bg-primary-700 text-xs font-bold text-neutral-50 hover:bg-primary-900 shrink-0"
                   >
                     Buka Aplikasi e-Rapor
                   </a>
@@ -677,12 +804,12 @@ function TeacherPortalContent() {
                       <div className="flex flex-wrap gap-2">
                         <a
                           href={bkPanelUrl}
-                          className="px-4 py-2 rounded-full bg-primary-500 text-xs font-bold text-neutral-50 hover:bg-primary-700"
+                          className="px-4 py-2 rounded-full bg-primary-700 text-xs font-bold text-neutral-50 hover:bg-primary-900"
                         >
                           Panel Konseling BK
                         </a>
                         <a
-                          href={buildPortalAppUrl('kesiswaan', '/tatib?tab=katalog', user)}
+                          href={buildPortalAppUrl('kesiswaan', '/ketertiban?tab=katalog', user)}
                           className="px-4 py-2 rounded-full border border-primary-300 bg-neutral-50 text-xs font-bold text-primary-500 hover:bg-primary-100"
                         >
                           Kelola Katalog Poin
@@ -695,7 +822,7 @@ function TeacherPortalContent() {
                     <div className="rounded-xl border border-danger-300 bg-danger-50 p-5 flex flex-col justify-between gap-3">
                       <div className="space-y-2">
                         <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-accent-100 text-accent-1000">
-                          Tim Tata Tertib &amp; Prestasi
+                          Tim Ketertiban &amp; Prestasi
                         </span>
                         <h3 className="text-sm font-bold text-neutral-1000">Input Poin Pelanggaran &amp; Prestasi (Nama/NISN/QR)</h3>
                         <p className="text-xs text-neutral-700 leading-relaxed">
@@ -704,13 +831,13 @@ function TeacherPortalContent() {
                       </div>
                       <div className="flex flex-wrap gap-2">
                         <a
-                          href={tatibUrl}
-                          className="px-4 py-2 rounded-full bg-primary-500 text-xs font-bold text-neutral-50 hover:bg-primary-700"
+                          href={ketertibanUrl}
+                          className="px-4 py-2 rounded-full bg-primary-700 text-xs font-bold text-neutral-50 hover:bg-primary-900"
                         >
-                          Input Tatib
+                          Input Ketertiban
                         </a>
                         <a
-                          href={buildPortalAppUrl('kesiswaan', '/tatib?tab=prestasi', user)}
+                          href={buildPortalAppUrl('kesiswaan', '/ketertiban?tab=prestasi', user)}
                           className="px-4 py-2 rounded-full border border-primary-300 bg-neutral-50 text-xs font-bold text-primary-500 hover:bg-primary-100"
                         >
                           Catat Prestasi
@@ -725,7 +852,7 @@ function TeacherPortalContent() {
                     {capabilities.isProctor && (
                       <a
                         href={cbtMonitorUasUrl}
-                        className="px-4 py-2 rounded-full bg-primary-500 text-xs font-bold text-neutral-50 hover:bg-primary-700"
+                        className="px-4 py-2 rounded-full bg-primary-700 text-xs font-bold text-neutral-50 hover:bg-primary-900"
                       >
                         Buka Live Proctoring &amp; Nilai UAS
                       </a>
@@ -845,7 +972,7 @@ function TeacherPortalContent() {
               <div className="shrink-0 flex justify-end px-5 py-3.5 border-t border-neutral-300 bg-neutral-100">
                 <Link
                   href="/admin/kalender"
-                  className="px-4 py-2 rounded-full bg-primary-500 hover:bg-primary-700 text-xs font-semibold text-neutral-50 shadow-sm"
+                  className="px-4 py-2 rounded-full bg-primary-700 hover:bg-primary-900 text-xs font-semibold text-neutral-50 shadow-sm"
                 >
                   Kelola di Admin Kalender
                 </Link>

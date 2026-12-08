@@ -1,9 +1,42 @@
 import { tokenStorage } from '@/lib/common/tokenStorage';
 
-const BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080/api';
+function getKesiswaanApiBases() {
+  const bases = [];
+  if (process.env.NEXT_PUBLIC_KESISWAAN_API_URL) {
+    bases.push(process.env.NEXT_PUBLIC_KESISWAAN_API_URL);
+  }
+  if (typeof window !== 'undefined') {
+    const { hostname, protocol, origin } = window.location;
+    if (hostname.includes('spenspra.com')) {
+      bases.push(`${protocol}//kesiswaan.spenspra.com/api/kesiswaan`);
+    } else if (hostname.includes('spenspra.sch.id')) {
+      bases.push(`${protocol}//kesiswaan.spenspra.sch.id/api/kesiswaan`);
+    }
+    if (hostname.includes('localhost') || hostname === '127.0.0.1') {
+      bases.push('http://localhost:8085/api/kesiswaan');
+      bases.push('http://kesiswaan.localhost/api/kesiswaan');
+      bases.push(`${origin}/api/kesiswaan`);
+    }
+  }
+  bases.push('http://localhost:8085/api/kesiswaan');
+  return [...new Set(bases.map((b) => String(b || '').replace(/\/+$/, '')).filter(Boolean))];
+}
+
+async function fetchWithFallback(endpoint, options = {}) {
+  let lastError = null;
+  for (const base of getKesiswaanApiBases()) {
+    try {
+      const res = await fetch(`${base}${endpoint}`, options);
+      if (res.status === 404) continue;
+      return res;
+    } catch (err) {
+      lastError = err;
+    }
+  }
+  throw lastError || new Error('Koneksi ke server Kesiswaan gagal');
+}
 
 async function fetchKurikulumJson(endpoint, options = {}) {
-  const url = `${BASE_URL}${endpoint}`;
   const currentUser = tokenStorage.getUser();
   const userId = currentUser?.id || '';
   const token = tokenStorage.getToken();
@@ -16,7 +49,7 @@ async function fetchKurikulumJson(endpoint, options = {}) {
   };
 
   try {
-    const res = await fetch(url, { ...options, headers });
+    const res = await fetchWithFallback(endpoint, { ...options, headers });
     return await res.json();
   } catch (err) {
     return {
@@ -170,7 +203,7 @@ export const kurikulumApi = {
 
   downloadExport: async (id, format = 'docx', titleFallback = 'Perangkat_Ajar') => {
     const token = tokenStorage.getToken();
-    const res = await fetch(`${BASE_URL}/kurikulum/documents/${encodeURIComponent(id)}/export?format=${encodeURIComponent(format)}`, {
+    const res = await fetchWithFallback(`/kurikulum/documents/${encodeURIComponent(id)}/export?format=${encodeURIComponent(format)}`, {
       method: 'GET',
       headers: token ? { Authorization: `Bearer ${token}` } : {},
     });
@@ -198,7 +231,7 @@ export const kurikulumApi = {
     const userId = currentUser?.id || '';
     const token = tokenStorage.getToken();
     try {
-      const res = await fetch(`${BASE_URL}/kurikulum/documents/upload`, {
+      const res = await fetchWithFallback('/kurikulum/documents/upload', {
         method: 'POST',
         headers: {
           ...(userId ? { 'X-User-Id': userId } : {}),
@@ -229,7 +262,7 @@ export const kurikulumApi = {
     const currentUser = tokenStorage.getUser();
     const userId = currentUser?.id || '';
     const token = tokenStorage.getToken();
-    const res = await fetch(`${BASE_URL}/kurikulum/documents/${encodeURIComponent(id)}/download`, {
+    const res = await fetchWithFallback(`/kurikulum/documents/${encodeURIComponent(id)}/download`, {
       method: 'GET',
       headers: {
         ...(userId ? { 'X-User-Id': userId } : {}),

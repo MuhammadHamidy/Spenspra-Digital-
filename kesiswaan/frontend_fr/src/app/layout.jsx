@@ -2,7 +2,7 @@ import './globals.css';
 
 export const metadata = {
   title: 'Kesiswaan & BK | SMP Negeri 1 Prambon',
-  description: 'Portal Layanan Kesiswaan, Tata Tertib, Prestasi & Bimbingan Konseling SMP Negeri 1 Prambon',
+  description: 'Portal Layanan Kesiswaan, Ketertiban, Prestasi & Bimbingan Konseling SMP Negeri 1 Prambon',
   icons: {
     icon: '/image/logo_prambon.png',
     apple: '/image/logo_prambon.png',

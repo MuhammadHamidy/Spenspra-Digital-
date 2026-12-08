@@ -255,6 +255,7 @@ $moduleSpecs = @{
             JWT_SECRET = $jwtSecret
             JWT_PUBLIC_KEY_PATH = $jwtPubPath
             SSO_API_URL = "http://127.0.0.1:$ssoApiPort"
+            RAPOR_API_URL = "http://127.0.0.1:$raporApiPort"
             GEMINI_API_KEY = $geminiApiKey
             GEMINI_MODEL = $geminiModel
             AI_MODEL_BK = $aiModelBk

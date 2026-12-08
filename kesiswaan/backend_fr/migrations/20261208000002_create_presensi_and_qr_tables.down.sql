@@ -1,0 +1,9 @@
+DROP TABLE IF EXISTS presensi.qr_attendances;
+DROP TABLE IF EXISTS presensi.qr_sessions;
+DROP TABLE IF EXISTS presensi.parent_wa_logs;
+DROP TABLE IF EXISTS presensi.parent_wa_schedules;
+DROP TABLE IF EXISTS presensi.lesson_attendances;
+DROP TABLE IF EXISTS presensi.lesson_journals;
+DROP TABLE IF EXISTS presensi.duty_teacher_schedules;
+DROP TABLE IF EXISTS presensi.lesson_schedules;
+DROP SCHEMA IF EXISTS presensi;

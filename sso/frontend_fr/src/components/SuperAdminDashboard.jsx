@@ -3,17 +3,13 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/lib/features/auth/presentation/useAuth';
-import { getRole } from '@/lib/access/portalAccess';
 import { accountApiAdapter } from '@/lib/features/auth/infrastructure/accountApiAdapter';
 import { schoolPeopleApi } from '@/lib/features/schoolPeopleApi';
 import { classApiAdapter } from '@/lib/features/classes/infrastructure/classApiAdapter';
-import { tokenStorage } from '@/lib/common/tokenStorage';
-import { getDynamicAppUrl } from '@/lib/common/urlHelper';
+import { buildPortalAppUrl } from '@/lib/features/adminAccess/crossAppUrl';
 
 export default function SuperAdminDashboard() {
   const { user } = useAuth();
-  const role = getRole(user);
-  const isKepalaSekolah = role.includes('KEPALA');
 
   const [stats, setStats] = useState({
     teachers: 0,
@@ -35,48 +31,43 @@ export default function SuperAdminDashboard() {
   });
   const [loadingStats, setLoadingStats] = useState(false);
 
-  const raporBaseUrl = getDynamicAppUrl(process.env.NEXT_PUBLIC_RAPOR_URL, 'rapor');
-  const perpusBaseUrl = getDynamicAppUrl(process.env.NEXT_PUBLIC_PERPUS_URL, 'perpus');
-  const belajarBaseUrl = getDynamicAppUrl(process.env.NEXT_PUBLIC_ELEARNING_URL, 'belajar');
-
-  const getBelajarLaunchUrl = (targetPath = '') => {
-    const token = tokenStorage.getToken() || 'sso-session-token';
-    const userPayload = {
-      id: user?.id || user?.person_id || 'user-1',
-      username: user?.username || '',
-      fullName: user?.fullName || user?.full_name || '',
-      roleName: 'SUPER_ADMIN',
-      nimNip: user?.nimNip || user?.nip || user?.nisn || '',
-    };
-    const encodedUser = typeof window !== 'undefined' ? btoa(unescape(encodeURIComponent(JSON.stringify(userPayload)))) : '';
-    const redirectParam = targetPath ? `&redirect=${encodeURIComponent(targetPath)}` : '';
-    return `${belajarBaseUrl}/sso/callback?access_token=${encodeURIComponent(token)}&institution_id=smpn1prambon&sub=${encodeURIComponent(user?.id || '')}&user=${encodedUser}${redirectParam}`;
-  };
-
-  const getRaporLaunchUrl = (targetPath = '') => {
-    const token = tokenStorage.getToken() || 'sso-session-token';
-    const userPayload = {
-      id: user?.id || user?.person_id || 'user-1',
-      username: user?.username || '',
-      fullName: user?.fullName || user?.full_name || '',
-      roleName: isKepalaSekolah ? 'KEPALA_SEKOLAH' : (role || 'GURU'),
-      nimNip: user?.nimNip || user?.nip || user?.nisn || '',
-    };
-    const encodedUser = typeof window !== 'undefined' ? btoa(unescape(encodeURIComponent(JSON.stringify(userPayload)))) : '';
-    const redirectParam = targetPath ? `&redirect=${encodeURIComponent(targetPath)}` : '';
-    const yearParam = academicPeriod?.year ? `&academic_year=${encodeURIComponent(academicPeriod.year)}` : '';
-    const semParam = academicPeriod?.semester ? `&academic_semester=${encodeURIComponent(academicPeriod.semester)}` : '';
-    const kkmParam = academicPeriod?.kkm ? `&school_kkm=${encodeURIComponent(academicPeriod.kkm)}` : '';
-    return `${raporBaseUrl}/sso/callback?access_token=${encodeURIComponent(token)}&institution_id=smpn1prambon&sub=${encodeURIComponent(user?.id || '')}&user=${encodedUser}${yearParam}${semParam}${kkmParam}${redirectParam}`;
-  };
-
-  const getPerpusLaunchUrl = () => {
-    const isPustakawan = role === 'ADMIN_PERPUS' || role === 'PUSTAKAWAN';
-    if (isPustakawan) {
-      return `${perpusBaseUrl}/pustakawan`;
-    }
-    return perpusBaseUrl;
-  };
+  const services = [
+    {
+      id: 'belajar',
+      name: 'Spenspra Belajar',
+      description: 'Buka LMS, materi pembelajaran, penugasan, dan ujian CBT.',
+      href: buildPortalAppUrl('elearning', '/', user),
+      dotClass: 'bg-success-500',
+    },
+    {
+      id: 'erapor',
+      name: 'e-Rapor Spenspra',
+      description: 'Buka pengelolaan pembelajaran, penilaian, dan rapor.',
+      href: buildPortalAppUrl('rapor', '/', user),
+      dotClass: 'bg-primary-700',
+    },
+    {
+      id: 'perpus',
+      name: 'e-Perpustakaan',
+      description: 'Buka katalog, koleksi, dan sirkulasi perpustakaan.',
+      href: buildPortalAppUrl('perpus', '/pustakawan', user),
+      dotClass: 'bg-secondary-500',
+    },
+    {
+      id: 'presensi',
+      name: 'Presensi',
+      description: 'Buka pengelolaan presensi kelas dan jurnal kehadiran.',
+      href: buildPortalAppUrl('kesiswaan', '/presensi/jurnal', user),
+      dotClass: 'bg-accent-500',
+    },
+    {
+      id: 'kesiswaan',
+      name: 'Kesiswaan & BK',
+      description: 'Buka layanan tata tertib, konseling, dan kesiswaan.',
+      href: buildPortalAppUrl('kesiswaan', '/ketertiban', user),
+      dotClass: 'bg-primary-500',
+    },
+  ];
 
   useEffect(() => {
     // Muat periode akademik aktif dari backend server secara real-time
@@ -152,18 +143,17 @@ export default function SuperAdminDashboard() {
 
   return (
     <div className="mx-auto max-w-7xl space-y-6 pb-12">
-      {/* BANNER UTAMA DASHBOARD SUPER ADMIN */}
+      {/* Header Admin Sekolah */}
       <div className="relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 shadow-xs">
         <div className="space-y-2">
-          <div className="inline-flex items-center gap-1.5 rounded-full bg-[#EDEAF5] px-2.5 py-0.5 text-[10px] font-bold text-[#4B3B78] uppercase tracking-wider mb-1">
-            Super Administrator Portal
+          <div className="inline-flex items-center gap-1.5 rounded-full bg-[#ECE9FB] px-2.5 py-0.5 text-[10px] font-bold text-[#4F4399] uppercase tracking-wider mb-1">
+            Admin Sekolah
           </div>
           <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-slate-900">
-            Pusat Kendali Ekosistem Digital Spenspra
+            Pusat Kendali Digital Spenspra
           </h1>
           <p className="text-xs sm:text-sm text-slate-600 max-w-3xl leading-relaxed">
-            Manajemen terpusat identitas civitas, kredensial akun guru, pemantauan integrasi e-Rapor Kurikulum Merdeka, 
-            sirkulasi perpustakaan digital, serta kartu barcode SMP Negeri 1 Prambon.
+            Satu akun Admin Sekolah untuk mengelola data pusat dan membuka layanan digital SMP Negeri 1 Prambon.
           </p>
         </div>
       </div>
@@ -211,7 +201,7 @@ export default function SuperAdminDashboard() {
             <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Barcode Terbit</span>
             <span className="text-base">💳</span>
           </div>
-          <p className="mt-2 text-2xl font-black text-[#4B3B78]">{stats.barcodes}</p>
+          <p className="mt-2 text-2xl font-black text-[#4F4399]">{stats.barcodes}</p>
           <p className="text-[11px] text-slate-500 mt-0.5">Token identitas unik</p>
           <div className="mt-2 text-[10px] font-semibold text-purple-600">
             Format PRAMBON-XXX
@@ -220,14 +210,12 @@ export default function SuperAdminDashboard() {
 
         <div className="sm:col-span-2 md:col-span-1 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs hover:border-blue-300 transition group">
           <div className="flex items-center justify-between">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Status Ekosistem</span>
-            <span className="text-base">⚡</span>
+            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Akun Terdaftar</span>
+            <span className="text-base">👥</span>
           </div>
-          <p className="mt-2 text-2xl font-black text-emerald-600">100%</p>
-          <p className="text-[11px] text-slate-500 mt-0.5">3 dari 3 modul online</p>
-          <div className="mt-2 text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md inline-block">
-            ● Sistem Terhubung
-          </div>
+          <p className="mt-2 text-2xl font-black text-slate-900">{stats.totalAccounts}</p>
+          <p className="text-[11px] text-slate-500 mt-0.5">Akun pengguna pada sistem SSO</p>
+          <div className="mt-2 text-[10px] font-semibold text-slate-600">Data dari registri akun</div>
         </div>
       </div>
 
@@ -237,126 +225,34 @@ export default function SuperAdminDashboard() {
           <div className="lg:col-span-2 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-xs space-y-4 min-w-0">
             <div className="flex flex-wrap items-start sm:items-center justify-between gap-2.5 border-b border-slate-100 pb-3">
               <div className="min-w-0">
-                <h2 className="text-base font-bold text-slate-900">
-                  Status Integrasi Layanan Sekolah
-                </h2>
+                <h2 className="text-base font-bold text-slate-900">Akses Sistem Sekolah</h2>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Monitoring konektivitas autentikasi Single Sign-On lintas subsistem sekolah.
+                  Pilih layanan untuk membuka sistem yang digunakan.
                 </p>
               </div>
-              <span className="shrink-0 whitespace-nowrap rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-1 text-[11px] font-bold text-emerald-700">
-                Semua Layanan Normal
-              </span>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-              <div className="min-w-0 overflow-hidden rounded-xl border border-neutral-300 bg-white p-4 sm:p-5 flex flex-col justify-between hover:border-success-500/60 hover:shadow-2xs transition">
-                <div className="space-y-2.5">
-                  <div className="flex items-start justify-between gap-2 flex-wrap">
+              {services.map((service) => (
+                <a
+                  key={service.id}
+                  href={service.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="min-w-0 overflow-hidden rounded-xl border border-neutral-300 bg-white p-4 sm:p-5 flex flex-col justify-between hover:border-primary-500/60 hover:shadow-2xs transition"
+                >
+                  <div className="space-y-2.5">
                     <span className="font-bold text-neutral-1000 flex items-center gap-2 min-w-0">
-                      <span className="w-2 h-2 rounded-full bg-success-500 shrink-0" />
-                      <span className="truncate">Spenspra Belajar</span>
+                      <span className={`w-2 h-2 rounded-full ${service.dotClass} shrink-0`} />
+                      <span className="truncate">{service.name}</span>
                     </span>
-                    <span className="shrink-0 whitespace-nowrap rounded-full bg-success-50 border border-success-200 text-success-700 text-[10px] font-bold px-2.5 py-0.5">
-                      Online
-                    </span>
+                    <p className="text-neutral-700 text-[11px] leading-relaxed">{service.description}</p>
                   </div>
-                  <p className="text-neutral-700 text-[11px] leading-relaxed">
-                    LMS, materi digital, penugasan, dan ujian CBT dengan pengawasan anti-cheat.
-                  </p>
-                </div>
-                <div className="mt-4 pt-3 border-t border-neutral-200 flex items-center justify-between gap-2">
-                  <span className="text-[10px] text-neutral-400 font-mono truncate">Khusus Guru / Proktor / Siswa</span>
-                  <Link
-                    href="/admin/app-access"
-                    className="shrink-0 whitespace-nowrap text-xs font-bold text-success-600 hover:text-success-800 inline-flex items-center gap-1 cursor-pointer"
-                  >
-                    <span>Atur Akses</span>
-                    <span aria-hidden="true">→</span>
-                  </Link>
-                </div>
-              </div>
-
-              <div className="min-w-0 overflow-hidden rounded-xl border border-neutral-300 bg-white p-4 sm:p-5 flex flex-col justify-between hover:border-primary-500/60 hover:shadow-2xs transition">
-                <div className="space-y-2.5">
-                  <div className="flex items-start justify-between gap-2 flex-wrap">
-                    <span className="font-bold text-neutral-1000 flex items-center gap-2 min-w-0">
-                      <span className="w-2 h-2 rounded-full bg-primary-500 shrink-0" />
-                      <span className="truncate">e-Rapor Spenspra</span>
-                    </span>
-                    <span className="shrink-0 whitespace-nowrap rounded-full bg-success-50 border border-success-200 text-success-700 text-[10px] font-bold px-2.5 py-0.5">
-                      Online
-                    </span>
-                  </div>
-                  <p className="text-neutral-700 text-[11px] leading-relaxed">
-                    Kurikulum Merdeka, penilaian formatif & sumatif, dan cetak rapor resmi.
-                  </p>
-                </div>
-                <div className="mt-4 pt-3 border-t border-neutral-200 flex items-center justify-between gap-2">
-                  <span className="text-[10px] text-neutral-400 font-mono truncate">Khusus Admin Rapor / Guru / Kepsek</span>
-                  <Link
-                    href="/admin/app-access"
-                    className="shrink-0 whitespace-nowrap text-xs font-bold text-primary-500 hover:text-primary-700 inline-flex items-center gap-1 cursor-pointer"
-                  >
-                    <span>Atur Akses</span>
-                    <span aria-hidden="true">→</span>
-                  </Link>
-                </div>
-              </div>
-
-              <div className="min-w-0 overflow-hidden rounded-xl border border-neutral-300 bg-white p-4 sm:p-5 flex flex-col justify-between hover:border-secondary-500/60 hover:shadow-2xs transition">
-                <div className="space-y-2.5">
-                  <div className="flex items-start justify-between gap-2 flex-wrap">
-                    <span className="font-bold text-neutral-1000 flex items-center gap-2 min-w-0">
-                      <span className="w-2 h-2 rounded-full bg-secondary-500 shrink-0" />
-                      <span className="truncate">e-Perpustakaan</span>
-                    </span>
-                    <span className="shrink-0 whitespace-nowrap rounded-full bg-success-50 border border-success-200 text-success-700 text-[10px] font-bold px-2.5 py-0.5">
-                      Online
-                    </span>
-                  </div>
-                  <p className="text-neutral-700 text-[11px] leading-relaxed">
-                    Katalog koleksi pustaka & sirkulasi peminjaman barcode RFID siswa.
-                  </p>
-                </div>
-                <div className="mt-4 pt-3 border-t border-neutral-200 flex items-center justify-between gap-2">
-                  <span className="text-[10px] text-neutral-400 font-mono truncate">Khusus Pustakawan / Guru / Siswa</span>
-                  <Link
-                    href="/admin/app-access"
-                    className="shrink-0 whitespace-nowrap text-xs font-bold text-secondary-500 hover:text-secondary-700 inline-flex items-center gap-1 cursor-pointer"
-                  >
-                    <span>Atur Akses</span>
-                    <span aria-hidden="true">→</span>
-                  </Link>
-                </div>
-              </div>
-
-              <div className="min-w-0 overflow-hidden rounded-xl border border-neutral-300 bg-white p-4 sm:p-5 flex flex-col justify-between hover:border-accent-500/60 hover:shadow-2xs transition">
-                <div className="space-y-2.5">
-                  <div className="flex items-start justify-between gap-2 flex-wrap">
-                    <span className="font-bold text-neutral-1000 flex items-center gap-2 min-w-0">
-                      <span className="w-2 h-2 rounded-full bg-accent-500 shrink-0" />
-                      <span className="truncate">Presensi QR</span>
-                    </span>
-                    <span className="shrink-0 whitespace-nowrap rounded-full bg-accent-50 border border-accent-300 text-neutral-800 text-[10px] font-bold px-2.5 py-0.5">
-                      Terintegrasi
-                    </span>
-                  </div>
-                  <p className="text-neutral-700 text-[11px] leading-relaxed">
-                    Scan kartu QR/barcode siswa untuk absensi kelas dan kehadiran.
-                  </p>
-                </div>
-                <div className="mt-4 pt-3 border-t border-neutral-200 flex items-center justify-between gap-2">
-                  <span className="text-[10px] text-neutral-400 font-mono truncate">Token Engine</span>
-                  <Link
-                    href="/students"
-                    className="shrink-0 whitespace-nowrap text-xs font-bold text-accent-700 hover:text-accent-800 inline-flex items-center gap-1"
-                  >
-                    <span>Cek Kartu</span>
-                    <span aria-hidden="true">↗</span>
-                  </Link>
-                </div>
-              </div>
+                  <span className="mt-4 pt-3 border-t border-neutral-200 text-xs font-bold text-primary-700 inline-flex items-center justify-between">
+                    Buka Sistem <span aria-hidden="true">↗</span>
+                  </span>
+                </a>
+              ))}
             </div>
           </div>
 
@@ -395,7 +291,7 @@ export default function SuperAdminDashboard() {
                 <span className="text-[11px] text-slate-400">Atur periode & KKM di:</span>
                 <Link
                   href="/admin/master-data?tab=semester"
-                  className="text-xs font-bold text-[#4B3B78] hover:underline"
+                  className="text-xs font-bold text-[#4F4399] hover:underline"
                 >
                   Kelola Data Master →
                 </Link>
@@ -408,7 +304,7 @@ export default function SuperAdminDashboard() {
         <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs space-y-4">
           <div className="border-b border-slate-100 pb-3">
             <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider">
-              Panduan Alur Kerja Super Administrator
+              Akses Cepat Administrasi Sekolah
             </h3>
             <p className="text-xs text-slate-500 mt-0.5">
               Langkah operasional data master awal semester untuk memastikan seluruh layanan e-Rapor & Perpustakaan siap pakai.
@@ -460,7 +356,7 @@ export default function SuperAdminDashboard() {
               >
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="w-6 h-6 rounded-lg bg-blue-600 text-white flex items-center justify-center font-bold text-[11px] group-hover:bg-[#4B3B78]">
+                    <span className="w-6 h-6 rounded-lg bg-primary-700 text-white flex items-center justify-center font-bold text-[11px] group-hover:bg-[#4F4399]">
                       {item.step}
                     </span>
                     <span className="text-sm">{item.icon}</span>

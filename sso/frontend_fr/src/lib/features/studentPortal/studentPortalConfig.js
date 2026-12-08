@@ -37,8 +37,8 @@ export const STUDENT_PORTAL_TABS = [
   {
     key: 'pelanggaran',
     label: 'Poin Pelanggaran',
-    shortLabel: 'Tatib',
-    description: 'Catatan pelanggaran tata tertib dan akumulasi poin kedisiplinan dari Guru BK/Tatib.',
+    shortLabel: 'Ketertiban',
+    description: 'Catatan pelanggaran ketertiban dan akumulasi poin kedisiplinan dari Guru BK/Tim Ketertiban.',
   },
   {
     key: 'prestasi',
@@ -195,8 +195,30 @@ export async function fetchMyStudentGradeRecap({
   return { subjects: [], trend: [], summary: null, kkm: Number(kkm) || 75, unavailable: true };
 }
 
+function getKesiswaanApiBases() {
+  const bases = [];
+  if (process.env.NEXT_PUBLIC_KESISWAAN_API_URL) {
+    bases.push(process.env.NEXT_PUBLIC_KESISWAAN_API_URL);
+  }
+  if (typeof window !== 'undefined') {
+    const { hostname, protocol, origin } = window.location;
+    if (hostname.includes('spenspra.com')) {
+      bases.push(`${protocol}//kesiswaan.spenspra.com/api/kesiswaan`);
+    } else if (hostname.includes('spenspra.sch.id')) {
+      bases.push(`${protocol}//kesiswaan.spenspra.sch.id/api/kesiswaan`);
+    }
+    if (hostname.includes('localhost') || hostname === '127.0.0.1') {
+      bases.push('http://localhost:8085/api/kesiswaan');
+      bases.push('http://kesiswaan.localhost/api/kesiswaan');
+      bases.push(`${origin}/api/kesiswaan`);
+    }
+  }
+  bases.push('http://localhost:8085/api/kesiswaan');
+  return [...new Set(bases.map((b) => String(b || '').replace(/\/+$/, '')).filter(Boolean))];
+}
+
 /**
- * Mengambil jadwal pelajaran kelas aktif siswa dari backend e-Rapor schema presensi.
+ * Mengambil jadwal pelajaran kelas aktif siswa dari backend Kesiswaan schema presensi.
  */
 export async function fetchClassLessonSchedules({
   className = '',
@@ -214,7 +236,7 @@ export async function fetchClassLessonSchedules({
   if (semester) qs.set('semester', semester);
   const query = qs.toString();
 
-  for (const base of getRaporApiBases()) {
+  for (const base of getKesiswaanApiBases()) {
     try {
       const res = await fetch(`${base}/presensi/schedules?${query}`, {
         method: 'GET',
@@ -229,7 +251,7 @@ export async function fetchClassLessonSchedules({
         return { schedules: json.data, unavailable: false };
       }
     } catch {
-      // Coba kandidat API e-Rapor berikutnya
+      // Coba kandidat API Kesiswaan berikutnya
     }
   }
 

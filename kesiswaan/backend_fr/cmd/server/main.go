@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"log"
 	"os"
 	"strconv"
@@ -11,8 +12,21 @@ import (
 	"github.com/gofiber/fiber/v2/middleware/cors"
 	"github.com/redis/go-redis/v9"
 	"github.com/spenspra/kesiswaan-be/internal/bk"
+	"github.com/spenspra/kesiswaan-be/internal/ketertiban"
+	kurikulumAI "github.com/spenspra/kesiswaan-be/internal/kurikulum/ai"
+	kurikulumHTTP "github.com/spenspra/kesiswaan-be/internal/kurikulum/delivery/http"
+	kurikulumRepo "github.com/spenspra/kesiswaan-be/internal/kurikulum/repository/postgresql"
+	kurikulumUsecase "github.com/spenspra/kesiswaan-be/internal/kurikulum/usecase"
 	"github.com/spenspra/kesiswaan-be/internal/middleware"
-	"github.com/spenspra/kesiswaan-be/internal/tatib"
+	parentwaHTTP "github.com/spenspra/kesiswaan-be/internal/parentwa/delivery/http"
+	parentwaGateway "github.com/spenspra/kesiswaan-be/internal/parentwa/gateway"
+	parentwaRepo "github.com/spenspra/kesiswaan-be/internal/parentwa/repository/postgresql"
+	parentwaUsecase "github.com/spenspra/kesiswaan-be/internal/parentwa/usecase"
+	presensiHTTP "github.com/spenspra/kesiswaan-be/internal/presensi/delivery/http"
+	presensiRepo "github.com/spenspra/kesiswaan-be/internal/presensi/repository/postgresql"
+	presensiUsecase "github.com/spenspra/kesiswaan-be/internal/presensi/usecase"
+	"github.com/spenspra/kesiswaan-be/internal/qrsession"
+	"github.com/spenspra/kesiswaan-be/internal/ssoclient"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 )
@@ -48,6 +62,7 @@ func main() {
 		AppName:        "Spenspra Kesiswaan & BK API",
 		ReadTimeout:    15 * time.Second,
 		WriteTimeout:   15 * time.Second,
+		BodyLimit:      20 * 1024 * 1024,
 		ReadBufferSize: 32 * 1024,
 	})
 
@@ -63,15 +78,42 @@ func main() {
 	})
 
 	authMw := middleware.NewAuthMiddleware(redisClient)
-	tatibRepo := tatib.NewRepository(db)
-	tatibUC := tatib.NewUseCase(tatibRepo)
-	tatibHandler := tatib.NewHandler(tatibUC)
-	tatibHandler.RegisterRoutes(app, authMw)
+	ssoClient := ssoclient.NewClient()
+
+	ketertibanRepo := ketertiban.NewRepository(db)
+	ketertibanUC := ketertiban.NewUseCase(ketertibanRepo)
+	ketertibanHandler := ketertiban.NewHandler(ketertibanUC)
+	ketertibanHandler.RegisterRoutes(app, authMw)
 
 	bkRepo := bk.NewRepository(db)
 	bkUC := bk.NewUseCase(bkRepo, bk.NewGeminiClientFromEnv())
 	bkHandler := bk.NewHandler(bkUC)
 	bkHandler.RegisterRoutes(app, authMw)
+
+	// Rekap & WA Orang Tua + Worker
+	waRepo := parentwaRepo.NewRepository(db, ssoClient)
+	waGateway := parentwaGateway.NewFonnteGateway()
+	waUC := parentwaUsecase.NewUseCase(waRepo, waGateway, redisClient)
+	waHandler := parentwaHTTP.NewParentWAHandler(waUC)
+	waHandler.RegisterRoutes(app, authMw)
+	parentwaUsecase.StartBackgroundWorkers(context.Background(), waUC, redisClient)
+
+	// Perangkat Pembelajaran & AI + Upload/Ekspor + Monitoring
+	kurRepo := kurikulumRepo.NewRepository(db)
+	kurAI := kurikulumAI.NewGeminiProvider()
+	kurUC := kurikulumUsecase.NewUseCase(kurRepo, kurAI, ssoClient, waGateway, redisClient)
+	kurHandler := kurikulumHTTP.NewKurikulumHandler(kurUC)
+	kurHandler.RegisterRoutes(app, authMw)
+
+	// Presensi Mapel per JP, Jadwal, Guru Piket, Jurnal Mengajar, & Usulan Walas
+	presRepo := presensiRepo.NewRepository(db, ssoClient)
+	presUC := presensiUsecase.NewUseCase(presRepo)
+	presHandler := presensiHTTP.NewLessonPresensiHandler(presUC)
+	presHandler.RegisterRoutes(app, authMw)
+
+	// Sesi QR Presensi Kelas
+	qrHandler := qrsession.NewHandler(db, ssoClient)
+	qrHandler.RegisterRoutes(app, authMw)
 
 	port := strings.TrimSpace(os.Getenv("APP_PORT"))
 	if port == "" {

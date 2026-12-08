@@ -1,6 +1,8 @@
 package cmd
 
 import (
+	"net/http"
+	"os"
 	"strings"
 
 	internalConfig "github.com/rapor/rapor-be/rapor/config"
@@ -58,8 +60,37 @@ var serve = &cobra.Command{
 	RunE:  serveE,
 }
 
+func isLegacyRaporKesiswaanEnabled() bool {
+	return strings.EqualFold(strings.TrimSpace(os.Getenv("ENABLE_LEGACY_RAPOR_KESISWAAN")), "true")
+}
+
+func registerMovedKesiswaanEndpoints(app *gofiber.App) {
+	goneHandler := func(c *gofiber.Ctx) error {
+		return c.Status(http.StatusGone).JSON(gofiber.Map{
+			"success": false,
+			"error": gofiber.Map{
+				"code":    "MOVED_TO_KESISWAAN",
+				"message": "Layanan ini telah dipindahkan ke microservice Kesiswaan (/api/kesiswaan/...)",
+			},
+		})
+	}
+	for _, prefix := range []string{
+		"/api/kurikulum",
+		"/api/kurikulum/*",
+		"/api/presensi",
+		"/api/presensi/*",
+		"/api/school/qrcode/:token",
+		"/api/school/sessions",
+		"/api/school/sessions/*",
+		"/api/school/monitoring/live",
+	} {
+		app.All(prefix, goneHandler)
+	}
+}
+
 func serveE(cmd *cobra.Command, args []string) error {
-	fx.New(
+	legacyKesiswaan := isLegacyRaporKesiswaanEnabled()
+	options := []fx.Option{
 		// infrastructure
 		logger.Module,
 		config.Module,
@@ -107,15 +138,22 @@ func serveE(cmd *cobra.Command, args []string) error {
 		users.Module,
 		auth.Module,
 
-		// School QR Attendance & Bulk Import Modules
+		// School Master & Core e-Rapor Modules
 		school_attendances.Module,
 		school_imports.Module,
 		grades.Module,
 		grade_components.Module,
-		lesson_presensi.Module,
-		parent_wa.Module,
-		kurikulum_ai.Module,
+	}
 
+	if legacyKesiswaan {
+		options = append(options,
+			lesson_presensi.Module,
+			parent_wa.Module,
+			kurikulum_ai.Module,
+		)
+	}
+
+	options = append(options,
 		fx.Provide(
 			fx.Annotate(
 				idp.NewIDP,
@@ -125,8 +163,13 @@ func serveE(cmd *cobra.Command, args []string) error {
 		fx.Invoke(func(app *gofiber.App) {
 			app.Use(middleware.CSRFOriginValidator())
 			app.Get("/swagger/*", filterSwagger.WrapHandler)
+			if !legacyKesiswaan {
+				registerMovedKesiswaanEndpoints(app)
+			}
 		}),
-	).Run()
+	)
+
+	fx.New(options...).Run()
 
 	return nil
 }

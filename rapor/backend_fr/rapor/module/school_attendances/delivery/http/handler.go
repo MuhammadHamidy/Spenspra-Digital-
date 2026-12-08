@@ -3,6 +3,7 @@ package http
 import (
 	"encoding/json"
 	"net/http"
+	"os"
 	"strconv"
 	"strings"
 	"sync"
@@ -53,23 +54,26 @@ func verifiedRaporAttendanceUserID(c *fiber.Ctx) string {
 
 func (h *SchoolAttendanceHandler) RegisterRoutes(app *fiber.App, authMw *middleware.AuthorizationMiddleware) {
 	api := app.Group("/api/school")
+	legacyKesiswaan := strings.EqualFold(strings.TrimSpace(os.Getenv("ENABLE_LEGACY_RAPOR_KESISWAAN")), "true")
 
 	if authMw != nil {
-		// QR PNG image untuk <img> tag (biasanya via cookie/public token)
-		api.Get("/qrcode/:token", h.GetQRCodeImage)
+		if legacyKesiswaan {
+			// QR PNG image untuk <img> tag (dipindahkan ke Kesiswaan kecuali legacy flag aktif)
+			api.Get("/qrcode/:token", h.GetQRCodeImage)
 
-		// Sesi Kelas (e-Rapor)
-		api.Post("/sessions/open", authMw.Authenticate(), requireRaporAttendanceStaff, h.OpenSession)
-		api.Post("/sessions/:id/close", authMw.Authenticate(), requireRaporAttendanceStaff, h.CloseSession)
-		api.Get("/sessions/:id", authMw.Authenticate(), h.GetSessionDetail)
-		api.Get("/sessions", authMw.Authenticate(), h.GetSessions)
+			// Sesi Kelas QR (dipindahkan ke Kesiswaan)
+			api.Post("/sessions/open", authMw.Authenticate(), requireRaporAttendanceStaff, h.OpenSession)
+			api.Post("/sessions/:id/close", authMw.Authenticate(), requireRaporAttendanceStaff, h.CloseSession)
+			api.Get("/sessions/:id", authMw.Authenticate(), h.GetSessionDetail)
+			api.Get("/sessions", authMw.Authenticate(), h.GetSessions)
 
-		// Pemindaian & Override Kehadiran
-		api.Post("/sessions/:id/scan", authMw.Authenticate(), h.ScanQRCode)
-		api.Put("/sessions/:id/attendances/:student_id", authMw.Authenticate(), requireRaporAttendanceStaff, h.ManualOverride)
+			// Pemindaian & Override Kehadiran
+			api.Post("/sessions/:id/scan", authMw.Authenticate(), h.ScanQRCode)
+			api.Put("/sessions/:id/attendances/:student_id", authMw.Authenticate(), requireRaporAttendanceStaff, h.ManualOverride)
 
-		// Monitoring Live
-		api.Get("/monitoring/live", authMw.Authenticate(), requireRaporAttendanceStaff, h.GetLiveMonitoring)
+			// Monitoring Live
+			api.Get("/monitoring/live", authMw.Authenticate(), requireRaporAttendanceStaff, h.GetLiveMonitoring)
+		}
 
 		// Master Mapel & Kelas read-only boleh dibaca lintas modul e-Learning & e-Rapor
 		api.Get("/courses", authMw.Authenticate("allow_elearning"), h.GetCourses)
@@ -90,14 +94,16 @@ func (h *SchoolAttendanceHandler) RegisterRoutes(app *fiber.App, authMw *middlew
 		api.Delete("/teachers/:id", authMw.Authenticate(), requireRaporAttendanceStaff, h.DeleteTeacher)
 		api.Post("/sync-sso", authMw.Authenticate(), requireRaporAttendanceStaff, h.SyncFromSSO)
 	} else {
-		api.Post("/sessions/open", h.OpenSession)
-		api.Post("/sessions/:id/close", h.CloseSession)
-		api.Get("/sessions/:id", h.GetSessionDetail)
-		api.Get("/sessions", h.GetSessions)
-		api.Post("/sessions/:id/scan", h.ScanQRCode)
-		api.Put("/sessions/:id/attendances/:student_id", h.ManualOverride)
-		api.Get("/monitoring/live", h.GetLiveMonitoring)
-		api.Get("/qrcode/:token", h.GetQRCodeImage)
+		if legacyKesiswaan {
+			api.Post("/sessions/open", h.OpenSession)
+			api.Post("/sessions/:id/close", h.CloseSession)
+			api.Get("/sessions/:id", h.GetSessionDetail)
+			api.Get("/sessions", h.GetSessions)
+			api.Post("/sessions/:id/scan", h.ScanQRCode)
+			api.Put("/sessions/:id/attendances/:student_id", h.ManualOverride)
+			api.Get("/monitoring/live", h.GetLiveMonitoring)
+			api.Get("/qrcode/:token", h.GetQRCodeImage)
+		}
 		api.Get("/courses", h.GetCourses)
 		api.Post("/courses", h.CreateCourse)
 		api.Put("/courses/:id", h.UpdateCourse)

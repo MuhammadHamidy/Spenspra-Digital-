@@ -18,7 +18,7 @@ export default function KesiswaanHomePage() {
 
   return (
     <AppShell>
-      <div className="space-y-6">
+      <div className="kesiswaan-page space-y-6">
         <section className="rounded-2xl border border-[#E5E7EB] bg-white p-6 sm:p-8 shadow-xs space-y-4">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#EDEAF5] text-[#30264F] border border-[#B9B0D2] text-[11px] font-bold">
             <span className="w-2 h-2 rounded-full bg-[#4B3B78]" />
@@ -26,10 +26,10 @@ export default function KesiswaanHomePage() {
           </div>
 
           <h1 className="text-2xl sm:text-3xl font-bold text-[#172033] tracking-tight">
-            Sistem Layanan Kesiswaan, Tata Tertib, Prestasi &amp; Bimbingan Konseling
+            Sistem Layanan Kesiswaan, Perangkat Ajar, Presensi &amp; BK
           </h1>
           <p className="text-xs sm:text-sm text-[#667085] max-w-3xl leading-relaxed">
-            Ruang kerja terpadu SMP Negeri 1 Prambon untuk pencatatan poin kedisiplinan, penghargaan prestasi siswa, plotting Guru BK pembina per rombel, pendampingan Bot AI BK dengan filter darurat 0-token, hingga penjadwalan konseling tatap muka.
+            Ruang kerja terpadu SMP Negeri 1 Prambon untuk manajemen Ketertiban &amp; Prestasi, Bimbingan Konseling, Perangkat Pembelajaran (RPP, Modul Ajar, CP/TP/ATP), serta Presensi Digital (Jurnal JP, Guru Piket, QR Kelas, dan Rekap WA Orang Tua).
           </p>
 
           {!loading && !user && (
@@ -48,7 +48,7 @@ export default function KesiswaanHomePage() {
           <section className="rounded-xl border border-[#F9DD82] bg-[#FFF6D6] p-4 text-xs text-[#5C4305]">
             <p className="font-bold mb-1">Kebijakan Privasi Konseling BK Aktif</p>
             <p>
-              Sebagai Kepala Sekolah, Anda memiliki akses penuh memantau katalog &amp; rekapitulasi Tata Tertib serta Prestasi siswa. Demi menjaga kerahasiaan kode etik Bimbingan Konseling, percakapan AI siswa, jadwal booking, dan catatan konseling individu dibatasi khusus untuk Guru BK pembina dan siswa bersangkutan.
+              Sebagai Kepala Sekolah, Anda memiliki akses penuh memantau katalog &amp; rekapitulasi Ketertiban serta Prestasi siswa. Demi menjaga kerahasiaan kode etik Bimbingan Konseling, percakapan AI siswa, jadwal booking, dan catatan konseling individu dibatasi khusus untuk Guru BK pembina dan siswa bersangkutan.
             </p>
           </section>
         )}
@@ -57,7 +57,7 @@ export default function KesiswaanHomePage() {
           <div className="rounded-[14px] border border-[#E5E7EB] bg-white p-5 flex flex-col justify-between gap-4">
             <div className="space-y-2">
               <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#FFF6D6] text-[#5C4305] border border-[#F9DD82]">
-                Tata Tertib &amp; Prestasi
+                Ketertiban &amp; Prestasi
               </span>
               <h2 className="text-base font-bold text-[#172033]">Katalog Poin, Pelanggaran &amp; Prestasi</h2>
               <p className="text-xs text-[#667085] leading-relaxed">
@@ -66,14 +66,14 @@ export default function KesiswaanHomePage() {
             </div>
             {user ? (
               <Link
-                href="/tatib"
+                href="/ketertiban"
                 className="inline-flex justify-center px-4 py-2 rounded-lg bg-[#4B3B78] text-xs font-bold text-white hover:bg-[#3D2E66]"
               >
-                Buka Tata Tertib &amp; Prestasi →
+                Buka Ketertiban &amp; Prestasi →
               </Link>
             ) : (
               <a
-                href={buildSsoLoginUrl('/tatib')}
+                href={buildSsoLoginUrl('/ketertiban')}
                 className="inline-flex justify-center px-4 py-2 rounded-lg border border-[#E5E7EB] text-xs font-semibold text-[#172033] hover:bg-[#F8F9FC]"
               >
                 Masuk untuk Mengakses
@@ -137,6 +137,115 @@ export default function KesiswaanHomePage() {
                 </a>
               )}
             </div>
+          )}
+
+          {(!user || !isSiswa) && (
+            <>
+              <div className="rounded-[14px] border border-[#E5E7EB] bg-white p-5 flex flex-col justify-between gap-4">
+                <div className="space-y-2">
+                  <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#EDEAF5] text-[#30264F] border border-[#B9B0D2]">
+                    Kurikulum &amp; RPP
+                  </span>
+                  <h2 className="text-base font-bold text-[#172033]">Perangkat Pembelajaran &amp; Monitoring</h2>
+                  <p className="text-xs text-[#667085] leading-relaxed">
+                    Susun RPP, Modul Ajar, CP/TP/ATP, RPE/Prota/Promes dengan asisten AI, ekspor DOCX, dan checklist monitoring guru.
+                  </p>
+                </div>
+                {user ? (
+                  <div className="flex flex-wrap gap-2">
+                    <Link
+                      href="/kurikulum/perangkat"
+                      className="inline-flex justify-center px-4 py-2 rounded-lg bg-[#4B3B78] text-xs font-bold text-white hover:bg-[#3D2E66]"
+                    >
+                      Buka Perangkat Ajar →
+                    </Link>
+                    <Link
+                      href="/kurikulum/monitoring"
+                      className="inline-flex justify-center px-3 py-2 rounded-lg border border-[#E5E7EB] text-xs font-semibold text-[#172033] hover:bg-[#F8F9FC]"
+                    >
+                      Monitoring
+                    </Link>
+                  </div>
+                ) : (
+                  <a
+                    href={buildSsoLoginUrl('/kurikulum/perangkat')}
+                    className="inline-flex justify-center px-4 py-2 rounded-lg border border-[#E5E7EB] text-xs font-semibold text-[#172033] hover:bg-[#F8F9FC]"
+                  >
+                    Masuk sebagai Pendidik
+                  </a>
+                )}
+              </div>
+
+              <div className="rounded-[14px] border border-[#E5E7EB] bg-white p-5 flex flex-col justify-between gap-4">
+                <div className="space-y-2">
+                  <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#E4F1F8] text-[#183A4B] border border-[#A8CBDD]">
+                    Presensi &amp; Jurnal JP
+                  </span>
+                  <h2 className="text-base font-bold text-[#172033]">Presensi Mengajar &amp; Jadwal Piket</h2>
+                  <p className="text-xs text-[#667085] leading-relaxed">
+                    Catat presensi siswa per jam pelajaran, isi jurnal mengajar terhubung modul ajar, dan aktifkan mode Guru Piket harian.
+                  </p>
+                </div>
+                {user ? (
+                  <div className="flex flex-wrap gap-2">
+                    <Link
+                      href="/presensi/jurnal"
+                      className="inline-flex justify-center px-4 py-2 rounded-lg bg-[#4F8FBB] text-xs font-bold text-white hover:bg-[#3A759E]"
+                    >
+                      Buka Jurnal JP →
+                    </Link>
+                    <Link
+                      href="/presensi/jadwal-piket"
+                      className="inline-flex justify-center px-3 py-2 rounded-lg border border-[#E5E7EB] text-xs font-semibold text-[#172033] hover:bg-[#F8F9FC]"
+                    >
+                      Jadwal &amp; Piket
+                    </Link>
+                  </div>
+                ) : (
+                  <a
+                    href={buildSsoLoginUrl('/presensi/jurnal')}
+                    className="inline-flex justify-center px-4 py-2 rounded-lg border border-[#E5E7EB] text-xs font-semibold text-[#172033] hover:bg-[#F8F9FC]"
+                  >
+                    Masuk untuk Mengakses
+                  </a>
+                )}
+              </div>
+
+              <div className="rounded-[14px] border border-[#E5E7EB] bg-white p-5 flex flex-col justify-between gap-4">
+                <div className="space-y-2">
+                  <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#F7FCF9] text-[#2E7D5B] border border-[#B8DEC9]">
+                    QR Kelas &amp; WA Orang Tua
+                  </span>
+                  <h2 className="text-base font-bold text-[#172033]">Presensi QR &amp; Rekap WA Ortu</h2>
+                  <p className="text-xs text-[#667085] leading-relaxed">
+                    Jalankan pemindaian kartu QR siswa per sesi kelas serta kirim ringkasan kehadiran harian ke WhatsApp orang tua.
+                  </p>
+                </div>
+                {user ? (
+                  <div className="flex flex-wrap gap-2">
+                    <Link
+                      href="/attendance"
+                      className="inline-flex justify-center px-4 py-2 rounded-lg bg-[#2E7D5B] text-xs font-bold text-white hover:bg-[#236348]"
+                    >
+                      Presensi QR →
+                    </Link>
+                    <Link
+                      href="/presensi/wa-ortu"
+                      className="inline-flex justify-center px-3 py-2 rounded-lg border border-[#E5E7EB] text-xs font-semibold text-[#172033] hover:bg-[#F8F9FC]"
+                    >
+                      Rekap WA Ortu
+                    </Link>
+                  </div>
+                ) : (
+                  <a
+                    href={buildSsoLoginUrl('/attendance')}
+                    className="inline-flex justify-center px-4 py-2 rounded-lg border border-[#E5E7EB] text-xs font-semibold text-[#172033] hover:bg-[#F8F9FC]"
+                  >
+                    Masuk untuk Mengakses
+                  </a>
+                )}
+              </div>
+            </>
           )}
         </section>
       </div>

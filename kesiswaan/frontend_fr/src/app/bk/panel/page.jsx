@@ -2,6 +2,9 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import AppShell, { useKesiswaanAuth } from '@/components/AppShell';
+import ConfirmModal from '@/components/ConfirmModal';
+import LoadingSkeleton from '@/components/LoadingSkeleton';
+import Toast from '@/components/Toast';
 import {
   APPOINTMENT_STATUSES,
   BK_CATEGORIES,
@@ -33,6 +36,7 @@ export default function BKCounselorPanelPage() {
   const [teachers, setTeachers] = useState([]);
   const [students, setStudents] = useState([]);
   const [banner, setBanner] = useState(null);
+  const [deletePlotId, setDeletePlotId] = useState(null);
 
   const [plotForm, setPlotForm] = useState({
     class_name: '',
@@ -198,7 +202,7 @@ export default function BKCounselorPanelPage() {
   if (loading) {
     return (
       <AppShell>
-        <div className="p-8 text-center text-xs text-[#667085]">Memuat Panel Guru BK...</div>
+        <LoadingSkeleton label="Memuat Panel Guru BK..." />
       </AppShell>
     );
   }
@@ -206,7 +210,7 @@ export default function BKCounselorPanelPage() {
   if (!user) {
     return (
       <AppShell>
-        <div className="max-w-lg mx-auto rounded-2xl border border-[#E5E7EB] bg-white p-6 text-center space-y-3">
+        <div className="kesiswaan-page max-w-lg mx-auto rounded-2xl border border-[#E5E7EB] bg-white p-6 text-center space-y-3">
           <h2 className="text-base font-bold text-[#172033]">Autentikasi Diperlukan</h2>
           <a href={buildSsoLoginUrl('/bk/panel')} className="inline-block px-4 py-2 rounded-lg bg-[#4B3B78] text-xs font-bold text-white">
             Masuk dengan Akun SSO →
@@ -219,7 +223,7 @@ export default function BKCounselorPanelPage() {
   if (isKepsek || !canPlot) {
     return (
       <AppShell>
-        <div className="max-w-xl mx-auto rounded-2xl border border-[#E6B8B3] bg-[#FFF9F8] p-6 space-y-2 text-[#C0392B]">
+        <div className="kesiswaan-page max-w-xl mx-auto rounded-2xl border border-[#E6B8B3] bg-[#FFF9F8] p-6 space-y-2 text-[#C0392B]">
           <h2 className="text-base font-bold">403 — Akses Dibatasi</h2>
           <p className="text-xs leading-relaxed">
             Panel kerja Guru BK, catatan rahasia konseling, dan alert siswa hanya dapat diakses oleh Guru BK / Konselor &amp; Admin Kesiswaan yang berwenang.
@@ -233,7 +237,7 @@ export default function BKCounselorPanelPage() {
 
   return (
     <AppShell>
-      <div className="space-y-6 pb-8">
+      <div className="kesiswaan-page space-y-6 pb-8">
       <section className="rounded-2xl border border-[#E5E7EB] bg-white p-5 sm:p-6 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="space-y-1">
           <span className="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#F7FCF9] text-[#2E7D5B] border border-[#B8DEC9]">
@@ -280,17 +284,16 @@ export default function BKCounselorPanelPage() {
         </div>
       </section>
 
-      {banner && (
-        <div
-          className={`rounded-[10px] border p-3.5 text-xs font-medium ${
-            banner.type === 'error'
-              ? 'bg-[#FFF9F8] border-[#E6B8B3] text-[#C0392B]'
-              : 'bg-[#F7FCF9] border-[#B8DEC9] text-[#2E7D5B]'
-          }`}
-        >
-          {banner.message}
-        </div>
-      )}
+      <Toast banner={banner} onClose={setBanner} />
+      <ConfirmModal
+        open={deletePlotId !== null}
+        onCancel={() => setDeletePlotId(null)}
+        onConfirm={async () => {
+          const id = deletePlotId;
+          setDeletePlotId(null);
+          if (id !== null) await handleDeletePlot(id);
+        }}
+      />
 
       {/* TAB 1: ANTRIAN BOOKING & DARURAT */}
       {activeTab === 'antrian' && canCounsel && (
@@ -648,7 +651,7 @@ export default function BKCounselorPanelPage() {
                     </div>
                     <button
                       type="button"
-                      onClick={() => handleDeletePlot(pl.id)}
+                      onClick={() => setDeletePlotId(pl.id)}
                       className="text-[11px] text-[#C0392B] hover:underline self-start"
                     >
                       Hapus

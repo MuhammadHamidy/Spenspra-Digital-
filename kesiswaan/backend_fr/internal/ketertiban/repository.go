@@ -1,4 +1,4 @@
-package tatib
+package ketertiban
 
 import (
 	"context"
@@ -12,7 +12,6 @@ type repository struct {
 }
 
 func NewRepository(db *gorm.DB) Repository {
-	_ = db.AutoMigrate(&DisciplineCategory{}, &StudentViolation{}, &StudentAchievement{})
 	return &repository{db: db}
 }
 

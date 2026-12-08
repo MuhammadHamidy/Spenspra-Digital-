@@ -12,7 +12,7 @@ function KepsekDashboardContent() {
   const router = useRouter();
   const { user, loading } = useAuth();
   const role = getRole(user);
-  const allowed = isPrincipalRole(role) || role === 'SUPER_ADMIN';
+  const allowed = isPrincipalRole(role);
 
   const [activePillar, setActivePillar] = useState('all'); // all | p1 | p2 | p3 | p4 | p5
   const [data, setData] = useState(null);
@@ -49,9 +49,9 @@ function KepsekDashboardContent() {
       <div className="max-w-lg mx-auto rounded-xl border border-[#E6B8B3] bg-danger-50 p-6 text-center space-y-3">
         <h1 className="text-base font-bold text-danger-500">Akses Eksekutif Kepala Sekolah</h1>
         <p className="text-xs text-neutral-700">
-          Halaman pemantauan terpadu 5 pilar ini dikhususkan untuk akun Kepala Sekolah atau Super Admin.
+          Halaman pemantauan terpadu 5 pilar ini dikhususkan untuk akun Kepala Sekolah.
         </p>
-        <Link href="/" className="inline-block px-4 py-2 rounded-md bg-primary-500 text-xs font-bold text-white">
+        <Link href="/" className="inline-block px-4 py-2 rounded-md bg-primary-700 text-xs font-bold text-white">
           Kembali ke Beranda
         </Link>
       </div>
@@ -74,7 +74,7 @@ function KepsekDashboardContent() {
         <div className="space-y-1.5">
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-primary-100 text-primary-800 border border-primary-300">
-              <span className="w-1.5 h-1.5 rounded-full bg-primary-500" />
+              <span className="w-1.5 h-1.5 rounded-full bg-primary-700" />
               <span>Dashboard Eksekutif Kepala Sekolah · Read-Only 5 Pilar</span>
             </span>
             <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-success-50 text-success-500 border border-[#B8DEC9]">
@@ -85,7 +85,7 @@ function KepsekDashboardContent() {
             Selamat Bertugas, {user.fullName || user.full_name || user.name || 'Kepala Sekolah'}
           </h1>
           <p className="text-xs text-neutral-700">
-            Pemantauan terpadu Perangkat Ajar Guru, Jurnal &amp; Guru Piket, Kunjungan e-Perpus, Evaluasi CBT &amp; Tatib, serta Karya Tulis Terkurasi SMP Negeri 1 Prambon.
+            Pemantauan terpadu Perangkat Ajar Guru, Jurnal &amp; Guru Piket, Kunjungan e-Perpus, Evaluasi CBT &amp; Ketertiban, serta Karya Tulis Terkurasi SMP Negeri 1 Prambon.
           </p>
         </div>
 
@@ -99,10 +99,10 @@ function KepsekDashboardContent() {
             {fetching ? 'Menyegarkan...' : '↻ Segarkan 5 Pilar'}
           </button>
           <a
-            href={buildPortalAppUrl('kesiswaan', '/tatib', user)}
-            className="px-3.5 py-2 rounded-md bg-primary-500 text-xs font-bold text-white hover:bg-primary-700"
+            href={buildPortalAppUrl('kesiswaan', '/ketertiban', user)}
+            className="px-3.5 py-2 rounded-md bg-primary-700 text-xs font-bold text-white hover:bg-primary-900"
           >
-            Pantau Tatib &amp; Prestasi ↗
+            Pantau Ketertiban &amp; Prestasi ↗
           </a>
         </div>
       </section>
@@ -115,7 +115,7 @@ function KepsekDashboardContent() {
           <p className="text-[11px] text-success-500">{publishedDocsCount} Terpublikasi</p>
         </div>
         <div className="rounded-lg border border-neutral-300 bg-white p-4 space-y-1">
-          <p className="text-[11px] font-semibold text-neutral-700">2. Jurnal &amp; WA Pulang</p>
+          <p className="text-[11px] font-semibold text-neutral-700">2. Jurnal &amp; Rekap Kehadiran</p>
           <p className="text-2xl font-bold text-neutral-1000">{p2.journals.length}</p>
           <p className="text-[11px] text-neutral-700">{p2.dutySchedules.length} Piket · {waSentCount} WA terkirim</p>
         </div>
@@ -145,7 +145,7 @@ function KepsekDashboardContent() {
           { id: 'p1', label: '1. Perangkat Ajar' },
           { id: 'p2', label: '2. Jurnal, Piket & WA' },
           { id: 'p3', label: '3. Kunjungan e-Perpus' },
-          { id: 'p4', label: '4. CBT & Tatib/Prestasi' },
+          { id: 'p4', label: '4. CBT & Ketertiban/Prestasi' },
           { id: 'p5', label: '5. Karya Tulis Lolos Kurasi' },
         ].map((tab) => (
           <button
@@ -154,7 +154,7 @@ function KepsekDashboardContent() {
             onClick={() => setActivePillar(tab.id)}
             className={`px-3.5 py-2 rounded-md text-xs font-bold transition-colors ${
               activePillar === tab.id
-                ? 'bg-primary-500 text-white'
+                ? 'bg-primary-700 text-white'
                 : 'bg-white border border-neutral-300 text-neutral-1000 hover:bg-primary-100'
             }`}
           >
@@ -185,10 +185,10 @@ function KepsekDashboardContent() {
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-[11px] text-neutral-700">{p1.folders.length} Folder Mapel</span>
               <a
-                href={`${(process.env.NEXT_PUBLIC_RAPOR_URL || 'https://rapor.spenspra.com').replace(/\/$/, '')}/kurikulum/monitoring`}
+                href={buildPortalAppUrl('kesiswaan', '/kurikulum/monitoring', user)}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="px-3 py-1.5 rounded-md bg-primary-500 text-[11px] font-bold text-white hover:bg-primary-700"
+                className="px-3 py-1.5 rounded-md bg-primary-700 text-[11px] font-bold text-white hover:bg-primary-900"
               >
                 Kelola Checklist &amp; Kirim Pengingat →
               </a>
@@ -315,7 +315,7 @@ function KepsekDashboardContent() {
       {(activePillar === 'all' || activePillar === 'p2') && (
         <section className="rounded-[14px] border border-neutral-300 bg-white p-5 space-y-3">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-bold text-neutral-1000">Pilar 2 — Jurnal Mengajar, Guru Piket &amp; Pengiriman WA Jam Pulang</h2>
+            <h2 className="text-sm font-bold text-neutral-1000">Pilar 2 — Jurnal Mengajar, Guru Piket &amp; Rekap Kehadiran Harian Orang Tua</h2>
             <span className="text-[11px] text-neutral-700">{waSentCount} / {p2.waLogs.length} WA Terkirim</span>
           </div>
           {p2.journals.length === 0 ? (
@@ -390,7 +390,7 @@ function KepsekDashboardContent() {
       {(activePillar === 'all' || activePillar === 'p4') && (
         <section className="rounded-[14px] border border-neutral-300 bg-white p-5 space-y-3">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-bold text-neutral-1000">Pilar 4 — Evaluasi CBT (UH, UTS, UAS, TKA) &amp; Rekap Tatib/Prestasi</h2>
+            <h2 className="text-sm font-bold text-neutral-1000">Pilar 4 — Evaluasi CBT (UH, UTS, UAS, TKA) &amp; Rekap Ketertiban/Prestasi</h2>
             <a
               href={buildPortalAppUrl('elearning', '/guru/ujian', user)}
               target="_blank"

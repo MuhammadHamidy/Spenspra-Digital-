@@ -2,6 +2,8 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import AppShell, { useKesiswaanAuth } from '@/components/AppShell';
+import LoadingSkeleton from '@/components/LoadingSkeleton';
+import Toast from '@/components/Toast';
 import { kesiswaanApi } from '@/lib/kesiswaanApi';
 import { buildSsoLoginUrl, isPrincipalRole } from '@/lib/tokenStorage';
 
@@ -206,7 +208,7 @@ export default function StudentKonselingPage() {
   if (loading) {
     return (
       <AppShell>
-        <div className="p-8 text-center text-xs text-[#667085]">Memuat ruang konseling...</div>
+        <LoadingSkeleton label="Memuat ruang konseling..." />
       </AppShell>
     );
   }
@@ -214,7 +216,7 @@ export default function StudentKonselingPage() {
   if (!user) {
     return (
       <AppShell>
-        <div className="max-w-lg mx-auto rounded-2xl border border-[#E5E7EB] bg-white p-6 text-center space-y-3">
+        <div className="kesiswaan-page max-w-lg mx-auto rounded-2xl border border-[#E5E7EB] bg-white p-6 text-center space-y-3">
           <h2 className="text-base font-bold text-[#172033]">Masuk untuk Memulai Konseling BK</h2>
           <p className="text-xs text-[#667085]">Percakapanmu bersama Bot AI BK dan Guru BK pembina kelas terlindungi privasi SSO.</p>
           <a href={buildSsoLoginUrl('/bk/konseling')} className="inline-block px-4 py-2 rounded-lg bg-[#4B3B78] text-xs font-bold text-white">
@@ -228,7 +230,7 @@ export default function StudentKonselingPage() {
   if (isKepsek) {
     return (
       <AppShell>
-        <div className="max-w-xl mx-auto rounded-2xl border border-[#E6B8B3] bg-[#FFF9F8] p-6 space-y-2 text-[#C0392B]">
+        <div className="kesiswaan-page max-w-xl mx-auto rounded-2xl border border-[#E6B8B3] bg-[#FFF9F8] p-6 space-y-2 text-[#C0392B]">
           <h2 className="text-base font-bold">403 — Akses Privasi Bimbingan Konseling Dibatasi</h2>
           <p className="text-xs leading-relaxed">
             Sesuai kode etik kerahasiaan konseling siswa SMP Negeri 1 Prambon, akun Kepala Sekolah tidak diperkenankan membuka isi percakapan Bot AI BK, booking pribadi, maupun catatan privat konseling individu.
@@ -240,7 +242,7 @@ export default function StudentKonselingPage() {
 
   return (
     <AppShell>
-      <div className="space-y-6">
+      <div className="kesiswaan-page space-y-6">
       {/* Header & Rombel BK Info */}
       <section className="rounded-2xl border border-[#E5E7EB] bg-white p-5 sm:p-6 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="space-y-1">
@@ -280,17 +282,7 @@ export default function StudentKonselingPage() {
         </div>
       </section>
 
-      {banner && (
-        <div
-          className={`rounded-[10px] border p-3.5 text-xs font-medium ${
-            banner.type === 'error'
-              ? 'bg-[#FFF9F8] border-[#E6B8B3] text-[#C0392B]'
-              : 'bg-[#F7FCF9] border-[#B8DEC9] text-[#2E7D5B]'
-          }`}
-        >
-          {banner.message}
-        </div>
-      )}
+      <Toast banner={banner} onClose={setBanner} />
 
       {crisisAlert && (
         <section className="rounded-[14px] border-2 border-[#C0392B] bg-[#FFF9F8] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">

@@ -1,4 +1,4 @@
-package tatib
+package ketertiban
 
 import (
 	"net/http"
@@ -30,7 +30,7 @@ func requireDisciplineManager(c *fiber.Ctx) error {
 			"success": false,
 			"error": fiber.Map{
 				"code":    "FORBIDDEN",
-				"message": "akses ditolak: hanya Guru BK, Tim Tata Tertib, Kesiswaan, atau Admin yang diizinkan mengelola poin & katalog pelanggaran",
+				"message": "akses ditolak: hanya Guru BK, Tim Ketertiban, Kesiswaan, atau Admin yang diizinkan mengelola poin & katalog pelanggaran",
 			},
 		})
 	}
@@ -56,7 +56,7 @@ func requireAchievementRecorder(c *fiber.Ctx) error {
 			"success": false,
 			"error": fiber.Map{
 				"code":    "FORBIDDEN",
-				"message": "akses ditolak: hanya guru, wali kelas, BK/Tatib, atau admin yang diizinkan mencatat prestasi",
+				"message": "akses ditolak: hanya guru, wali kelas, BK/Ketertiban, atau admin yang diizinkan mencatat prestasi",
 			},
 		})
 	}
@@ -76,8 +76,9 @@ func resolvedStudentNISN(c *fiber.Ctx) string {
 
 func (h *Handler) RegisterRoutes(app *fiber.App, authMw *middleware.AuthMiddleware) {
 	api := app.Group("/api/kesiswaan", authMw.Authenticate())
+	ketertibanAPI := app.Group("/api/kesiswaan/ketertiban", authMw.Authenticate())
 
-	// Katalog Pelanggaran (#10)
+	// Legacy routes remain available while clients move to the Ketertiban namespace.
 	api.Get("/discipline/categories", h.ListCategories)
 	api.Post("/discipline/categories", requireDisciplineManager, h.CreateCategory)
 	api.Put("/discipline/categories/:id", requireDisciplineManager, h.UpdateCategory)
@@ -95,6 +96,20 @@ func (h *Handler) RegisterRoutes(app *fiber.App, authMw *middleware.AuthMiddlewa
 	api.Get("/achievements", requireStaff, h.ListAchievements)
 	api.Post("/achievements", requireAchievementRecorder, h.RecordAchievement)
 	api.Delete("/achievements/:id", requireAchievementRecorder, h.DeleteAchievement)
+
+	ketertibanAPI.Get("/categories", h.ListCategories)
+	ketertibanAPI.Post("/categories", requireDisciplineManager, h.CreateCategory)
+	ketertibanAPI.Put("/categories/:id", requireDisciplineManager, h.UpdateCategory)
+	ketertibanAPI.Delete("/categories/:id", requireDisciplineManager, h.DeleteCategory)
+	ketertibanAPI.Get("/me", h.GetMyViolations)
+	ketertibanAPI.Get("/violations", requireStaff, h.ListViolations)
+	ketertibanAPI.Post("/violations", requireDisciplineManager, h.RecordViolation)
+	ketertibanAPI.Delete("/violations/:id", requireDisciplineManager, h.DeleteViolation)
+	ketertibanAPI.Get("/summary", requireStaff, h.GetDisciplineSummary)
+	ketertibanAPI.Get("/achievements/me", h.GetMyAchievements)
+	ketertibanAPI.Get("/achievements", requireStaff, h.ListAchievements)
+	ketertibanAPI.Post("/achievements", requireAchievementRecorder, h.RecordAchievement)
+	ketertibanAPI.Delete("/achievements/:id", requireAchievementRecorder, h.DeleteAchievement)
 }
 
 func (h *Handler) ListCategories(c *fiber.Ctx) error {

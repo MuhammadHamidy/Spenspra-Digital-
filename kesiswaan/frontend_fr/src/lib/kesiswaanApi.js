@@ -1,6 +1,6 @@
 import { getSsoPortalBaseUrl, tokenStorage } from './tokenStorage';
 
-function getKesiswaanApiBases() {
+export function getKesiswaanApiBases() {
   const bases = [];
   if (process.env.NEXT_PUBLIC_KESISWAAN_API_URL) {
     bases.push(process.env.NEXT_PUBLIC_KESISWAAN_API_URL);
@@ -17,7 +17,7 @@ function getKesiswaanApiBases() {
   return [...new Set(bases.map((b) => String(b || '').replace(/\/+$/, '')).filter(Boolean))];
 }
 
-function getSsoApiBases() {
+export function getSsoApiBases() {
   const bases = [];
   if (process.env.NEXT_PUBLIC_API_URL) {
     bases.push(process.env.NEXT_PUBLIC_API_URL);
@@ -35,7 +35,7 @@ function getSsoApiBases() {
   return [...new Set(bases.map((b) => String(b || '').replace(/\/+$/, '')).filter(Boolean))];
 }
 
-async function fetchJsonWithFallback(bases, endpoint, options = {}) {
+export async function fetchJsonWithFallback(bases, endpoint, options = {}) {
   const token = tokenStorage.getToken();
   const cleanEndpoint = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
   const headers = {
@@ -108,21 +108,31 @@ export const kesiswaanApi = {
     return { year: local.academicYear, semester: local.semester };
   },
 
-  // ---- Tatib & Prestasi ----
+  listCourses: async () => {
+    const res = await fetchJsonWithFallback(getSsoApiBases(), '/school/courses');
+    return res;
+  },
+
+  listClasses: async () => {
+    const res = await fetchJsonWithFallback(getSsoApiBases(), '/school/classes');
+    return res;
+  },
+
+  // ---- Ketertiban & Prestasi ----
   listCategories: async (activeOnly = false) =>
-    fetchKesiswaanJson(`/discipline/categories${activeOnly ? '?active_only=true' : ''}`),
+    fetchKesiswaanJson(`/ketertiban/categories${activeOnly ? '?active_only=true' : ''}`),
 
   createCategory: async (payload) =>
-    fetchKesiswaanJson('/discipline/categories', { method: 'POST', body: JSON.stringify(payload) }),
+    fetchKesiswaanJson('/ketertiban/categories', { method: 'POST', body: JSON.stringify(payload) }),
 
   updateCategory: async (id, payload) =>
-    fetchKesiswaanJson(`/discipline/categories/${encodeURIComponent(id)}`, {
+    fetchKesiswaanJson(`/ketertiban/categories/${encodeURIComponent(id)}`, {
       method: 'PUT',
       body: JSON.stringify(payload),
     }),
 
   deleteCategory: async (id) =>
-    fetchKesiswaanJson(`/discipline/categories/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+    fetchKesiswaanJson(`/ketertiban/categories/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 
   listViolations: async (params = {}) => {
     const q = new URLSearchParams();
@@ -131,14 +141,14 @@ export const kesiswaanApi = {
     if (params.studentId) q.set('student_id', params.studentId);
     if (params.nisn) q.set('nisn', params.nisn);
     const qs = q.toString();
-    return fetchKesiswaanJson(`/discipline/violations${qs ? `?${qs}` : ''}`);
+    return fetchKesiswaanJson(`/ketertiban/violations${qs ? `?${qs}` : ''}`);
   },
 
   recordViolation: async (payload) =>
-    fetchKesiswaanJson('/discipline/violations', { method: 'POST', body: JSON.stringify(payload) }),
+    fetchKesiswaanJson('/ketertiban/violations', { method: 'POST', body: JSON.stringify(payload) }),
 
   deleteViolation: async (id) =>
-    fetchKesiswaanJson(`/discipline/violations/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+    fetchKesiswaanJson(`/ketertiban/violations/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 
   getMyViolations: async ({ nisn = '', academicYear = '', semester = '' } = {}) => {
     const q = new URLSearchParams();
@@ -146,30 +156,30 @@ export const kesiswaanApi = {
     if (academicYear) q.set('academic_year', academicYear);
     if (semester) q.set('semester', semester);
     const qs = q.toString();
-    return fetchKesiswaanJson(`/discipline/me${qs ? `?${qs}` : ''}`);
+    return fetchKesiswaanJson(`/ketertiban/me${qs ? `?${qs}` : ''}`);
   },
 
-  getDisciplineSummary: async () => fetchKesiswaanJson('/discipline/summary'),
+  getDisciplineSummary: async () => fetchKesiswaanJson('/ketertiban/summary'),
 
   listAchievements: async (params = {}) => {
     const q = new URLSearchParams();
     if (params.className) q.set('class_name', params.className);
     if (params.level) q.set('level', params.level);
     const qs = q.toString();
-    return fetchKesiswaanJson(`/achievements${qs ? `?${qs}` : ''}`);
+    return fetchKesiswaanJson(`/ketertiban/achievements${qs ? `?${qs}` : ''}`);
   },
 
   recordAchievement: async (payload) =>
-    fetchKesiswaanJson('/achievements', { method: 'POST', body: JSON.stringify(payload) }),
+    fetchKesiswaanJson('/ketertiban/achievements', { method: 'POST', body: JSON.stringify(payload) }),
 
   deleteAchievement: async (id) =>
-    fetchKesiswaanJson(`/achievements/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+    fetchKesiswaanJson(`/ketertiban/achievements/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 
   getMyAchievements: async ({ nisn = '' } = {}) => {
     const q = new URLSearchParams();
     if (nisn && nisn !== '-') q.set('nisn', nisn);
     const qs = q.toString();
-    return fetchKesiswaanJson(`/achievements/me${qs ? `?${qs}` : ''}`);
+    return fetchKesiswaanJson(`/ketertiban/achievements/me${qs ? `?${qs}` : ''}`);
   },
 
   // ---- BK: Plotting Rombel ----

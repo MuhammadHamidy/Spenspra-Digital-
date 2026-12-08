@@ -170,17 +170,33 @@ func (a *AuthMiddleware) Authenticate() fiber.Handler {
 			sub, _ = claims["id"].(string)
 		}
 		roleName, _ := claims["role_name"].(string)
-		fullName, _ := claims["full_name"].(string)
 		username, _ := claims["username"].(string)
+		fullName, _ := claims["full_name"].(string)
 		className, _ := claims["class_name"].(string)
 
 		c.Locals("user_id", strings.Clone(strings.TrimSpace(sub)))
-		c.Locals("user_role", strings.Clone(strings.ToUpper(strings.TrimSpace(roleName))))
-		c.Locals("full_name", strings.Clone(strings.TrimSpace(fullName)))
+		c.Locals("user_role", normalizeSSORole(username, roleName))
 		c.Locals("username", strings.Clone(strings.TrimSpace(username)))
+		c.Locals("full_name", strings.Clone(strings.TrimSpace(fullName)))
 		c.Locals("class_name", strings.Clone(strings.TrimSpace(className)))
 
 		return c.Next()
+	}
+}
+
+func normalizeSSORole(username, roleName string) string {
+	if strings.EqualFold(strings.TrimSpace(username), "Admin_Spenspra") {
+		return "ADMIN"
+	}
+	switch strings.ToUpper(strings.TrimSpace(roleName)) {
+	case "SUPER_ADMIN", "ADMIN", "ADMIN_RAPOR", "ADMIN_ABSENSI", "ADMIN_ELEARNING", "ADMIN_KESISWAAN":
+		return "GURU"
+	case "ADMIN_PROKTOR":
+		return "PROKTOR"
+	case "ADMIN_PERPUS":
+		return "PUSTAKAWAN"
+	default:
+		return strings.ToUpper(strings.TrimSpace(roleName))
 	}
 }
 
@@ -220,7 +236,7 @@ func IsStaffRole(role string) bool {
 func CanManageDiscipline(role string) bool {
 	switch strings.ToUpper(strings.TrimSpace(role)) {
 	case "GURU_BK", "BK", "KONSELOR", "GURU_TATIB", "TATIB", "TIM_TATIB",
-		"KESISWAAN", "ADMIN_KESISWAAN", "WAKA_KESISWAAN", "SUPER_ADMIN", "ADMIN":
+		"KESISWAAN", "WAKA_KESISWAAN", "ADMIN":
 		return true
 	default:
 		return false
@@ -241,7 +257,7 @@ func CanRecordAchievement(role string) bool {
 
 func CanManageBK(role string) bool {
 	switch strings.ToUpper(strings.TrimSpace(role)) {
-	case "GURU_BK", "BK", "KONSELOR", "SUPER_ADMIN", "ADMIN":
+	case "GURU_BK", "BK", "KONSELOR", "ADMIN":
 		return true
 	default:
 		return false

@@ -41,100 +41,157 @@ export function useKesiswaanAuth() {
 export default function AppShell({ children }) {
   const pathname = usePathname();
   const { user, role, period, loading, logout } = useKesiswaanAuth();
+  const [collapsed, setCollapsed] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
   const isSiswa = isStudentRole(role);
   const isKepsek = isPrincipalRole(role);
   const showBKPanel = canManagePlotting(role) && !isKepsek;
 
+  useEffect(() => {
+    const savedState = document.cookie
+      .split('; ')
+      .find((cookie) => cookie.startsWith('kesiswaan-nav-collapsed='));
+    if (savedState) setCollapsed(savedState.split('=')[1] === 'true');
+  }, []);
+
+  useEffect(() => {
+    if (!mobileOpen) return undefined;
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') setMobileOpen(false);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [mobileOpen]);
+
+  const canMonitorKurikulum =
+    !!user &&
+    !isSiswa &&
+    (isKepsek || canManagePlotting(role) || ['ADMIN', 'SUPER_ADMIN', 'WAKA_KURIKULUM'].includes(role));
+
   const navItems = [
-    { href: '/', label: 'Beranda Kesiswaan', show: true },
-    { href: '/tatib', label: 'Tata Tertib & Prestasi', show: !!user },
-    { href: '/bk/konseling', label: isSiswa ? 'Konseling & Bot AI BK' : 'Pratinjau Konseling Siswa', show: !!user && !isKepsek },
+    { href: '/', label: 'Beranda Kesiswaan' },
+    { href: '/ketertiban', label: 'Ketertiban & Prestasi', show: !!user },
+    { href: '/kurikulum/perangkat', label: 'Perangkat Pembelajaran', show: !!user && !isSiswa },
+    { href: '/kurikulum/monitoring', label: 'Monitoring Perangkat', show: canMonitorKurikulum },
+    { href: '/presensi/jurnal', label: 'Presensi & Jurnal JP', show: !!user && !isSiswa },
+    { href: '/presensi/jadwal-piket', label: 'Jadwal & Guru Piket', show: !!user && !isSiswa },
+    { href: '/presensi/wa-ortu', label: 'Rekap WA Ortu', show: !!user && !isSiswa },
+    { href: '/attendance', label: 'Presensi QR', show: !!user && !isSiswa },
+    {
+      href: '/bk/konseling',
+      label: isSiswa ? 'Konseling & Bot AI BK' : 'Pratinjau Konseling Siswa',
+      show: !!user && !isKepsek,
+    },
     { href: '/bk/panel', label: 'Panel Guru BK & Plotting', show: !!user && showBKPanel },
-  ].filter((item) => item.show);
+  ].filter((item) => item.show !== false);
 
   const ssoHomeUrl = isSiswa
     ? `${getSsoPortalBaseUrl()}/siswa`
     : user
-    ? `${getSsoPortalBaseUrl()}/guru`
-    : `${getSsoPortalBaseUrl()}/`;
+      ? `${getSsoPortalBaseUrl()}/guru`
+      : `${getSsoPortalBaseUrl()}/`;
   const ssoHomeLabel = isSiswa ? '← Portal Siswa' : user ? '← Portal Guru' : '← Portal SSO';
+  const toggleSidebar = () => {
+    const next = !collapsed;
+    setCollapsed(next);
+    document.cookie = `kesiswaan-nav-collapsed=${next}; path=/; max-age=31536000; samesite=lax`;
+  };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F8F9FC] text-[#172033]">
-      <header className="sticky top-0 z-30 bg-white border-b border-[#E5E7EB]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <Link href="/" className="flex items-center gap-2.5">
-              <div className="h-9 w-9 rounded-lg border border-[#E5E7EB] bg-white p-1 flex items-center justify-center shrink-0">
-                <img src="/image/new_logo_prambon.png" alt="Logo SMPN 1 Prambon" className="h-full w-full object-contain" />
-              </div>
-              <div>
-                <p className="text-xs sm:text-sm font-bold text-[#4B3B78] leading-tight">
-                  KESISWAAN &amp; BK SPENSPRA
-                </p>
-                <p className="text-[11px] text-[#667085] leading-tight">
-                  SMP Negeri 1 Prambon · T.A {period.academicYear} ({period.semester})
-                </p>
-              </div>
-            </Link>
-          </div>
+    <div className={`app-frame${collapsed ? ' is-collapsed' : ''}`}>
+      {mobileOpen && (
+        <button
+          type="button"
+          className="app-drawer-backdrop"
+          aria-label="Tutup menu"
+          onClick={() => setMobileOpen(false)}
+        />
+      )}
 
-          <nav className="flex flex-wrap items-center gap-1.5">
-            {navItems.map((item) => {
-              const active = pathname === item.href || (item.href !== '/' && pathname?.startsWith(item.href));
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-                    active
-                      ? 'bg-[#4B3B78] text-white'
-                      : 'text-[#172033] hover:bg-[#EDEAF5] hover:text-[#30264F]'
-                  }`}
-                >
-                  {item.label}
-                </Link>
-              );
-            })}
-          </nav>
+      <aside className={`app-sidebar${mobileOpen ? ' is-open' : ''}`} aria-label="Navigasi utama">
+        <Link href="/" className="app-brand" onClick={() => setMobileOpen(false)}>
+          <span className="app-brand-logo">
+            <img src="/image/new_logo_prambon.png" alt="Logo SMPN 1 Prambon" />
+          </span>
+          <span className="app-brand-copy">
+            <strong>KESISWAAN &amp; BK SPENSPRA</strong>
+            <small>SMP Negeri 1 Prambon · T.A {period.academicYear} ({period.semester})</small>
+          </span>
+        </Link>
 
-          <div className="flex items-center gap-2">
-            <a
-              href={ssoHomeUrl}
-              className="px-3 py-1.5 rounded-lg border border-[#E5E7EB] bg-white text-[11px] font-semibold text-[#172033] hover:bg-[#F8F9FC]"
-            >
-              <span>{ssoHomeLabel}</span>
-            </a>
-
-            {!loading && user ? (
-              <div className="flex items-center gap-2">
-                <span className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#EDEAF5] text-[#30264F] border border-[#B9B0D2] text-[11px] font-semibold">
-                  <span>{user.name || user.full_name || user.username}</span>
-                  <span className="opacity-70">· {role || 'USER'}</span>
-                </span>
-                <button
-                  type="button"
-                  onClick={logout}
-                  className="px-3 py-1.5 rounded-lg border border-[#E6B8B3] bg-[#FFF9F8] text-[11px] font-bold text-[#C0392B] hover:bg-[#FDECEB]"
-                >
-                  Keluar
-                </button>
-              </div>
-            ) : !loading ? (
-              <a
-                href={buildSsoLoginUrl(pathname || '/')}
-                className="px-3.5 py-1.5 rounded-lg bg-[#4B3B78] text-[11px] font-bold text-white hover:bg-[#3D2E66]"
+        <nav className="app-nav">
+          {navItems.map((item) => {
+            const active = pathname === item.href || (item.href !== '/' && pathname?.startsWith(item.href));
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                title={collapsed ? item.label : undefined}
+                aria-current={active ? 'page' : undefined}
+                onClick={() => setMobileOpen(false)}
+                className={`app-nav-link${active ? ' is-active' : ''}`}
               >
-                Masuk SSO
-              </a>
+                <span className="app-nav-icon" aria-hidden="true">{item.label.charAt(0)}</span>
+                <span className="app-nav-label">{item.label}</span>
+              </Link>
+            );
+          })}
+        </nav>
+
+        <div className="app-sidebar-bottom">
+          {!loading && user && (
+            <button type="button" onClick={logout} className="app-logout">
+              Keluar
+            </button>
+          )}
+          <button
+            type="button"
+            className="app-collapse-toggle"
+            aria-label={collapsed ? 'Perbesar menu' : 'Perkecil menu'}
+            aria-expanded={!collapsed}
+            onClick={toggleSidebar}
+          >
+            <span aria-hidden="true">{collapsed ? '›' : '‹'}</span>
+            <span className="app-nav-label">{collapsed ? 'Perbesar menu' : 'Perkecil menu'}</span>
+          </button>
+        </div>
+      </aside>
+
+      <div className="app-content">
+        <header className="app-topbar">
+          <button
+            type="button"
+            className="app-mobile-toggle"
+            aria-label="Buka menu navigasi"
+            aria-expanded={mobileOpen}
+            onClick={() => setMobileOpen(true)}
+          >
+            <span aria-hidden="true">☰</span>
+          </button>
+          <div className="app-topbar-heading">
+            <span className="app-topbar-title">KESISWAAN &amp; BK SPENSPRA</span>
+            <span className="app-topbar-period">T.A {period.academicYear} ({period.semester})</span>
+          </div>
+          <div className="app-topbar-actions">
+            <a href={ssoHomeUrl} className="app-sso-home">{ssoHomeLabel}</a>
+            {!loading && user ? (
+              <span className="app-user-chip">
+                <span className="app-user-avatar" aria-hidden="true">
+                  {(user.name || user.full_name || user.username || 'U').charAt(0).toUpperCase()}
+                </span>
+                <span className="app-user-copy">
+                  <strong>{user.name || user.full_name || user.username}</strong>
+                  <small>{role || 'USER'}</small>
+                </span>
+              </span>
+            ) : !loading ? (
+              <a href={buildSsoLoginUrl(pathname || '/')} className="app-login-link">Masuk SSO</a>
             ) : null}
           </div>
-        </div>
-      </header>
+        </header>
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
-        {children}
-      </main>
+        <main className="app-main">{children}</main>
+      </div>
     </div>
   );
 }

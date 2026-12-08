@@ -97,7 +97,7 @@ function SsoCallbackHandler() {
     let target = redirect && redirect.startsWith('/') ? redirect : '';
     if (!target) {
       if (isPrincipalRole(role)) {
-        target = '/tatib';
+        target = '/ketertiban';
       } else if (isStudentRole(role)) {
         target = '/bk/konseling';
       } else if (['GURU_BK', 'BK', 'KONSELOR', 'KESISWAAN'].includes(role)) {
@@ -112,9 +112,9 @@ function SsoCallbackHandler() {
   }, [router, searchParams]);
 
   return (
-    <div className="min-h-screen bg-[#F8F9FC] flex items-center justify-center p-6">
-      <div className="max-w-md w-full rounded-2xl border border-[#E5E7EB] bg-white p-6 text-center space-y-3 shadow-xs">
-        <div className="mx-auto h-12 w-12 rounded-[10px] border border-[#E5E7EB] p-1.5 flex items-center justify-center">
+    <div className="kesiswaan-callback">
+      <div className="kesiswaan-callback-card">
+        <div className="kesiswaan-callback-logo">
           <img src="/image/new_logo_prambon.png" alt="SMPN 1 Prambon" className="h-full w-full object-contain" />
         </div>
         <h1 className="text-base font-bold text-[#172033]">SSO Callback — Kesiswaan &amp; BK</h1>
@@ -126,7 +126,7 @@ function SsoCallbackHandler() {
 
 export default function KesiswaanSsoCallbackPage() {
   return (
-    <Suspense fallback={<div className="p-8 text-center text-xs text-[#667085]">Memuat sesi SSO...</div>}>
+    <Suspense fallback={<div className="kesiswaan-callback-fallback p-8 text-center text-xs text-[#667085]">Memuat sesi SSO...</div>}>
       <SsoCallbackHandler />
     </Suspense>
   );
