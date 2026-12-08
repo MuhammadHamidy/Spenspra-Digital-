@@ -22,6 +22,7 @@ func NewRepository(db *gorm.DB) domain.Repository {
 		&domain.AIUsageLog{},
 		&domain.AIQuotaOverride{},
 		&domain.DocumentTemplate{},
+		&domain.AISession{},
 	)
 	_ = db.Exec(`CREATE INDEX IF NOT EXISTS idx_kurikulum_docs_folder ON kurikulum.teaching_documents (academic_year, semester, subject_code, grade_level)`).Error
 	_ = db.Exec(`CREATE INDEX IF NOT EXISTS idx_kurikulum_docs_teacher ON kurikulum.teaching_documents (teacher_sso_id, academic_year, semester)`).Error
@@ -34,6 +35,8 @@ func NewRepository(db *gorm.DB) domain.Repository {
 	_ = db.Exec(`CREATE INDEX IF NOT EXISTS idx_ai_usage_log_sesi ON kurikulum.ai_usage_log (sesi_id)`).Error
 	_ = db.Exec(`CREATE INDEX IF NOT EXISTS idx_ai_quota_overrides_guru ON kurikulum.ai_quota_overrides (guru_id, expires_at)`).Error
 	_ = db.Exec(`CREATE INDEX IF NOT EXISTS idx_doc_templates_type_status ON kurikulum.document_templates (doc_type, status, is_default)`).Error
+	_ = db.Exec(`CREATE INDEX IF NOT EXISTS idx_ai_sessions_guru_updated ON kurikulum.ai_sessions (guru_id, updated_at DESC)`).Error
+	_ = db.Exec(`CREATE INDEX IF NOT EXISTS idx_ai_sessions_doc ON kurikulum.ai_sessions (document_id)`).Error
 	return &repository{db: db}
 }
 

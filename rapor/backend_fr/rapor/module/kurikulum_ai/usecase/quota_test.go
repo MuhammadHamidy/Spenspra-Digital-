@@ -214,6 +214,17 @@ func (r *stubQuotaRepo) CountDocumentsByTemplateID(context.Context, string) (int
 	return 0, nil
 }
 func (r *stubQuotaRepo) DeleteTemplate(context.Context, string) error { return nil }
+func (r *stubQuotaRepo) ListTeacherSchedules(context.Context, string, string, string, string) ([]domain.TeacherScheduleRow, error) {
+	return nil, nil
+}
+func (r *stubQuotaRepo) ListAISessions(context.Context, string, string, string, int) ([]domain.AISession, error) {
+	return nil, nil
+}
+func (r *stubQuotaRepo) GetAISessionByID(context.Context, string) (*domain.AISession, error) {
+	return nil, nil
+}
+func (r *stubQuotaRepo) CreateAISession(context.Context, *domain.AISession) error { return nil }
+func (r *stubQuotaRepo) UpdateAISession(context.Context, *domain.AISession) error { return nil }
 
 type stubAIProvider struct {
 	docModel  string
@@ -259,6 +270,42 @@ func (p *stubAIProvider) ChatAssist(ctx context.Context, _ domain.ChatAssistRequ
 
 func (p *stubAIProvider) DetectTemplateSchema(_ context.Context, req domain.DetectTemplateSchemaRequest) (*domain.TemplateSchema, domain.TokenUsage, bool, string, error) {
 	return req.BaseSchema, p.usage, p.fromAI, "", p.err
+}
+
+func (p *stubAIProvider) ConsultativeBrainstorm(_ context.Context, in domain.BrainstormInput) (domain.BrainstormOutput, domain.TokenUsage, bool, string, error) {
+	return domain.BrainstormOutput{
+		Reply:               "Bagaimana dengan pendekatan Problem-Based Learning?",
+		Stage:               domain.SessionStageSiapSusun,
+		ClarifyingQuestions: []string{"Sudah siap disusun ke template?"},
+		Options:             []domain.ConsultativeOption{{ID: "pbl", Label: "PBL", Reason: "Melatih analisis masalah."}},
+		SummaryDecisions:    map[string]string{"topik_utama": in.UserMessage, "model_pembelajaran": "PBL"},
+		ReadyToFill:         true,
+	}, p.usage, p.fromAI, "", p.err
+}
+
+func (p *stubAIProvider) FillTemplate(_ context.Context, in domain.FillTemplateInput) (domain.FillTemplateOutput, domain.TokenUsage, bool, string, error) {
+	vals := map[string]interface{}{"ringkasan": "Ringkasan hasil konsultasi AI"}
+	if in.Schema != nil {
+		for _, sec := range in.Schema.Sections {
+			for _, f := range sec.Fields {
+				if mv := in.MasterDefaults[f.Source]; mv != "" {
+					vals[f.Key] = mv
+				}
+			}
+		}
+	}
+	return domain.FillTemplateOutput{Values: vals}, p.usage, p.fromAI, "", p.err
+}
+
+func (p *stubAIProvider) ReviseTemplateField(_ context.Context, in domain.ReviseFieldInput) (domain.ReviseFieldOutput, domain.TokenUsage, bool, string, error) {
+	return domain.ReviseFieldOutput{
+		Value:       "Nilai terbarui: " + in.Instruction,
+		Explanation: "Kolom berhasil disesuaikan.",
+	}, p.usage, p.fromAI, "", p.err
+}
+
+func (p *stubAIProvider) CheckConsistency(_ context.Context, _ domain.ConsistencyInput) (domain.ConsistencyReport, domain.TokenUsage, bool, string, error) {
+	return domain.ConsistencyReport{Score: 95, Summary: "Perangkat selaras dan lengkap."}, p.usage, p.fromAI, "", p.err
 }
 
 func TestQuota_AtomicConcurrentReservation(t *testing.T) {

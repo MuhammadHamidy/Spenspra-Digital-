@@ -54,6 +54,15 @@ type AcademicPeriod struct {
 	KKM       int    `json:"kkm"`
 }
 
+type CalendarEvent struct {
+	ID          string `json:"id"`
+	Title       string `json:"title"`
+	Category    string `json:"category"`
+	StartDate   string `json:"start_date"`
+	EndDate     string `json:"end_date"`
+	Description string `json:"description"`
+}
+
 type GradeComponentInput struct {
 	ComponentCode  string  `json:"component_code"`
 	ComponentLabel string  `json:"component_label"`
@@ -381,6 +390,39 @@ func (c *Client) GetAcademicPeriod(ctx context.Context) (*AcademicPeriod, error)
 	if env.Data != nil {
 		c.setCache("period", env.Data, 60*time.Second)
 	}
+	return env.Data, nil
+}
+
+func (c *Client) ListCalendarEvents(ctx context.Context, authHeader, fromDate, toDate string) ([]CalendarEvent, error) {
+	from := strings.TrimSpace(fromDate)
+	to := strings.TrimSpace(toDate)
+	cacheKey := "calendar:" + from + ":" + to
+	if authHeader == "" {
+		if v, ok := c.getCache(cacheKey); ok {
+			return v.([]CalendarEvent), nil
+		}
+	}
+
+	u := c.ssoBaseURL + "/api/calendar/events"
+	params := url.Values{}
+	if from != "" {
+		params.Set("from", from)
+	}
+	if to != "" {
+		params.Set("to", to)
+	}
+	if enc := params.Encode(); enc != "" {
+		u += "?" + enc
+	}
+
+	var env struct {
+		Success bool            `json:"success"`
+		Data    []CalendarEvent `json:"data"`
+	}
+	if err := c.doJSON(ctx, http.MethodGet, u, authHeader, nil, &env); err != nil {
+		return nil, err
+	}
+	c.setCache(cacheKey, env.Data, 60*time.Second)
 	return env.Data, nil
 }
 

@@ -239,6 +239,10 @@ type AIProvider interface {
 	GenerateSection(ctx context.Context, req GenerateSectionRequest) (data map[string]interface{}, usage TokenUsage, fromAI bool, notice string, err error)
 	ChatAssist(ctx context.Context, req ChatAssistRequest) (reply string, suggestedTitle string, patch map[string]interface{}, usage TokenUsage, fromAI bool, notice string, err error)
 	DetectTemplateSchema(ctx context.Context, req DetectTemplateSchemaRequest) (schema *TemplateSchema, usage TokenUsage, fromAI bool, notice string, err error)
+	ConsultativeBrainstorm(ctx context.Context, in BrainstormInput) (out BrainstormOutput, usage TokenUsage, fromAI bool, notice string, err error)
+	FillTemplate(ctx context.Context, in FillTemplateInput) (out FillTemplateOutput, usage TokenUsage, fromAI bool, notice string, err error)
+	ReviseTemplateField(ctx context.Context, in ReviseFieldInput) (out ReviseFieldOutput, usage TokenUsage, fromAI bool, notice string, err error)
+	CheckConsistency(ctx context.Context, in ConsistencyInput) (report ConsistencyReport, usage TokenUsage, fromAI bool, notice string, err error)
 }
 
 type Repository interface {
@@ -275,6 +279,12 @@ type Repository interface {
 	ClearDefaultTemplateForDocType(ctx context.Context, docType, exceptID string) error
 	CountDocumentsByTemplateID(ctx context.Context, templateID string) (int64, error)
 	DeleteTemplate(ctx context.Context, id string) error
+
+	ListTeacherSchedules(ctx context.Context, teacherID, teacherName, academicYear, semester string) ([]TeacherScheduleRow, error)
+	ListAISessions(ctx context.Context, guruID, documentID, templateID string, limit int) ([]AISession, error)
+	GetAISessionByID(ctx context.Context, id string) (*AISession, error)
+	CreateAISession(ctx context.Context, s *AISession) error
+	UpdateAISession(ctx context.Context, s *AISession) error
 }
 
 type UseCase interface {
@@ -312,6 +322,15 @@ type UseCase interface {
 	UpdateTemplate(ctx context.Context, actorID, id string, req UpdateTemplateRequest) (*DocumentTemplate, error)
 	PreviewTemplate(ctx context.Context, id string, req PreviewTemplateRequest) (fileName, contentType string, payload []byte, err error)
 	DeleteTemplate(ctx context.Context, actorID, id string) (archived bool, err error)
+
+	GetTeachingContext(ctx context.Context, actorID, actorName, academicYear, semester string) (*TeachingContextResponse, error)
+	ListAISessions(ctx context.Context, actorID, documentID, templateID string) ([]AISession, error)
+	CreateAISession(ctx context.Context, actorID, actorName string, req CreateSessionRequest) (*AISession, error)
+	GetAISession(ctx context.Context, actorID, actorRole, id string) (*AISession, error)
+	SendSessionMessage(ctx context.Context, actorID, actorRole, sessionID string, req SessionMessageRequest) (*SessionMessageResponse, error)
+	FillTemplateFromSession(ctx context.Context, actorID, actorRole, sessionID string, req FillTemplateRequest) (*FillTemplateResponse, error)
+	ReviseSessionField(ctx context.Context, actorID, actorRole, sessionID string, req ReviseFieldRequest) (*ReviseFieldResponse, error)
+	CheckSessionConsistency(ctx context.Context, actorID, actorRole, sessionID string, req CheckConsistencyRequest) (*CheckConsistencyResponse, error)
 }
 
 func NormalizeDocType(raw string) (string, error) {

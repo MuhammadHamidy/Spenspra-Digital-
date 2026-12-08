@@ -37,6 +37,13 @@ func TestListStudentsByClassAndSyncGradeConfig(t *testing.T) {
 		case "/api/grades/components/config":
 			gotPutPath = r.URL.Path
 			_ = json.NewEncoder(w).Encode(map[string]interface{}{"success": true})
+		case "/api/calendar/events":
+			_ = json.NewEncoder(w).Encode(map[string]interface{}{
+				"success": true,
+				"data": []CalendarEvent{
+					{ID: "cal-1", Title: "Sumatif Tengah Semester", Category: "UJIAN", StartDate: "2026-09-21", EndDate: "2026-09-26"},
+				},
+			})
 		default:
 			http.NotFound(w, r)
 		}
@@ -44,6 +51,10 @@ func TestListStudentsByClassAndSyncGradeConfig(t *testing.T) {
 	defer srv.Close()
 
 	client := NewClientWithURLs(srv.URL, srv.URL)
+	events, err := client.ListCalendarEvents(context.Background(), "Bearer tok", "2026-07-01", "2026-12-31")
+	if err != nil || len(events) != 1 || events[0].ID != "cal-1" {
+		t.Fatalf("expected 1 calendar event, got %+v (err=%v)", events, err)
+	}
 	students, err := client.ListStudentsByClass(context.Background(), "Bearer tok", "7A")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
