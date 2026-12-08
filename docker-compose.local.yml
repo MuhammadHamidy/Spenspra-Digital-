@@ -5,10 +5,11 @@ services:
     profiles: ["seed"]
     volumes:
       - ./sso/backend_fr/sso/seeders/seed_local_admins.sql:/seeders/seed_local_admins.sql:ro
+      - ./sso/backend_fr/sso/seeders/seed_central_admin.sql:/seeders/seed_central_admin.sql:ro
     command:
       - "sh"
       - "-c"
-      - "psql -h postgres -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\" -v ON_ERROR_STOP=1 -f /seeders/seed_local_admins.sql"
+      - "psql -h postgres -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\" -v ON_ERROR_STOP=1 -f /seeders/seed_local_admins.sql -f /seeders/seed_central_admin.sql"
     environment:
       POSTGRES_USER: ${DB_USER:-user}
       POSTGRES_DB: ${SSO_DB_NAME:-presdig_sso}

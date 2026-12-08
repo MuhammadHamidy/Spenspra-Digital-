@@ -5,6 +5,8 @@ import { accountApiAdapter } from '@/lib/features/auth/infrastructure/accountApi
 import { schoolPeopleApi } from '@/lib/features/schoolPeopleApi';
 import ConfirmModal from '@/components/ConfirmModal';
 
+const CENTRAL_ADMIN_USERNAME = 'Admin_Spenspra';
+
 const APPS = [
   {
     id: 'elearning',
@@ -14,7 +16,6 @@ const APPS = [
     badge: 'bg-emerald-100 text-emerald-800 border-emerald-200',
     statusLabel: 'Rilis Aktif',
     roles: [
-      { code: 'ADMIN', label: 'Admin Belajar / CBT' },
       { code: 'PROKTOR', label: 'Proktor UAS / ASAS' },
       { code: 'GURU', label: 'Guru (Materi & CBT)' },
       { code: 'SISWA', label: 'Siswa (Belajar & Ujian CBT)' },
@@ -28,7 +29,6 @@ const APPS = [
     badge: 'bg-emerald-100 text-emerald-800 border-emerald-200',
     statusLabel: 'Rilis Aktif',
     roles: [
-      { code: 'ADMIN', label: 'Admin e-Rapor' },
       { code: 'GURU', label: 'Guru (Mapel/Walas)' },
       { code: 'KEPALA_SEKOLAH', label: 'Kepala Sekolah (Pantau)' },
       { code: 'SISWA', label: 'Siswa (Lihat Rapor)' },
@@ -42,7 +42,7 @@ const APPS = [
     badge: 'bg-emerald-100 text-emerald-800 border-emerald-200',
     statusLabel: 'Rilis Aktif',
     roles: [
-      { code: 'ADMIN', label: 'Admin Perpustakaan (Pustakawan)' },
+      { code: 'PUSTAKAWAN', label: 'Pustakawan' },
       { code: 'GURU', label: 'Guru (Peminjaman)' },
       { code: 'SISWA', label: 'Siswa (Riwayat & Pinjam)' },
     ],
@@ -55,7 +55,6 @@ const APPS = [
     badge: 'bg-emerald-100 text-emerald-800 border-emerald-200',
     statusLabel: 'Terintegrasi',
     roles: [
-      { code: 'ADMIN', label: 'Admin Presensi' },
       { code: 'GURU', label: 'Guru (Buka Sesi & Scan)' },
       { code: 'SISWA', label: 'Siswa (Kartu Barcode)' },
     ],
@@ -123,7 +122,9 @@ export default function AppAccessMatrixPage() {
           phone: p.phone || matchedAcc?.phone || '',
           role_name: matchedAcc?.role_name || matchedAcc?.roleName || p.person_type || 'GURU',
           category:
-            ['GURU', 'TENAGA_KEPENDIDIKAN', 'KEPALA_SEKOLAH'].includes(p.person_type)
+            String(matchedAcc?.username || '').toLowerCase() === CENTRAL_ADMIN_USERNAME.toLowerCase()
+              ? 'SYSTEM_ADMIN'
+              : ['GURU', 'TENAGA_KEPENDIDIKAN', 'KEPALA_SEKOLAH'].includes(p.person_type)
               ? 'GURU_TENDIK'
               : p.person_type === 'SISWA'
               ? 'SISWA'
@@ -138,8 +139,9 @@ export default function AppAccessMatrixPage() {
       accountsList.forEach((acc) => {
         if (!unifiedMap.has(acc.id)) {
           const role = (acc.role_name || acc.roleName || acc.role_id || '').toUpperCase();
-          const isSysAdmin = role.includes('ADMIN') || role.includes('SUPER');
-          const isStaff = role.includes('GURU') || role.includes('KEPALA') || role.includes('TENDIK');
+          const isSysAdmin = String(acc.username || '').toLowerCase() === CENTRAL_ADMIN_USERNAME.toLowerCase();
+          const isLegacyAdmin = ['SUPER_ADMIN', 'ADMIN', 'ADMIN_RAPOR', 'ADMIN_PERPUS', 'ADMIN_ABSENSI', 'ADMIN_PROKTOR'].includes(role);
+          const isStaff = role.includes('GURU') || role.includes('KEPALA') || role.includes('TENDIK') || isLegacyAdmin;
           const isStudent = role.includes('SISWA');
 
           unifiedMap.set(acc.id, {
@@ -152,7 +154,7 @@ export default function AppAccessMatrixPage() {
             email: acc.email || '',
             phone: acc.phone || '',
             role_name: acc.role_name || acc.roleName || 'PENGGUNA',
-            category: isSysAdmin ? 'SYSTEM_ADMIN' : isStaff ? 'GURU_TENDIK' : isStudent ? 'SISWA' : 'SYSTEM_ADMIN',
+            category: isSysAdmin ? 'SYSTEM_ADMIN' : isStaff ? 'GURU_TENDIK' : isStudent ? 'SISWA' : 'GURU_TENDIK',
             hasAccount: true,
           });
         }
@@ -163,62 +165,73 @@ export default function AppAccessMatrixPage() {
 
       const initialMap = {};
       combinedUsers.forEach((u) => {
-        const role = (u.role_name || '').toUpperCase();
+        const storedRole = (u.role_name || '').toUpperCase();
+        const isCentralAdmin = String(u.username || '').toLowerCase() === CENTRAL_ADMIN_USERNAME.toLowerCase();
+        const legacyAdminRoles = [
+          'SUPER_ADMIN',
+          'ADMIN',
+          'ADMIN_RAPOR',
+          'ADMIN_PERPUS',
+          'ADMIN_ABSENSI',
+          'ADMIN_PROKTOR',
+        ];
+        const role = isCentralAdmin
+          ? 'ADMIN'
+          : storedRole === 'ADMIN_PROKTOR'
+          ? 'PROKTOR'
+          : legacyAdminRoles.includes(storedRole)
+          ? u.category === 'GURU_TENDIK'
+            ? 'GURU'
+            : 'TENAGA_KEPENDIDIKAN'
+          : storedRole;
 
         // Tentukan apakah pengguna berstatus pendidik/guru
         const isEducator =
           role.includes('GURU') ||
           role.includes('WALI_KELAS') ||
-          role === 'ADMIN_PERPUS' ||
-          role === 'ADMIN_RAPOR' ||
-          role === 'ADMIN_ABSENSI' ||
           u.category === 'GURU_TENDIK' ||
           (u.nimNip && u.nimNip.length > 5 && !role.includes('SISWA'));
 
         // Tentukan peran dasar SSO secara presisi:
-        // Guru/Pendidik peran utamanya di sekolah adalah GURU, meskipun memegang tugas tambahan admin perpustakaan/rapor!
         let ssoRole = 'GURU';
-        if (role === 'SUPER_ADMIN' || role.includes('SUPER')) ssoRole = 'SUPER_ADMIN';
+        if (role === 'ADMIN') ssoRole = 'ADMIN';
         else if (role === 'GURU_PROKTOR' || role === 'KOORDINATOR_UAS') ssoRole = 'GURU_PROKTOR';
-        else if (['PROKTOR', 'ADMIN_PROKTOR'].includes(role)) ssoRole = 'PROKTOR';
+        else if (role === 'PROKTOR') ssoRole = 'PROKTOR';
         else if (role.includes('KEPALA')) ssoRole = 'KEPALA_SEKOLAH';
         else if (role.includes('SISWA')) ssoRole = 'SISWA';
         else if (role.includes('TENDIK') || role.includes('TENAGA_KEPENDIDIKAN') || role.includes('STAFF')) ssoRole = 'TENAGA_KEPENDIDIKAN';
-        else if (role === 'ADMIN_RAPOR') ssoRole = 'ADMIN_RAPOR';
-        else if (role === 'ADMIN_PERPUS' || role === 'PUSTAKAWAN') ssoRole = 'ADMIN_PERPUS';
-        else if (role === 'ADMIN_ABSENSI') ssoRole = 'ADMIN_ABSENSI';
+        else if (role === 'PUSTAKAWAN') ssoRole = 'PUSTAKAWAN';
         else if (isEducator) ssoRole = 'GURU';
-        else if (role === 'ADMIN') ssoRole = 'ADMIN';
         else ssoRole = role || 'GURU';
 
         // Tentukan peran Belajar (LMS & CBT) sesuai matriks ketat
         let elearningVal = 'NONE';
-        if (role === 'SUPER_ADMIN' || role === 'ADMIN_RAPOR' || role === 'ADMIN_PERPUS' || role === 'PUSTAKAWAN' || role.includes('KEPALA')) elearningVal = 'NONE';
+        if (isCentralAdmin) elearningVal = 'ADMIN';
+        else if (role === 'PUSTAKAWAN' || role.includes('KEPALA')) elearningVal = 'NONE';
         else if (role === 'GURU_PROKTOR' || role === 'KOORDINATOR_UAS') elearningVal = 'GURU_PROKTOR';
-        else if (['PROKTOR', 'ADMIN_PROKTOR'].includes(role)) elearningVal = 'ADMIN';
+        else if (role === 'PROKTOR') elearningVal = 'PROKTOR';
         else if (role.includes('SISWA')) elearningVal = 'SISWA';
         else if (isEducator) elearningVal = 'GURU';
 
         // Tentukan peran e-Rapor sesuai matriks ketat
         let eraporVal = 'NONE';
-        if (role === 'SUPER_ADMIN' || role === 'ADMIN_PERPUS' || role === 'PUSTAKAWAN' || role === 'ADMIN_PROKTOR') eraporVal = 'NONE';
-        else if (role === 'ADMIN_RAPOR') eraporVal = 'ADMIN';
+        if (isCentralAdmin) eraporVal = 'ADMIN';
+        else if (role === 'PUSTAKAWAN') eraporVal = 'NONE';
         else if (role.includes('KEPALA')) eraporVal = 'KEPALA_SEKOLAH';
         else if (role.includes('SISWA')) eraporVal = 'SISWA';
         else if (isEducator || ['PROKTOR', 'GURU_PROKTOR', 'KOORDINATOR_UAS'].includes(role)) eraporVal = 'GURU';
 
         // Tentukan peran e-Perpus sesuai matriks ketat
         let eperpusVal = 'NONE';
-        if (role === 'SUPER_ADMIN' || role === 'ADMIN_RAPOR' || role === 'ADMIN_PROKTOR') eperpusVal = 'NONE';
-        else if (role === 'ADMIN_PERPUS' || role === 'PUSTAKAWAN') eperpusVal = 'ADMIN';
+        if (isCentralAdmin) eperpusVal = 'ADMIN';
+        else if (role === 'PUSTAKAWAN') eperpusVal = 'PUSTAKAWAN';
         else if (role.includes('KEPALA')) eperpusVal = 'GURU';
         else if (role.includes('SISWA')) eperpusVal = 'SISWA';
         else if (isEducator || ['PROKTOR', 'GURU_PROKTOR', 'KOORDINATOR_UAS'].includes(role)) eperpusVal = 'GURU';
 
         // Tentukan peran Presensi
         let presensiVal = 'NONE';
-        if (role === 'SUPER_ADMIN') presensiVal = 'NONE';
-        else if (role === 'ADMIN_ABSENSI') presensiVal = 'ADMIN';
+        if (isCentralAdmin) presensiVal = 'ADMIN';
         else if (role.includes('SISWA')) presensiVal = 'SISWA';
         else if (isEducator || role === 'GURU_PROKTOR' || role === 'KOORDINATOR_UAS') presensiVal = 'GURU';
 
@@ -250,36 +263,26 @@ export default function AppAccessMatrixPage() {
 
       // Sinkronisasi otomatis antar dropdown agar konsisten sesuai matriks ketat
       if (key === 'ssoRole') {
-        if (newRole === 'SUPER_ADMIN') {
-          updated.elearning = 'NONE';
-          updated.erapor = 'NONE';
-          updated.eperpus = 'NONE';
-          updated.presensi = 'NONE';
+        if (newRole === 'ADMIN') {
+          updated.elearning = 'ADMIN';
+          updated.erapor = 'ADMIN';
+          updated.eperpus = 'ADMIN';
+          updated.presensi = 'ADMIN';
         } else if (newRole === 'GURU_PROKTOR') {
           updated.elearning = 'GURU_PROKTOR';
           updated.erapor = 'GURU';
           updated.eperpus = 'GURU';
           updated.presensi = 'GURU';
         } else if (newRole === 'PROKTOR') {
-          updated.elearning = 'ADMIN';
+          updated.elearning = 'PROKTOR';
           updated.erapor = 'GURU';
           updated.eperpus = 'GURU';
           updated.presensi = 'GURU';
-        } else if (newRole === 'ADMIN_RAPOR') {
-          updated.erapor = 'ADMIN';
-          updated.elearning = 'NONE';
-          updated.eperpus = 'NONE';
-          updated.presensi = 'NONE';
-        } else if (newRole === 'ADMIN_PERPUS') {
-          updated.eperpus = 'ADMIN';
+        } else if (newRole === 'PUSTAKAWAN') {
           updated.elearning = 'NONE';
           updated.erapor = 'NONE';
+          updated.eperpus = 'PUSTAKAWAN';
           updated.presensi = 'NONE';
-        } else if (newRole === 'ADMIN_ABSENSI') {
-          updated.presensi = 'ADMIN';
-          updated.elearning = 'NONE';
-          updated.erapor = 'NONE';
-          updated.eperpus = 'NONE';
         } else if (newRole === 'KEPALA_SEKOLAH') {
           updated.elearning = 'NONE';
           updated.erapor = 'KEPALA_SEKOLAH';
@@ -297,32 +300,13 @@ export default function AppAccessMatrixPage() {
           updated.presensi = 'SISWA';
         }
       } else if (key === 'erapor') {
-        if (newRole === 'ADMIN' && updated.ssoRole !== 'SUPER_ADMIN' && updated.ssoRole !== 'GURU') {
-          updated.ssoRole = 'ADMIN_RAPOR';
-          if (!updated.elearning || updated.elearning === 'NONE') updated.elearning = 'GURU';
-          if (!updated.eperpus || updated.eperpus === 'NONE') updated.eperpus = 'GURU';
-          if (!updated.presensi || updated.presensi === 'NONE') updated.presensi = 'GURU';
-        } else if (newRole === 'KEPALA_SEKOLAH') {
+        if (newRole === 'KEPALA_SEKOLAH') {
           updated.ssoRole = 'KEPALA_SEKOLAH';
-        }
-      } else if (key === 'eperpus') {
-        if (newRole === 'ADMIN' && updated.ssoRole !== 'SUPER_ADMIN' && updated.ssoRole !== 'GURU') {
-          updated.ssoRole = 'ADMIN_PERPUS';
-          if (!updated.elearning || updated.elearning === 'NONE') updated.elearning = 'GURU';
-          if (!updated.erapor || updated.erapor === 'NONE') updated.erapor = 'GURU';
-          if (!updated.presensi || updated.presensi === 'NONE') updated.presensi = 'GURU';
-        }
-      } else if (key === 'presensi') {
-        if (newRole === 'ADMIN' && updated.ssoRole !== 'SUPER_ADMIN' && updated.ssoRole !== 'GURU') {
-          updated.ssoRole = 'ADMIN_ABSENSI';
-          if (!updated.elearning || updated.elearning === 'NONE') updated.elearning = 'GURU';
-          if (!updated.erapor || updated.erapor === 'NONE') updated.erapor = 'GURU';
-          if (!updated.eperpus || updated.eperpus === 'NONE') updated.eperpus = 'GURU';
         }
       } else if (key === 'elearning') {
         if (newRole === 'GURU_PROKTOR') {
           updated.ssoRole = 'GURU_PROKTOR';
-        } else if (newRole === 'ADMIN' && ['GURU', 'GURU_PROKTOR', 'TENAGA_KEPENDIDIKAN'].includes(updated.ssoRole)) {
+        } else if (newRole === 'PROKTOR' && ['GURU', 'GURU_PROKTOR', 'TENAGA_KEPENDIDIKAN'].includes(updated.ssoRole)) {
           updated.ssoRole = 'PROKTOR';
         } else if (newRole === 'SISWA') {
           updated.ssoRole = 'SISWA';
@@ -346,10 +330,13 @@ export default function AppAccessMatrixPage() {
 
     const userRoles = accessMap[user.id] || {};
     const { ssoRole, elearning, erapor, eperpus, presensi } = userRoles;
+    const isCentralAdmin = String(user.username || '').toLowerCase() === CENTRAL_ADMIN_USERNAME.toLowerCase();
 
     let updatedRole = ssoRole || 'GURU';
-    if (ssoRole === 'SUPER_ADMIN') {
-      updatedRole = 'SUPER_ADMIN';
+    if (ssoRole === 'ADMIN' && isCentralAdmin) {
+      updatedRole = 'ADMIN';
+    } else if (ssoRole === 'ADMIN') {
+      updatedRole = user.category === 'GURU_TENDIK' ? 'GURU' : 'TENAGA_KEPENDIDIKAN';
     } else if (ssoRole === 'KEPALA_SEKOLAH') {
       updatedRole = 'KEPALA_SEKOLAH';
     } else if (ssoRole === 'SISWA') {
@@ -358,26 +345,14 @@ export default function AppAccessMatrixPage() {
       updatedRole = 'GURU_PROKTOR';
     } else if (ssoRole === 'GURU') {
       if (elearning === 'GURU_PROKTOR') updatedRole = 'GURU_PROKTOR';
-      else if (elearning === 'ADMIN') updatedRole = 'PROKTOR';
-      else if (eperpus === 'ADMIN') updatedRole = 'ADMIN_PERPUS';
-      else if (erapor === 'ADMIN') updatedRole = 'ADMIN_RAPOR';
-      else if (presensi === 'ADMIN') updatedRole = 'ADMIN_ABSENSI';
+      else if (elearning === 'PROKTOR') updatedRole = 'PROKTOR';
       else updatedRole = 'GURU';
-    } else if (ssoRole === 'ADMIN_RAPOR') {
-      updatedRole = 'ADMIN_RAPOR';
-    } else if (ssoRole === 'ADMIN_PERPUS') {
-      updatedRole = 'ADMIN_PERPUS';
-    } else if (ssoRole === 'ADMIN_ABSENSI') {
-      updatedRole = 'ADMIN_ABSENSI';
-    } else if (ssoRole === 'ADMIN') {
-      updatedRole = 'ADMIN';
     } else if (ssoRole === 'PROKTOR') {
       updatedRole = 'PROKTOR';
     } else if (ssoRole === 'TENAGA_KEPENDIDIKAN') {
-      if (eperpus === 'ADMIN') updatedRole = 'ADMIN_PERPUS';
-      else if (erapor === 'ADMIN') updatedRole = 'ADMIN_RAPOR';
-      else if (presensi === 'ADMIN') updatedRole = 'ADMIN_ABSENSI';
-      else updatedRole = 'TENAGA_KEPENDIDIKAN';
+      updatedRole = 'TENAGA_KEPENDIDIKAN';
+    } else if (ssoRole === 'PUSTAKAWAN') {
+      updatedRole = 'PUSTAKAWAN';
     } else {
       updatedRole = ssoRole || 'GURU';
     }
@@ -565,10 +540,10 @@ export default function AppAccessMatrixPage() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <h1 className="text-xl font-bold text-slate-900 tracking-tight">
-              Akses Aplikasi & Matriks Peran (PRD FR-S3)
+              Pengguna & Akses Layanan
             </h1>
             <p className="text-xs text-slate-500 mt-0.5">
-              Kelola otorisasi akses per pengguna untuk <strong>e-Rapor</strong>, <strong>e-Perpus (Pustakawan)</strong>, <strong>Presensi</strong>, serta penetapan <strong>Super Admin</strong>.
+              Kelola akses layanan Guru, Proktor, Pustakawan, dan Siswa. Kendali Admin Sekolah hanya dimiliki akun pusat.
             </p>
           </div>
           <button
@@ -617,19 +592,19 @@ export default function AppAccessMatrixPage() {
         {[
           { key: 'GURU_TENDIK', label: `Guru & Tenaga Kependidikan (${teacherStaffCount})` },
           { key: 'SISWA', label: `Siswa (${studentCount})` },
-          { key: 'SYSTEM_ADMIN', label: `Admin Sistem & Layanan (${adminCount})` },
+          { key: 'SYSTEM_ADMIN', label: `Admin Sekolah (${adminCount})` },
           { key: 'ALL', label: `Semua Pengguna (${users.length})` },
         ].map((tab) => (
           <button
             key={tab.key}
             onClick={() => setActiveTabFilter(tab.key)}
             className={`pb-3 transition relative cursor-pointer ${
-              activeTabFilter === tab.key ? 'text-blue-700' : 'text-slate-500 hover:text-slate-900'
+              activeTabFilter === tab.key ? 'text-primary-700' : 'text-slate-500 hover:text-slate-900'
             }`}
           >
             {tab.label}
             {activeTabFilter === tab.key && (
-              <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-blue-600 rounded-full" />
+              <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-primary-700 rounded-full" />
             )}
           </button>
         ))}
@@ -644,7 +619,7 @@ export default function AppAccessMatrixPage() {
               placeholder="Cari nama atau NIP/NISN..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full sm:w-72 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full sm:w-72 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-primary-500"
             />
           </div>
 
@@ -689,6 +664,7 @@ export default function AppAccessMatrixPage() {
                     presensi: 'NONE',
                   };
                   const isSaving = savingId === u.id;
+                  const isCentralAdmin = String(u.username || '').toLowerCase() === CENTRAL_ADMIN_USERNAME.toLowerCase();
 
                   return (
                     <tr key={u.id} className="hover:bg-slate-50/70 transition">
@@ -709,21 +685,17 @@ export default function AppAccessMatrixPage() {
                           <select
                             value={userAccess.ssoRole || 'GURU'}
                             onChange={(e) => handleRoleChange(u.id, 'ssoRole', e.target.value)}
-                            className={`rounded-lg border px-2 py-1.5 text-xs font-bold focus:outline-none focus:ring-1 focus:ring-blue-500 cursor-pointer ${
-                              userAccess.ssoRole === 'SUPER_ADMIN'
-                                ? 'border-amber-300 bg-amber-50 text-amber-900'
-                                : userAccess.ssoRole?.startsWith('ADMIN')
+                            disabled={isCentralAdmin}
+                            className={`rounded-lg border px-2 py-1.5 text-xs font-bold focus:outline-none focus:ring-1 focus:ring-primary-500 cursor-pointer ${
+                              isCentralAdmin
                                 ? 'border-blue-300 bg-blue-50 text-blue-900'
                                 : 'border-slate-200 bg-white text-slate-800'
                             }`}
                           >
-                            <option value="SUPER_ADMIN">★ Super Admin (Khusus SSO)</option>
-                            <option value="ADMIN">Admin Sekolah</option>
+                            {isCentralAdmin && <option value="ADMIN">Admin Sekolah</option>}
                             <option value="GURU_PROKTOR">Guru + Proktor (2 Akses)</option>
                             <option value="PROKTOR">Proktor CBT Murni</option>
-                            <option value="ADMIN_RAPOR">Admin e-Rapor</option>
-                            <option value="ADMIN_PERPUS">Admin Perpustakaan</option>
-                            <option value="ADMIN_ABSENSI">Admin Presensi</option>
+                            {userAccess.ssoRole === 'PUSTAKAWAN' && <option value="PUSTAKAWAN">Pustakawan</option>}
                             <option value="KEPALA_SEKOLAH">Kepala Sekolah</option>
                             <option value="GURU">Guru (Tenaga Pendidik)</option>
                             <option value="TENAGA_KEPENDIDIKAN">Tenaga Kependidikan (TU/Staf)</option>
@@ -742,11 +714,13 @@ export default function AppAccessMatrixPage() {
                         <select
                           value={userAccess.elearning || 'NONE'}
                           onChange={(e) => handleRoleChange(u.id, 'elearning', e.target.value)}
-                          className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-500 font-medium"
+                          disabled={isCentralAdmin}
+                          className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-primary-500 font-medium"
                         >
                           <option value="NONE">Tanpa Akses</option>
                           <option value="GURU_PROKTOR">Guru + Proktor (2 Akses)</option>
-                          <option value="ADMIN">Proktor / Admin CBT</option>
+                          <option value="PROKTOR">Proktor CBT</option>
+                          {isCentralAdmin && <option value="ADMIN">Akses Admin Sekolah</option>}
                           <option value="GURU">Guru (Materi & CBT)</option>
                           <option value="SISWA">Siswa (Belajar & Ujian)</option>
                         </select>
@@ -757,10 +731,11 @@ export default function AppAccessMatrixPage() {
                         <select
                           value={userAccess.erapor || 'NONE'}
                           onChange={(e) => handleRoleChange(u.id, 'erapor', e.target.value)}
-                          className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-500 font-medium"
+                          disabled={isCentralAdmin}
+                          className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-primary-500 font-medium"
                         >
                           <option value="NONE">Tanpa Akses</option>
-                          <option value="ADMIN">Admin e-Rapor</option>
+                          {isCentralAdmin && <option value="ADMIN">Akses Admin Sekolah</option>}
                           <option value="GURU">Guru (Mapel/Walas)</option>
                           <option value="KEPALA_SEKOLAH">Kepala Sekolah (Pantau)</option>
                           <option value="SISWA">Siswa (Lihat Rapor)</option>
@@ -772,10 +747,12 @@ export default function AppAccessMatrixPage() {
                         <select
                           value={userAccess.eperpus || 'NONE'}
                           onChange={(e) => handleRoleChange(u.id, 'eperpus', e.target.value)}
-                          className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-500 font-medium"
+                          disabled={isCentralAdmin}
+                          className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-primary-500 font-medium"
                         >
                           <option value="NONE">Tanpa Akses</option>
-                          <option value="ADMIN">Admin Perpustakaan (Pustakawan)</option>
+                          {isCentralAdmin && <option value="ADMIN">Akses Admin Sekolah</option>}
+                          {userAccess.eperpus === 'PUSTAKAWAN' && <option value="PUSTAKAWAN">Pustakawan</option>}
                           <option value="GURU">Guru (Peminjaman)</option>
                           <option value="SISWA">Siswa (Riwayat & Pinjam)</option>
                         </select>
@@ -786,10 +763,11 @@ export default function AppAccessMatrixPage() {
                         <select
                           value={userAccess.presensi || 'NONE'}
                           onChange={(e) => handleRoleChange(u.id, 'presensi', e.target.value)}
-                          className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-500 font-medium"
+                          disabled={isCentralAdmin}
+                          className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-primary-500 font-medium"
                         >
                           <option value="NONE">Tanpa Akses</option>
-                          <option value="ADMIN">Admin Presensi</option>
+                          {isCentralAdmin && <option value="ADMIN">Akses Admin Sekolah</option>}
                           <option value="GURU">Guru (Buka Sesi & Scan)</option>
                           <option value="SISWA">Siswa (Kartu Barcode)</option>
                         </select>
@@ -808,7 +786,7 @@ export default function AppAccessMatrixPage() {
                           <button
                             onClick={() => handleSaveAccess(u)}
                             disabled={isSaving}
-                            className="rounded-lg bg-blue-600 px-2.5 py-1 text-xs font-bold text-white hover:bg-blue-700 transition disabled:opacity-50 cursor-pointer shadow-2xs"
+                            className="rounded-lg bg-primary-700 px-2.5 py-1 text-xs font-bold text-white hover:bg-primary-900 transition disabled:opacity-50 cursor-pointer shadow-2xs"
                             title="Simpan otorisasi ke database"
                           >
                             {isSaving ? 'Menyimpan...' : 'Simpan'}
@@ -871,7 +849,7 @@ export default function AppAccessMatrixPage() {
                       setCredentialModal({ ...credentialModal, defaultPassword: e.target.value })
                     }
                     placeholder="Tentukan kata sandi untuk akun ini"
-                    className="w-full rounded-lg border border-slate-300 bg-white pl-3 pr-10 py-2 font-mono text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#193D9B]/15 focus:border-[#193D9B] transition"
+                    className="w-full rounded-lg border border-slate-300 bg-white pl-3 pr-10 py-2 font-mono text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#4F4399]/15 focus:border-[#4F4399] transition"
                   />
                   <button
                     type="button"
@@ -881,8 +859,20 @@ export default function AppAccessMatrixPage() {
                     title={showPasswordInModal ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
                   >
                     {showPasswordInModal ? (
-                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l18 18" />
+                      <svg
+                        className="w-4 h-4"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        viewBox="0 0 24 24"
+                        aria-hidden="true"
+                      >
+                        <path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49" />
+                        <path d="M14.084 14.158a3 3 0 0 1-4.242-4.242" />
+                        <path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143" />
+                        <path d="m2 2 20 20" />
                       </svg>
                     ) : (
                       <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -900,7 +890,7 @@ export default function AppAccessMatrixPage() {
                     type="button"
                     disabled={savingPassword}
                     onClick={handleSavePasswordDirect}
-                    className="px-2.5 py-1 rounded bg-[#193D9B] hover:bg-[#153280] disabled:opacity-50 text-white font-bold text-[10px] transition shadow-2xs cursor-pointer shrink-0"
+                    className="px-2.5 py-1 rounded bg-[#4F4399] hover:bg-[#3F3278] disabled:opacity-50 text-white font-bold text-[10px] transition shadow-2xs cursor-pointer shrink-0"
                   >
                     {savingPassword ? 'Menyimpan...' : '✓ Terapkan Sandi ke Akun'}
                   </button>
