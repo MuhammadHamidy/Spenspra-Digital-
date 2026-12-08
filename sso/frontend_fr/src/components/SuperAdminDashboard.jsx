@@ -30,41 +30,49 @@ export default function SuperAdminDashboard() {
     status: 'AKTIF',
   });
   const [loadingStats, setLoadingStats] = useState(false);
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  const getServiceHref = (targetApp, path) =>
+    mounted ? buildPortalAppUrl(targetApp, path, user) : '#';
 
   const services = [
     {
       id: 'belajar',
       name: 'Spenspra Belajar',
       description: 'Buka LMS, materi pembelajaran, penugasan, dan ujian CBT.',
-      href: buildPortalAppUrl('elearning', '/', user),
+      href: getServiceHref('elearning', '/'),
       dotClass: 'bg-success-500',
     },
     {
       id: 'erapor',
       name: 'e-Rapor Spenspra',
       description: 'Buka pengelolaan pembelajaran, penilaian, dan rapor.',
-      href: buildPortalAppUrl('rapor', '/', user),
+      href: getServiceHref('rapor', '/'),
       dotClass: 'bg-primary-700',
     },
     {
       id: 'perpus',
       name: 'e-Perpustakaan',
       description: 'Buka katalog, koleksi, dan sirkulasi perpustakaan.',
-      href: buildPortalAppUrl('perpus', '/pustakawan', user),
+      href: getServiceHref('perpus', '/pustakawan'),
       dotClass: 'bg-secondary-500',
     },
     {
       id: 'presensi',
       name: 'Presensi',
       description: 'Buka pengelolaan presensi kelas dan jurnal kehadiran.',
-      href: buildPortalAppUrl('kesiswaan', '/presensi/jurnal', user),
+      href: getServiceHref('kesiswaan', '/presensi/jurnal'),
       dotClass: 'bg-accent-500',
     },
     {
       id: 'kesiswaan',
       name: 'Kesiswaan & BK',
       description: 'Buka layanan tata tertib, konseling, dan kesiswaan.',
-      href: buildPortalAppUrl('kesiswaan', '/ketertiban', user),
+      href: getServiceHref('kesiswaan', '/ketertiban'),
       dotClass: 'bg-primary-500',
     },
   ];
