@@ -84,11 +84,23 @@ func normalizeStatus(v string) string {
 
 func isAdminRole(role string) bool {
 	switch strings.ToUpper(strings.TrimSpace(role)) {
-	case "ADMIN", "KEPALA_SEKOLAH":
+	case "ADMIN", "WAKA_KURIKULUM", "KEPALA_SEKOLAH":
 		return true
 	default:
 		return false
 	}
+}
+
+func marshalTemplateValues(vals map[string]interface{}, existing json.RawMessage) json.RawMessage {
+	if vals != nil {
+		if b, err := json.Marshal(vals); err == nil {
+			return b
+		}
+	}
+	if len(existing) > 0 {
+		return existing
+	}
+	return json.RawMessage(`{}`)
 }
 
 func (u *useCase) ListFolders(ctx context.Context, academicYear, semester, teacherID string) ([]domain.SubjectFolderSummary, error) {
@@ -132,28 +144,47 @@ func (u *useCase) CreateDocument(ctx context.Context, actorID, actorName string,
 		shared = *req.IsSharedReference
 	}
 
+	var tplID *string
+	var tplVer *int
+	if req.TemplateID != nil && strings.TrimSpace(*req.TemplateID) != "" {
+		tid := strings.TrimSpace(*req.TemplateID)
+		tpl, err := u.repo.GetTemplateByID(ctx, tid)
+		if err != nil {
+			return nil, err
+		}
+		if tpl == nil || tpl.Status == domain.TemplateStatusArchived {
+			return nil, errors.New("template dokumen sekolah tidak ditemukan atau sudah diarsipkan")
+		}
+		tplID = &tpl.ID
+		v := tpl.Version
+		tplVer = &v
+	}
+
 	now := time.Now()
 	doc := &domain.TeachingDocument{
-		ID:                newID("tdoc"),
-		AcademicYear:      normalizeYear(req.AcademicYear),
-		Semester:          normalizeSemester(req.Semester),
-		SubjectCode:       strings.ToUpper(strings.TrimSpace(req.SubjectCode)),
-		SubjectName:       strings.TrimSpace(req.SubjectName),
-		GradeLevel:        strings.TrimSpace(req.GradeLevel),
-		ClassTargets:      strings.TrimSpace(req.ClassTargets),
-		TeacherSsoID:      strings.TrimSpace(actorID),
-		TeacherName:       strings.TrimSpace(actorName),
-		DocType:           docType,
-		Title:             strings.TrimSpace(req.Title),
-		ContentJSON:       rawContent,
-		Status:            normalizeStatus(req.Status),
-		IsSharedReference: shared,
-		AIGenerated:       req.AIGenerated,
-		AIProvider:        strings.TrimSpace(req.AIProvider),
-		AITokensUsed:      req.AITokensUsed,
-		Version:           1,
-		CreatedAt:         now,
-		UpdatedAt:         now,
+		ID:                 newID("tdoc"),
+		AcademicYear:       normalizeYear(req.AcademicYear),
+		Semester:           normalizeSemester(req.Semester),
+		SubjectCode:        strings.ToUpper(strings.TrimSpace(req.SubjectCode)),
+		SubjectName:        strings.TrimSpace(req.SubjectName),
+		GradeLevel:         strings.TrimSpace(req.GradeLevel),
+		ClassTargets:       strings.TrimSpace(req.ClassTargets),
+		TeacherSsoID:       strings.TrimSpace(actorID),
+		TeacherName:        strings.TrimSpace(actorName),
+		DocType:            docType,
+		Title:              strings.TrimSpace(req.Title),
+		ContentJSON:        rawContent,
+		Status:             normalizeStatus(req.Status),
+		IsSharedReference:  shared,
+		AIGenerated:        req.AIGenerated,
+		AIProvider:         strings.TrimSpace(req.AIProvider),
+		AITokensUsed:       req.AITokensUsed,
+		Version:            1,
+		TemplateID:         tplID,
+		TemplateVersion:    tplVer,
+		TemplateValuesJSON: marshalTemplateValues(req.TemplateValues, nil),
+		CreatedAt:          now,
+		UpdatedAt:          now,
 	}
 	if doc.GradeLevel == "" {
 		doc.GradeLevel = "7"
@@ -220,6 +251,25 @@ func (u *useCase) UpdateDocument(ctx context.Context, actorID, actorRole, id str
 	if req.AITokensUsed > doc.AITokensUsed {
 		doc.AITokensUsed = req.AITokensUsed
 	}
+	if req.TemplateID != nil {
+		tid := strings.TrimSpace(*req.TemplateID)
+		if tid == "" {
+			doc.TemplateID = nil
+			doc.TemplateVersion = nil
+		} else {
+			tpl, err := u.repo.GetTemplateByID(ctx, tid)
+			if err != nil {
+				return nil, err
+			}
+			if tpl == nil {
+				return nil, errors.New("template dokumen sekolah tidak ditemukan")
+			}
+			doc.TemplateID = &tpl.ID
+			v := tpl.Version
+			doc.TemplateVersion = &v
+		}
+	}
+	doc.TemplateValuesJSON = marshalTemplateValues(req.TemplateValues, doc.TemplateValuesJSON)
 	doc.Version++
 	doc.UpdatedAt = time.Now()
 
@@ -289,9 +339,12 @@ func (u *useCase) CloneDocument(ctx context.Context, actorID, actorName, id stri
 		AIGenerated:       source.AIGenerated,
 		AIProvider:        "CLONE_ZERO_TOKEN",
 		AITokensUsed:      0,
-		Version:           1,
-		ParentDocID:       &parentID,
-		CreatedAt:         now,
+		Version:            1,
+		ParentDocID:        &parentID,
+		TemplateID:         source.TemplateID,
+		TemplateVersion:    source.TemplateVersion,
+		TemplateValuesJSON: marshalTemplateValues(nil, source.TemplateValuesJSON),
+		CreatedAt:          now,
 		UpdatedAt:         now,
 	}
 
@@ -390,6 +443,34 @@ func (u *useCase) ExportDocument(ctx context.Context, docID, format string) (str
 
 	fmtLower := strings.ToLower(strings.TrimSpace(format))
 	safeSubj := strings.ReplaceAll(strings.ToUpper(doc.SubjectCode), "/", "_")
+
+	if doc.TemplateID != nil && strings.TrimSpace(*doc.TemplateID) != "" {
+		tpl, tplErr := u.repo.GetTemplateByID(ctx, *doc.TemplateID)
+		if tplErr == nil && tpl != nil && len(tpl.SourceDocxBytes) > 0 {
+			var schema domain.TemplateSchema
+			if len(tpl.SchemaJSON) > 0 {
+				_ = json.Unmarshal(tpl.SchemaJSON, &schema)
+			}
+			rawValues := make(map[string]interface{})
+			if len(doc.TemplateValuesJSON) > 0 {
+				_ = json.Unmarshal(doc.TemplateValuesJSON, &rawValues)
+			}
+			if fmtLower == "html" || fmtLower == "pdf" {
+				htmlStr := exporter.RenderTemplateHTML(tpl, doc, &schema, rawValues)
+				fileName := fmt.Sprintf("%s_%s_Kls%s.html", doc.DocType, safeSubj, doc.GradeLevel)
+				return fileName, "text/html; charset=utf-8", []byte(htmlStr), "", nil
+			}
+			savedPath, rawBytes, expErr := exporter.SaveTemplateDocxToDisk(tpl, doc, &schema, rawValues)
+			if expErr != nil {
+				return "", "", nil, "", expErr
+			}
+			if savedPath != "" {
+				_ = u.repo.UpdateExportedFilePath(ctx, doc.ID, savedPath)
+			}
+			fileName := fmt.Sprintf("%s_%s_Kls%s.docx", doc.DocType, safeSubj, doc.GradeLevel)
+			return fileName, "application/vnd.openxmlformats-officedocument.wordprocessingml.document", rawBytes, savedPath, nil
+		}
+	}
 
 	if fmtLower == "html" || fmtLower == "pdf" {
 		htmlStr := exporter.BuildPrintableHTML(doc, &content)

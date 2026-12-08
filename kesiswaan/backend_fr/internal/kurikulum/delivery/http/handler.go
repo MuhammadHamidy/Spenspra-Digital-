@@ -88,11 +88,17 @@ func (h *KurikulumHandler) RegisterRoutes(app *fiber.App, authMw *middleware.Aut
 
 	api.Get("/my-tasks", h.GetMyTasks)
 	api.Post("/reminders/:id/read", h.MarkReminderRead)
+	api.Get("/templates", h.ListTemplates)
+	api.Get("/templates/:id", h.GetTemplate)
 
 	adminQuota := app.Group("/api/kesiswaan/kurikulum", authMw.Authenticate(), requireAdminOrWakakur)
 	adminQuota.Get("/ai/quota/overrides", h.ListQuotaOverrides)
 	adminQuota.Put("/ai/quota/override", h.UpsertQuotaOverride)
 	adminQuota.Delete("/ai/quota/override/:id", h.DeleteQuotaOverride)
+	adminQuota.Post("/templates/upload", h.UploadTemplate)
+	adminQuota.Put("/templates/:id", h.UpdateTemplate)
+	adminQuota.Post("/templates/:id/preview", h.PreviewTemplate)
+	adminQuota.Delete("/templates/:id", h.DeleteTemplate)
 
 	mon := app.Group("/api/kesiswaan/kurikulum", authMw.Authenticate(), requireAdminOrPrincipal)
 	mon.Get("/assignments", h.ListAssignments)

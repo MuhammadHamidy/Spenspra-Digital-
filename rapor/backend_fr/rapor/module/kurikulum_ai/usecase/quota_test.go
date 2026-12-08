@@ -199,6 +199,21 @@ func (r *stubQuotaRepo) ListRemindersForTeacher(context.Context, string, string,
 	return nil, nil
 }
 func (r *stubQuotaRepo) MarkReminderRead(context.Context, string, string, string) error { return nil }
+func (r *stubQuotaRepo) ListTemplates(context.Context, domain.TemplateFilter) ([]domain.DocumentTemplate, error) {
+	return nil, nil
+}
+func (r *stubQuotaRepo) GetTemplateByID(context.Context, string) (*domain.DocumentTemplate, error) {
+	return nil, nil
+}
+func (r *stubQuotaRepo) CreateTemplate(context.Context, *domain.DocumentTemplate) error { return nil }
+func (r *stubQuotaRepo) UpdateTemplate(context.Context, *domain.DocumentTemplate) error { return nil }
+func (r *stubQuotaRepo) ClearDefaultTemplateForDocType(context.Context, string, string) error {
+	return nil
+}
+func (r *stubQuotaRepo) CountDocumentsByTemplateID(context.Context, string) (int64, error) {
+	return 0, nil
+}
+func (r *stubQuotaRepo) DeleteTemplate(context.Context, string) error { return nil }
 
 type stubAIProvider struct {
 	docModel  string
@@ -240,6 +255,10 @@ func (p *stubAIProvider) ChatAssist(ctx context.Context, _ domain.ChatAssistRequ
 		}
 	}
 	return "Halo guru!", "", map[string]interface{}{}, p.usage, p.fromAI, "", p.err
+}
+
+func (p *stubAIProvider) DetectTemplateSchema(_ context.Context, req domain.DetectTemplateSchemaRequest) (*domain.TemplateSchema, domain.TokenUsage, bool, string, error) {
+	return req.BaseSchema, p.usage, p.fromAI, "", p.err
 }
 
 func TestQuota_AtomicConcurrentReservation(t *testing.T) {

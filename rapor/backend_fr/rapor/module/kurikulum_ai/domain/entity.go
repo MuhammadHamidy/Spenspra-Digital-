@@ -19,6 +19,8 @@ const (
 	DocTypeATP       = "ATP"
 	DocTypeProta     = "PROTA"
 	DocTypePromes    = "PROMES"
+	DocTypeBedahCP   = "BEDAH_CP"
+	DocTypeLKPD      = "LKPD"
 
 	StatusDraft     = "DRAFT"
 	StatusPublished = "PUBLISHED"
@@ -50,9 +52,12 @@ type TeachingDocument struct {
 	AIGenerated       bool            `json:"ai_generated" gorm:"column:ai_generated"`
 	AIProvider        string          `json:"ai_provider" gorm:"column:ai_provider"`
 	AITokensUsed      int             `json:"ai_tokens_used" gorm:"column:ai_tokens_used"`
-	Version           int             `json:"version" gorm:"column:version"`
-	ParentDocID       *string         `json:"parent_doc_id,omitempty" gorm:"column:parent_doc_id"`
-	CreatedAt         time.Time       `json:"created_at" gorm:"column:created_at"`
+	Version            int             `json:"version" gorm:"column:version"`
+	ParentDocID        *string         `json:"parent_doc_id,omitempty" gorm:"column:parent_doc_id"`
+	TemplateID         *string         `json:"template_id,omitempty" gorm:"column:template_id"`
+	TemplateVersion    *int            `json:"template_version,omitempty" gorm:"column:template_version"`
+	TemplateValuesJSON json.RawMessage `json:"template_values_json,omitempty" gorm:"column:template_values_json;type:jsonb;default:'{}'"`
+	CreatedAt          time.Time       `json:"created_at" gorm:"column:created_at"`
 	UpdatedAt         time.Time       `json:"updated_at" gorm:"column:updated_at"`
 }
 
@@ -180,6 +185,8 @@ type SaveDocumentRequest struct {
 	AIGenerated       bool                    `json:"ai_generated"`
 	AIProvider        string                  `json:"ai_provider"`
 	AITokensUsed      int                     `json:"ai_tokens_used"`
+	TemplateID        *string                 `json:"template_id,omitempty"`
+	TemplateValues    map[string]interface{}  `json:"template_values,omitempty"`
 }
 
 type CloneDocumentRequest struct {
@@ -231,6 +238,7 @@ type AIProvider interface {
 	ModelForAction(action string) string
 	GenerateSection(ctx context.Context, req GenerateSectionRequest) (data map[string]interface{}, usage TokenUsage, fromAI bool, notice string, err error)
 	ChatAssist(ctx context.Context, req ChatAssistRequest) (reply string, suggestedTitle string, patch map[string]interface{}, usage TokenUsage, fromAI bool, notice string, err error)
+	DetectTemplateSchema(ctx context.Context, req DetectTemplateSchemaRequest) (schema *TemplateSchema, usage TokenUsage, fromAI bool, notice string, err error)
 }
 
 type Repository interface {
@@ -259,6 +267,14 @@ type Repository interface {
 	ListQuotaOverrides(ctx context.Context) ([]AIQuotaOverride, error)
 	UpsertQuotaOverride(ctx context.Context, ov *AIQuotaOverride) error
 	DeleteQuotaOverride(ctx context.Context, id string) error
+
+	ListTemplates(ctx context.Context, f TemplateFilter) ([]DocumentTemplate, error)
+	GetTemplateByID(ctx context.Context, id string) (*DocumentTemplate, error)
+	CreateTemplate(ctx context.Context, tpl *DocumentTemplate) error
+	UpdateTemplate(ctx context.Context, tpl *DocumentTemplate) error
+	ClearDefaultTemplateForDocType(ctx context.Context, docType, exceptID string) error
+	CountDocumentsByTemplateID(ctx context.Context, templateID string) (int64, error)
+	DeleteTemplate(ctx context.Context, id string) error
 }
 
 type UseCase interface {
@@ -289,6 +305,13 @@ type UseCase interface {
 	ListReminders(ctx context.Context, assignmentID string) ([]AssignmentReminder, error)
 	GetMyTasksAndReminders(ctx context.Context, actorID, actorUsername, actorName string) (*MyTasksResponse, error)
 	MarkReminderRead(ctx context.Context, reminderID, actorID, actorName string) error
+
+	ListTemplates(ctx context.Context, actorRole string, f TemplateFilter) ([]DocumentTemplate, error)
+	GetTemplate(ctx context.Context, actorRole, id string) (*DocumentTemplate, error)
+	UploadTemplate(ctx context.Context, actorID string, req UploadTemplateRequest, fileName string, docxBytes []byte) (*UploadTemplateResponse, error)
+	UpdateTemplate(ctx context.Context, actorID, id string, req UpdateTemplateRequest) (*DocumentTemplate, error)
+	PreviewTemplate(ctx context.Context, id string, req PreviewTemplateRequest) (fileName, contentType string, payload []byte, err error)
+	DeleteTemplate(ctx context.Context, actorID, id string) (archived bool, err error)
 }
 
 func NormalizeDocType(raw string) (string, error) {
@@ -297,10 +320,10 @@ func NormalizeDocType(raw string) (string, error) {
 		return DocTypeRPP, nil
 	}
 	switch s {
-	case DocTypeRPP, DocTypeModulAjar, DocTypeRPE, DocTypeCP, DocTypeTP, DocTypeATP, DocTypeProta, DocTypePromes:
+	case DocTypeRPP, DocTypeModulAjar, DocTypeRPE, DocTypeCP, DocTypeTP, DocTypeATP, DocTypeProta, DocTypePromes, DocTypeBedahCP, DocTypeLKPD:
 		return s, nil
 	default:
-		return "", fmt.Errorf("jenis perangkat ajar '%s' tidak valid (gunakan RPP, MODUL_AJAR, RPE, CP, TP, ATP, PROTA, atau PROMES)", raw)
+		return "", fmt.Errorf("jenis perangkat ajar '%s' tidak valid (gunakan RPP, MODUL_AJAR, RPE, CP, TP, ATP, PROTA, PROMES, BEDAH_CP, atau LKPD)", raw)
 	}
 }
 

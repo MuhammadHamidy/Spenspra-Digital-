@@ -21,16 +21,19 @@ func NewRepository(db *gorm.DB) domain.Repository {
 		&domain.AssignmentReminder{},
 		&domain.AIUsageLog{},
 		&domain.AIQuotaOverride{},
+		&domain.DocumentTemplate{},
 	)
 	_ = db.Exec(`CREATE INDEX IF NOT EXISTS idx_kurikulum_docs_folder ON kurikulum.teaching_documents (academic_year, semester, subject_code, grade_level)`).Error
 	_ = db.Exec(`CREATE INDEX IF NOT EXISTS idx_kurikulum_docs_teacher ON kurikulum.teaching_documents (teacher_sso_id, academic_year, semester)`).Error
 	_ = db.Exec(`CREATE INDEX IF NOT EXISTS idx_kurikulum_docs_shared ON kurikulum.teaching_documents (status, subject_code)`).Error
+	_ = db.Exec(`CREATE INDEX IF NOT EXISTS idx_kurikulum_docs_template ON kurikulum.teaching_documents (template_id)`).Error
 	_ = db.Exec(`CREATE INDEX IF NOT EXISTS idx_kurikulum_assign_period ON kurikulum.document_assignments (academic_year, semester, is_active, due_date)`).Error
 	_ = db.Exec(`CREATE INDEX IF NOT EXISTS idx_kurikulum_reminders_assign ON kurikulum.assignment_reminders (assignment_id, sent_at DESC)`).Error
 	_ = db.Exec(`CREATE INDEX IF NOT EXISTS idx_kurikulum_reminders_teacher ON kurikulum.assignment_reminders (teacher_sso_id, read_at, sent_at DESC)`).Error
 	_ = db.Exec(`CREATE INDEX IF NOT EXISTS idx_ai_usage_log_guru_status_time ON kurikulum.ai_usage_log (guru_id, status, created_at DESC)`).Error
 	_ = db.Exec(`CREATE INDEX IF NOT EXISTS idx_ai_usage_log_sesi ON kurikulum.ai_usage_log (sesi_id)`).Error
 	_ = db.Exec(`CREATE INDEX IF NOT EXISTS idx_ai_quota_overrides_guru ON kurikulum.ai_quota_overrides (guru_id, expires_at)`).Error
+	_ = db.Exec(`CREATE INDEX IF NOT EXISTS idx_doc_templates_type_status ON kurikulum.document_templates (doc_type, status, is_default)`).Error
 	return &repository{db: db}
 }
 

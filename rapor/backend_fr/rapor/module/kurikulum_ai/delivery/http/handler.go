@@ -76,11 +76,17 @@ func (h *KurikulumHandler) RegisterRoutes(app *fiber.App, authMw *middleware.Aut
 
 		api.Get("/my-tasks", h.GetMyTasks)
 		api.Post("/reminders/:id/read", h.MarkReminderRead)
+		api.Get("/templates", h.ListTemplates)
+		api.Get("/templates/:id", h.GetTemplate)
 
 		adminQuota := app.Group("/api/kurikulum", authMw.Authenticate(), requireAdminOrWakakur)
 		adminQuota.Get("/ai/quota/overrides", h.ListQuotaOverrides)
 		adminQuota.Put("/ai/quota/override", h.UpsertQuotaOverride)
 		adminQuota.Delete("/ai/quota/override/:id", h.DeleteQuotaOverride)
+		adminQuota.Post("/templates/upload", h.UploadTemplate)
+		adminQuota.Put("/templates/:id", h.UpdateTemplate)
+		adminQuota.Post("/templates/:id/preview", h.PreviewTemplate)
+		adminQuota.Delete("/templates/:id", h.DeleteTemplate)
 
 		mon := app.Group("/api/kurikulum", authMw.Authenticate(), requireAdminOrPrincipal)
 		mon.Get("/assignments", h.ListAssignments)
@@ -102,6 +108,12 @@ func (h *KurikulumHandler) RegisterRoutes(app *fiber.App, authMw *middleware.Aut
 		app.Get("/api/kurikulum/documents/:id/export", h.ExportDocument)
 		app.Get("/api/kurikulum/ai/quota", h.GetAIQuota)
 		app.Post("/api/kurikulum/ai/generate-section", h.GenerateSection)
+		app.Get("/api/kurikulum/templates", h.ListTemplates)
+		app.Get("/api/kurikulum/templates/:id", h.GetTemplate)
+		app.Post("/api/kurikulum/templates/upload", h.UploadTemplate)
+		app.Put("/api/kurikulum/templates/:id", h.UpdateTemplate)
+		app.Post("/api/kurikulum/templates/:id/preview", h.PreviewTemplate)
+		app.Delete("/api/kurikulum/templates/:id", h.DeleteTemplate)
 	}
 }
 
