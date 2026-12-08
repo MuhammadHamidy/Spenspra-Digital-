@@ -23,11 +23,19 @@ function apiBasesFor(app) {
     }
   } else if (app === 'kesiswaan') {
     if (process.env.NEXT_PUBLIC_KESISWAAN_API_URL) bases.push(process.env.NEXT_PUBLIC_KESISWAAN_API_URL);
-    if (typeof window !== 'undefined') {
+    const isLocal =
+      typeof window !== 'undefined' &&
+      (window.location.hostname.includes('localhost') || window.location.hostname === '127.0.0.1');
+    if (isLocal) {
+      bases.push('http://localhost:8085/api/kesiswaan');
+    } else if (typeof window !== 'undefined') {
       bases.push(`${window.location.origin}/api/kesiswaan`);
     }
-    bases.push(`${getDynamicAppUrl(process.env.NEXT_PUBLIC_KESISWAAN_URL, 'kesiswaan')}/api/kesiswaan`);
-    if (typeof window !== 'undefined' && (window.location.hostname.includes('localhost') || window.location.hostname === '127.0.0.1')) {
+    const kesiswaanUrl = getDynamicAppUrl(process.env.NEXT_PUBLIC_KESISWAAN_URL, 'kesiswaan');
+    if (kesiswaanUrl && !(isLocal && kesiswaanUrl.includes(':3005'))) {
+      bases.push(`${kesiswaanUrl}/api/kesiswaan`);
+    }
+    if (isLocal) {
       bases.push('http://localhost:8085/api/kesiswaan');
     }
   }

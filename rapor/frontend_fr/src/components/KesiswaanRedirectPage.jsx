@@ -1,7 +1,28 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { getSsoPortalBaseUrl } from '@/lib/common/urlHelper';
+
+function resolveSsoPortalBase() {
+  if (process.env.NEXT_PUBLIC_SSO_URL) {
+    return process.env.NEXT_PUBLIC_SSO_URL.replace(/\/+$/, '');
+  }
+  if (process.env.NEXT_PUBLIC_SSO_LOGIN_URL) {
+    return process.env.NEXT_PUBLIC_SSO_LOGIN_URL.replace(/\/login.*$/, '').replace(/\/+$/, '');
+  }
+  if (typeof window !== 'undefined') {
+    const { protocol, hostname } = window.location;
+    if (hostname.includes('localhost') || hostname === '127.0.0.1') {
+      return 'http://localhost:3000';
+    }
+    if (hostname.includes('spenspra.com')) {
+      return `${protocol}//sso.spenspra.com`;
+    }
+    if (hostname.includes('spenspra.sch.id')) {
+      return `${protocol}//sso.spenspra.sch.id`;
+    }
+  }
+  return 'https://sso.spenspra.com';
+}
 
 export function resolveKesiswaanFrontendBase() {
   if (process.env.NEXT_PUBLIC_KESISWAAN_URL) {
@@ -44,7 +65,7 @@ export default function KesiswaanRedirectPage({
 
   const fallbackUrl =
     targetUrl || `${resolveKesiswaanFrontendBase()}${targetPath.startsWith('/') ? targetPath : `/${targetPath}`}`;
-  const ssoHome = `${getSsoPortalBaseUrl()}/guru`;
+  const ssoHome = `${resolveSsoPortalBase()}/guru`;
 
   return (
     <div className="min-h-[60vh] flex items-center justify-center p-6">

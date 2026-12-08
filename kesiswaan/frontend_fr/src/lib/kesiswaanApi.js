@@ -6,10 +6,15 @@ export function getKesiswaanApiBases() {
     bases.push(process.env.NEXT_PUBLIC_KESISWAAN_API_URL);
   }
   if (typeof window !== 'undefined') {
-    const { origin, hostname } = window.location;
-    bases.push(`${origin}/api/kesiswaan`);
-    if (hostname.includes('localhost') || hostname === '127.0.0.1') {
+    const { origin, hostname, port } = window.location;
+    const isLocal = hostname.includes('localhost') || hostname === '127.0.0.1';
+    if (isLocal) {
       bases.push('http://localhost:8085/api/kesiswaan');
+      if (!['3000', '3001', '3005'].includes(String(port || ''))) {
+        bases.push(`${origin}/api/kesiswaan`);
+      }
+    } else {
+      bases.push(`${origin}/api/kesiswaan`);
     }
   } else {
     bases.push('http://localhost:8085/api/kesiswaan');
@@ -22,15 +27,18 @@ export function getSsoApiBases() {
   if (process.env.NEXT_PUBLIC_API_URL) {
     bases.push(process.env.NEXT_PUBLIC_API_URL);
   }
+  const isLocalClient =
+    typeof window !== 'undefined' &&
+    (window.location.hostname.includes('localhost') || window.location.hostname === '127.0.0.1');
+  if (isLocalClient) {
+    bases.push('http://localhost:8080/api');
+  }
   const ssoUrl = getSsoPortalBaseUrl();
-  if (ssoUrl) {
+  if (ssoUrl && !(isLocalClient && ssoUrl.includes(':3000'))) {
     bases.push(`${ssoUrl}/api`);
   }
-  if (typeof window !== 'undefined') {
-    const { hostname } = window.location;
-    if (hostname.includes('localhost') || hostname === '127.0.0.1') {
-      bases.push('http://localhost:8080/api');
-    }
+  if (isLocalClient) {
+    bases.push('http://localhost:8080/api');
   }
   return [...new Set(bases.map((b) => String(b || '').replace(/\/+$/, '')).filter(Boolean))];
 }
