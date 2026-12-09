@@ -54,7 +54,11 @@ export async function fetchJsonWithFallback(bases, endpoint, options = {}) {
 
   for (const base of bases) {
     try {
-      const res = await fetch(`${base}${cleanEndpoint}`, { ...options, headers });
+      const res = await fetch(`${base}${cleanEndpoint}`, {
+        credentials: options.credentials || 'include',
+        ...options,
+        headers,
+      });
       const rawText = await res.text();
       let json = null;
       try {
@@ -100,10 +104,21 @@ export const BK_CATEGORIES = ['PRIBADI', 'SOSIAL', 'BELAJAR', 'KARIR'];
 export const APPOINTMENT_STATUSES = ['PENDING', 'CONFIRMED', 'RESCHEDULED', 'COMPLETED', 'CANCELLED'];
 
 export const kesiswaanApi = {
-  // ---- Master Orang & Periode dari SSO API ----
+  // ---- Sesi HttpOnly Cookie Kesiswaan ----
+  establishSession: async (token) =>
+    fetchKesiswaanJson('/auth/session', {
+      method: 'POST',
+      body: JSON.stringify({ token }),
+    }),
+
+  getCurrentSession: async () => fetchKesiswaanJson('/auth/session'),
+
+  logoutSession: async () => fetchKesiswaanJson('/auth/logout', { method: 'POST' }),
+
+  // ---- Master Orang & Periode dari Proxy SSO API (terautentikasi HttpOnly cookie) ----
   listSchoolPeople: async (personType = '') => {
     const q = personType ? `?person_type=${encodeURIComponent(personType)}` : '';
-    const res = await fetchJsonWithFallback(getSsoApiBases(), `/master/people${q}`);
+    const res = await fetchKesiswaanJson(`/auth/master/people${q}`);
     return Array.isArray(res?.data) ? res.data : Array.isArray(res) ? res : [];
   },
 
@@ -116,15 +131,9 @@ export const kesiswaanApi = {
     return { year: local.academicYear, semester: local.semester };
   },
 
-  listCourses: async () => {
-    const res = await fetchJsonWithFallback(getSsoApiBases(), '/school/courses');
-    return res;
-  },
+  listCourses: async () => fetchKesiswaanJson('/auth/master/courses'),
 
-  listClasses: async () => {
-    const res = await fetchJsonWithFallback(getSsoApiBases(), '/school/classes');
-    return res;
-  },
+  listClasses: async () => fetchKesiswaanJson('/auth/master/classes'),
 
   // ---- Ketertiban & Prestasi ----
   listCategories: async (activeOnly = false) =>
@@ -190,6 +199,9 @@ export const kesiswaanApi = {
     return fetchKesiswaanJson(`/ketertiban/achievements/me${qs ? `?${qs}` : ''}`);
   },
 
+  // ---- BK: Konfigurasi Dinamis ----
+  getBKConfig: async () => fetchKesiswaanJson('/bk/config'),
+
   // ---- BK: Plotting Rombel ----
   listPlots: async ({ academicYear = '', semester = '' } = {}) => {
     const q = new URLSearchParams();
@@ -214,6 +226,8 @@ export const kesiswaanApi = {
     fetchKesiswaanJson(`/bk/plots/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 
   // ---- BK: Chatbot AI + 0-Token Crisis Filter ----
+  getMyBKAIQuota: async () => fetchKesiswaanJson('/bk/ai/quota'),
+
   listMyAISessions: async () => fetchKesiswaanJson('/bk/ai/sessions'),
 
   listCrisisAISessions: async () => fetchKesiswaanJson('/bk/ai/sessions/crisis'),
@@ -223,6 +237,12 @@ export const kesiswaanApi = {
 
   getAISessionDetail: async (id) =>
     fetchKesiswaanJson(`/bk/ai/sessions/${encodeURIComponent(id)}`),
+
+  updateAISessionStatus: async (id, status) =>
+    fetchKesiswaanJson(`/bk/ai/sessions/${encodeURIComponent(id)}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status }),
+    }),
 
   sendAIMessage: async (sessionId, content) =>
     fetchKesiswaanJson(`/bk/ai/sessions/${encodeURIComponent(sessionId)}/messages`, {
@@ -250,12 +270,7 @@ export const kesiswaanApi = {
     }),
 
   // ---- BK: Session Records (Dual Privacy) ----
-  listMyPublicRecords: async ({ nisn = '' } = {}) => {
-    const q = new URLSearchParams();
-    if (nisn && nisn !== '-') q.set('nisn', nisn);
-    const qs = q.toString();
-    return fetchKesiswaanJson(`/bk/records/me${qs ? `?${qs}` : ''}`);
-  },
+  listMyPublicRecords: async () => fetchKesiswaanJson('/bk/records/me'),
 
   listCounselorRecords: async (params = {}) => {
     const q = new URLSearchParams();
@@ -268,6 +283,9 @@ export const kesiswaanApi = {
 
   createSessionRecord: async (payload) =>
     fetchKesiswaanJson('/bk/records', { method: 'POST', body: JSON.stringify(payload) }),
+
+  listBKAuditLogs: async (limit = 30) =>
+    fetchKesiswaanJson(`/bk/audit-logs?limit=${encodeURIComponent(limit)}`),
 
   updateSessionRecord: async (id, payload) =>
     fetchKesiswaanJson(`/bk/records/${encodeURIComponent(id)}`, {

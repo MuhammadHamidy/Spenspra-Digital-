@@ -1,6 +1,7 @@
 package middleware
 
 import (
+	"context"
 	"crypto/rsa"
 	"encoding/json"
 	"errors"
@@ -106,6 +107,62 @@ func extractToken(c *fiber.Ctx) string {
 	return ""
 }
 
+var errTokenRevoked = errors.New("token telah dicabut (revoked)")
+
+// VerifyToken validates signature, expiration, and Redis revocation list for a JWT string.
+func (a *AuthMiddleware) VerifyToken(ctx context.Context, tokenStr string) (jwt.MapClaims, error) {
+	tokenStr = strings.TrimSpace(tokenStr)
+	if tokenStr == "" {
+		return nil, errors.New("token autentikasi tidak ditemukan")
+	}
+
+	keyFunc := func(pub *rsa.PublicKey) jwt.Keyfunc {
+		return func(t *jwt.Token) (interface{}, error) {
+			if _, ok := t.Method.(*jwt.SigningMethodRSA); ok {
+				if pub == nil {
+					pub = a.currentPublicKey()
+				}
+				if pub == nil {
+					return nil, errors.New("kunci publik RSA belum tersedia")
+				}
+				return pub, nil
+			}
+			if _, ok := t.Method.(*jwt.SigningMethodHMAC); ok {
+				if a.jwtSecret == "" {
+					return nil, errors.New("verifikasi HS256 dinonaktifkan")
+				}
+				return []byte(a.jwtSecret), nil
+			}
+			return nil, fmt.Errorf("algoritma signing tidak didukung: %v", t.Header["alg"])
+		}
+	}
+
+	parsedToken, err := jwt.Parse(tokenStr, keyFunc(nil))
+	if err != nil && parsedToken != nil {
+		if _, isRSA := parsedToken.Method.(*jwt.SigningMethodRSA); isRSA {
+			if freshPub := a.fetchPublicKeyFromSSO(); freshPub != nil {
+				parsedToken, err = jwt.Parse(tokenStr, keyFunc(freshPub))
+			}
+		}
+	}
+	if err != nil || parsedToken == nil || !parsedToken.Valid {
+		return nil, errors.New("token tidak valid atau telah kedaluwarsa")
+	}
+
+	claims, ok := parsedToken.Claims.(jwt.MapClaims)
+	if !ok {
+		return nil, errors.New("klaim token tidak valid")
+	}
+
+	if jti, ok := claims["jti"].(string); ok && jti != "" && a.cache != nil {
+		if exists, rErr := a.cache.Exists(ctx, "auth:blacklist:"+jti).Result(); rErr == nil && exists > 0 {
+			return nil, errTokenRevoked
+		}
+	}
+
+	return claims, nil
+}
+
 func (a *AuthMiddleware) Authenticate() fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		tokenStr := extractToken(c)
@@ -116,69 +173,33 @@ func (a *AuthMiddleware) Authenticate() fiber.Handler {
 			})
 		}
 
-		parseWith := func(pub *rsa.PublicKey) (*jwt.Token, error) {
-			return jwt.Parse(tokenStr, func(t *jwt.Token) (interface{}, error) {
-				if _, ok := t.Method.(*jwt.SigningMethodRSA); ok {
-					if pub == nil {
-						return nil, errors.New("kunci publik RSA belum tersedia")
-					}
-					return pub, nil
-				}
-				if _, ok := t.Method.(*jwt.SigningMethodHMAC); ok {
-					if a.jwtSecret == "" {
-						return nil, errors.New("verifikasi HS256 dinonaktifkan")
-					}
-					return []byte(a.jwtSecret), nil
-				}
-				return nil, fmt.Errorf("algoritma signing tidak didukung: %v", t.Header["alg"])
-			})
-		}
-
-		parsedToken, err := parseWith(a.currentPublicKey())
+		claims, err := a.VerifyToken(c.UserContext(), tokenStr)
 		if err != nil {
-			if freshPub := a.fetchPublicKeyFromSSO(); freshPub != nil {
-				parsedToken, err = parseWith(freshPub)
-			}
-		}
-
-		if err != nil || parsedToken == nil || !parsedToken.Valid {
-			return c.Status(http.StatusUnauthorized).JSON(fiber.Map{
-				"success": false,
-				"error":   fiber.Map{"code": "UNAUTHORIZED", "message": "token tidak valid atau telah kedaluwarsa"},
-			})
-		}
-
-		claims, ok := parsedToken.Claims.(jwt.MapClaims)
-		if !ok {
-			return c.Status(http.StatusUnauthorized).JSON(fiber.Map{
-				"success": false,
-				"error":   fiber.Map{"code": "UNAUTHORIZED", "message": "klaim token tidak valid"},
-			})
-		}
-
-		if jti, ok := claims["jti"].(string); ok && jti != "" && a.cache != nil {
-			if exists, rErr := a.cache.Exists(c.UserContext(), "auth:blacklist:"+jti).Result(); rErr == nil && exists > 0 {
+			if errors.Is(err, errTokenRevoked) {
 				return c.Status(http.StatusUnauthorized).JSON(fiber.Map{
 					"success": false,
 					"error":   fiber.Map{"code": "TOKEN_REVOKED", "message": "token telah dicabut (revoked)"},
 				})
 			}
+			return c.Status(http.StatusUnauthorized).JSON(fiber.Map{
+				"success": false,
+				"error":   fiber.Map{"code": "UNAUTHORIZED", "message": err.Error()},
+			})
 		}
 
-		sub, _ := claims["sub"].(string)
-		if sub == "" {
-			sub, _ = claims["id"].(string)
-		}
-		roleName, _ := claims["role_name"].(string)
-		username, _ := claims["username"].(string)
-		fullName, _ := claims["full_name"].(string)
-		className, _ := claims["class_name"].(string)
+		user := SessionUserFromClaims(claims)
+		c.Locals("raw_token", strings.Clone(tokenStr))
+		c.Locals("user_id", strings.Clone(user.ID))
+		c.Locals("user_role", strings.Clone(user.Role))
+		c.Locals("username", strings.Clone(user.Username))
+		c.Locals("full_name", strings.Clone(user.Name))
+		c.Locals("class_name", strings.Clone(user.ClassName))
+		c.Locals("nisn", strings.Clone(user.NISN))
 
-		c.Locals("user_id", strings.Clone(strings.TrimSpace(sub)))
-		c.Locals("user_role", normalizeSSORole(username, roleName))
-		c.Locals("username", strings.Clone(strings.TrimSpace(username)))
-		c.Locals("full_name", strings.Clone(strings.TrimSpace(fullName)))
-		c.Locals("class_name", strings.Clone(strings.TrimSpace(className)))
+		// Hydrate Authorization header when authenticated via HttpOnly cookie so downstream SSO/Rapor proxies forward cleanly.
+		if strings.TrimSpace(c.Get("Authorization")) == "" {
+			c.Request().Header.Set("Authorization", "Bearer "+tokenStr)
+		}
 
 		return c.Next()
 	}
@@ -228,9 +249,42 @@ func ActorUsername(c *fiber.Ctx) string {
 	return ""
 }
 
+func ActorClassName(c *fiber.Ctx) string {
+	if v, ok := c.Locals("class_name").(string); ok {
+		return strings.Clone(v)
+	}
+	return ""
+}
+
+func ActorNISN(c *fiber.Ctx) string {
+	if v, ok := c.Locals("nisn").(string); ok {
+		return strings.Clone(v)
+	}
+	return ""
+}
+
 func IsStaffRole(role string) bool {
 	r := strings.ToUpper(strings.TrimSpace(role))
-	return r != "" && r != "SISWA" && r != "STUDENT"
+	return r != "" && !IsStudentRole(r)
+}
+
+func IsStudentRole(role string) bool {
+	switch strings.ToUpper(strings.TrimSpace(role)) {
+	case "SISWA", "STUDENT", "MURID":
+		return true
+	default:
+		return false
+	}
+}
+
+// IsCounselorRole returns true strictly for professional BK/Counselor roles (excludes technical ADMIN, KESISWAAN, and KEPALA_SEKOLAH).
+func IsCounselorRole(role string) bool {
+	switch strings.ToUpper(strings.TrimSpace(role)) {
+	case "GURU_BK", "BK", "KONSELOR":
+		return true
+	default:
+		return false
+	}
 }
 
 func CanManageDiscipline(role string) bool {
@@ -255,17 +309,15 @@ func CanRecordAchievement(role string) bool {
 	}
 }
 
+// CanManageBK strictly restricts private counseling access (private notes, crisis transcripts) to professional counselors.
 func CanManageBK(role string) bool {
-	switch strings.ToUpper(strings.TrimSpace(role)) {
-	case "GURU_BK", "BK", "KONSELOR", "ADMIN":
-		return true
-	default:
-		return false
-	}
+	return IsCounselorRole(role)
 }
 
+// IsAdminOrBK governs administrative BK plotting (class counselor assignment), NOT private student clinical notes.
 func IsAdminOrBK(role string) bool {
-	return CanManageBK(role) || strings.ToUpper(strings.TrimSpace(role)) == "KESISWAAN"
+	r := strings.ToUpper(strings.TrimSpace(role))
+	return IsCounselorRole(r) || r == "ADMIN" || r == "KESISWAAN" || r == "WAKA_KESISWAAN"
 }
 
 func IsPrincipalRole(role string) bool {

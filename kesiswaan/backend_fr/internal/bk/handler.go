@@ -1,12 +1,15 @@
 package bk
 
 import (
+	"context"
 	"errors"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/spenspra/kesiswaan-be/internal/middleware"
+	"github.com/spenspra/kesiswaan-be/internal/ssoclient"
 )
 
 type Handler struct {
@@ -57,21 +60,35 @@ func requireBKOrAdmin(c *fiber.Ctx) error {
 	if middleware.IsPrincipalRole(middleware.ActorRole(c)) {
 		return forbidden(c, "akses ditolak: privasi layanan BK dilindungi dari akses Kepala Sekolah")
 	}
-	if !middleware.CanManageBK(middleware.ActorRole(c)) {
-		return forbidden(c, "akses ditolak: hanya Guru BK / Konselor atau Admin yang diizinkan mengelola data BK")
+	if !middleware.IsCounselorRole(middleware.ActorRole(c)) {
+		return forbidden(c, "akses ditolak: hanya Guru BK / Konselor profesional yang diizinkan mengakses catatan privat & sesi darurat BK")
+	}
+	return c.Next()
+}
+
+func requireStudent(c *fiber.Ctx) error {
+	if middleware.IsPrincipalRole(middleware.ActorRole(c)) {
+		return forbidden(c, "privasi konseling BK dilindungi: akun Kepala Sekolah tidak diizinkan mengakses ruang konseling siswa")
+	}
+	if !middleware.IsStudentRole(middleware.ActorRole(c)) {
+		return forbidden(c, "akses ditolak: fitur chat AI dan pengajuan konseling pribadi hanya untuk akun Siswa")
 	}
 	return c.Next()
 }
 
 func requirePlottingManager(c *fiber.Ctx) error {
+	if middleware.IsPrincipalRole(middleware.ActorRole(c)) {
+		return forbidden(c, "akses ditolak: akun Kepala Sekolah tidak dapat mengubah plotting Guru BK")
+	}
 	if !middleware.IsAdminOrBK(middleware.ActorRole(c)) {
 		return forbidden(c, "akses ditolak: hanya Admin Kesiswaan / Guru BK yang dapat mengatur plotting pembina rombel")
 	}
 	return c.Next()
 }
 
+// resolvedStudentNISN strictly reads verified JWT identity claims (never client query params to prevent IDOR).
 func resolvedStudentNISN(c *fiber.Ctx) string {
-	if n := queryStr(c, "nisn"); n != "" {
+	if n := strings.TrimSpace(middleware.ActorNISN(c)); n != "" {
 		return n
 	}
 	uname := middleware.ActorUsername(c)
@@ -81,8 +98,24 @@ func resolvedStudentNISN(c *fiber.Ctx) string {
 	return ""
 }
 
+func withAuthCtx(c *fiber.Ctx) context.Context {
+	return ssoclient.WithAuthHeader(c.Context(), c.Get("Authorization"))
+}
+
+func withAuditCtx(c *fiber.Ctx) context.Context {
+	return WithAuditMeta(withAuthCtx(c), AuditContext{
+		ActorSsoID: middleware.ActorID(c),
+		ActorRole:  middleware.ActorRole(c),
+		IPAddress:  strings.Clone(c.IP()),
+		UserAgent:  strings.Clone(c.Get("User-Agent")),
+	})
+}
+
 func (h *Handler) RegisterRoutes(app *fiber.App, authMw *middleware.AuthMiddleware) {
 	api := app.Group("/api/kesiswaan/bk", authMw.Authenticate())
+
+	// Konfigurasi publik dinamis BK (bebas hardcode frontend)
+	api.Get("/config", h.GetPublicConfig)
 
 	// Plotting Guru BK per Rombel
 	api.Get("/plots", h.ListPlots)
@@ -90,20 +123,25 @@ func (h *Handler) RegisterRoutes(app *fiber.App, authMw *middleware.AuthMiddlewa
 	api.Post("/plots", requirePlottingManager, h.UpsertPlot)
 	api.Delete("/plots/:id", requirePlottingManager, h.DeletePlot)
 
-	// Chatbot AI Konseling + 0-Token Crisis Filter (blocked for Kepala Sekolah)
-	api.Get("/ai/sessions", denyPrincipal, h.ListAISessions)
-	api.Post("/ai/sessions", denyPrincipal, h.CreateAISession)
+	// Chatbot AI Konseling + 0-Token Crisis Filter (ketat per peran)
+	api.Get("/ai/quota", requireStudent, h.GetStudentAIQuota)
+	api.Get("/ai/sessions", requireStudent, h.ListAISessions)
+	api.Post("/ai/sessions", requireStudent, h.CreateAISession)
 	api.Get("/ai/sessions/crisis", requireBKOrAdmin, h.ListCrisisAISessions)
 	api.Get("/ai/sessions/:id", denyPrincipal, h.GetAISessionDetail)
-	api.Post("/ai/sessions/:id/messages", denyPrincipal, h.SendAIMessage)
+	api.Patch("/ai/sessions/:id/status", requireBKOrAdmin, h.UpdateAISessionStatus)
+	api.Post("/ai/sessions/:id/messages", requireStudent, h.SendAIMessage)
+
+	// Audit Log Akses Privasi BK (metadata-only, khusus konselor BK)
+	api.Get("/audit-logs", requireBKOrAdmin, h.ListMyAccessAuditLogs)
 
 	// Appointment Booking Konseling Tatap Muka (blocked for Kepala Sekolah)
 	api.Get("/appointments", denyPrincipal, h.ListAppointments)
-	api.Post("/appointments", denyPrincipal, h.CreateAppointment)
+	api.Post("/appointments", requireStudent, h.CreateAppointment)
 	api.Patch("/appointments/:id", denyPrincipal, h.UpdateAppointment)
 
 	// Catatan Sesi Konseling (Strict Private Counselor Notes vs Student Resume)
-	api.Get("/records/me", denyPrincipal, h.ListMyPublicRecords)
+	api.Get("/records/me", requireStudent, h.ListMyPublicRecords)
 	api.Get("/records", requireBKOrAdmin, h.ListCounselorRecords)
 	api.Post("/records", requireBKOrAdmin, h.CreateSessionRecord)
 	api.Put("/records/:id", requireBKOrAdmin, h.UpdateSessionRecord)
@@ -175,7 +213,7 @@ func (h *Handler) ListAISessions(c *fiber.Ctx) error {
 }
 
 func (h *Handler) ListCrisisAISessions(c *fiber.Ctx) error {
-	items, err := h.uc.ListCrisisAISessions(c.Context())
+	items, err := h.uc.ListCrisisAISessions(c.Context(), middleware.ActorID(c))
 	if err != nil {
 		return c.Status(http.StatusInternalServerError).JSON(fiber.Map{
 			"success": false,
@@ -185,19 +223,81 @@ func (h *Handler) ListCrisisAISessions(c *fiber.Ctx) error {
 	return c.JSON(fiber.Map{"success": true, "data": fiber.Map{"items": items}})
 }
 
+func (h *Handler) GetPublicConfig(c *fiber.Ctx) error {
+	return c.JSON(fiber.Map{
+		"success": true,
+		"data":    h.uc.GetPublicConfig(),
+	})
+}
+
+func (h *Handler) GetStudentAIQuota(c *fiber.Ctx) error {
+	q, err := h.uc.GetStudentAIQuota(c.Context(), middleware.ActorID(c))
+	if err != nil {
+		return c.Status(http.StatusInternalServerError).JSON(fiber.Map{
+			"success": false,
+			"error":   fiber.Map{"code": "INTERNAL_ERROR", "message": err.Error()},
+		})
+	}
+	return c.JSON(fiber.Map{"success": true, "data": q})
+}
+
+func (h *Handler) ListMyAccessAuditLogs(c *fiber.Ctx) error {
+	limit := 50
+	if rawLimit := queryStr(c, "limit"); rawLimit != "" {
+		if parsed, err := strconv.Atoi(rawLimit); err == nil && parsed > 0 {
+			limit = parsed
+		}
+	}
+	items, err := h.uc.ListMyAccessAuditLogs(c.Context(), middleware.ActorID(c), limit)
+	if err != nil {
+		if errors.Is(err, ErrForbidden) {
+			return forbidden(c, "akses audit log ditolak")
+		}
+		return c.Status(http.StatusInternalServerError).JSON(fiber.Map{
+			"success": false,
+			"error":   fiber.Map{"code": "INTERNAL_ERROR", "message": err.Error()},
+		})
+	}
+	return c.JSON(fiber.Map{"success": true, "data": fiber.Map{"items": items}})
+}
+
+func (h *Handler) UpdateAISessionStatus(c *fiber.Ctx) error {
+	var body UpdateAISessionStatusInput
+	if err := c.BodyParser(&body); err != nil {
+		return badRequest(c, "format JSON tidak valid")
+	}
+	sess, err := h.uc.UpdateAISessionStatus(withAuditCtx(c), paramStr(c, "id"), middleware.ActorID(c), body.Status)
+	if err != nil {
+		if errors.Is(err, ErrForbidden) {
+			return forbidden(c, "akses perubahan status sesi krisis dibatasi hanya untuk Guru BK pembina rombel terkait")
+		}
+		if errors.Is(err, ErrNotFound) {
+			return c.Status(http.StatusNotFound).JSON(fiber.Map{
+				"success": false,
+				"error":   fiber.Map{"code": "NOT_FOUND", "message": "sesi AI tidak ditemukan"},
+			})
+		}
+		if errors.Is(err, ErrInvalid) {
+			return badRequest(c, err.Error())
+		}
+		return c.Status(http.StatusInternalServerError).JSON(fiber.Map{
+			"success": false,
+			"error":   fiber.Map{"code": "INTERNAL_ERROR", "message": err.Error()},
+		})
+	}
+	return c.JSON(fiber.Map{"success": true, "data": sess})
+}
+
 func (h *Handler) CreateAISession(c *fiber.Ctx) error {
 	var body CreateAISessionInput
 	if err := c.BodyParser(&body); err != nil {
 		return badRequest(c, "format JSON tidak valid")
 	}
 	body.StudentSsoID = middleware.ActorID(c)
-	if strings.TrimSpace(body.StudentName) == "" {
-		body.StudentName = middleware.ActorName(c)
-	}
-	if strings.TrimSpace(body.StudentNISN) == "" {
-		body.StudentNISN = resolvedStudentNISN(c)
-	}
-	detail, err := h.uc.CreateAISession(c.Context(), body)
+	body.StudentName = middleware.ActorName(c)
+	body.StudentNISN = resolvedStudentNISN(c)
+	body.ClassName = middleware.ActorClassName(c)
+	detail, err := h.uc.CreateAISession(withAuthCtx(c), body)
 	if err != nil {
 		if errors.Is(err, ErrInvalid) {
 			return badRequest(c, err.Error())
@@ -211,8 +311,8 @@ func (h *Handler) CreateAISession(c *fiber.Ctx) error {
 }
 
 func (h *Handler) GetAISessionDetail(c *fiber.Ctx) error {
-	canViewCrisis := middleware.CanManageBK(middleware.ActorRole(c))
-	detail, err := h.uc.GetAISessionDetail(c.Context(), paramStr(c, "id"), middleware.ActorID(c), canViewCrisis)
+	canViewCrisis := middleware.IsCounselorRole(middleware.ActorRole(c))
+	detail, err := h.uc.GetAISessionDetail(withAuditCtx(c), paramStr(c, "id"), middleware.ActorID(c), canViewCrisis)
 	if err != nil {
 		if errors.Is(err, ErrForbidden) {
 			return forbidden(c, "akses sesi AI dibatasi hanya untuk pemilik sesi atau Guru BK saat status darurat")
@@ -239,8 +339,23 @@ func (h *Handler) SendAIMessage(c *fiber.Ctx) error {
 	body.SessionID = paramStr(c, "id")
 	body.StudentSsoID = middleware.ActorID(c)
 
-	out, err := h.uc.SendAIMessage(c.Context(), body)
+	out, err := h.uc.SendAIMessage(withAuthCtx(c), body)
 	if err != nil {
+		var rlErr *RateLimitError
+		if errors.As(err, &rlErr) {
+			return c.Status(http.StatusTooManyRequests).JSON(fiber.Map{
+				"success": false,
+				"error": fiber.Map{
+					"code":                "RATE_LIMITED",
+					"message":             rlErr.Message,
+					"retry_after_seconds": rlErr.RetryAfterSeconds,
+					"daily_limit":         rlErr.DailyLimit,
+					"used_today":          rlErr.UsedToday,
+					"remaining_today":     rlErr.RemainingToday,
+					"per_minute_limit":    rlErr.PerMinuteLimit,
+				},
+			})
+		}
 		if errors.Is(err, ErrForbidden) {
 			return forbidden(c, "hanya siswa pemilik sesi yang dapat mengirim pesan")
 		}
@@ -267,11 +382,14 @@ func (h *Handler) ListAppointments(c *fiber.Ctx) error {
 	status := queryStr(c, "status")
 
 	var studentID, counselorID string
-	if middleware.CanManageBK(role) {
-		counselorID = queryStr(c, "counselor_sso_id")
+	if middleware.IsCounselorRole(role) {
+		// Counselors only view appointments assigned to themselves or unassigned rombels they handle
+		counselorID = actorID
 		studentID = queryStr(c, "student_sso_id")
-	} else {
+	} else if middleware.IsStudentRole(role) {
 		studentID = actorID
+	} else {
+		return forbidden(c, "akses daftar appointment konseling dibatasi untuk Siswa atau Guru BK pembina")
 	}
 
 	items, err := h.uc.ListAppointments(c.Context(), studentID, counselorID, status)
@@ -290,14 +408,11 @@ func (h *Handler) CreateAppointment(c *fiber.Ctx) error {
 		return badRequest(c, "format JSON tidak valid")
 	}
 	body.StudentSsoID = middleware.ActorID(c)
-	if strings.TrimSpace(body.StudentName) == "" {
-		body.StudentName = middleware.ActorName(c)
-	}
-	if strings.TrimSpace(body.StudentNISN) == "" {
-		body.StudentNISN = resolvedStudentNISN(c)
-	}
+	body.StudentName = middleware.ActorName(c)
+	body.StudentNISN = resolvedStudentNISN(c)
+	body.ClassName = middleware.ActorClassName(c)
 
-	appt, err := h.uc.CreateAppointment(c.Context(), body)
+	appt, err := h.uc.CreateAppointment(withAuthCtx(c), body)
 	if err != nil {
 		if errors.Is(err, ErrInvalid) {
 			return badRequest(c, err.Error())
@@ -319,9 +434,9 @@ func (h *Handler) UpdateAppointment(c *fiber.Ctx) error {
 	body.ActorSsoID = middleware.ActorID(c)
 	body.ActorRole = middleware.ActorRole(c)
 
-	// Non-BK staff (e.g. GURU mapel / KESISWAAN non-BK) cannot alter appointments
+	// Non-BK staff (e.g. GURU mapel / ADMIN / KESISWAAN non-BK) cannot alter appointments
 	roleUpper := strings.ToUpper(strings.TrimSpace(body.ActorRole))
-	if !middleware.CanManageBK(roleUpper) && roleUpper != "SISWA" && roleUpper != "STUDENT" && roleUpper != "MURID" {
+	if !middleware.IsCounselorRole(roleUpper) && !middleware.IsStudentRole(roleUpper) {
 		return forbidden(c, "hanya Guru BK atau siswa bersangkutan yang dapat memperbarui jadwal konseling")
 	}
 
@@ -348,7 +463,7 @@ func (h *Handler) UpdateAppointment(c *fiber.Ctx) error {
 }
 
 func (h *Handler) ListMyPublicRecords(c *fiber.Ctx) error {
-	items, err := h.uc.ListMyPublicSessionRecords(c.Context(), middleware.ActorID(c), resolvedStudentNISN(c))
+	items, err := h.uc.ListMyPublicSessionRecords(withAuthCtx(c), middleware.ActorID(c), resolvedStudentNISN(c))
 	if err != nil {
 		return c.Status(http.StatusInternalServerError).JSON(fiber.Map{
 			"success": false,
@@ -360,12 +475,15 @@ func (h *Handler) ListMyPublicRecords(c *fiber.Ctx) error {
 
 func (h *Handler) ListCounselorRecords(c *fiber.Ctx) error {
 	items, err := h.uc.ListCounselorSessionRecords(
-		c.Context(),
+		withAuditCtx(c),
+		middleware.ActorID(c),
 		queryStr(c, "student_sso_id"),
 		queryStr(c, "nisn"),
-		queryStr(c, "counselor_sso_id"),
 	)
 	if err != nil {
+		if errors.Is(err, ErrForbidden) {
+			return forbidden(c, "akses catatan konseling ditolak")
+		}
 		return c.Status(http.StatusInternalServerError).JSON(fiber.Map{
 			"success": false,
 			"error":   fiber.Map{"code": "INTERNAL_ERROR", "message": err.Error()},
@@ -382,7 +500,7 @@ func (h *Handler) CreateSessionRecord(c *fiber.Ctx) error {
 	body.CounselorSsoID = middleware.ActorID(c)
 	body.CounselorName = middleware.ActorName(c)
 
-	rec, err := h.uc.CreateSessionRecord(c.Context(), body)
+	rec, err := h.uc.CreateSessionRecord(withAuditCtx(c), body)
 	if err != nil {
 		if errors.Is(err, ErrInvalid) {
 			return badRequest(c, err.Error())
@@ -401,8 +519,12 @@ func (h *Handler) UpdateSessionRecord(c *fiber.Ctx) error {
 		return badRequest(c, "format JSON tidak valid")
 	}
 	body.ID = paramStr(c, "id")
-	rec, err := h.uc.UpdateSessionRecord(c.Context(), body)
+	body.ActorCounselorSsoID = middleware.ActorID(c)
+	rec, err := h.uc.UpdateSessionRecord(withAuditCtx(c), body)
 	if err != nil {
+		if errors.Is(err, ErrForbidden) {
+			return forbidden(c, "akses ubah ditolak: catatan privat hanya dapat diubah oleh konselor pembuatnya")
+		}
 		if errors.Is(err, ErrNotFound) {
 			return c.Status(http.StatusNotFound).JSON(fiber.Map{
 				"success": false,

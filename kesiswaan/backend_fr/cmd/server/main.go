@@ -67,10 +67,10 @@ func main() {
 	})
 
 	app.Use(cors.New(cors.Config{
-		AllowOrigins:     "*",
+		AllowOriginsFunc: middleware.IsAllowedCORSOrigin,
 		AllowHeaders:     "Origin, Content-Type, Accept, Authorization, X-User-Id",
-		AllowMethods:     "GET, POST, PUT, DELETE, OPTIONS",
-		AllowCredentials: false,
+		AllowMethods:     "GET, POST, PUT, PATCH, DELETE, OPTIONS",
+		AllowCredentials: true,
 	}))
 
 	app.Get("/health", func(c *fiber.Ctx) error {
@@ -79,20 +79,27 @@ func main() {
 
 	authMw := middleware.NewAuthMiddleware(redisClient)
 	ssoClient := ssoclient.NewClient()
+	authMw.RegisterSessionRoutes(app, ssoClient)
 
 	ketertibanRepo := ketertiban.NewRepository(db)
 	ketertibanUC := ketertiban.NewUseCase(ketertibanRepo)
 	ketertibanHandler := ketertiban.NewHandler(ketertibanUC)
 	ketertibanHandler.RegisterRoutes(app, authMw)
 
-	bkRepo := bk.NewRepository(db)
-	bkUC := bk.NewUseCase(bkRepo, bk.NewGeminiClientFromEnv())
+	waGateway := parentwaGateway.NewFonnteGateway()
+
+	bkCipher := bk.NewFieldCipherFromEnv()
+	if !bkCipher.Enabled() {
+		log.Printf("PERINGATAN: BK_ENCRYPTION_KEY belum diatur; data sensitif BK disimpan tanpa enkripsi kolom.")
+	}
+	bkRepo := bk.NewRepositoryWithCipher(db, bkCipher)
+	bkUC := bk.NewUseCaseWithDeps(bkRepo, bk.NewGeminiClientFromEnv(), ssoClient, waGateway)
 	bkHandler := bk.NewHandler(bkUC)
 	bkHandler.RegisterRoutes(app, authMw)
+	bk.StartRetentionWorker(context.Background(), bkUC)
 
 	// Rekap & WA Orang Tua + Worker
 	waRepo := parentwaRepo.NewRepository(db, ssoClient)
-	waGateway := parentwaGateway.NewFonnteGateway()
 	waUC := parentwaUsecase.NewUseCase(waRepo, waGateway, redisClient)
 	waHandler := parentwaHTTP.NewParentWAHandler(waUC)
 	waHandler.RegisterRoutes(app, authMw)

@@ -5,11 +5,7 @@ import AppShell, { useKesiswaanAuth } from '@/components/AppShell';
 import ConfirmModal from '@/components/ConfirmModal';
 import LoadingSkeleton from '@/components/LoadingSkeleton';
 import Toast from '@/components/Toast';
-import {
-  APPOINTMENT_STATUSES,
-  BK_CATEGORIES,
-  kesiswaanApi,
-} from '@/lib/kesiswaanApi';
+import { kesiswaanApi } from '@/lib/kesiswaanApi';
 import {
   buildSsoLoginUrl,
   canManagePlotting,
@@ -27,6 +23,11 @@ export default function BKCounselorPanelPage() {
   const isKepsek = isPrincipalRole(role);
   const canPlot = canManagePlotting(role) && !isKepsek;
   const canCounsel = isBKRole(role) && !isKepsek;
+
+  const [bkConfig, setBkConfig] = useState(null);
+  const [selectedCrisisDetail, setSelectedCrisisDetail] = useState(null);
+  const [loadingCrisisDetail, setLoadingCrisisDetail] = useState(false);
+  const [auditLogs, setAuditLogs] = useState([]);
 
   const [activeTab, setActiveTab] = useState('antrian'); // antrian | catatan | plotting
   const [plots, setPlots] = useState([]);
@@ -55,7 +56,7 @@ export default function BKCounselorPanelPage() {
     student_name: '',
     class_name: '',
     session_date: todayIso(),
-    category: 'PRIBADI',
+    category: '',
     private_counselor_notes: '',
     student_resume: '',
     student_feedback: '',
@@ -67,6 +68,19 @@ export default function BKCounselorPanelPage() {
       setActiveTab('plotting');
     }
   }, [canCounsel, canPlot]);
+
+  useEffect(() => {
+    if (!user) return;
+    kesiswaanApi.getBKConfig().then((res) => {
+      if (res?.success && res.data) {
+        setBkConfig(res.data);
+        setRecForm((prev) => ({
+          ...prev,
+          category: prev.category || res.data.categories?.[0]?.value || '',
+        }));
+      }
+    });
+  }, [user]);
 
   useEffect(() => {
     if (!user || isKepsek || !canPlot) return;
@@ -87,20 +101,49 @@ export default function BKCounselorPanelPage() {
     if (plotRes?.success) setPlots(plotRes.data?.items || []);
 
     if (canCounsel) {
-      const [apptRes, crisisRes, recRes] = await Promise.all([
+      const [apptRes, crisisRes, recRes, auditRes] = await Promise.all([
         kesiswaanApi.listAppointments(),
         kesiswaanApi.listCrisisAISessions(),
         kesiswaanApi.listCounselorRecords(),
+        kesiswaanApi.listBKAuditLogs(30),
       ]);
       if (apptRes?.success) setAppointments(apptRes.data?.items || []);
       if (crisisRes?.success) setCrisisSessions(crisisRes.data?.items || []);
       if (recRes?.success) setRecords(recRes.data?.items || []);
+      if (auditRes?.success) setAuditLogs(auditRes.data?.items || []);
     }
   }, [user, isKepsek, canPlot, canCounsel, period.academicYear, period.semester]);
 
   useEffect(() => {
     loadData();
-  }, [loadData]);
+    if (!canCounsel || isKepsek) return undefined;
+    const timer = setInterval(loadData, 30000);
+    return () => clearInterval(timer);
+  }, [loadData, canCounsel, isKepsek]);
+
+  const handleOpenCrisisTranscript = async (sessionId) => {
+    setLoadingCrisisDetail(true);
+    const res = await kesiswaanApi.getAISessionDetail(sessionId);
+    setLoadingCrisisDetail(false);
+    if (res?.success && res.data) {
+      setSelectedCrisisDetail(res.data);
+    } else {
+      setBanner({ type: 'error', message: res?.error?.message || 'Gagal membuka transkrip sesi darurat.' });
+    }
+  };
+
+  const handleUpdateCrisisStatus = async (sessionId, status) => {
+    const res = await kesiswaanApi.updateAISessionStatus(sessionId, status);
+    if (res?.success) {
+      setBanner({ type: 'success', message: `Status eskalasi sesi diperbarui menjadi ${status}.` });
+      if (selectedCrisisDetail?.session?.id === sessionId) {
+        setSelectedCrisisDetail((prev) => (prev ? { ...prev, session: res.data } : null));
+      }
+      await loadData();
+    } else {
+      setBanner({ type: 'error', message: res?.error?.message || 'Gagal memperbarui status sesi darurat.' });
+    }
+  };
 
   const handleSavePlot = async (e) => {
     e.preventDefault();
@@ -157,7 +200,7 @@ export default function BKCounselorPanelPage() {
       student_name: appt.student_name,
       class_name: appt.class_name || '',
       session_date: todayIso(),
-      category: 'PRIBADI',
+      category: bkConfig?.categories?.[0]?.value || '',
       private_counselor_notes: '',
       student_resume: '',
       student_feedback: '',
@@ -187,7 +230,7 @@ export default function BKCounselorPanelPage() {
         student_name: '',
         class_name: '',
         session_date: todayIso(),
-        category: 'PRIBADI',
+        category: bkConfig?.categories?.[0]?.value || '',
         private_counselor_notes: '',
         student_resume: '',
         student_feedback: '',
@@ -226,7 +269,10 @@ export default function BKCounselorPanelPage() {
         <div className="kesiswaan-page max-w-xl mx-auto rounded-2xl border border-[#E6B8B3] bg-[#FFF9F8] p-6 space-y-2 text-[#C0392B]">
           <h2 className="text-base font-bold">403 — Akses Dibatasi</h2>
           <p className="text-xs leading-relaxed">
-            Panel kerja Guru BK, catatan rahasia konseling, dan alert siswa hanya dapat diakses oleh Guru BK / Konselor &amp; Admin Kesiswaan yang berwenang.
+            {isKepsek
+              ? bkConfig?.principal_denied_notice ||
+                'Panel kerja Guru BK dan catatan rahasia konseling tidak dapat diakses oleh Kepala Sekolah.'
+              : 'Panel kerja Guru BK, catatan rahasia konseling, dan alert siswa hanya dapat diakses oleh Guru BK / Konselor & Admin Kesiswaan yang berwenang.'}
           </p>
         </div>
       </AppShell>
@@ -234,6 +280,10 @@ export default function BKCounselorPanelPage() {
   }
 
   const uniqueClasses = [...new Set(students.map((s) => s.class_name).filter(Boolean))].sort();
+  const bkCategories = Array.isArray(bkConfig?.categories) ? bkConfig.categories : [];
+  const apptStatuses = Array.isArray(bkConfig?.appointment_statuses) ? bkConfig.appointment_statuses : [];
+  const crisisSessionStatuses = Array.isArray(bkConfig?.crisis_session_statuses) ? bkConfig.crisis_session_statuses : [];
+  const crisisStatusLabelMap = Object.fromEntries(crisisSessionStatuses.map((s) => [s.value, s.label]));
 
   return (
     <AppShell>
@@ -270,6 +320,15 @@ export default function BKCounselorPanelPage() {
               >
                 Catatan Privat vs Resume ({records.length})
               </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('audit')}
+                className={`px-3.5 py-2 rounded-lg text-xs font-bold ${
+                  activeTab === 'audit' ? 'bg-[#4B3B78] text-white' : 'bg-[#F8F9FC] border border-[#E5E7EB]'
+                }`}
+              >
+                Log Akses Privasi ({auditLogs.length})
+              </button>
             </>
           )}
           <button
@@ -299,19 +358,92 @@ export default function BKCounselorPanelPage() {
       {activeTab === 'antrian' && canCounsel && (
         <div className="space-y-5">
           {crisisSessions.length > 0 && (
-            <section className="rounded-[14px] border-2 border-[#C0392B] bg-[#FFF9F8] p-5 space-y-2.5">
-              <h2 className="text-sm font-bold text-[#C0392B]">Peringatan Darurat Bot AI ({crisisSessions.length})</h2>
+            <section className="rounded-[14px] border-2 border-[#C0392B] bg-[#FFF9F8] p-5 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-sm font-bold text-[#C0392B]">Peringatan Darurat Bot AI ({crisisSessions.length})</h2>
+                <span className="text-[11px] text-[#C0392B]">Pembaruan otomatis setiap 30 detik</span>
+              </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
                 {crisisSessions.map((cs) => (
-                  <div key={cs.id} className="rounded-[10px] bg-white border border-[#E6B8B3] p-3 text-xs space-y-1">
-                    <div className="flex justify-between">
-                      <strong className="text-[#172033]">{cs.student_name} ({cs.class_name || '-'})</strong>
-                      <span className="text-[10px] font-bold text-[#C0392B]">ESKALASI DARURAT</span>
+                  <div key={cs.id} className="rounded-[10px] bg-white border border-[#E6B8B3] p-3 text-xs space-y-2">
+                    <div className="flex justify-between items-start gap-2">
+                      <div>
+                        <strong className="text-[#172033]">{cs.student_name} ({cs.class_name || '-'})</strong>
+                        <p className="text-[11px] text-[#667085] mt-0.5">Terpicu kata kunci: {cs.crisis_keyword || '-'}</p>
+                      </div>
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#FFF9F8] border border-[#E6B8B3] text-[#C0392B]">
+                        {crisisStatusLabelMap[cs.status] || cs.status || '-'}
+                      </span>
                     </div>
-                    <p className="text-[11px] text-[#667085]">Terpicu kata kunci: {cs.crisis_keyword || '-'}</p>
+                    <div className="flex flex-wrap gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => handleOpenCrisisTranscript(cs.id)}
+                        className="px-2.5 py-1 rounded-md border border-[#E5E7EB] text-[11px] font-semibold hover:bg-[#EDEAF5]"
+                      >
+                        Lihat Transkrip
+                      </button>
+                      {crisisSessionStatuses
+                        .filter((st) => st.value !== cs.status && st.value !== 'ESCALATED')
+                        .map((st) => (
+                          <button
+                            key={st.value}
+                            type="button"
+                            onClick={() => handleUpdateCrisisStatus(cs.id, st.value)}
+                            className={`px-2.5 py-1 rounded-md text-[11px] font-semibold ${
+                              st.value === 'CLOSED'
+                                ? 'bg-[#2E7D5B] text-white hover:bg-[#236348]'
+                                : st.value === 'FALSE_ALARM'
+                                  ? 'border border-[#E5E7EB] bg-[#F8F9FC] text-[#172033] hover:bg-[#EDEAF5]'
+                                  : 'bg-[#4B3B78] text-white hover:bg-[#3D2E66]'
+                            }`}
+                          >
+                            {st.label}
+                          </button>
+                        ))}
+                    </div>
                   </div>
                 ))}
               </div>
+              {loadingCrisisDetail && (
+                <p className="text-xs text-[#667085]">Memuat transkrip percakapan darurat...</p>
+              )}
+              {selectedCrisisDetail && (
+                <div className="rounded-xl border border-[#E6B8B3] bg-white p-4 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2 border-b border-[#E5E7EB] pb-2">
+                    <div>
+                      <h3 className="text-xs font-bold text-[#172033]">
+                        Transkrip Darurat: {selectedCrisisDetail.session?.student_name} ({selectedCrisisDetail.session?.class_name || '-'})
+                      </h3>
+                      <p className="text-[11px] text-[#667085]">Status: {selectedCrisisDetail.session?.status}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedCrisisDetail(null)}
+                      className="text-[11px] font-semibold text-[#667085] hover:text-[#172033]"
+                    >
+                      Tutup ✕
+                    </button>
+                  </div>
+                  <div className="max-h-64 overflow-y-auto space-y-2 text-xs">
+                    {(selectedCrisisDetail.messages || []).map((m) => (
+                      <div
+                        key={m.id}
+                        className={`rounded-lg p-2.5 whitespace-pre-line ${
+                          m.role === 'USER'
+                            ? 'bg-[#EDEAF5] text-[#172033]'
+                            : m.role === 'SYSTEM_CRISIS'
+                              ? 'bg-[#FFF9F8] border border-[#E6B8B3] text-[#C0392B]'
+                              : 'bg-[#F8F9FC] border border-[#E5E7EB] text-[#172033]'
+                        }`}
+                      >
+                        <p className="text-[10px] font-bold opacity-75 mb-0.5">{m.role}</p>
+                        {m.content}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </section>
           )}
 
@@ -324,9 +456,15 @@ export default function BKCounselorPanelPage() {
                   onChange={(e) => setReplyEdit((p) => ({ ...p, status: e.target.value }))}
                   className="px-3 py-2 rounded-lg border border-[#E5E7EB] bg-white text-xs"
                 >
-                  {APPOINTMENT_STATUSES.map((st) => (
-                    <option key={st} value={st}>{st}</option>
-                  ))}
+                  {apptStatuses.length === 0 ? (
+                    <option value={replyEdit.status}>{replyEdit.status}</option>
+                  ) : (
+                    apptStatuses.map((st) => (
+                      <option key={st.value} value={st.value}>
+                        {st.label}
+                      </option>
+                    ))
+                  )}
                 </select>
                 <input
                   type="date"
@@ -400,7 +538,7 @@ export default function BKCounselorPanelPage() {
                             status: a.status === 'PENDING' ? 'CONFIRMED' : a.status,
                             scheduled_date: a.scheduled_date || a.preferred_date,
                             scheduled_time: a.scheduled_time || a.preferred_time,
-                            location: a.location || 'Ruang BK SMPN 1 Prambon',
+                            location: a.location || bkConfig?.default_location || '',
                             counselor_reply: a.counselor_reply || '',
                           })
                         }
@@ -459,9 +597,15 @@ export default function BKCounselorPanelPage() {
                 onChange={(e) => setRecForm((p) => ({ ...p, category: e.target.value }))}
                 className="px-3 py-2 rounded-lg border border-[#E5E7EB] text-xs"
               >
-                {BK_CATEGORIES.map((c) => (
-                  <option key={c} value={c}>{c}</option>
-                ))}
+                {bkCategories.length === 0 ? (
+                  <option value="">Memuat kategori...</option>
+                ) : (
+                  bkCategories.map((c) => (
+                    <option key={c.value} value={c.value}>
+                      {c.label}
+                    </option>
+                  ))
+                )}
               </select>
               <input
                 type="date"
@@ -662,6 +806,55 @@ export default function BKCounselorPanelPage() {
             )}
           </section>
         </div>
+      )}
+
+      {/* TAB 4: LOG AKSES PRIVASI SAYA */}
+      {activeTab === 'audit' && canCounsel && (
+        <section className="rounded-[14px] border border-[#E5E7EB] bg-white p-5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-bold text-[#172033]">Log Audit Akses Privasi Konselor</h2>
+              <p className="text-xs text-[#667085]">
+                Hanya mencatat metadata akses (aksi, ID sumber daya, waktu, IP). Isi catatan konseling tidak pernah disimpan di log audit.
+              </p>
+            </div>
+            {bkConfig && (
+              <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#EDEAF5] text-[#30264F]">
+                Enkripsi Kolom: {bkConfig.encryption_enabled ? 'Aktif (AES-256-GCM)' : 'Belum dikonfigurasi'} · Retensi: {bkConfig.retention_days} hari
+              </span>
+            )}
+          </div>
+          {auditLogs.length === 0 ? (
+            <p className="text-xs text-[#667085]">Belum ada riwayat akses sensitif tercatat.</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="border-b border-[#E5E7EB] text-[11px] text-[#667085]">
+                    <th className="py-2 pr-3">Waktu</th>
+                    <th className="py-2 pr-3">Aksi</th>
+                    <th className="py-2 pr-3">Sumber Daya</th>
+                    <th className="py-2">Alamat IP</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {auditLogs.map((al) => (
+                    <tr key={al.id} className="border-b border-[#F3F4F6]">
+                      <td className="py-2 pr-3 whitespace-nowrap text-[#667085]">
+                        {al.created_at ? new Date(al.created_at).toLocaleString('id-ID') : '-'}
+                      </td>
+                      <td className="py-2 pr-3 font-semibold text-[#172033]">{al.action}</td>
+                      <td className="py-2 pr-3 text-[#4B3B78]">
+                        {al.resource_type} {al.resource_id ? `(${al.resource_id})` : ''}
+                      </td>
+                      <td className="py-2 text-[#667085]">{al.ip_address || '-'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
       )}
     </div>
     </AppShell>

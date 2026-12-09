@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { kesiswaanApi } from '@/lib/kesiswaanApi';
 import {
   buildSsoLoginUrl,
   canManagePlotting,
@@ -19,14 +20,50 @@ export function useKesiswaanAuth() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const u = tokenStorage.getUser();
+    let active = true;
+    const cachedUser = tokenStorage.getUser();
     const p = tokenStorage.getActivePeriod();
-    setUser(u);
+    setUser(cachedUser);
     setPeriod(p);
-    setLoading(false);
+
+    kesiswaanApi
+      .getCurrentSession()
+      .then((res) => {
+        if (!active) return;
+        if (res?.success && res.data?.user) {
+          const merged = { ...(cachedUser || {}), ...res.data.user };
+          tokenStorage.setSession({ user: merged });
+          setUser(merged);
+        } else if (
+          res?.error?.code === 'HTTP_401' ||
+          res?.error?.code === 'UNAUTHORIZED' ||
+          res?.error?.code === 'TOKEN_REVOKED'
+        ) {
+          tokenStorage.clear();
+          setUser(null);
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    kesiswaanApi
+      .getAcademicPeriod()
+      .then((live) => {
+        if (active && live?.year) {
+          setPeriod({ academicYear: live.year, semester: live.semester || 'GANJIL' });
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      active = false;
+    };
   }, []);
 
-  const logout = () => {
+  const logout = async () => {
+    await kesiswaanApi.logoutSession().catch(() => {});
     tokenStorage.clear();
     setUser(null);
     const ssoBase = getSsoPortalBaseUrl();
@@ -79,8 +116,8 @@ export default function AppShell({ children }) {
     { href: '/attendance', label: 'Presensi QR', show: !!user && !isSiswa },
     {
       href: '/bk/konseling',
-      label: isSiswa ? 'Konseling & Bot AI BK' : 'Pratinjau Konseling Siswa',
-      show: !!user && !isKepsek,
+      label: 'Konseling & Bot AI BK',
+      show: !!user && isSiswa && !isKepsek,
     },
     { href: '/bk/panel', label: 'Panel Guru BK & Plotting', show: !!user && showBKPanel },
   ].filter((item) => item.show !== false);

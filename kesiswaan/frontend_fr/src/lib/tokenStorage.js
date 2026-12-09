@@ -45,25 +45,17 @@ export function decodeJwtPayload(token) {
 }
 
 export const tokenStorage = {
-  getToken: () => {
-    if (typeof window === 'undefined') return '';
-    return (
-      localStorage.getItem(TOKEN_KEY) ||
-      localStorage.getItem('token') ||
-      readCookie('token') ||
-      readCookie('spenspra_token') ||
-      ''
-    );
-  },
+  // JWT sekarang disimpan secara eksklusif di HttpOnly cookie oleh server (tidak pernah disimpan di localStorage).
+  getToken: () => '',
 
-  setSession: ({ token, user, academicYear, semester }) => {
+  setSession: ({ user, academicYear, semester }) => {
     if (typeof window === 'undefined') return;
-    if (token) {
-      localStorage.setItem(TOKEN_KEY, token);
-      localStorage.setItem('token', token);
-      // Hapus cookie token usang agar browser tidak mengirim JWT ganda di Cookie + Authorization header (hindari HTTP 431)
-      document.cookie = 'token=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/; SameSite=Lax';
-    }
+    // Pastikan sisa token lama di localStorage / non-HttpOnly cookie dibersihkan agar tidak rawan pencurian XSS atau HTTP 431.
+    localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem('token');
+    writeCookie('token', '', -1);
+    writeCookie('spenspra_token', '', -1);
+
     if (user) {
       localStorage.setItem(USER_KEY, JSON.stringify(user));
       localStorage.setItem('user', JSON.stringify(user));
@@ -85,22 +77,10 @@ export const tokenStorage = {
       try {
         return JSON.parse(raw);
       } catch {
-        // fallback to JWT decode below
+        return null;
       }
     }
-    const token = tokenStorage.getToken();
-    if (!token) return null;
-    const payload = decodeJwtPayload(token);
-    if (!payload) return null;
-    return {
-      id: payload.user_id || payload.sub || '',
-      username: payload.username || '',
-      name: payload.name || payload.full_name || payload.username || 'Pengguna Spenspra',
-      role: payload.role || '',
-      class_name: payload.class_name || '',
-      nisn: payload.nisn || '',
-      nip: payload.nip || '',
-    };
+    return null;
   },
 
   getActivePeriod: () => {
@@ -119,6 +99,7 @@ export const tokenStorage = {
     localStorage.removeItem('token');
     localStorage.removeItem('user');
     writeCookie('token', '', -1);
+    writeCookie('spenspra_token', '', -1);
   },
 };
 
@@ -140,12 +121,12 @@ export function isStudentRole(role) {
 
 export function isBKRole(role) {
   const r = String(role || '').toUpperCase();
-  return ['GURU_BK', 'BK', 'KONSELOR', 'SUPER_ADMIN', 'ADMIN'].includes(r);
+  return ['GURU_BK', 'BK', 'KONSELOR'].includes(r);
 }
 
 export function canManagePlotting(role) {
   const r = String(role || '').toUpperCase();
-  return isBKRole(r) || r === 'KESISWAAN';
+  return isBKRole(r) || ['KESISWAAN', 'WAKA_KESISWAAN', 'SUPER_ADMIN', 'ADMIN'].includes(r);
 }
 
 export function canManageDiscipline(role) {

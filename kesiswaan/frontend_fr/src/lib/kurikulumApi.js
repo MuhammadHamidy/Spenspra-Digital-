@@ -209,6 +209,7 @@ export const kurikulumApi = {
           `${base}/kurikulum/documents/${encodeURIComponent(id)}/export?format=${encodeURIComponent(format)}`,
           {
             method: 'GET',
+            credentials: 'include',
             headers: token ? { Authorization: `Bearer ${token}` } : {},
           }
         );
@@ -248,6 +249,7 @@ export const kurikulumApi = {
       try {
         const res = await fetch(`${base}/kurikulum/documents/upload`, {
           method: 'POST',
+          credentials: 'include',
           headers: {
             ...(userId ? { 'X-User-Id': userId } : {}),
             ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -286,6 +288,7 @@ export const kurikulumApi = {
       try {
         const candidate = await fetch(`${base}/kurikulum/documents/${encodeURIComponent(id)}/download`, {
           method: 'GET',
+          credentials: 'include',
           headers: {
             ...(userId ? { 'X-User-Id': userId } : {}),
             ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -409,6 +412,7 @@ export const kurikulumApi = {
       try {
         const res = await fetch(`${base}/kurikulum/templates/upload`, {
           method: 'POST',
+          credentials: 'include',
           headers: {
             ...(userId ? { 'X-User-Id': userId } : {}),
             ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -455,6 +459,7 @@ export const kurikulumApi = {
           `${base}/kurikulum/templates/${encodeURIComponent(id)}/preview?format=${encodeURIComponent(format)}`,
           {
             method: 'POST',
+            credentials: 'include',
             headers: {
               'Content-Type': 'application/json',
               ...(userId ? { 'X-User-Id': userId } : {}),

@@ -6,26 +6,73 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"log"
+	"os"
+	"strconv"
 	"strings"
+	"sync"
 	"time"
+
+	"github.com/spenspra/kesiswaan-be/internal/ssoclient"
 )
 
 var (
-	ErrForbidden = errors.New("akses ditolak")
-	ErrNotFound  = errors.New("data tidak ditemukan")
-	ErrInvalid   = errors.New("input tidak valid")
+	ErrForbidden   = errors.New("akses ditolak")
+	ErrNotFound    = errors.New("data tidak ditemukan")
+	ErrInvalid     = errors.New("input tidak valid")
+	ErrRateLimited = errors.New("batas pengiriman pesan AI tercapai")
 )
 
 type useCase struct {
-	repo Repository
-	ai   AIClient
+	repo      repoIface
+	ai        AIClient
+	sso       *ssoclient.Client
+	wa        WhatsAppSender
+	rateMu    sync.Mutex
+	minuteLog map[string][]time.Time
 }
 
+type repoIface = Repository
+
 func NewUseCase(repo Repository, ai AIClient) UseCase {
+	return NewUseCaseWithDeps(repo, ai, nil, nil)
+}
+
+func NewUseCaseWithDeps(repo Repository, ai AIClient, ssoClient *ssoclient.Client, waSender WhatsAppSender) UseCase {
 	if ai == nil {
 		ai = NewGeminiClientFromEnv()
 	}
-	return &useCase{repo: repo, ai: ai}
+	return &useCase{
+		repo:      repo,
+		ai:        ai,
+		sso:       ssoClient,
+		wa:        waSender,
+		minuteLog: make(map[string][]time.Time),
+	}
+}
+
+func parsePositiveEnvInt(key string, defVal int) int {
+	raw := strings.TrimSpace(os.Getenv(key))
+	if raw == "" {
+		return defVal
+	}
+	n, err := strconv.Atoi(raw)
+	if err != nil || n <= 0 {
+		return defVal
+	}
+	return n
+}
+
+func BKDailyAILimitFromEnv() int {
+	return parsePositiveEnvInt("BK_AI_DAILY_LIMIT", 30)
+}
+
+func BKPerMinuteAILimitFromEnv() int {
+	return parsePositiveEnvInt("BK_AI_RATE_LIMIT_PER_MINUTE", 5)
+}
+
+func BKRetentionDaysFromEnv() int {
+	return parsePositiveEnvInt("BK_AI_RETENTION_DAYS", 365)
 }
 
 func newID(prefix string) string {
@@ -100,6 +147,44 @@ func (u *useCase) DeletePlot(ctx context.Context, id string) error {
 	return u.repo.DeletePlot(ctx, strings.TrimSpace(id))
 }
 
+func (u *useCase) resolveVerifiedStudentIdentity(ctx context.Context, ssoID, fallbackName, fallbackNISN, fallbackClass string) (string, string, string) {
+	name := strings.TrimSpace(fallbackName)
+	nisn := strings.TrimSpace(fallbackNISN)
+	className := NormalizeClassName(fallbackClass)
+	if u.sso != nil && strings.TrimSpace(ssoID) != "" {
+		if st, err := u.sso.FindStudent(ctx, ssoclient.AuthHeaderFromContext(ctx), strings.TrimSpace(ssoID)); err == nil && st != nil {
+			if strings.TrimSpace(st.FullName) != "" {
+				name = strings.TrimSpace(st.FullName)
+			}
+			if strings.TrimSpace(st.NISN) != "" {
+				nisn = strings.TrimSpace(st.NISN)
+			}
+			if strings.TrimSpace(st.ClassName) != "" {
+				className = NormalizeClassName(st.ClassName)
+			}
+		}
+	}
+	return name, nisn, className
+}
+
+func (u *useCase) counselorCanHandleClass(ctx context.Context, counselorSsoID, academicYear, semester, className string) bool {
+	cid := strings.TrimSpace(counselorSsoID)
+	if cid == "" {
+		return false
+	}
+	cn := NormalizeClassName(className)
+	if cn == "" {
+		// Unassigned class: safety fallback lets counselors handle it
+		return true
+	}
+	plot, err := u.FindPlotByClass(ctx, academicYear, semester, cn)
+	if err != nil || plot == nil || strings.TrimSpace(plot.CounselorSsoID) == "" {
+		// No active counselor plot for this class: allow counselors as safety fallback
+		return true
+	}
+	return strings.EqualFold(strings.TrimSpace(plot.CounselorSsoID), cid)
+}
+
 func (u *useCase) CreateAISession(ctx context.Context, in CreateAISessionInput) (*AISessionDetail, error) {
 	if strings.TrimSpace(in.StudentSsoID) == "" {
 		return nil, fmt.Errorf("%w: identitas siswa wajib ada", ErrInvalid)
@@ -109,20 +194,29 @@ func (u *useCase) CreateAISession(ctx context.Context, in CreateAISessionInput) 
 	if title == "" {
 		title = "Sesi Konsultasi AI BK"
 	}
+	studentName, studentNISN, className := u.resolveVerifiedStudentIdentity(
+		ctx, in.StudentSsoID, in.StudentName, in.StudentNISN, in.ClassName,
+	)
 	now := time.Now()
+	var consentAt *time.Time
+	if in.PrivacyConsentAccepted {
+		t := now
+		consentAt = &t
+	}
 	sess := &AISession{
-		ID:           newID("bks"),
-		AcademicYear: year,
-		Semester:     sem,
-		StudentSsoID: strings.TrimSpace(in.StudentSsoID),
-		StudentNISN:  strings.TrimSpace(in.StudentNISN),
-		StudentName:  strings.TrimSpace(in.StudentName),
-		ClassName:    NormalizeClassName(in.ClassName),
-		Title:        title,
-		Status:       StatusActive,
-		CrisisFlag:   false,
-		CreatedAt:    now,
-		UpdatedAt:    now,
+		ID:                newID("bks"),
+		AcademicYear:      year,
+		Semester:          sem,
+		StudentSsoID:      strings.TrimSpace(in.StudentSsoID),
+		StudentNISN:       studentNISN,
+		StudentName:       studentName,
+		ClassName:         className,
+		Title:             title,
+		Status:            StatusActive,
+		CrisisFlag:        false,
+		ConsentAcceptedAt: consentAt,
+		CreatedAt:         now,
+		UpdatedAt:         now,
 	}
 	if err := u.repo.CreateAISession(ctx, sess); err != nil {
 		return nil, err
@@ -152,8 +246,22 @@ func (u *useCase) ListMyAISessions(ctx context.Context, studentSsoID string) ([]
 	return u.repo.ListAISessionsByStudent(ctx, strings.TrimSpace(studentSsoID))
 }
 
-func (u *useCase) ListCrisisAISessions(ctx context.Context) ([]AISession, error) {
-	return u.repo.ListCrisisAISessions(ctx)
+func (u *useCase) ListCrisisAISessions(ctx context.Context, counselorSsoID string) ([]AISession, error) {
+	all, err := u.repo.ListCrisisAISessions(ctx)
+	if err != nil {
+		return nil, err
+	}
+	cid := strings.TrimSpace(counselorSsoID)
+	if cid == "" {
+		return []AISession{}, nil
+	}
+	out := make([]AISession, 0, len(all))
+	for _, sess := range all {
+		if u.counselorCanHandleClass(ctx, cid, sess.AcademicYear, sess.Semester, sess.ClassName) {
+			out = append(out, sess)
+		}
+	}
+	return out, nil
 }
 
 func (u *useCase) GetAISessionDetail(ctx context.Context, sessionID, actorSsoID string, canViewCrisis bool) (*AISessionDetail, error) {
@@ -165,17 +273,82 @@ func (u *useCase) GetAISessionDetail(ctx context.Context, sessionID, actorSsoID 
 		return nil, ErrNotFound
 	}
 	isOwner := sess.StudentSsoID == strings.TrimSpace(actorSsoID)
-	if !isOwner && !(canViewCrisis && sess.CrisisFlag) {
+	canCounselorView := canViewCrisis && sess.CrisisFlag && u.counselorCanHandleClass(ctx, actorSsoID, sess.AcademicYear, sess.Semester, sess.ClassName)
+	if !isOwner && !canCounselorView {
 		return nil, ErrForbidden
 	}
 	msgs, err := u.repo.ListAIMessages(ctx, sess.ID)
 	if err != nil {
 		return nil, err
 	}
+	if !isOwner && canCounselorView {
+		u.recordAudit(ctx, actorSsoID, "GURU_BK", "VIEW_CRISIS_TRANSCRIPT", "AI_SESSION", sess.ID)
+	}
 	return &AISessionDetail{
 		Session:  *sess,
 		Messages: msgs,
 	}, nil
+}
+
+func startOfToday(t time.Time) time.Time {
+	y, m, d := t.Date()
+	return time.Date(y, m, d, 0, 0, 0, 0, t.Location())
+}
+
+func (u *useCase) checkAndRecordStudentAIRateLimit(ctx context.Context, studentSsoID string, now time.Time) error {
+	dailyLimit := BKDailyAILimitFromEnv()
+	perMinLimit := BKPerMinuteAILimitFromEnv()
+
+	usedToday, err := u.repo.CountStudentAIMessagesSince(ctx, studentSsoID, startOfToday(now))
+	if err != nil {
+		return err
+	}
+	remaining := int64(dailyLimit) - usedToday
+	if remaining < 0 {
+		remaining = 0
+	}
+	if usedToday >= int64(dailyLimit) {
+		return &RateLimitError{
+			Message:           fmt.Sprintf("Kuota harian chat Asisten AI (%d pesan/hari) telah tercapai. Kamu masih bisa mengajukan Booking Tatap Muka dengan Guru BK.", dailyLimit),
+			RetryAfterSeconds: 3600,
+			DailyLimit:        dailyLimit,
+			UsedToday:         usedToday,
+			RemainingToday:    0,
+			PerMinuteLimit:    perMinLimit,
+		}
+	}
+
+	u.rateMu.Lock()
+	defer u.rateMu.Unlock()
+	if u.minuteLog == nil {
+		u.minuteLog = make(map[string][]time.Time)
+	}
+	cutoff := now.Add(-1 * time.Minute)
+	recent := u.minuteLog[studentSsoID]
+	kept := make([]time.Time, 0, len(recent)+1)
+	for _, ts := range recent {
+		if ts.After(cutoff) {
+			kept = append(kept, ts)
+		}
+	}
+	if len(kept) >= perMinLimit {
+		retryAfter := int(kept[0].Add(1*time.Minute).Sub(now).Seconds()) + 1
+		if retryAfter < 1 {
+			retryAfter = 1
+		}
+		u.minuteLog[studentSsoID] = kept
+		return &RateLimitError{
+			Message:           fmt.Sprintf("Mohon tunggu sebentar (%d detik). Batas sementara %d pesan AI per menit tercapai.", retryAfter, perMinLimit),
+			RetryAfterSeconds: retryAfter,
+			DailyLimit:        dailyLimit,
+			UsedToday:         usedToday,
+			RemainingToday:    remaining,
+			PerMinuteLimit:    perMinLimit,
+		}
+	}
+	kept = append(kept, now)
+	u.minuteLog[studentSsoID] = kept
+	return nil
 }
 
 func (u *useCase) SendAIMessage(ctx context.Context, in SendAIMessageInput) (*SendAIMessageOutput, error) {
@@ -200,14 +373,36 @@ func (u *useCase) SendAIMessage(ctx context.Context, in SendAIMessageInput) (*Se
 	}
 
 	now := time.Now()
-	crisisMatched, crisisKW := DetectCrisis(content)
+	analysis := AnalyzeCrisisMultiTurn(history, content)
+	crisisMatched := analysis.Severity == SeverityCrisis
+	crisisKW := ""
+	if crisisMatched {
+		crisisKW = analysis.Keyword
+	}
+	alreadyEscalated := sess.CrisisFlag || strings.EqualFold(sess.Status, StatusEscalated)
+	crisisActive := crisisMatched || alreadyEscalated
+	warningDetected := !crisisActive && analysis.Severity == SeverityWarning
+
+	// Crisis or post-crisis messages are NEVER blocked by student AI rate limits.
+	if !crisisActive {
+		if rlErr := u.checkAndRecordStudentAIRateLimit(ctx, sess.StudentSsoID, now); rlErr != nil {
+			return nil, rlErr
+		}
+	}
+
+	severityOut := SeverityNone
+	if crisisActive {
+		severityOut = SeverityCrisis
+	} else if warningDetected {
+		severityOut = SeverityWarning
+	}
 
 	userMsg := AIMessage{
 		ID:                newID("bkm"),
 		SessionID:         sess.ID,
 		Role:              "USER",
 		Content:           content,
-		IsCrisisTriggered: crisisMatched,
+		IsCrisisTriggered: crisisActive,
 		CreatedAt:         now,
 	}
 	if err := u.repo.CreateAIMessage(ctx, &userMsg); err != nil {
@@ -219,16 +414,27 @@ func (u *useCase) SendAIMessage(ctx context.Context, in SendAIMessageInput) (*Se
 	var replyText string
 	var replyRole string
 	var modelUsed string
+	var emergencyApptID string
+	var escalationNotified bool
 
-	if crisisMatched {
-		// STRICT ZERO-TOKEN GUARD: never invoke Gemini on crisis trigger.
+	if crisisActive {
+		// STRICT ZERO-TOKEN GUARD: never invoke Gemini on crisis trigger or once a session is locked in crisis.
 		replyText = BuildCrisisResponse(sess.StudentName, sess.ClassName, plot)
 		replyRole = "SYSTEM_CRISIS"
 		modelUsed = "zero-token-crisis-filter"
 
 		sess.CrisisFlag = true
-		sess.CrisisKeyword = crisisKW
-		sess.Status = StatusEscalated
+		if crisisMatched && strings.TrimSpace(sess.CrisisKeyword) == "" {
+			sess.CrisisKeyword = crisisKW
+		}
+		if !strings.EqualFold(sess.Status, StatusAcknowledged) && !strings.EqualFold(sess.Status, StatusClosed) {
+			sess.Status = StatusEscalated
+		}
+
+		if !alreadyEscalated && crisisMatched {
+			emergencyApptID = u.ensureCrisisEmergencyAppointment(ctx, sess, plot, now)
+			escalationNotified = u.notifyCrisisToHumanCounselor(ctx, sess, plot, now)
+		}
 	} else {
 		counselorName := ""
 		if plot != nil {
@@ -248,7 +454,7 @@ func (u *useCase) SendAIMessage(ctx context.Context, in SendAIMessageInput) (*Se
 		Role:              replyRole,
 		Content:           replyText,
 		ModelUsed:         modelUsed,
-		IsCrisisTriggered: crisisMatched,
+		IsCrisisTriggered: crisisActive,
 		CreatedAt:         time.Now(),
 	}
 	if err := u.repo.CreateAIMessage(ctx, &replyMsg); err != nil {
@@ -261,13 +467,231 @@ func (u *useCase) SendAIMessage(ctx context.Context, in SendAIMessageInput) (*Se
 	}
 
 	return &SendAIMessageOutput{
-		Session:        *sess,
-		UserMessage:    userMsg,
-		ReplyMessage:   replyMsg,
-		CrisisDetected: crisisMatched,
-		CrisisKeyword:  crisisKW,
-		AssignedPlot:   plot,
+		Session:                *sess,
+		UserMessage:            userMsg,
+		ReplyMessage:           replyMsg,
+		CrisisDetected:         crisisActive,
+		CrisisKeyword:          sess.CrisisKeyword,
+		CrisisSeverity:         severityOut,
+		WarningDetected:        warningDetected,
+		AssignedPlot:           plot,
+		SessionLocked:          crisisActive,
+		EscalationNotified:     escalationNotified,
+		EmergencyAppointmentID: emergencyApptID,
 	}, nil
+}
+
+func (u *useCase) ensureCrisisEmergencyAppointment(ctx context.Context, sess *AISession, plot *CounselorPlot, now time.Time) string {
+	existing, err := u.repo.ListAppointments(ctx, sess.StudentSsoID, "", "")
+	if err == nil {
+		for _, a := range existing {
+			if a.AISessionID == sess.ID && strings.EqualFold(a.Urgency, UrgencyCrisis) && a.Status != ApptCancelled {
+				return a.ID
+			}
+		}
+	}
+
+	counselorID := ""
+	counselorName := ""
+	if plot != nil {
+		counselorID = plot.CounselorSsoID
+		counselorName = plot.CounselorName
+	}
+
+	appt := &BKAppointment{
+		ID:             newID("bka"),
+		AcademicYear:   sess.AcademicYear,
+		Semester:       sess.Semester,
+		StudentSsoID:   sess.StudentSsoID,
+		StudentNISN:    sess.StudentNISN,
+		StudentName:    sess.StudentName,
+		ClassName:      sess.ClassName,
+		CounselorSsoID: counselorID,
+		CounselorName:  counselorName,
+		AISessionID:    sess.ID,
+		Topic:          "Eskalasi Darurat Otomatis — Pendampingan Segera",
+		Description:    "Jadwal darurat dibuat otomatis oleh sistem keselamatan BK. Rincian percakapan tersedia pada Panel Guru BK.",
+		PreferredDate:  now.Format("2006-01-02"),
+		PreferredTime:  now.Format("15:04"),
+		ScheduledDate:  now.Format("2006-01-02"),
+		ScheduledTime:  now.Format("15:04"),
+		Location:       DefaultLocationFromEnv(),
+		Status:         ApptPending,
+		Urgency:        UrgencyCrisis,
+		CreatedAt:      now,
+		UpdatedAt:      now,
+	}
+	if err := u.repo.CreateAppointment(ctx, appt); err != nil {
+		return ""
+	}
+	return appt.ID
+}
+
+func (u *useCase) notifyCrisisToHumanCounselor(ctx context.Context, sess *AISession, plot *CounselorPlot, now time.Time) bool {
+	if u.wa == nil {
+		return false
+	}
+
+	targetPhone := ""
+	if plot != nil && strings.TrimSpace(plot.CounselorSsoID) != "" && u.sso != nil {
+		if teachers, err := u.sso.ListTeachers(ctx, ssoclient.AuthHeaderFromContext(ctx)); err == nil {
+			for _, t := range teachers {
+				if strings.EqualFold(strings.TrimSpace(t.ID), strings.TrimSpace(plot.CounselorSsoID)) && strings.TrimSpace(t.Phone) != "" {
+					targetPhone = strings.TrimSpace(t.Phone)
+					break
+				}
+			}
+		}
+	}
+	if targetPhone == "" {
+		targetPhone = strings.TrimSpace(os.Getenv("BK_EMERGENCY_FALLBACK_WA"))
+	}
+	if targetPhone == "" {
+		return false
+	}
+
+	classLabel := strings.TrimSpace(sess.ClassName)
+	if classLabel == "" {
+		classLabel = "-"
+	}
+	studentLabel := strings.TrimSpace(sess.StudentName)
+	if studentLabel == "" {
+		studentLabel = "Siswa"
+	}
+
+	// Privacy-safe alert: never include raw student chat content or crisis keywords over WhatsApp.
+	alertMsg := fmt.Sprintf(
+		"[DARURAT BK] Prioritas keselamatan siswa terdeteksi.\nNama: %s\nKelas: %s\nWaktu: %s WIB\n\nDemi privasi siswa, isi percakapan tidak dikirim lewat WhatsApp. Segera buka Panel Guru BK untuk meninjau sesi dan melakukan pendampingan.",
+		studentLabel, classLabel, now.Format("15:04"),
+	)
+
+	sendCtx, cancel := context.WithTimeout(ctx, 8*time.Second)
+	defer cancel()
+	_, err := u.wa.Send(sendCtx, targetPhone, alertMsg)
+	return err == nil
+}
+
+func (u *useCase) UpdateAISessionStatus(ctx context.Context, sessionID, counselorSsoID, status string) (*AISession, error) {
+	sess, err := u.repo.GetAISessionByID(ctx, strings.TrimSpace(sessionID))
+	if err != nil {
+		return nil, err
+	}
+	if sess == nil {
+		return nil, ErrNotFound
+	}
+	if !sess.CrisisFlag && !strings.EqualFold(sess.Status, StatusEscalated) {
+		return nil, ErrForbidden
+	}
+	if !u.counselorCanHandleClass(ctx, counselorSsoID, sess.AcademicYear, sess.Semester, sess.ClassName) {
+		return nil, ErrForbidden
+	}
+	next := strings.ToUpper(strings.TrimSpace(status))
+	switch next {
+	case StatusEscalated, StatusAcknowledged, StatusClosed:
+		sess.Status = next
+	case StatusFalseAlarm:
+		sess.Status = StatusFalseAlarm
+		sess.CrisisFlag = false
+	default:
+		return nil, fmt.Errorf("%w: status sesi tidak valid", ErrInvalid)
+	}
+	sess.UpdatedAt = time.Now()
+	if err := u.repo.UpdateAISession(ctx, sess); err != nil {
+		return nil, err
+	}
+	u.recordAudit(ctx, counselorSsoID, "GURU_BK", "UPDATE_CRISIS_STATUS", "AI_SESSION", sess.ID)
+	return sess, nil
+}
+
+func (u *useCase) GetStudentAIQuota(ctx context.Context, studentSsoID string) (*StudentAIQuota, error) {
+	sid := strings.TrimSpace(studentSsoID)
+	if sid == "" {
+		return nil, ErrInvalid
+	}
+	dailyLimit := BKDailyAILimitFromEnv()
+	perMinLimit := BKPerMinuteAILimitFromEnv()
+	usedToday, err := u.repo.CountStudentAIMessagesSince(ctx, sid, startOfToday(time.Now()))
+	if err != nil {
+		return nil, err
+	}
+	remaining := int64(dailyLimit) - usedToday
+	if remaining < 0 {
+		remaining = 0
+	}
+	return &StudentAIQuota{
+		DailyLimit:       dailyLimit,
+		UsedToday:        usedToday,
+		RemainingToday:   remaining,
+		PerMinuteLimit:   perMinLimit,
+		ResetDescription: "Direset otomatis setiap pukul 00:00",
+	}, nil
+}
+
+func (u *useCase) GetPublicConfig() BKPublicConfig {
+	aiLabel := "Asisten AI"
+	if gc, ok := u.ai.(*GeminiClient); ok {
+		aiLabel = gc.Model()
+	} else if envModel := strings.TrimSpace(os.Getenv("AI_MODEL_BK")); envModel != "" {
+		aiLabel = envModel
+	} else if envModel := strings.TrimSpace(os.Getenv("GEMINI_MODEL")); envModel != "" {
+		aiLabel = envModel
+	}
+	schoolName := SchoolNameFromEnv()
+	retentionDays := BKRetentionDaysFromEnv()
+	encEnabled := false
+	if pr, ok := u.repo.(*pgRepository); ok && pr.cipher != nil {
+		encEnabled = pr.cipher.Enabled()
+	} else if strings.TrimSpace(os.Getenv("BK_ENCRYPTION_KEY")) != "" {
+		encEnabled = true
+	}
+
+	return BKPublicConfig{
+		SchoolName:           schoolName,
+		AIModelLabel:         aiLabel,
+		DefaultLocation:      DefaultLocationFromEnv(),
+		DefaultPreferredTime: DefaultPreferredTimeFromEnv(),
+		CrisisHotlines:       CrisisHotlinesFromEnv(),
+		Categories: []OptionItem{
+			{Value: CategoryPribadi, Label: "Pribadi"},
+			{Value: CategorySosial, Label: "Sosial"},
+			{Value: CategoryBelajar, Label: "Belajar"},
+			{Value: CategoryKarir, Label: "Karir"},
+		},
+		Urgencies: []OptionItem{
+			{Value: UrgencyNormal, Label: "Normal"},
+			{Value: UrgencyUrgent, Label: "Segera"},
+			{Value: UrgencyCrisis, Label: "Darurat"},
+		},
+		AppointmentStatuses: []OptionItem{
+			{Value: ApptPending, Label: "Menunggu"},
+			{Value: ApptConfirmed, Label: "Dikonfirmasi"},
+			{Value: ApptRescheduled, Label: "Dijadwalkan Ulang"},
+			{Value: ApptCompleted, Label: "Selesai"},
+			{Value: ApptCancelled, Label: "Dibatalkan"},
+		},
+		CrisisSessionStatuses: []OptionItem{
+			{Value: StatusEscalated, Label: "Eskalasi Darurat"},
+			{Value: StatusAcknowledged, Label: "Sedang Ditangani"},
+			{Value: StatusFalseAlarm, Label: "False Alarm"},
+			{Value: StatusClosed, Label: "Selesai"},
+		},
+		PrivacyNotice: fmt.Sprintf(
+			"Percakapanmu bersama Asisten AI BK dan Guru BK pembina kelas %s dilindungi privasi SSO. Nama lengkap, kelas, dan nomor identitasmu disamarkan sebelum diproses oleh layanan AI eksternal.",
+			schoolName,
+		),
+		PrincipalDeniedNotice: fmt.Sprintf(
+			"Sesuai kode etik kerahasiaan konseling siswa %s, akun Kepala Sekolah tidak diperkenankan membuka isi percakapan Bot AI BK, booking pribadi, maupun catatan privat konseling individu.",
+			schoolName,
+		),
+		RetentionDays:     retentionDays,
+		DailyAILimit:      BKDailyAILimitFromEnv(),
+		PerMinuteAILimit:  BKPerMinuteAILimitFromEnv(),
+		EncryptionEnabled: encEnabled,
+		ConsentStatement: fmt.Sprintf(
+			"Dengan memulai konsultasi AI BK %s, saya memahami bahwa: (1) ini adalah pendampingan awal dan bukan diagnosis medis/psikologis; (2) data identitas pribadi saya disamarkan sebelum dikirim ke layanan AI; (3) bila terdeteksi kondisi darurat keselamatan, sesi akan otomatis dieskalasikan kepada Guru BK pembina kelas saya; dan (4) percakapan non-darurat akan dianonimkan otomatis setelah %d hari.",
+			schoolName, retentionDays,
+		),
+	}
 }
 
 func (u *useCase) CreateAppointment(ctx context.Context, in CreateAppointmentInput) (*BKAppointment, error) {
@@ -275,7 +699,9 @@ func (u *useCase) CreateAppointment(ctx context.Context, in CreateAppointmentInp
 		return nil, fmt.Errorf("%w: topik dan tanggal preferensi wajib diisi", ErrInvalid)
 	}
 	year, sem := DefaultPeriod(in.AcademicYear, in.Semester)
-	className := NormalizeClassName(in.ClassName)
+	studentName, studentNISN, className := u.resolveVerifiedStudentIdentity(
+		ctx, in.StudentSsoID, in.StudentName, in.StudentNISN, in.ClassName,
+	)
 	urgency := strings.ToUpper(strings.TrimSpace(in.Urgency))
 	if urgency != UrgencyUrgent && urgency != UrgencyCrisis {
 		urgency = UrgencyNormal
@@ -295,8 +721,8 @@ func (u *useCase) CreateAppointment(ctx context.Context, in CreateAppointmentInp
 		AcademicYear:   year,
 		Semester:       sem,
 		StudentSsoID:   strings.TrimSpace(in.StudentSsoID),
-		StudentNISN:    strings.TrimSpace(in.StudentNISN),
-		StudentName:    strings.TrimSpace(in.StudentName),
+		StudentNISN:    studentNISN,
+		StudentName:    studentName,
 		ClassName:      className,
 		CounselorSsoID: counselorID,
 		CounselorName:  counselorName,
@@ -307,7 +733,7 @@ func (u *useCase) CreateAppointment(ctx context.Context, in CreateAppointmentInp
 		PreferredTime:  strings.TrimSpace(in.PreferredTime),
 		ScheduledDate:  strings.TrimSpace(in.PreferredDate),
 		ScheduledTime:  strings.TrimSpace(in.PreferredTime),
-		Location:       "Ruang BK SMPN 1 Prambon",
+		Location:       DefaultLocationFromEnv(),
 		Status:         ApptPending,
 		Urgency:        urgency,
 		CreatedAt:      now,
@@ -320,7 +746,28 @@ func (u *useCase) CreateAppointment(ctx context.Context, in CreateAppointmentInp
 }
 
 func (u *useCase) ListAppointments(ctx context.Context, studentSsoID, counselorSsoID, status string) ([]BKAppointment, error) {
-	return u.repo.ListAppointments(ctx, strings.TrimSpace(studentSsoID), strings.TrimSpace(counselorSsoID), strings.TrimSpace(status))
+	sid := strings.TrimSpace(studentSsoID)
+	cid := strings.TrimSpace(counselorSsoID)
+	st := strings.TrimSpace(status)
+	if sid != "" {
+		return u.repo.ListAppointments(ctx, sid, cid, st)
+	}
+	if cid == "" {
+		return []BKAppointment{}, nil
+	}
+	all, err := u.repo.ListAppointments(ctx, "", "", st)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]BKAppointment, 0, len(all))
+	for _, a := range all {
+		if strings.EqualFold(strings.TrimSpace(a.CounselorSsoID), cid) {
+			out = append(out, a)
+		} else if strings.TrimSpace(a.CounselorSsoID) == "" && u.counselorCanHandleClass(ctx, cid, a.AcademicYear, a.Semester, a.ClassName) {
+			out = append(out, a)
+		}
+	}
+	return out, nil
 }
 
 func (u *useCase) UpdateAppointment(ctx context.Context, in UpdateAppointmentInput) (*BKAppointment, error) {
@@ -349,6 +796,17 @@ func (u *useCase) UpdateAppointment(ctx context.Context, in UpdateAppointmentInp
 			return nil, err
 		}
 		return appt, nil
+	}
+
+	if strings.TrimSpace(appt.CounselorSsoID) != "" {
+		if !strings.EqualFold(strings.TrimSpace(appt.CounselorSsoID), strings.TrimSpace(in.ActorSsoID)) {
+			return nil, ErrForbidden
+		}
+	} else {
+		if !u.counselorCanHandleClass(ctx, in.ActorSsoID, appt.AcademicYear, appt.Semester, appt.ClassName) {
+			return nil, ErrForbidden
+		}
+		appt.CounselorSsoID = strings.TrimSpace(in.ActorSsoID)
 	}
 
 	switch nextStatus {
@@ -434,6 +892,7 @@ func (u *useCase) CreateSessionRecord(ctx context.Context, in CreateSessionRecor
 			_ = u.repo.UpdateAppointment(ctx, appt)
 		}
 	}
+	u.recordAudit(ctx, rec.CounselorSsoID, "GURU_BK", "CREATE_SESSION_RECORD", "SESSION_RECORD", rec.ID)
 
 	return rec, nil
 }
@@ -445,6 +904,9 @@ func (u *useCase) UpdateSessionRecord(ctx context.Context, in UpdateSessionRecor
 	}
 	if rec == nil {
 		return nil, ErrNotFound
+	}
+	if !strings.EqualFold(strings.TrimSpace(rec.CounselorSsoID), strings.TrimSpace(in.ActorCounselorSsoID)) {
+		return nil, ErrForbidden
 	}
 	if strings.TrimSpace(in.Category) != "" {
 		rec.Category = normalizeCategory(in.Category)
@@ -461,11 +923,19 @@ func (u *useCase) UpdateSessionRecord(ctx context.Context, in UpdateSessionRecor
 	if err := u.repo.UpdateSessionRecord(ctx, rec); err != nil {
 		return nil, err
 	}
+	u.recordAudit(ctx, in.ActorCounselorSsoID, "GURU_BK", "UPDATE_SESSION_RECORD", "SESSION_RECORD", rec.ID)
 	return rec, nil
 }
 
 func (u *useCase) ListMyPublicSessionRecords(ctx context.Context, studentSsoID, studentNISN string) ([]PublicSessionRecord, error) {
-	rows, err := u.repo.ListSessionRecords(ctx, strings.TrimSpace(studentSsoID), strings.TrimSpace(studentNISN), "")
+	id := strings.TrimSpace(studentSsoID)
+	nisn := strings.TrimSpace(studentNISN)
+	if nisn == "" && id != "" && u.sso != nil {
+		if st, err := u.sso.FindStudent(ctx, ssoclient.AuthHeaderFromContext(ctx), id); err == nil && st != nil {
+			nisn = strings.TrimSpace(st.NISN)
+		}
+	}
+	rows, err := u.repo.ListSessionRecords(ctx, id, nisn, "")
 	if err != nil {
 		return nil, err
 	}
@@ -476,6 +946,97 @@ func (u *useCase) ListMyPublicSessionRecords(ctx context.Context, studentSsoID, 
 	return out, nil
 }
 
-func (u *useCase) ListCounselorSessionRecords(ctx context.Context, studentSsoID, studentNISN, counselorSsoID string) ([]BKSessionRecord, error) {
-	return u.repo.ListSessionRecords(ctx, strings.TrimSpace(studentSsoID), strings.TrimSpace(studentNISN), strings.TrimSpace(counselorSsoID))
+func (u *useCase) ListCounselorSessionRecords(ctx context.Context, actorCounselorSsoID, studentSsoID, studentNISN string) ([]BKSessionRecord, error) {
+	cid := strings.TrimSpace(actorCounselorSsoID)
+	if cid == "" {
+		return nil, ErrForbidden
+	}
+	rows, err := u.repo.ListSessionRecords(ctx, strings.TrimSpace(studentSsoID), strings.TrimSpace(studentNISN), cid)
+	if err != nil {
+		return nil, err
+	}
+	u.recordAudit(ctx, cid, "GURU_BK", "LIST_COUNSELOR_RECORDS", "SESSION_RECORD", "")
+	return rows, nil
+}
+
+func (u *useCase) recordAudit(ctx context.Context, fallbackActorID, fallbackRole, action, resourceType, resourceID string) {
+	actorID := strings.TrimSpace(fallbackActorID)
+	actorRole := strings.TrimSpace(fallbackRole)
+	ipAddr := ""
+	userAgent := ""
+	if meta, ok := AuditMetaFromContext(ctx); ok {
+		if strings.TrimSpace(meta.ActorSsoID) != "" {
+			actorID = strings.TrimSpace(meta.ActorSsoID)
+		}
+		if strings.TrimSpace(meta.ActorRole) != "" {
+			actorRole = strings.TrimSpace(meta.ActorRole)
+		}
+		ipAddr = strings.TrimSpace(meta.IPAddress)
+		userAgent = strings.TrimSpace(meta.UserAgent)
+	}
+	if len(userAgent) > 250 {
+		userAgent = userAgent[:250]
+	}
+	if actorID == "" {
+		return
+	}
+	_ = u.repo.CreateAccessAuditLog(ctx, &AccessAuditLog{
+		ID:           newID("bkaud"),
+		ActorSsoID:   actorID,
+		ActorRole:    actorRole,
+		Action:       action,
+		ResourceType: resourceType,
+		ResourceID:   resourceID,
+		IPAddress:    ipAddr,
+		UserAgent:    userAgent,
+		CreatedAt:    time.Now(),
+	})
+}
+
+func (u *useCase) ListMyAccessAuditLogs(ctx context.Context, counselorSsoID string, limit int) ([]AccessAuditLog, error) {
+	cid := strings.TrimSpace(counselorSsoID)
+	if cid == "" {
+		return nil, ErrForbidden
+	}
+	return u.repo.ListAccessAuditLogs(ctx, cid, limit)
+}
+
+func (u *useCase) RunRetentionCleanup(ctx context.Context) (int64, error) {
+	days := BKRetentionDaysFromEnv()
+	cutoff := time.Now().AddDate(0, 0, -days)
+	return u.repo.PurgeExpiredNonCrisisMessages(ctx, cutoff)
+}
+
+// StartRetentionWorker periodically anonymizes expired non-crisis BK chat sessions per BK_AI_RETENTION_DAYS.
+func StartRetentionWorker(ctx context.Context, uc UseCase) {
+	if uc == nil {
+		return
+	}
+	go func() {
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(30 * time.Second):
+		}
+		if count, err := uc.RunRetentionCleanup(ctx); err != nil {
+			log.Printf("bk retention cleanup error: %v", err)
+		} else if count > 0 {
+			log.Printf("bk retention cleanup anonymized %d expired non-crisis sessions", count)
+		}
+
+		ticker := time.NewTicker(24 * time.Hour)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				if count, err := uc.RunRetentionCleanup(ctx); err != nil {
+					log.Printf("bk retention cleanup error: %v", err)
+				} else if count > 0 {
+					log.Printf("bk retention cleanup anonymized %d expired non-crisis sessions", count)
+				}
+			}
+		}
+	}()
 }

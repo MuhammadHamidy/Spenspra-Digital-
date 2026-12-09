@@ -1,11 +1,12 @@
 'use client';
 
+import Link from 'next/link';
 import React, { useCallback, useEffect, useState } from 'react';
 import AppShell, { useKesiswaanAuth } from '@/components/AppShell';
 import LoadingSkeleton from '@/components/LoadingSkeleton';
 import Toast from '@/components/Toast';
 import { kesiswaanApi } from '@/lib/kesiswaanApi';
-import { buildSsoLoginUrl, isPrincipalRole } from '@/lib/tokenStorage';
+import { buildSsoLoginUrl, isBKRole, isPrincipalRole, isStudentRole } from '@/lib/tokenStorage';
 
 function todayIso() {
   const now = new Date();
@@ -15,13 +16,19 @@ function todayIso() {
 export default function StudentKonselingPage() {
   const { user, role, period, loading } = useKesiswaanAuth();
   const isKepsek = isPrincipalRole(role);
+  const isSiswa = isStudentRole(role);
+  const isCounselor = isBKRole(role);
 
+  const [bkConfig, setBkConfig] = useState(null);
   const [activeTab, setActiveTab] = useState('ai'); // ai | booking | resume
   const [myPlot, setMyPlot] = useState(null);
   const [sessions, setSessions] = useState([]);
   const [activeSessionId, setActiveSessionId] = useState('');
   const [messages, setMessages] = useState([]);
   const [crisisAlert, setCrisisAlert] = useState(null);
+  const [warningAlert, setWarningAlert] = useState(false);
+  const [aiQuota, setAiQuota] = useState(null);
+  const [consentChecked, setConsentChecked] = useState(false);
   const [chatInput, setChatInput] = useState('');
   const [sendingChat, setSendingChat] = useState(false);
 
@@ -33,15 +40,29 @@ export default function StudentKonselingPage() {
     topic: '',
     description: '',
     preferred_date: todayIso(),
-    preferred_time: '09:30',
-    urgency: 'NORMAL',
+    preferred_time: '',
+    urgency: '',
   });
 
   const className = user?.class_name || '';
 
+  useEffect(() => {
+    if (!user) return;
+    kesiswaanApi.getBKConfig().then((res) => {
+      if (res?.success && res.data) {
+        setBkConfig(res.data);
+        setBookingForm((prev) => ({
+          ...prev,
+          preferred_time: prev.preferred_time || res.data.default_preferred_time || '',
+          urgency: prev.urgency || res.data.urgencies?.[0]?.value || '',
+        }));
+      }
+    });
+  }, [user]);
+
   const loadAll = useCallback(async () => {
-    if (!user || isKepsek) return;
-    const [plotRes, sessRes, apptRes, recRes] = await Promise.all([
+    if (!user || isKepsek || !isSiswa) return;
+    const [plotRes, sessRes, apptRes, recRes, quotaRes] = await Promise.all([
       className
         ? kesiswaanApi.findMyClassPlot({
             className,
@@ -51,7 +72,8 @@ export default function StudentKonselingPage() {
         : Promise.resolve(null),
       kesiswaanApi.listMyAISessions(),
       kesiswaanApi.listAppointments(),
-      kesiswaanApi.listMyPublicRecords({ nisn: user.nisn || '' }),
+      kesiswaanApi.listMyPublicRecords(),
+      kesiswaanApi.getMyBKAIQuota(),
     ]);
 
     if (plotRes?.success) setMyPlot(plotRes.data || null);
@@ -64,20 +86,22 @@ export default function StudentKonselingPage() {
     }
     if (apptRes?.success) setAppointments(apptRes.data?.items || []);
     if (recRes?.success) setRecords(recRes.data?.items || []);
-  }, [user, isKepsek, className, period.academicYear, period.semester, activeSessionId]);
+    if (quotaRes?.success && quotaRes.data) setAiQuota(quotaRes.data);
+  }, [user, isKepsek, isSiswa, className, period.academicYear, period.semester, activeSessionId]);
 
   useEffect(() => {
     loadAll();
   }, [loadAll]);
 
   useEffect(() => {
-    if (!activeSessionId || isKepsek) {
+    if (!activeSessionId || isKepsek || !isSiswa) {
       setMessages([]);
       return;
     }
     kesiswaanApi.getAISessionDetail(activeSessionId).then((res) => {
       if (res?.success && res.data) {
         setMessages(res.data.messages || []);
+        setWarningAlert(false);
         if (res.data.session?.crisis_flag) {
           setCrisisAlert({ keyword: res.data.session.crisis_keyword });
         } else {
@@ -85,10 +109,15 @@ export default function StudentKonselingPage() {
         }
       }
     });
-  }, [activeSessionId, isKepsek]);
+  }, [activeSessionId, isKepsek, isSiswa]);
 
   const handleStartNewSession = async () => {
     setBanner(null);
+    const consentedNow = consentChecked || sessions.some((s) => Boolean(s.consent_accepted_at));
+    if (!consentedNow) {
+      setBanner({ type: 'error', message: 'Silakan centang persetujuan privasi terlebih dahulu sebelum memulai sesi.' });
+      return;
+    }
     const res = await kesiswaanApi.createAISession({
       academic_year: period.academicYear,
       semester: period.semester,
@@ -96,12 +125,14 @@ export default function StudentKonselingPage() {
       student_name: user?.name || user?.full_name || user?.username || 'Siswa',
       class_name: className,
       title: `Konsultasi ${todayIso()}`,
+      privacy_consent_accepted: consentedNow,
     });
     if (res?.success && res.data?.session) {
       setSessions((prev) => [res.data.session, ...prev]);
       setActiveSessionId(res.data.session.id);
       setMessages(res.data.messages || []);
       setCrisisAlert(null);
+      setWarningAlert(false);
     } else {
       setBanner({ type: 'error', message: res?.error?.message || 'Gagal memulai sesi AI BK.' });
     }
@@ -111,6 +142,11 @@ export default function StudentKonselingPage() {
     e.preventDefault();
     const content = chatInput.trim();
     if (!content || sendingChat) return;
+    const consentedNow = consentChecked || sessions.some((s) => Boolean(s.consent_accepted_at));
+    if (!consentedNow) {
+      setBanner({ type: 'error', message: 'Silakan setujui pemberitahuan privasi terlebih dahulu sebelum mengirim pesan.' });
+      return;
+    }
     setSendingChat(true);
     setBanner(null);
     try {
@@ -124,6 +160,7 @@ export default function StudentKonselingPage() {
           class_name: className,
           title: content.slice(0, 48),
           initial_message: content,
+          privacy_consent_accepted: consentedNow,
         });
         if (created?.success && created.data?.session) {
           setSessions((prev) => [created.data.session, ...prev]);
@@ -133,6 +170,7 @@ export default function StudentKonselingPage() {
             setCrisisAlert({ keyword: created.data.session.crisis_keyword });
           }
           setChatInput('');
+          await loadAll();
         } else {
           setBanner({ type: 'error', message: created?.error?.message || 'Gagal mengirim pesan.' });
         }
@@ -144,6 +182,9 @@ export default function StudentKonselingPage() {
         setMessages((prev) => [...prev, sent.data.user_message, sent.data.reply_message]);
         if (sent.data.crisis_detected) {
           setCrisisAlert({ keyword: sent.data.crisis_keyword });
+          setWarningAlert(false);
+        } else if (sent.data.warning_detected) {
+          setWarningAlert(true);
         }
         setChatInput('');
         await loadAll();
@@ -178,8 +219,8 @@ export default function StudentKonselingPage() {
         topic: '',
         description: '',
         preferred_date: todayIso(),
-        preferred_time: '09:30',
-        urgency: 'NORMAL',
+        preferred_time: bkConfig?.default_preferred_time || '',
+        urgency: bkConfig?.urgencies?.[0]?.value || '',
       });
       await loadAll();
     } else {
@@ -233,12 +274,44 @@ export default function StudentKonselingPage() {
         <div className="kesiswaan-page max-w-xl mx-auto rounded-2xl border border-[#E6B8B3] bg-[#FFF9F8] p-6 space-y-2 text-[#C0392B]">
           <h2 className="text-base font-bold">403 — Akses Privasi Bimbingan Konseling Dibatasi</h2>
           <p className="text-xs leading-relaxed">
-            Sesuai kode etik kerahasiaan konseling siswa SMP Negeri 1 Prambon, akun Kepala Sekolah tidak diperkenankan membuka isi percakapan Bot AI BK, booking pribadi, maupun catatan privat konseling individu.
+            {bkConfig?.principal_denied_notice ||
+              'Sesuai kode etik kerahasiaan konseling siswa, akun Kepala Sekolah tidak diperkenankan membuka isi percakapan Bot AI BK, booking pribadi, maupun catatan privat konseling individu.'}
           </p>
         </div>
       </AppShell>
     );
   }
+
+  if (!isSiswa) {
+    return (
+      <AppShell>
+        <div className="kesiswaan-page max-w-xl mx-auto rounded-2xl border border-[#E5E7EB] bg-white p-6 space-y-3">
+          <h2 className="text-base font-bold text-[#172033]">Ruang Konseling Khusus Akun Siswa</h2>
+          <p className="text-xs text-[#667085] leading-relaxed">
+            Fitur curhat AI BK dan pengajuan konseling pribadi hanya tersedia untuk akun Siswa. Guru BK mengelola antrian darurat, jadwal tatap muka, dan catatan konseling melalui Panel Guru BK.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {isCounselor && (
+              <Link href="/bk/panel" className="px-4 py-2 rounded-lg bg-[#4B3B78] text-xs font-bold text-white">
+                Buka Panel Guru BK →
+              </Link>
+            )}
+            <Link href="/" className="px-4 py-2 rounded-lg border border-[#E5E7EB] text-xs font-semibold text-[#172033]">
+              Kembali ke Beranda
+            </Link>
+          </div>
+        </div>
+      </AppShell>
+    );
+  }
+
+  const activeSession = sessions.find((s) => s.id === activeSessionId) || null;
+  const hasConsented = consentChecked || sessions.some((s) => Boolean(s.consent_accepted_at));
+  const isSessionLocked = Boolean(
+    crisisAlert || activeSession?.crisis_flag || activeSession?.status === 'ESCALATED'
+  );
+  const urgencies = Array.isArray(bkConfig?.urgencies) ? bkConfig.urgencies : [];
+  const crisisHotlines = Array.isArray(bkConfig?.crisis_hotlines) ? bkConfig.crisis_hotlines : [];
 
   return (
     <AppShell>
@@ -286,11 +359,20 @@ export default function StudentKonselingPage() {
 
       {crisisAlert && (
         <section className="rounded-[14px] border-2 border-[#C0392B] bg-[#FFF9F8] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="space-y-1 text-[#C0392B]">
+          <div className="space-y-1.5 text-[#C0392B]">
             <p className="text-xs font-bold uppercase tracking-wide">Prioritas Keselamatan Siswa (0-Token Crisis Escalation)</p>
             <p className="text-xs leading-relaxed">
-              Pesanmu terdeteksi membutuhkan dukungan manusia segera. Kamu tidak sendirian — hubungi Guru BK pembina kelasmu sekarang, wali kelas, atau layanan Healing119 (telepon 119 ext 8 / 112).
+              Pesanmu terdeteksi membutuhkan dukungan manusia segera. Sesi ini dikunci dan otomatis diteruskan ke Guru BK pembina kelasmu.
             </p>
+            {crisisHotlines.length > 0 && (
+              <ul className="text-[11px] list-disc pl-4 space-y-0.5">
+                {crisisHotlines.map((hl, idx) => (
+                  <li key={`${hl.contact || idx}`}>
+                    <strong>{hl.name}</strong>: {hl.contact}
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
           <button
             type="button"
@@ -298,6 +380,24 @@ export default function StudentKonselingPage() {
             className="px-4 py-2 rounded-lg bg-[#C0392B] text-xs font-bold text-white shrink-0 hover:bg-[#A32E22]"
           >
             Booking Darurat Sekarang →
+          </button>
+        </section>
+      )}
+
+      {!crisisAlert && warningAlert && (
+        <section className="rounded-[14px] border border-[#F9DD82] bg-[#FFF6D6] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="space-y-1 text-[#5C4305]">
+            <p className="text-xs font-bold">Butuh Teman Bicara Secara Langsung?</p>
+            <p className="text-xs leading-relaxed">
+              Ceritamu terdengar cukup berat. Kamu tetap bisa melanjutkan obrolan ini, dan kapan pun siap kamu boleh menjadwalkan pertemuan tatap muka bersama Guru BK pembina kelasmu.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setActiveTab('booking')}
+            className="px-3.5 py-2 rounded-lg bg-[#4B3B78] text-xs font-bold text-white shrink-0 hover:bg-[#3D2E66]"
+          >
+            Jadwalkan Konseling BK →
           </button>
         </section>
       )}
@@ -340,10 +440,13 @@ export default function StudentKonselingPage() {
           </aside>
 
           <section className="lg:col-span-3 rounded-[14px] border border-[#E5E7EB] bg-white flex flex-col min-h-115">
-            <div className="border-b border-[#E5E7EB] px-5 py-3 flex items-center justify-between">
+            <div className="border-b border-[#E5E7EB] px-5 py-3 flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="text-sm font-bold text-[#172033]">Asisten Pendamping Awal Bot AI BK</h2>
-                <p className="text-[11px] text-[#667085]">Gemini 2.5 Flash-Lite · Dilindungi Filter Darurat 0-Token &amp; Eskalasi Guru BK</p>
+                <p className="text-[11px] text-[#667085]">
+                  {bkConfig?.ai_model_label || 'Model AI Konfigurasi Server'} · Dilindungi Filter Darurat 0-Token &amp; Eskalasi Guru BK
+                  {aiQuota && ` · Sisa kuota hari ini: ${aiQuota.remaining_today}/${aiQuota.daily_limit} pesan`}
+                </p>
               </div>
               <button
                 type="button"
@@ -355,9 +458,28 @@ export default function StudentKonselingPage() {
             </div>
 
             <div className="flex-1 p-5 space-y-3 overflow-y-auto max-h-105">
+              {!hasConsented && (
+                <div className="rounded-xl border border-[#B9B0D2] bg-[#EDEAF5] p-4 space-y-2.5 text-xs text-[#30264F]">
+                  <p className="font-bold">Pemberitahuan Privasi &amp; Persetujuan Konseling AI</p>
+                  <p className="leading-relaxed">
+                    {bkConfig?.consent_statement ||
+                      'Memuat ketentuan privasi dan kebijakan retensi data layanan konseling...'}
+                  </p>
+                  <label className="flex items-start gap-2 cursor-pointer font-semibold">
+                    <input
+                      type="checkbox"
+                      checked={consentChecked}
+                      onChange={(e) => setConsentChecked(e.target.checked)}
+                      className="mt-0.5"
+                    />
+                    <span>Saya telah membaca dan menyetujui ketentuan privasi layanan konseling ini.</span>
+                  </label>
+                </div>
+              )}
               {messages.length === 0 ? (
                 <div className="rounded-xl bg-[#F8F9FC] border border-[#E5E7EB] p-4 text-xs text-[#667085] leading-relaxed">
-                  Halo! Kamu bisa menceritakan hal seputar belajar, pertemanan, keluarga, atau rencana masa depan di sini dengan aman. Ceritamu terjaga kerahasiaannya.
+                  {bkConfig?.privacy_notice ||
+                    'Halo! Kamu bisa menceritakan hal seputar belajar, pertemanan, keluarga, atau rencana masa depan di sini dengan aman. Ceritamu terjaga kerahasiaannya.'}
                 </div>
               ) : (
                 messages.map((m) => {
@@ -385,22 +507,38 @@ export default function StudentKonselingPage() {
               )}
             </div>
 
-            <form onSubmit={handleSendChat} className="border-t border-[#E5E7EB] p-4 flex gap-2">
-              <input
-                type="text"
-                value={chatInput}
-                onChange={(e) => setChatInput(e.target.value)}
-                placeholder="Ceritakan apa yang sedang kamu pikirkan..."
-                className="flex-1 px-3.5 py-2.5 rounded-lg border border-[#E5E7EB] text-xs"
-              />
-              <button
-                type="submit"
-                disabled={sendingChat || !chatInput.trim()}
-                className="px-4 py-2.5 rounded-lg bg-[#4B3B78] text-xs font-bold text-white hover:bg-[#3D2E66] disabled:opacity-50"
-              >
-                {sendingChat ? 'Mengirim...' : 'Kirim'}
-              </button>
-            </form>
+            {isSessionLocked ? (
+              <div className="border-t border-[#E6B8B3] bg-[#FFF9F8] p-4 text-xs text-[#C0392B] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <span>
+                  Sesi ini telah dikunci dari AI demi keselamatanmu dan dieskalasikan ke Guru BK. Untuk konsultasi baru, klik <strong>+ Mulai Sesi Curhat Baru</strong>.
+                </span>
+                <button
+                  type="button"
+                  onClick={handleEmergencyEscalation}
+                  className="px-3 py-1.5 rounded-lg bg-[#C0392B] text-white font-bold text-[11px] shrink-0 hover:bg-[#A32E22]"
+                >
+                  Booking Tatap Muka
+                </button>
+              </div>
+            ) : (
+              <form onSubmit={handleSendChat} className="border-t border-[#E5E7EB] p-4 flex gap-2">
+                <input
+                  type="text"
+                  value={chatInput}
+                  disabled={!hasConsented}
+                  onChange={(e) => setChatInput(e.target.value)}
+                  placeholder={hasConsented ? 'Ceritakan apa yang sedang kamu pikirkan...' : 'Setujui pemberitahuan privasi di atas terlebih dahulu...'}
+                  className="flex-1 px-3.5 py-2.5 rounded-lg border border-[#E5E7EB] text-xs disabled:bg-[#F8F9FC]"
+                />
+                <button
+                  type="submit"
+                  disabled={!hasConsented || sendingChat || !chatInput.trim()}
+                  className="px-4 py-2.5 rounded-lg bg-[#4B3B78] text-xs font-bold text-white hover:bg-[#3D2E66] disabled:opacity-50"
+                >
+                  {sendingChat ? 'Mengirim...' : 'Kirim'}
+                </button>
+              </form>
+            )}
           </section>
         </div>
       )}
@@ -461,9 +599,15 @@ export default function StudentKonselingPage() {
                   onChange={(e) => setBookingForm((p) => ({ ...p, urgency: e.target.value }))}
                   className="w-full px-2.5 py-2 rounded-lg border border-[#E5E7EB] text-xs"
                 >
-                  <option value="NORMAL">Normal</option>
-                  <option value="URGENT">Segera</option>
-                  <option value="CRISIS">Darurat</option>
+                  {urgencies.length === 0 ? (
+                    <option value="">Memuat prioritas...</option>
+                  ) : (
+                    urgencies.map((u) => (
+                      <option key={u.value} value={u.value}>
+                        {u.label}
+                      </option>
+                    ))
+                  )}
                 </select>
               </div>
             </div>

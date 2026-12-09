@@ -13,7 +13,7 @@ import {
 function JadwalPiketContent() {
   const [currentUser, setCurrentUser] = useState(null);
   const initialPeriod = tokenStorage.getActivePeriod();
-  const [academicYear, setAcademicYear] = useState(initialperiod.academicYear || '2026/2027');
+  const [academicYear, setAcademicYear] = useState(initialPeriod.academicYear || '2026/2027');
   const [semester, setSemester] = useState(initialPeriod.semester || 'GANJIL');
   const [tab, setTab] = useState('schedules'); // 'schedules' | 'duty'
 
