@@ -94,10 +94,71 @@ function fetchKesiswaanJson(endpoint, options = {}) {
 }
 
 export const VIOLATION_LEVELS = [
-  { code: 'RINGAN', label: 'Ringan', badgeClass: 'bg-[#FFF6D6] text-[#5C4305] border-[#F9DD82]' },
-  { code: 'SEDANG', label: 'Sedang', badgeClass: 'bg-[#E4F1F8] text-[#183A4B] border-[#A8CBDD]' },
-  { code: 'BERAT', label: 'Berat', badgeClass: 'bg-[#FFF9F8] text-[#C0392B] border-[#E6B8B3]' },
+  { code: 'RINGAN', label: 'Ringan', badgeClass: 'badge-warning' },
+  { code: 'SEDANG', label: 'Sedang', badgeClass: 'badge-info' },
+  { code: 'BERAT', label: 'Berat', badgeClass: 'badge-danger' },
 ];
+
+export const ATTITUDE_ASPECTS = [
+  { code: 'SOSIAL', label: 'Sikap Sosial' },
+  { code: 'SPIRITUAL', label: 'Sikap Spiritual' },
+];
+
+export const ATTITUDE_PREDICATES = [
+  { code: 'SANGAT_BAIK', label: 'Perilaku Sangat Baik', tone: 'success' },
+  { code: 'PERLU_BIMBINGAN', label: 'Perilaku Tidak Baik', tone: 'danger' },
+];
+
+export const ATTITUDE_TIME_PRESETS = [
+  'JP 1',
+  'JP 2',
+  'JP 3',
+  'JP 4',
+  'JP 5',
+  'JP 6',
+  'JP 7',
+  'JP 8',
+  'Di Luar Jam Pelajaran',
+];
+
+export const DAILY_GRADE_CATEGORIES = [
+  { code: 'TUGAS', label: 'Tugas' },
+  { code: 'PRAKTIK', label: 'Praktik' },
+  { code: 'KUIS', label: 'Kuis' },
+  { code: 'PROYEK', label: 'Proyek' },
+  { code: 'DISKUSI', label: 'Diskusi' },
+  { code: 'KEAKTIFAN', label: 'Keaktifan' },
+  { code: 'LAINNYA', label: 'Lainnya' },
+];
+
+export const DAILY_GRADE_TITLE_PRESETS = [
+  'Tugas 1',
+  'Tugas 2',
+  'Praktik 1',
+  'Kuis 1',
+  'Diskusi',
+  'Proyek',
+];
+
+export const ATTITUDE_TRAITS_BY_ASPECT = {
+  SPIRITUAL: [
+    'Taat Beribadah',
+    'Bersyukur',
+    'Berdoa Sebelum/Sesudah Kegiatan',
+    'Toleransi Beragama',
+    'Sabar & Ikhlas',
+  ],
+  SOSIAL: [
+    'Jujur',
+    'Disiplin',
+    'Tanggung Jawab',
+    'Santun',
+    'Peduli',
+    'Gotong Royong',
+    'Percaya Diri',
+    'Kerja Sama',
+  ],
+};
 
 export const ACHIEVEMENT_LEVELS = ['SEKOLAH', 'KECAMATAN', 'KABUPATEN', 'PROVINSI', 'NASIONAL'];
 export const BK_CATEGORIES = ['PRIBADI', 'SOSIAL', 'BELAJAR', 'KARIR'];
@@ -123,9 +184,9 @@ export const kesiswaanApi = {
   },
 
   getAcademicPeriod: async () => {
-    const res = await fetchJsonWithFallback(getSsoApiBases(), '/public/academic-period');
+    const res = await fetchJsonWithFallback(getSsoApiBases(), '/academic-period');
     if (res?.success && res.data?.year) {
-      return { year: res.data.year, semester: res.data.semester || 'GANJIL' };
+      return { year: res.data.year, semester: String(res.data.semester || 'GANJIL').toUpperCase() };
     }
     const local = tokenStorage.getActivePeriod();
     return { year: local.academicYear, semester: local.semester };
@@ -178,16 +239,78 @@ export const kesiswaanApi = {
 
   getDisciplineSummary: async () => fetchKesiswaanJson('/ketertiban/summary'),
 
+  getDisciplineSettings: async () => fetchKesiswaanJson('/ketertiban/settings'),
+
+  updateDisciplineSettings: async (payload) =>
+    fetchKesiswaanJson('/ketertiban/settings', {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+
   listAchievements: async (params = {}) => {
     const q = new URLSearchParams();
     if (params.className) q.set('class_name', params.className);
     if (params.level) q.set('level', params.level);
+    if (params.approvalStatus) q.set('approval_status', params.approvalStatus);
+    if (params.categoryType) q.set('category_type', params.categoryType);
+    if (params.scope) q.set('scope', params.scope);
     const qs = q.toString();
     return fetchKesiswaanJson(`/ketertiban/achievements${qs ? `?${qs}` : ''}`);
   },
 
+  uploadAchievementCertificate: async (file) => {
+    const token = tokenStorage.getToken();
+    const formData = new FormData();
+    formData.append('file', file);
+    for (const base of getKesiswaanApiBases()) {
+      try {
+        const res = await fetch(`${base}/ketertiban/achievements/upload-certificate`, {
+          method: 'POST',
+          credentials: 'include',
+          headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+          body: formData,
+        });
+        const raw = await res.text();
+        let json = null;
+        try {
+          json = raw ? JSON.parse(raw) : null;
+        } catch {
+          json = null;
+        }
+        if (json) return json;
+        if (res.ok) return { success: true };
+      } catch {
+        // try next base
+      }
+    }
+    return { success: false, error: { message: 'Gagal mengunggah berkas sertifikat.' } };
+  },
+
+  resolveCertificateUrl: (url) => {
+    const clean = String(url || '').trim();
+    if (!clean) return '';
+    if (clean.startsWith('http://') || clean.startsWith('https://') || clean.startsWith('data:')) {
+      return clean;
+    }
+    const base = getKesiswaanApiBases()[0] || 'http://localhost:8085/api/kesiswaan';
+    const origin = base.replace(/\/api\/kesiswaan\/?$/, '');
+    const full = clean.startsWith('/') ? `${origin}${clean}` : `${base}/${clean}`;
+    const token = tokenStorage.getToken();
+    if (!token) return full;
+    return `${full}${full.includes('?') ? '&' : '?'}token=${encodeURIComponent(token)}`;
+  },
+
   recordAchievement: async (payload) =>
     fetchKesiswaanJson('/ketertiban/achievements', { method: 'POST', body: JSON.stringify(payload) }),
+
+  submitStudentAchievement: async (payload) =>
+    fetchKesiswaanJson('/ketertiban/achievements/submit', { method: 'POST', body: JSON.stringify(payload) }),
+
+  reviewAchievement: async (id, payload) =>
+    fetchKesiswaanJson(`/ketertiban/achievements/${encodeURIComponent(id)}/review`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
 
   deleteAchievement: async (id) =>
     fetchKesiswaanJson(`/ketertiban/achievements/${encodeURIComponent(id)}`, { method: 'DELETE' }),
@@ -292,4 +415,280 @@ export const kesiswaanApi = {
       method: 'PUT',
       body: JSON.stringify(payload),
     }),
+
+  // ---- Ekstrakurikuler ----
+  listExtracurriculars: async (activeOnly = false) =>
+    fetchKesiswaanJson(`/ekskul/${activeOnly ? '?active_only=true' : ''}`),
+
+  createExtracurricular: async (payload) =>
+    fetchKesiswaanJson('/ekskul/', { method: 'POST', body: JSON.stringify(payload) }),
+
+  updateExtracurricular: async (id, payload) =>
+    fetchKesiswaanJson(`/ekskul/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(payload) }),
+
+  deleteExtracurricular: async (id) =>
+    fetchKesiswaanJson(`/ekskul/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+
+  listMyEkskulEnrollments: async ({ nisn = '' } = {}) => {
+    const q = new URLSearchParams();
+    if (nisn && nisn !== '-') q.set('nisn', nisn);
+    const qs = q.toString();
+    return fetchKesiswaanJson(`/ekskul/enrollments/me${qs ? `?${qs}` : ''}`);
+  },
+
+  enrollEkskulSelf: async (payload) =>
+    fetchKesiswaanJson('/ekskul/enrollments/self', { method: 'POST', body: JSON.stringify(payload) }),
+
+  listEkskulEnrollments: async ({ extracurricularId = '', status = '', className = '' } = {}) => {
+    const q = new URLSearchParams();
+    if (extracurricularId) q.set('extracurricular_id', extracurricularId);
+    if (status) q.set('status', status);
+    if (className) q.set('class_name', className);
+    const qs = q.toString();
+    return fetchKesiswaanJson(`/ekskul/enrollments${qs ? `?${qs}` : ''}`);
+  },
+
+  enrollEkskulByStaff: async (payload) =>
+    fetchKesiswaanJson('/ekskul/enrollments', { method: 'POST', body: JSON.stringify(payload) }),
+
+  reviewEkskulEnrollment: async (id, payload) =>
+    fetchKesiswaanJson(`/ekskul/enrollments/${encodeURIComponent(id)}/review`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+
+  removeEkskulEnrollment: async (id) =>
+    fetchKesiswaanJson(`/ekskul/enrollments/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+
+  listEkskulCalendar: async ({ from = '', to = '', extracurricularId = '', enrolledOnly = false, nisn = '' } = {}) => {
+    const q = new URLSearchParams();
+    if (from) q.set('from', from);
+    if (to) q.set('to', to);
+    if (extracurricularId) q.set('extracurricular_id', extracurricularId);
+    if (enrolledOnly) q.set('enrolled_only', 'true');
+    if (nisn && nisn !== '-') q.set('nisn', nisn);
+    const qs = q.toString();
+    return fetchKesiswaanJson(`/ekskul/calendar${qs ? `?${qs}` : ''}`);
+  },
+
+  listEkskulSessions: async ({ extracurricularId = '', from = '', to = '' } = {}) => {
+    const q = new URLSearchParams();
+    if (extracurricularId) q.set('extracurricular_id', extracurricularId);
+    if (from) q.set('from', from);
+    if (to) q.set('to', to);
+    const qs = q.toString();
+    return fetchKesiswaanJson(`/ekskul/sessions${qs ? `?${qs}` : ''}`);
+  },
+
+  createEkskulSession: async (payload) =>
+    fetchKesiswaanJson('/ekskul/sessions', { method: 'POST', body: JSON.stringify(payload) }),
+
+  updateEkskulSession: async (id, payload) =>
+    fetchKesiswaanJson(`/ekskul/sessions/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+
+  deleteEkskulSession: async (id) =>
+    fetchKesiswaanJson(`/ekskul/sessions/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+
+  // ---- Jurnal Penilaian Sikap ----
+  listAttitudeJournals: async (params = {}) => {
+    const q = new URLSearchParams();
+    if (params.academicYear) q.set('academic_year', params.academicYear);
+    if (params.semester) q.set('semester', params.semester);
+    if (params.className) q.set('class_name', params.className);
+    if (params.studentId) q.set('student_id', params.studentId);
+    if (params.nisn) q.set('nisn', params.nisn);
+    if (params.aspect) q.set('aspect', params.aspect);
+    if (params.predicate) q.set('predicate', params.predicate);
+    if (params.subjectName) q.set('subject_name', params.subjectName);
+    if (params.dateFrom) q.set('date_from', params.dateFrom);
+    if (params.dateTo) q.set('date_to', params.dateTo);
+    if (params.q) q.set('q', params.q);
+    const qs = q.toString();
+    return fetchKesiswaanJson(`/sikap${qs ? `?${qs}` : ''}`);
+  },
+
+  downloadAttitudeJournalPDF: async (params = {}) => {
+    const q = new URLSearchParams();
+    if (params.academicYear) q.set('academic_year', params.academicYear);
+    if (params.semester) q.set('semester', params.semester);
+    if (params.className) q.set('class_name', params.className);
+    if (params.studentId) q.set('student_id', params.studentId);
+    if (params.nisn) q.set('nisn', params.nisn);
+    if (params.aspect) q.set('aspect', params.aspect);
+    if (params.predicate) q.set('predicate', params.predicate);
+    if (params.subjectName) q.set('subject_name', params.subjectName);
+    if (params.dateFrom) q.set('date_from', params.dateFrom);
+    if (params.dateTo) q.set('date_to', params.dateTo);
+    if (params.q) q.set('q', params.q);
+    const qs = q.toString();
+    const token = tokenStorage.getToken();
+    const headers = token ? { Authorization: `Bearer ${token}` } : {};
+
+    for (const base of getKesiswaanApiBases()) {
+      try {
+        const res = await fetch(`${base}/sikap/export-pdf${qs ? `?${qs}` : ''}`, {
+          method: 'GET',
+          credentials: 'include',
+          headers,
+        });
+        if (!res.ok) {
+          const text = await res.text();
+          let msg = text || `Gagal mengunduh PDF (${res.status}).`;
+          try {
+            const j = JSON.parse(text);
+            if (j?.error?.message) msg = j.error.message;
+          } catch {}
+          if (res.status === 404) continue;
+          return { success: false, error: { message: msg } };
+        }
+        const blob = await res.blob();
+        const disp = res.headers.get('Content-Disposition') || '';
+        const match = disp.match(/filename="?([^";]+)"?/i);
+        const filename = match?.[1] || 'Jurnal_Penilaian_Sikap.pdf';
+        if (typeof window !== 'undefined') {
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = filename;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+        }
+        return { success: true, filename };
+      } catch {
+        // Coba kandidat URL berikutnya
+      }
+    }
+    return {
+      success: false,
+      error: { message: 'Layanan unduh PDF Jurnal Sikap belum dapat dijangkau.' },
+    };
+  },
+
+  createAttitudeJournal: async (payload) =>
+    fetchKesiswaanJson('/sikap', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  updateAttitudeJournal: async (id, payload) =>
+    fetchKesiswaanJson(`/sikap/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+
+  deleteAttitudeJournal: async (id) =>
+    fetchKesiswaanJson(`/sikap/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+
+  getMyAttitudeJournals: async (params = {}) => {
+    const q = new URLSearchParams();
+    if (params.academicYear) q.set('academic_year', params.academicYear);
+    if (params.semester) q.set('semester', params.semester);
+    if (params.nisn && params.nisn !== '-') q.set('nisn', params.nisn);
+    if (params.aspect) q.set('aspect', params.aspect);
+    if (params.predicate) q.set('predicate', params.predicate);
+    const qs = q.toString();
+    return fetchKesiswaanJson(`/sikap/me${qs ? `?${qs}` : ''}`);
+  },
+
+  // ---- Jurnal Nilai Harian & Praktik (Komponen Custom Guru) ----
+  getDailyGradeGrid: async ({ academicYear = '', semester = '', className = '', subjectCode = '', subjectName = '' } = {}) => {
+    const q = new URLSearchParams();
+    if (academicYear) q.set('academic_year', academicYear);
+    if (semester) q.set('semester', semester);
+    if (className) q.set('class_name', className);
+    if (subjectCode) q.set('subject_code', subjectCode);
+    if (subjectName) q.set('subject_name', subjectName);
+    const qs = q.toString();
+    return fetchKesiswaanJson(`/jurnal-nilai/grid${qs ? `?${qs}` : ''}`);
+  },
+
+  createDailyGradeColumn: async (payload) =>
+    fetchKesiswaanJson('/jurnal-nilai/columns', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  updateDailyGradeColumn: async (id, payload) =>
+    fetchKesiswaanJson(`/jurnal-nilai/columns/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+
+  deleteDailyGradeColumn: async (id) =>
+    fetchKesiswaanJson(`/jurnal-nilai/columns/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+
+  saveDailyGradeScoresBulk: async (payload) =>
+    fetchKesiswaanJson('/jurnal-nilai/scores/bulk', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  syncDailyGradesToRapor: async (payload) =>
+    fetchKesiswaanJson('/jurnal-nilai/sync-rapor', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  getMyDailyGrades: async ({ nisn = '', academicYear = '', semester = '' } = {}) => {
+    const q = new URLSearchParams();
+    if (nisn && nisn !== '-') q.set('nisn', nisn);
+    if (academicYear) q.set('academic_year', academicYear);
+    if (semester) q.set('semester', semester);
+    const qs = q.toString();
+    return fetchKesiswaanJson(`/jurnal-nilai/me${qs ? `?${qs}` : ''}`);
+  },
+
+  downloadDailyGradeJournalPDF: async ({ academicYear = '', semester = '', className = '', subjectCode = '', subjectName = '' } = {}) => {
+    const q = new URLSearchParams();
+    if (academicYear) q.set('academic_year', academicYear);
+    if (semester) q.set('semester', semester);
+    if (className) q.set('class_name', className);
+    if (subjectCode) q.set('subject_code', subjectCode);
+    if (subjectName) q.set('subject_name', subjectName);
+    const qs = q.toString();
+    const token = tokenStorage.getToken();
+    const headers = token ? { Authorization: `Bearer ${token}` } : {};
+    for (const base of getKesiswaanApiBases()) {
+      try {
+        const res = await fetch(`${base}/jurnal-nilai/export-pdf${qs ? `?${qs}` : ''}`, {
+          method: 'GET',
+          credentials: 'include',
+          headers,
+        });
+        if (!res.ok) {
+          if (res.status === 404) continue;
+          const text = await res.text();
+          let msg = text || `Gagal mengunduh PDF (${res.status}).`;
+          try {
+            const j = JSON.parse(text);
+            if (j?.error?.message) msg = j.error.message;
+          } catch {}
+          return { success: false, error: { message: msg } };
+        }
+        const blob = await res.blob();
+        const disp = res.headers.get('Content-Disposition') || '';
+        const match = disp.match(/filename="?([^";]+)"?/i);
+        const filename = match?.[1] || 'Jurnal_Nilai_Harian.pdf';
+        if (typeof window !== 'undefined') {
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = filename;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+        }
+        return { success: true, filename };
+      } catch {
+        // Coba URL berikutnya
+      }
+    }
+    return { success: false, error: { message: 'Layanan unduh PDF Jurnal Nilai Harian belum dapat dijangkau.' } };
+  },
 };

@@ -1,7 +1,26 @@
 'use client';
 
 import React, { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  ArrowsClockwise,
+  BookOpen,
+  CaretDown,
+  CaretUp,
+  ChartBar,
+  CheckCircle,
+  DownloadSimple,
+  FloppyDisk,
+  Funnel,
+  Plus,
+  SlidersHorizontal,
+  Table,
+  Trash,
+  Users,
+  WarningCircle,
+} from '@phosphor-icons/react';
+import { Badge, Button, PageHeader, Panel, StatCard, Tile } from '@/components/ui';
 import { attendanceApi } from '@/lib/rapor/attendanceApi';
+import { gradeApi } from '@/lib/rapor/gradeApi';
 import { cbtAdapter } from '@/lib/rapor/cbtAdapter';
 import { tokenStorage } from '@/lib/common/tokenStorage';
 import { getSchoolAcademicPeriod } from '@/lib/rapor/academicPeriod';
@@ -12,6 +31,7 @@ import {
   gradeComponentsApi,
 } from '@/lib/rapor/gradeComponentsApi';
 import { kurikulumApi, parseDocumentContent } from '@/lib/rapor/kurikulumApi';
+import UasConversionModal from '@/components/rapor/UasConversionModal';
 
 const formatCleanNisn = (val) => {
   const cleaned = String(val || '')
@@ -51,8 +71,8 @@ function PenilaianKomponenContent() {
   const [className, setClassName] = useState('');
 
   const initialPeriod = getSchoolAcademicPeriod();
-  const [academicYear, setAcademicYear] = useState(initialPeriod.year || '2026/2027');
-  const [semester, setSemester] = useState(initialPeriod.semester || 'GANJIL');
+  const [academicYear, setAcademicYear] = useState(initialPeriod.year);
+  const [semester, setSemester] = useState(initialPeriod.semester);
   const [kkm] = useState(Number(initialPeriod.kkm || 75) || 75);
 
   const [configs, setConfigs] = useState(DEFAULT_GRADE_COMPONENTS);
@@ -81,6 +101,11 @@ function PenilaianKomponenContent() {
   const [selectedCbtCompCode, setSelectedCbtCompCode] = useState('UH');
   const [selectedExamId, setSelectedExamId] = useState('');
   const [isPullingCbt, setIsPullingCbt] = useState(false);
+
+  // Konversi Nilai UAS & Tarik Nilai UTS Asli
+  const [uasConversion, setUasConversion] = useState(null);
+  const [isUasConvModalOpen, setIsUasConvModalOpen] = useState(false);
+  const [isPullingUts, setIsPullingUts] = useState(false);
 
   const roleStr = String(currentUser?.role || currentUser?.roleName || '').toUpperCase();
   const isReadOnlyRole = roleStr.includes('KEPALA');
@@ -212,6 +237,7 @@ function PenilaianKomponenContent() {
       setDraftConfigs(nextConfigs.map((c) => ({ ...c })));
       setIsDefaultConfig(Boolean(data.is_default_config));
       setSourceDocId(data.source_doc_id || null);
+      setUasConversion(data.uas_conversion || null);
 
       let serverRows = Array.isArray(data.rows) ? data.rows : [];
       if (serverRows.length === 0 && className) {
@@ -257,6 +283,8 @@ function PenilaianKomponenContent() {
             name: r.student_name || 'Siswa',
             className: r.class_name || className,
             scores,
+            rawScores: r.raw_component_scores || {},
+            convertedComponents: r.converted_components || {},
           };
         })
       );
@@ -628,6 +656,72 @@ function PenilaianKomponenContent() {
     }
   };
 
+  const handlePullUtsScores = async () => {
+    if (isReadOnlyRole || !subject || !className) return;
+    setIsPullingUts(true);
+    setStatusBanner(null);
+    try {
+      const res = await gradeApi.getGrades({
+        className,
+        subjectCode: subject,
+        assessmentType: 'PTS',
+        academicYear,
+        semester,
+      });
+      const list = res?.success && Array.isArray(res.data) ? res.data : [];
+      if (list.length === 0) {
+        setStatusBanner({
+          type: 'error',
+          message: `Belum ada nilai PTS / UTS tersimpan di Rapor Sisipan untuk ${selectedSubjectObj.name || subject} (${className}).`,
+        });
+        return;
+      }
+
+      const normalizeKey = (v) => String(v || '').toLowerCase().trim();
+      const byId = new Map();
+      const byNisn = new Map();
+      const byName = new Map();
+      list.forEach((g) => {
+        if (g.score === null || g.score === undefined || Number(g.score) < 0) return;
+        const val = String(Math.round(Number(g.score) * 100) / 100);
+        if (g.student_id) byId.set(String(g.student_id).trim(), val);
+        if (g.nisn) byNisn.set(formatCleanNisn(g.nisn).toLowerCase(), val);
+        if (g.student_name) byName.set(normalizeKey(g.student_name), val);
+      });
+
+      let matchedCount = 0;
+      const nextDirty = { ...dirtyCells };
+      setRows((prev) =>
+        prev.map((row) => {
+          const matched =
+            byId.get(String(row.id).trim()) ||
+            (row.nisn && row.nisn !== '-' ? byNisn.get(row.nisn.toLowerCase()) : undefined) ||
+            byName.get(normalizeKey(row.name));
+          if (matched === undefined) return row;
+          matchedCount++;
+          nextDirty[`${row.id}|UTS`] = true;
+          return {
+            ...row,
+            scores: {
+              ...row.scores,
+              UTS: matched,
+            },
+          };
+        })
+      );
+      setDirtyCells(nextDirty);
+      setStatusBanner({
+        type: matchedCount > 0 ? 'success' : 'error',
+        message:
+          matchedCount > 0
+            ? `Berhasil menarik ${matchedCount} nilai asli UTS/PTS ke kolom UTS (tanpa konversi). Klik "Simpan & Hitung Nilai Akhir" untuk menyimpan.`
+            : 'Tidak ditemukan kecocokan data siswa PTS dengan daftar rombel ini.',
+      });
+    } finally {
+      setIsPullingUts(false);
+    }
+  };
+
   const computedRows = useMemo(() => {
     const query = search.toLowerCase().trim();
     return rows
@@ -663,91 +757,106 @@ function PenilaianKomponenContent() {
   const dirtyCount = Object.keys(dirtyCells).length;
 
   return (
-    <div className="space-y-6 pb-12">
+    <div className="page space-y-6">
       {/* Header Halaman */}
-      <section className="rounded-xl border border-neutral-300 bg-white p-5 sm:p-6 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="space-y-1.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-primary-100 text-primary-800 border border-primary-300">
-              <span className="w-1.5 h-1.5 rounded-full bg-primary-500" />
-              <span>Nilai Akhir Komponen Fleksibel</span>
-            </span>
-            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-success-50 text-success-800 border border-success-300">
-              KKM = {kkm}
-            </span>
-            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-neutral-100 text-neutral-700 border border-neutral-300">
-              T.A {academicYear} · Semester {semester}
-            </span>
-          </div>
-          <h1 className="text-xl sm:text-2xl font-bold text-neutral-1000 tracking-tight">
-            Pengolahan Nilai Komponen &amp; Bobot
-          </h1>
-          <p className="text-xs text-neutral-700">
-            Atur bobot komponen (Tugas, Keaktifan, UH, UTS, UAS, TKA, atau komponen khusus) berjumlah 100%, tarik skor CBT, lalu hitung Nilai Akhir otomatis.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-          <button
-            type="button"
-            onClick={() => setIsRppModalOpen(true)}
-            className="px-3.5 py-2 rounded-md border border-neutral-300 bg-neutral-100 text-xs font-bold text-neutral-1000 hover:border-primary-500 cursor-pointer"
-          >
-            Referensi RPP / Perangkat Ajar
-          </button>
-          <button
-            type="button"
-            onClick={handleOpenCbtModal}
-            disabled={isReadOnlyRole || !subject || !className}
-            className="px-3.5 py-2 rounded-md border border-secondary-300 bg-secondary-100 text-xs font-bold text-secondary-1000 hover:bg-[#d5e8f3] disabled:opacity-50 cursor-pointer"
-          >
-            Tarik Nilai CBT
-          </button>
-          <button
-            type="button"
-            onClick={handleSaveAllGrades}
-            disabled={isReadOnlyRole || isSavingGrades || rows.length === 0}
-            className="px-4 py-2 rounded-md bg-primary-500 text-xs font-bold text-white hover:bg-primary-700 disabled:opacity-50 cursor-pointer"
-          >
-            {isSavingGrades
-              ? 'Menyimpan...'
-              : dirtyCount > 0
-              ? `Simpan & Hitung Nilai Akhir (${dirtyCount})`
-              : 'Simpan & Hitung Nilai Akhir'}
-          </button>
-        </div>
-      </section>
+      <PageHeader
+        badge="Nilai Akhir Komponen Fleksibel"
+        category="erapor"
+        metaBadges={[
+          { label: `KKM = ${kkm}`, category: 'aktif' },
+          { label: `T.A ${academicYear} · Semester ${semester}`, category: 'akademik' },
+        ]}
+        title="Pengolahan Nilai Komponen & Bobot"
+        keyword="Komponen & Bobot"
+        subtitle="Atur bobot komponen (Tugas, Keaktifan, UH, UTS, UAS, TKA, atau komponen khusus) berjumlah 100%, tarik skor CBT, lalu hitung Nilai Akhir otomatis."
+        actions={
+          <>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setIsRppModalOpen(true)}
+              startIcon={<BookOpen size={16} weight="duotone" />}
+            >
+              Referensi RPP / Perangkat Ajar
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={handleOpenCbtModal}
+              disabled={isReadOnlyRole || !subject || !className}
+              startIcon={<DownloadSimple size={16} weight="duotone" />}
+            >
+              Tarik Nilai CBT
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={handlePullUtsScores}
+              loading={isPullingUts}
+              disabled={isReadOnlyRole || isPullingUts || !subject || !className}
+              startIcon={<ArrowsClockwise size={16} weight="duotone" />}
+              title="Tarik nilai PTS/UTS asli tanpa konversi ke kolom UTS"
+            >
+              {isPullingUts ? 'Menarik UTS...' : 'Tarik UTS (Nilai Asli)'}
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => setIsUasConvModalOpen(true)}
+              disabled={isReadOnlyRole || !subject || !className}
+              startIcon={<SlidersHorizontal size={16} weight="duotone" />}
+              title="Hitung konversi nilai asli UAS (menggunakan Nilai Harapan) lalu masukkan ke komponen UAS Rapor"
+            >
+              {`Konversi Nilai UAS ${uasConversion?.is_active ? '✓' : ''}`}
+            </Button>
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={handleSaveAllGrades}
+              loading={isSavingGrades}
+              disabled={isReadOnlyRole || isSavingGrades || rows.length === 0}
+              startIcon={<FloppyDisk size={16} weight="duotone" />}
+            >
+              {isSavingGrades
+                ? 'Menyimpan...'
+                : dirtyCount > 0
+                ? `Simpan & Hitung Nilai Akhir (${dirtyCount})`
+                : 'Simpan & Hitung Nilai Akhir'}
+            </Button>
+          </>
+        }
+      />
 
       {statusBanner && (
         <div
-          className={`rounded-lg border px-4 py-3 text-xs font-semibold flex items-center justify-between gap-3 ${
-            statusBanner.type === 'success'
-              ? 'border-success-300 bg-success-50 text-success-800'
-              : 'border-[#E6B8B3] bg-danger-50 text-danger-500'
+          className={`alert ${
+            statusBanner.type === 'success' ? 'alert-success' : 'alert-danger'
           }`}
         >
-          <span>{statusBanner.message}</span>
-          <button
-            type="button"
+          <span className="flex-1">{statusBanner.message}</span>
+          <Button
+            variant="ghost"
+            size="sm"
             onClick={() => setStatusBanner(null)}
-            className="underline text-[11px] font-bold cursor-pointer shrink-0"
+            className="shrink-0"
           >
             Tutup
-          </button>
+          </Button>
         </div>
       )}
 
       {/* Filter Konteks Kelas & Mapel */}
-      <section className="rounded-lg border border-neutral-300 bg-white p-4 sm:p-5 shadow-xs">
+      <Panel
+        title="Filter Konteks Kelas & Mapel"
+        icon={<Funnel size={20} weight="duotone" />}
+      >
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-          <div>
-            <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">
-              Mata Pelajaran
-            </label>
+          <div className="field">
+            <label className="label">Mata Pelajaran</label>
             <select
               value={subject}
               onChange={(e) => setSubject(e.target.value)}
-              className="w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-xs font-semibold text-neutral-1000 focus:outline-none focus:border-primary-500"
+              className="select"
             >
               {subjects.length === 0 ? (
                 <option value="">Belum ada mata pelajaran terplot</option>
@@ -761,14 +870,12 @@ function PenilaianKomponenContent() {
             </select>
           </div>
 
-          <div>
-            <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">
-              Rombel Kelas
-            </label>
+          <div className="field">
+            <label className="label">Rombel Kelas</label>
             <select
               value={className}
               onChange={(e) => setClassName(e.target.value)}
-              className="w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-xs font-semibold text-neutral-1000 focus:outline-none focus:border-primary-500"
+              className="select"
             >
               {classes.length === 0 ? (
                 <option value="">Belum ada kelas terplot</option>
@@ -782,111 +889,102 @@ function PenilaianKomponenContent() {
             </select>
           </div>
 
-          <div>
-            <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">
-              Tahun Ajaran
-            </label>
+          <div className="field">
+            <label className="label">Tahun Ajaran</label>
             <input
               type="text"
               value={academicYear}
               onChange={(e) => setAcademicYear(e.target.value)}
-              className="w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-xs font-semibold text-neutral-1000 focus:outline-none focus:border-primary-500"
+              className="input"
             />
           </div>
 
-          <div>
-            <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">
-              Semester
-            </label>
+          <div className="field">
+            <label className="label">Semester</label>
             <select
               value={semester}
               onChange={(e) => setSemester(e.target.value)}
-              className="w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-xs font-semibold text-neutral-1000 focus:outline-none focus:border-primary-500"
+              className="select"
             >
               <option value="GANJIL">GANJIL</option>
               <option value="GENAP">GENAP</option>
             </select>
           </div>
         </div>
-      </section>
+      </Panel>
 
       {/* Panel Konfigurasi Komponen & Bobot */}
-      <section className="rounded-lg border border-neutral-300 bg-white shadow-xs overflow-hidden">
-        <div className="px-5 py-4 border-b border-neutral-300 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-neutral-100">
-          <div className="space-y-0.5">
-            <div className="flex items-center gap-2">
-              <h2 className="text-sm font-bold text-neutral-1000">
-                Konfigurasi Komponen &amp; Bobot Penilaian
-              </h2>
-              <span
-                className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
-                  isWeightValid
-                    ? 'bg-success-50 text-success-800 border-success-300'
-                    : 'bg-danger-50 text-danger-500 border-[#E6B8B3]'
-                }`}
-              >
-                Total Bobot: {draftTotalWeight}% {isWeightValid ? '✓' : '(Wajib 100%)'}
-              </span>
-              {isDefaultConfig && (
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-primary-100 text-primary-800">
-                  Preset Standar
-                </span>
-              )}
-            </div>
-            <p className="text-[11px] text-neutral-700">
-              Sesuaikan komponen dan persentase bobot sesuai RPP atau perangkat pembelajaran Anda sebelum menghitung Nilai Akhir.
-            </p>
-          </div>
-
-          <button
-            type="button"
+      <Panel
+        title="Konfigurasi Komponen & Bobot Penilaian"
+        subtitle="Sesuaikan komponen dan persentase bobot sesuai RPP atau perangkat pembelajaran Anda sebelum menghitung Nilai Akhir."
+        icon={<SlidersHorizontal size={20} weight="duotone" />}
+        badges={
+          <>
+            <Badge category={isWeightValid ? 'berhasil' : 'danger'}>
+              Total Bobot: {draftTotalWeight}% {isWeightValid ? '✓' : '(Wajib 100%)'}
+            </Badge>
+            {isDefaultConfig && (
+              <Badge category="akademik">Preset Standar</Badge>
+            )}
+          </>
+        }
+        action={
+          <Button
+            variant="ghost"
+            size="sm"
             onClick={() => setIsConfigOpen((v) => !v)}
-            className="text-xs font-bold text-primary-500 hover:underline self-start sm:self-center cursor-pointer"
+            endIcon={
+              isConfigOpen ? (
+                <CaretUp size={16} weight="duotone" />
+              ) : (
+                <CaretDown size={16} weight="duotone" />
+              )
+            }
           >
-            {isConfigOpen ? 'Sembunyikan Bobot ▲' : 'Atur Bobot ▼'}
-          </button>
-        </div>
-
+            {isConfigOpen ? 'Sembunyikan Bobot' : 'Atur Bobot'}
+          </Button>
+        }
+      >
         {isConfigOpen && (
-          <div className="p-5 space-y-4">
-            <div className="overflow-x-auto rounded-[10px] border border-neutral-300">
-              <table className="w-full text-left border-collapse text-xs">
-                <thead className="bg-neutral-100 text-neutral-700 border-b border-neutral-300">
+          <div className="space-y-4">
+            <div className="table-wrap">
+              <table className="table">
+                <thead>
                   <tr>
-                    <th className="px-3 py-2.5 font-bold w-36">Kode Komponen</th>
-                    <th className="px-3 py-2.5 font-bold">Label Komponen</th>
-                    <th className="px-3 py-2.5 font-bold w-56">Sumber Nilai</th>
-                    <th className="px-3 py-2.5 font-bold w-32">Bobot (%)</th>
-                    <th className="px-3 py-2.5 font-bold w-20 text-right">Aksi</th>
+                    <th className="w-36">Kode Komponen</th>
+                    <th>Label Komponen</th>
+                    <th className="w-56">Sumber Nilai</th>
+                    <th className="w-32">Bobot (%)</th>
+                    <th className="w-24 text-right">Aksi</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-neutral-300">
+                <tbody>
                   {draftConfigs.map((cfg, idx) => (
-                    <tr key={`${cfg.component_code}-${idx}`} className="hover:bg-primary-50">
-                      <td className="px-3 py-2">
+                    <tr key={`${cfg.component_code}-${idx}`}>
+                      <td>
                         <input
                           type="text"
                           value={cfg.component_code}
                           disabled={isReadOnlyRole}
                           onChange={(e) => handleUpdateDraftConfig(idx, 'component_code', e.target.value)}
-                          className="w-full rounded-sm border border-neutral-300 px-2.5 py-1.5 font-mono text-xs font-bold text-neutral-1000 focus:outline-none focus:border-primary-500"
+                          className="input font-semibold"
                         />
                       </td>
-                      <td className="px-3 py-2">
+                      <td>
                         <input
                           type="text"
                           value={cfg.component_label}
                           disabled={isReadOnlyRole}
                           onChange={(e) => handleUpdateDraftConfig(idx, 'component_label', e.target.value)}
-                          className="w-full rounded-sm border border-neutral-300 px-2.5 py-1.5 text-xs text-neutral-1000 focus:outline-none focus:border-primary-500"
+                          className="input"
                         />
                       </td>
-                      <td className="px-3 py-2">
+                      <td>
                         <select
                           value={cfg.source_type || 'MANUAL'}
                           disabled={isReadOnlyRole}
                           onChange={(e) => handleUpdateDraftConfig(idx, 'source_type', e.target.value)}
-                          className="w-full rounded-sm border border-neutral-300 bg-white px-2.5 py-1.5 text-xs text-neutral-1000 focus:outline-none focus:border-primary-500"
+                          className="select"
                         >
                           {COMPONENT_SOURCE_OPTIONS.map((opt) => (
                             <option key={opt.value} value={opt.value}>
@@ -895,7 +993,7 @@ function PenilaianKomponenContent() {
                           ))}
                         </select>
                       </td>
-                      <td className="px-3 py-2">
+                      <td>
                         <input
                           type="number"
                           min="0"
@@ -904,18 +1002,23 @@ function PenilaianKomponenContent() {
                           value={cfg.weight_pct}
                           disabled={isReadOnlyRole}
                           onChange={(e) => handleUpdateDraftConfig(idx, 'weight_pct', e.target.value)}
-                          className="w-full rounded-sm border border-neutral-300 px-2.5 py-1.5 text-xs font-bold text-neutral-1000 focus:outline-none focus:border-primary-500"
+                          className="input font-semibold"
                         />
                       </td>
-                      <td className="px-3 py-2 text-right">
-                        <button
-                          type="button"
+                      <td className="text-right">
+                        <Button
+                          variant="danger"
+                          size="sm"
                           disabled={isReadOnlyRole || draftConfigs.length <= 1}
-                          onClick={() => handleRemoveConfigRow(idx)}
-                          className="px-2 py-1 rounded-sm text-[11px] font-bold text-danger-500 hover:bg-danger-50 disabled:opacity-40 cursor-pointer"
+                          onClick={() => {
+                            if (window.confirm(`Hapus komponen "${cfg.component_label || cfg.component_code}"?`)) {
+                              handleRemoveConfigRow(idx);
+                            }
+                          }}
+                          startIcon={<Trash size={16} weight="duotone" />}
                         >
                           Hapus
-                        </button>
+                        </Button>
                       </td>
                     </tr>
                   ))}
@@ -924,124 +1027,153 @@ function PenilaianKomponenContent() {
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
+              <div className="actions">
+                <Button
+                  variant="secondary"
+                  size="sm"
                   disabled={isReadOnlyRole}
                   onClick={handleAddConfigRow}
-                  className="px-3 py-1.5 rounded-md border border-primary-300 bg-primary-50 text-xs font-bold text-primary-500 hover:bg-primary-100 disabled:opacity-50 cursor-pointer"
+                  startIcon={<Plus size={16} weight="duotone" />}
                 >
-                  + Tambah Komponen
-                </button>
-                <button
-                  type="button"
+                  Tambah Komponen
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
                   disabled={isReadOnlyRole}
                   onClick={handleResetPresetConfig}
-                  className="px-3 py-1.5 rounded-md border border-neutral-300 bg-white text-xs font-semibold text-neutral-700 hover:border-primary-500 disabled:opacity-50 cursor-pointer"
+                  startIcon={<ArrowsClockwise size={16} weight="duotone" />}
                 >
                   Reset Preset Standar (100%)
-                </button>
+                </Button>
               </div>
 
-              <button
-                type="button"
+              <Button
+                variant="secondary"
+                size="sm"
+                loading={isSavingConfig}
                 disabled={isReadOnlyRole || !isWeightValid || isSavingConfig || !subject || !className}
                 onClick={handleSaveConfig}
-                className="px-4 py-2 rounded-md bg-primary-500 text-xs font-bold text-white hover:bg-primary-700 disabled:opacity-50 cursor-pointer"
+                startIcon={<FloppyDisk size={16} weight="duotone" />}
               >
                 {isSavingConfig ? 'Menyimpan Bobot...' : 'Simpan Konfigurasi Bobot'}
-              </button>
+              </Button>
             </div>
           </div>
         )}
-      </section>
+      </Panel>
 
       {/* Ringkasan KPI */}
-      <section className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <div className="rounded-lg border border-neutral-300 bg-white p-4 shadow-xs">
-          <p className="text-[11px] font-bold uppercase text-neutral-700">Total Siswa Rombel</p>
-          <p className="text-2xl font-bold text-neutral-1000 mt-1">{kpiStats.total}</p>
-        </div>
-        <div className="rounded-lg border border-neutral-300 bg-white p-4 shadow-xs">
-          <p className="text-[11px] font-bold uppercase text-neutral-700">Rata-Rata Nilai Akhir</p>
-          <p className="text-2xl font-bold text-primary-500 mt-1">
-            {kpiStats.average !== null ? kpiStats.average : '-'}
-          </p>
-        </div>
-        <div className="rounded-lg border border-success-300 bg-success-50 p-4 shadow-xs">
-          <p className="text-[11px] font-bold uppercase text-success-800">Tuntas KKM (≥ {kkm})</p>
-          <p className="text-2xl font-bold text-success-500 mt-1">{kpiStats.passedCount}</p>
-        </div>
-        <div className="rounded-lg border border-[#E6B8B3] bg-danger-50 p-4 shadow-xs">
-          <p className="text-[11px] font-bold uppercase text-danger-500">Perlu Remedial (&lt; {kkm})</p>
-          <p className="text-2xl font-bold text-danger-500 mt-1">{kpiStats.remedialCount}</p>
-        </div>
+      <section className="stats-grid">
+        <StatCard
+          label="Total Siswa Rombel"
+          value={kpiStats.total}
+          category="rapor"
+          icon={<Users size={24} weight="duotone" />}
+          loading={loadingGrid}
+        />
+        <StatCard
+          label="Rata-Rata Nilai Akhir"
+          value={kpiStats.average !== null ? kpiStats.average : 0}
+          hint={
+            kpiStats.average === null
+              ? 'Belum ada nilai akhir'
+              : `Dari ${kpiStats.gradedCount} siswa ternilai`
+          }
+          category="akademik"
+          icon={<ChartBar size={24} weight="duotone" />}
+          loading={loadingGrid}
+        />
+        <StatCard
+          label={`Tuntas KKM (≥ ${kkm})`}
+          value={kpiStats.passedCount}
+          category="aktif"
+          icon={<CheckCircle size={24} weight="duotone" />}
+          loading={loadingGrid}
+        />
+        <StatCard
+          label={`Perlu Remedial (< ${kkm})`}
+          value={kpiStats.remedialCount}
+          category="danger"
+          icon={<WarningCircle size={24} weight="duotone" />}
+          loading={loadingGrid}
+        />
       </section>
 
       {/* Grid Input Nilai Komponen */}
-      <section className="rounded-lg border border-neutral-300 bg-white shadow-xs overflow-hidden">
-        <div className="p-4 sm:p-5 border-b border-neutral-300 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <h2 className="text-sm font-bold text-neutral-1000">
-              Daftar Nilai Komponen Siswa — {selectedSubjectObj.name || subject} ({className || '-'})
-            </h2>
-            <p className="text-[11px] text-neutral-700">
-              Nilai Akhir dihitung langsung berdasarkan bobot komponen aktif dan disinkronkan ke rekap e-Rapor.
-            </p>
-          </div>
+      <Panel
+        title={`Daftar Nilai Komponen Siswa — ${selectedSubjectObj.name || subject} (${className || '-'})`}
+        subtitle="Nilai Akhir dihitung langsung berdasarkan bobot komponen aktif dan disinkronkan ke rekap e-Rapor."
+        icon={<Table size={20} weight="duotone" />}
+        action={
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Cari nama / NISN siswa..."
-            className="w-full sm:w-64 rounded-md border border-neutral-300 px-3 py-2 text-xs text-neutral-1000 focus:outline-none focus:border-primary-500"
+            className="input w-full sm:w-64"
           />
-        </div>
-
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs">
-            <thead className="bg-neutral-100 text-neutral-700 border-b border-neutral-300">
+        }
+      >
+        <div className="table-wrap">
+          <table className="table">
+            <thead>
               <tr>
-                <th className="px-3 py-3 font-bold w-10 text-center">No</th>
-                <th className="px-3 py-3 font-bold min-w-50">Siswa</th>
-                {configs.map((cfg) => (
-                  <th key={cfg.component_code} className="px-2.5 py-3 font-bold text-center min-w-25">
-                    <div className="text-neutral-1000">{cfg.component_code}</div>
-                    <div className="text-[10px] font-semibold text-primary-500">{cfg.weight_pct}%</div>
-                  </th>
-                ))}
-                <th className="px-3 py-3 font-bold text-center min-w-24">Nilai Akhir</th>
-                <th className="px-3 py-3 font-bold text-center w-20">Predikat</th>
-                <th className="px-3 py-3 font-bold text-center w-28">Status</th>
+                <th className="w-10 text-center">No</th>
+                <th className="min-w-50">Siswa</th>
+                {configs.map((cfg) => {
+                  const code = String(cfg.component_code || '').toUpperCase();
+                  return (
+                    <th key={cfg.component_code} className="text-center min-w-25">
+                      <div>{cfg.component_code}</div>
+                      <div className="list-meta">{cfg.weight_pct}%</div>
+                      {code === 'UTS' && (
+                        <div className="list-meta">(Nilai Asli)</div>
+                      )}
+                      {code === 'UAS' && uasConversion?.is_active && (
+                        <Badge category="berhasil">
+                          Konversi ({uasConversion.nh_min}–{uasConversion.nh_max})
+                        </Badge>
+                      )}
+                    </th>
+                  );
+                })}
+                <th className="text-center min-w-24">Nilai Akhir</th>
+                <th className="text-center w-20">Predikat</th>
+                <th className="text-center w-28">Status</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-neutral-300">
+            <tbody>
               {loadingGrid ? (
                 <tr>
-                  <td colSpan={configs.length + 5} className="px-4 py-12 text-center text-neutral-700">
-                    Memuat data siswa dan rincian komponen nilai...
+                  <td colSpan={configs.length + 5} className="text-center py-8">
+                    <span className="list-meta">Memuat data siswa dan rincian komponen nilai...</span>
                   </td>
                 </tr>
               ) : computedRows.length === 0 ? (
                 <tr>
-                  <td colSpan={configs.length + 5} className="px-4 py-12 text-center text-neutral-700">
-                    Belum ada data siswa pada kelas {className || 'terpilih'} atau pilih mata pelajaran &amp; kelas terlebih dahulu.
+                  <td colSpan={configs.length + 5} className="text-center py-8">
+                    <span className="list-meta">
+                      Belum ada data siswa pada kelas {className || 'terpilih'} atau pilih mata pelajaran &amp; kelas terlebih dahulu.
+                    </span>
                   </td>
                 </tr>
               ) : (
                 computedRows.map((row) => (
-                  <tr key={row.id} className="hover:bg-primary-50">
-                    <td className="px-3 py-2.5 text-center font-semibold text-neutral-700">{row.absenNo}</td>
-                    <td className="px-3 py-2.5">
-                      <div className="font-bold text-neutral-1000">{row.name}</div>
-                      <div className="text-[11px] font-mono text-neutral-700">NISN: {row.nisn}</div>
+                  <tr key={row.id}>
+                    <td className="text-center font-semibold">{row.absenNo}</td>
+                    <td>
+                      <div className="list-title">{row.name}</div>
+                      <div className="list-meta">NISN: {row.nisn}</div>
                     </td>
                     {configs.map((cfg) => {
                       const code = String(cfg.component_code || '').toUpperCase();
                       const val = row.scores ? row.scores[code] ?? '' : '';
                       const isDirty = Boolean(dirtyCells[`${row.id}|${code}`]);
+                      const rawVal = row.rawScores ? row.rawScores[code] : null;
+                      const isConverted = Boolean(row.convertedComponents && row.convertedComponents[code]);
                       return (
-                        <td key={`${row.id}-${code}`} className="px-2 py-2 text-center">
+                        <td key={`${row.id}-${code}`} className="text-center align-top">
                           <input
                             type="number"
                             min="0"
@@ -1051,36 +1183,36 @@ function PenilaianKomponenContent() {
                             disabled={isReadOnlyRole}
                             value={val}
                             onChange={(e) => handleCellScoreChange(row.id, code, e.target.value)}
-                            className={`w-20 rounded-sm border px-2 py-1.5 text-center text-xs font-bold focus:outline-none focus:border-primary-500 ${
-                              isDirty
-                                ? 'border-primary-500 bg-primary-100/40 text-primary-800'
-                                : 'border-neutral-300 bg-white text-neutral-1000'
-                            }`}
+                            className="input w-20 text-center"
                           />
+                          {isDirty && (
+                            <div className="mt-1">
+                              <Badge category="akademik">Diubah</Badge>
+                            </div>
+                          )}
+                          {rawVal !== null && rawVal !== undefined && (
+                            <div className="list-meta mt-0.5">
+                              {isConverted ? `Asli: ${rawVal}` : rawVal}
+                            </div>
+                          )}
                         </td>
                       );
                     })}
-                    <td className="px-3 py-2.5 text-center font-bold text-sm text-neutral-1000">
-                      {row.finalScore !== null ? row.finalScore : '-'}
-                    </td>
-                    <td className="px-3 py-2.5 text-center">
-                      <span className="inline-flex items-center justify-center w-7 h-7 rounded-full text-xs font-bold bg-primary-100 text-primary-800">
-                        {row.predicate}
+                    <td className="text-center">
+                      <span className="list-title">
+                        {row.finalScore !== null ? row.finalScore : '-'}
                       </span>
                     </td>
-                    <td className="px-3 py-2.5 text-center">
+                    <td className="text-center">
+                      <Badge category="akademik">{row.predicate}</Badge>
+                    </td>
+                    <td className="text-center">
                       {row.finalScore === null ? (
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-neutral-100 text-neutral-700 border border-neutral-300">
-                          Belum Dinilai
-                        </span>
+                        <Badge category="rapor">Belum Dinilai</Badge>
                       ) : row.isPassed ? (
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-success-50 text-success-800 border border-success-300">
-                          Tuntas
-                        </span>
+                        <Badge category="berhasil">Tuntas</Badge>
                       ) : (
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-danger-50 text-danger-500 border border-[#E6B8B3]">
-                          Remedial
-                        </span>
+                        <Badge category="danger">Remedial</Badge>
                       )}
                     </td>
                   </tr>
@@ -1089,42 +1221,69 @@ function PenilaianKomponenContent() {
             </tbody>
           </table>
         </div>
-      </section>
+      </Panel>
+
+      <UasConversionModal
+        isOpen={isUasConvModalOpen}
+        onClose={() => setIsUasConvModalOpen(false)}
+        academicYear={academicYear}
+        semester={semester}
+        subjectCode={subject}
+        subjectName={selectedSubjectObj.name}
+        className={className}
+        kkm={kkm}
+        currentUser={currentUser}
+        onApplied={async (_, action) => {
+          await loadGrid();
+          setStatusBanner({
+            type: 'success',
+            message:
+              action === 'reset'
+                ? 'Konversi UAS dibatalkan. Kolom UAS dikembalikan ke nilai asli dan Nilai Akhir dihitung ulang.'
+                : 'Konversi nilai UAS berhasil diterapkan ke komponen UAS dan Nilai Akhir Rapor.',
+          });
+        }}
+      />
 
       {/* Modal Referensi RPP / Perangkat Ajar */}
       {isRppModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
-          <div className="w-full max-w-2xl rounded-xl border border-neutral-300 bg-white p-6 shadow-xl space-y-4 max-h-[85vh] flex flex-col">
-            <div className="flex items-start justify-between gap-3 shrink-0">
+        <div className="modal-overlay">
+          <div className="modal modal-lg">
+            <div className="modal-head">
               <div>
-                <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-primary-100 text-primary-800 mb-1">
+                <Badge category="akademik" className="mb-1">
                   Referensi RPP &amp; Perangkat Pembelajaran ({selectedSubjectObj.name || subject})
-                </span>
-                <h3 className="text-base font-bold text-neutral-1000">
+                </Badge>
+                <h3 className="modal-title">
                   Lihat RPP / Modul Ajar &amp; Samakan Bobot Penilaian
                 </h3>
-                <p className="text-[11px] text-neutral-700 mt-0.5">
-                  Tautan aktif: {sourceDocId ? <span className="font-mono font-bold text-success-500">{sourceDocId}</span> : 'Belum ditautkan'}
+                <p className="modal-subtitle">
+                  Tautan aktif:{' '}
+                  {sourceDocId ? (
+                    <Badge category="berhasil">{sourceDocId}</Badge>
+                  ) : (
+                    'Belum ditautkan'
+                  )}
                 </p>
               </div>
-              <button
-                type="button"
+              <Button
+                variant="ghost"
+                size="sm"
                 onClick={() => setIsRppModalOpen(false)}
-                className="text-xs font-bold text-neutral-700 hover:text-neutral-1000 cursor-pointer"
               >
                 Tutup ✕
-              </button>
+              </Button>
             </div>
 
-            <div className="overflow-y-auto space-y-3 pr-1 flex-1">
+            <div className="modal-body space-y-3">
               {loadingRppDocs ? (
-                <p className="text-xs text-neutral-700 py-6 text-center">
+                <div className="empty">
                   Memuat RPP &amp; perangkat pembelajaran untuk mapel ini...
-                </p>
+                </div>
               ) : rppDocs.length === 0 ? (
-                <div className="rounded-lg border border-dashed border-neutral-300 bg-neutral-100 p-6 text-center space-y-2 text-xs text-neutral-700">
-                  <p className="font-bold text-neutral-1000">Belum Ada RPP / Perangkat Ajar Terimpan</p>
-                  <p>
+                <div className="empty space-y-1.5">
+                  <p className="list-title">Belum Ada RPP / Perangkat Ajar Tersimpan</p>
+                  <p className="list-meta">
                     Buat RPP atau Modul Ajar terlebih dahulu pada menu <strong>Perangkat Ajar &amp; AI</strong> agar dapat dijadikan referensi bobot dan capaian saat menilai.
                   </p>
                 </div>
@@ -1134,73 +1293,70 @@ function PenilaianKomponenContent() {
                   const weights = parsed.bobot_penilaian || [];
                   const isLinked = sourceDocId === doc.id;
                   return (
-                    <div
+                    <Tile
                       key={doc.id}
-                      className={`rounded-lg border p-4 space-y-2.5 ${
-                        isLinked ? 'border-primary-500 bg-primary-100/30' : 'border-neutral-300 bg-neutral-100'
-                      }`}
+                      category={isLinked ? 'berhasil' : 'akademik'}
+                      className="space-y-2.5"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex items-center gap-2">
-                          <span className="px-2 py-0.5 rounded-sm text-[10px] font-bold bg-primary-100 text-primary-800">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Badge category="akademik">
                             {doc.doc_type} · Kelas {doc.grade_level}
-                          </span>
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-white border border-neutral-300 text-neutral-700">
-                            {doc.status}
-                          </span>
+                          </Badge>
+                          <Badge category="rapor">{doc.status}</Badge>
+                          {isLinked && (
+                            <Badge category="berhasil">Tertaut</Badge>
+                          )}
                         </div>
-                        <span className="text-[11px] text-neutral-700">Oleh: {doc.teacher_name || 'Guru Mapel'}</span>
+                        <span className="list-meta">Oleh: {doc.teacher_name || 'Guru Mapel'}</span>
                       </div>
 
-                      <h4 className="text-xs font-bold text-neutral-1000">{doc.title}</h4>
+                      <h4 className="list-title">{doc.title}</h4>
                       {parsed.capaian_pembelajaran && (
-                        <p className="text-[11px] text-neutral-700 line-clamp-2">
+                        <p className="list-meta line-clamp-2">
                           <strong>CP:</strong> {parsed.capaian_pembelajaran}
                         </p>
                       )}
                       {Array.isArray(parsed.tujuan_pembelajaran) && parsed.tujuan_pembelajaran.length > 0 && (
-                        <p className="text-[11px] text-neutral-700 line-clamp-2">
+                        <p className="list-meta line-clamp-2">
                           <strong>TP:</strong> {parsed.tujuan_pembelajaran.join(' · ')}
                         </p>
                       )}
 
                       {weights.length > 0 && (
                         <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                          <div className="flex flex-wrap gap-1.5">
+                          <div className="flex flex-wrap items-center gap-2">
                             {weights.map((w) => (
-                              <span
-                                key={w.component_code}
-                                className="px-2 py-0.5 rounded-sm text-[10px] font-bold bg-white border border-neutral-300 text-neutral-1000"
-                              >
+                              <Badge key={w.component_code} category="rapor">
                                 {w.component_code}: {w.weight_pct}%
-                              </span>
+                              </Badge>
                             ))}
                           </div>
                           {!isReadOnlyRole && (
-                            <button
-                              type="button"
+                            <Button
+                              variant="secondary"
+                              size="sm"
                               onClick={() => handleApplyWeightsFromRpp(doc, parsed)}
-                              className="px-3 py-1.5 rounded-md bg-primary-500 text-[11px] font-bold text-white hover:bg-primary-700 cursor-pointer"
                             >
                               {isLinked ? 'Terapkan Ulang Bobot Ini' : 'Terapkan Bobot dari RPP Ini'}
-                            </button>
+                            </Button>
                           )}
                         </div>
                       )}
-                    </div>
+                    </Tile>
                   );
                 })
               )}
             </div>
 
-            <div className="flex justify-end shrink-0">
-              <button
-                type="button"
+            <div className="modal-foot">
+              <Button
+                variant="primary"
+                size="sm"
                 onClick={() => setIsRppModalOpen(false)}
-                className="px-4 py-2 rounded-md bg-primary-500 text-xs font-bold text-white hover:bg-primary-700 cursor-pointer"
               >
                 Tutup
-              </button>
+              </Button>
             </div>
           </div>
         </div>
@@ -1208,38 +1364,36 @@ function PenilaianKomponenContent() {
 
       {/* Modal Tarik Nilai CBT */}
       {isCbtModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
-          <div className="w-full max-w-xl rounded-xl border border-neutral-300 bg-white p-6 shadow-xl space-y-4">
-            <div className="flex items-start justify-between gap-3">
+        <div className="modal-overlay">
+          <div className="modal">
+            <div className="modal-head">
               <div>
-                <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-secondary-100 text-secondary-1000 mb-1">
+                <Badge category="akademik" className="mb-1">
                   Integrasi CBT Spenspra Belajar
-                </span>
-                <h3 className="text-base font-bold text-neutral-1000">
+                </Badge>
+                <h3 className="modal-title">
                   Tarik Nilai CBT ke Komponen Rapor
                 </h3>
               </div>
-              <button
-                type="button"
+              <Button
+                variant="ghost"
+                size="sm"
                 onClick={() => setIsCbtModalOpen(false)}
-                className="text-xs font-bold text-neutral-700 hover:text-neutral-1000 cursor-pointer"
               >
                 Tutup ✕
-              </button>
+              </Button>
             </div>
 
-            <div className="space-y-3">
-              <div>
-                <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">
-                  Target Kolom Komponen
-                </label>
+            <div className="modal-body form">
+              <div className="field">
+                <label className="label">Target Kolom Komponen</label>
                 <select
                   value={selectedCbtCompCode}
                   onChange={(e) => {
                     setSelectedCbtCompCode(e.target.value);
                     setSelectedExamId('');
                   }}
-                  className="w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-xs font-semibold text-neutral-1000"
+                  className="select"
                 >
                   {configs.map((cfg) => (
                     <option key={cfg.component_code} value={cfg.component_code}>
@@ -1249,21 +1403,21 @@ function PenilaianKomponenContent() {
                 </select>
               </div>
 
-              <div>
-                <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">
-                  Pilih Ujian CBT
-                </label>
+              <div className="field">
+                <label className="label">Pilih Ujian CBT</label>
                 {loadingCbtExams ? (
-                  <p className="text-xs text-neutral-700 py-2">Memuat daftar ujian dari server CBT...</p>
+                  <p className="hint m-0">Memuat daftar ujian dari server CBT...</p>
                 ) : filteredCbtExams.length === 0 ? (
-                  <div className="rounded-md border border-neutral-300 bg-neutral-100 p-3 text-xs text-neutral-700">
-                    Tidak ditemukan ujian CBT yang cocok untuk komponen {selectedCbtCompCode} pada mata pelajaran ini.
+                  <div className="kv-panel">
+                    <span className="list-meta">
+                      Tidak ditemukan ujian CBT yang cocok untuk komponen {selectedCbtCompCode} pada mata pelajaran ini.
+                    </span>
                   </div>
                 ) : (
                   <select
                     value={selectedExamId}
                     onChange={(e) => setSelectedExamId(e.target.value)}
-                    className="w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-xs font-semibold text-neutral-1000"
+                    className="select"
                   >
                     <option value="">-- Pilih Ujian CBT --</option>
                     {filteredCbtExams.map((ex) => (
@@ -1276,22 +1430,23 @@ function PenilaianKomponenContent() {
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-2 pt-2">
-              <button
-                type="button"
+            <div className="modal-foot">
+              <Button
+                variant="ghost"
+                size="sm"
                 onClick={() => setIsCbtModalOpen(false)}
-                className="px-3.5 py-2 rounded-md border border-neutral-300 text-xs font-bold text-neutral-700 cursor-pointer"
               >
                 Batal
-              </button>
-              <button
-                type="button"
+              </Button>
+              <Button
+                variant="primary"
+                size="sm"
+                loading={isPullingCbt}
                 disabled={!selectedExamId || isPullingCbt}
                 onClick={handlePullCbtScores}
-                className="px-4 py-2 rounded-md bg-primary-500 text-xs font-bold text-white hover:bg-primary-700 disabled:opacity-50 cursor-pointer"
               >
                 {isPullingCbt ? 'Menarik Nilai...' : 'Terapkan ke Tabel'}
-              </button>
+              </Button>
             </div>
           </div>
         </div>
@@ -1304,8 +1459,8 @@ export default function PenilaianKomponenPage() {
   return (
     <Suspense
       fallback={
-        <div className="rounded-lg border border-neutral-300 bg-white p-8 text-center text-xs text-neutral-700">
-          Memuat halaman pengolahan nilai komponen...
+        <div className="page">
+          <div className="empty">Memuat halaman pengolahan nilai komponen...</div>
         </div>
       }
     >

@@ -9,7 +9,10 @@ import (
 	"encoding/json"
 	"encoding/pem"
 	"errors"
+	"fmt"
 	"os"
+	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -191,6 +194,42 @@ func comparePasswordBounded(ctx context.Context, hash, password string) error {
 	}
 }
 
+func normalizedLoginRole(username, roleName, personType string) string {
+	if strings.EqualFold(strings.TrimSpace(username), domain.CentralAdminUsername) {
+		return "ADMIN"
+	}
+
+	role := strings.ToUpper(strings.TrimSpace(roleName))
+	switch role {
+	case "SUPER_ADMIN", "ADMIN", "ADMIN_RAPOR", "ADMIN_PERPUS", "ADMIN_ABSENSI":
+		switch strings.ToUpper(strings.TrimSpace(personType)) {
+		case "GURU":
+			return "GURU"
+		case "SISWA":
+			return "SISWA"
+		case "KEPALA_SEKOLAH":
+			return "KEPALA_SEKOLAH"
+		case "TENAGA_KEPENDIDIKAN":
+			return "TENAGA_KEPENDIDIKAN"
+		default:
+			return "AKUN_NONAKTIF"
+		}
+	case "ADMIN_PROKTOR":
+		return "PROKTOR"
+	default:
+		return role
+	}
+}
+
+func isAdministrativeRole(roleName string) bool {
+	switch strings.ToUpper(strings.TrimSpace(roleName)) {
+	case "ADMIN", "SUPER_ADMIN", "ADMIN_RAPOR", "ADMIN_PERPUS", "ADMIN_ABSENSI", "ADMIN_PROKTOR":
+		return true
+	default:
+		return false
+	}
+}
+
 func (u *useCase) Login(ctx context.Context, req domain.LoginRequest) (*domain.LoginResponse, error) {
 	if req.Username == "" || req.Password == "" {
 		return nil, errors.New("username dan password wajib diisi")
@@ -206,6 +245,11 @@ func (u *useCase) Login(ctx context.Context, req domain.LoginRequest) (*domain.L
 		return nil, errors.New("username atau password salah")
 	}
 
+	account.RoleName = normalizedLoginRole(account.Username, account.RoleName, account.PersonType)
+	if account.RoleName == "AKUN_NONAKTIF" {
+		return nil, errors.New("akun admin lama tidak memiliki data personel aktif. Hubungi Admin Sekolah.")
+	}
+
 	tokenIDBytes := make([]byte, 16)
 	_, _ = rand.Read(tokenIDBytes)
 	jti := hex.EncodeToString(tokenIDBytes)
@@ -213,15 +257,10 @@ func (u *useCase) Login(ctx context.Context, req domain.LoginRequest) (*domain.L
 	// Audience claim ketat berdasarkan matriks hak akses peran
 	var aud []string
 	switch strings.ToUpper(strings.TrimSpace(account.RoleName)) {
-	case "SUPER_ADMIN", "ADMIN":
-		// Super Admin hanya mengelola Portal SSO Pusat (tidak masuk ke aplikasi satelit)
-		aud = []string{"sso"}
-	case "ADMIN_RAPOR":
-		aud = []string{"sso", "erapor"}
-	case "ADMIN_PERPUS", "PUSTAKAWAN":
+	case "ADMIN":
+		aud = []string{"sso", "erapor", "perpus", "elearning", "kesiswaan"}
+	case "PUSTAKAWAN":
 		aud = []string{"sso", "perpus"}
-	case "ADMIN_PROKTOR":
-		aud = []string{"sso", "elearning"}
 	case "PROKTOR", "GURU_PROKTOR", "KOORDINATOR_UAS":
 		// Akses ganda: Guru pengampu + Proktor/Koordinator CBT di Spenspra Belajar, tetap bisa akses e-Rapor & e-Perpus
 		aud = []string{"sso", "elearning", "erapor", "perpus"}
@@ -241,11 +280,13 @@ func (u *useCase) Login(ctx context.Context, req domain.LoginRequest) (*domain.L
 		"iss":       "sso.spenspra.sch.id",
 		"sub":       account.Id,
 		"aud":       aud,
-		"id":        account.Id,
-		"username":  account.Username,
+		"id":           account.Id,
+		"username":     account.Username,
 		"role_id":      account.RoleId,
 		"role_name":    account.RoleName,
 		"full_name":    account.FullName,
+		"nim_nip":      account.NimNip,
+		"nip":          account.NimNip,
 		"course_names": account.CourseNames,
 		"course_ids":   account.CourseIds,
 		"class_codes":  account.ClassCodes,
@@ -270,6 +311,15 @@ func (u *useCase) Login(ctx context.Context, req domain.LoginRequest) (*domain.L
 	}
 
 	account.PasswordHash = ""
+
+	_ = u.repo.InsertAuditLog(ctx, &domain.AuditLog{
+		Actor:     firstNonEmptyStr(account.FullName, account.Username),
+		ActorRole: account.RoleName,
+		Action:    "LOGIN_SUCCESS",
+		Entity:    "SESSION",
+		Detail:    fmt.Sprintf("Login berhasil ke Portal SSO sebagai %s (@%s).", account.RoleName, account.Username),
+		Category:  "AUTH",
+	})
 
 	period, _ := u.GetAcademicPeriod(ctx)
 
@@ -308,6 +358,12 @@ func (u *useCase) CreateAccount(ctx context.Context, account *domain.Account) er
 			account.RoleId = role.Id
 			account.RoleName = role.Name
 		}
+	}
+	if strings.EqualFold(strings.TrimSpace(account.Username), domain.CentralAdminUsername) {
+		account.RoleId = "role-admin"
+		account.RoleName = "ADMIN"
+	} else if isAdministrativeRole(account.RoleName) {
+		return errors.New("role Admin Sekolah hanya dapat diberikan kepada akun Admin_Spenspra")
 	}
 	if account.RoleId == "" {
 		account.RoleId = "role-guru"
@@ -369,6 +425,12 @@ func (u *useCase) UpdateAccount(ctx context.Context, id string, account *domain.
 			account.RoleId = role.Id
 			account.RoleName = role.Name
 		}
+	}
+	if strings.EqualFold(strings.TrimSpace(account.Username), domain.CentralAdminUsername) {
+		account.RoleId = "role-admin"
+		account.RoleName = "ADMIN"
+	} else if isAdministrativeRole(account.RoleName) {
+		return errors.New("role Admin Sekolah hanya dapat diberikan kepada akun Admin_Spenspra")
 	}
 	if account.Password != "" {
 		hashedPassword, err := bcrypt.GenerateFromPassword([]byte(account.Password), bcrypt.DefaultCost)
@@ -503,34 +565,343 @@ func (u *useCase) UpdateProfile(ctx context.Context, id string, req domain.Updat
 	return updated, nil
 }
 
-func (u *useCase) GetAcademicPeriod(ctx context.Context) (map[string]interface{}, error) {
-	val, err := u.repo.GetSetting(ctx, "academic_period")
-	if err != nil || strings.TrimSpace(val) == "" {
+func firstNonEmptyStr(values ...string) string {
+	for _, v := range values {
+		if t := strings.TrimSpace(v); t != "" {
+			return t
+		}
+	}
+	return ""
+}
+
+func computeDefaultAcademicPeriod(now time.Time) map[string]interface{} {
+	y := now.Year()
+	m := now.Month()
+	if m >= time.July {
 		return map[string]interface{}{
-			"year":      "2026/2027",
+			"year":      fmt.Sprintf("%d/%d", y, y+1),
 			"semester":  "GANJIL",
 			"kkm":       75,
 			"status":    "AKTIF",
-			"startDate": "2026-01-05",
-			"endDate":   "2026-06-20",
-		}, nil
+			"startDate": fmt.Sprintf("%d-07-01", y),
+			"endDate":   fmt.Sprintf("%d-12-31", y),
+		}
 	}
+	return map[string]interface{}{
+		"year":      fmt.Sprintf("%d/%d", y-1, y),
+		"semester":  "GENAP",
+		"kkm":       75,
+		"status":    "AKTIF",
+		"startDate": fmt.Sprintf("%d-01-01", y),
+		"endDate":   fmt.Sprintf("%d-06-30", y),
+	}
+}
+
+func computeDateRangeForPeriod(year, semester string) (string, string) {
+	parts := strings.Split(strings.TrimSpace(year), "/")
+	startYr := 0
+	if len(parts) > 0 {
+		startYr, _ = strconv.Atoi(strings.TrimSpace(parts[0]))
+	}
+	if startYr <= 0 {
+		def := computeDefaultAcademicPeriod(time.Now())
+		startYr, _ = strconv.Atoi(strings.Split(def["year"].(string), "/")[0])
+	}
+	if strings.ToUpper(strings.TrimSpace(semester)) == "GENAP" {
+		endYr := startYr + 1
+		return fmt.Sprintf("%d-01-01", endYr), fmt.Sprintf("%d-06-30", endYr)
+	}
+	return fmt.Sprintf("%d-07-01", startYr), fmt.Sprintf("%d-12-31", startYr)
+}
+
+func isDateExpired(endDate string, now time.Time) bool {
+	ed := strings.TrimSpace(endDate)
+	if len(ed) < 10 {
+		return false
+	}
+	ed = ed[:10]
+	today := now.Format("2006-01-02")
+	return today > ed
+}
+
+func mergeAcademicYearHistory(years []string, existing []string) []string {
+	seen := make(map[string]bool)
+	for _, y := range existing {
+		if t := strings.TrimSpace(y); t != "" {
+			seen[t] = true
+		}
+	}
+	for _, y := range years {
+		if t := strings.TrimSpace(y); t != "" {
+			seen[t] = true
+		}
+	}
+	out := make([]string, 0, len(seen))
+	for y := range seen {
+		out = append(out, y)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		return out[i] > out[j]
+	})
+	return out
+}
+
+func (u *useCase) loadAcademicYearHistory(ctx context.Context) []string {
+	raw, err := u.repo.GetSetting(ctx, "academic_year_history")
+	if err != nil || strings.TrimSpace(raw) == "" {
+		return nil
+	}
+	var list []string
+	if err := json.Unmarshal([]byte(raw), &list); err != nil {
+		return nil
+	}
+	return list
+}
+
+func (u *useCase) loadAcademicPeriodHistory(ctx context.Context) []map[string]interface{} {
+	raw, err := u.repo.GetSetting(ctx, "academic_period_history")
+	if err != nil || strings.TrimSpace(raw) == "" {
+		return nil
+	}
+	var list []map[string]interface{}
+	if err := json.Unmarshal([]byte(raw), &list); err != nil {
+		return nil
+	}
+	return list
+}
+
+func stringFromMap(m map[string]interface{}, key string) string {
+	if m == nil {
+		return ""
+	}
+	v, _ := m[key].(string)
+	return strings.TrimSpace(v)
+}
+
+func numberFromMap(m map[string]interface{}, key string, fallback int) int {
+	if m == nil {
+		return fallback
+	}
+	switch v := m[key].(type) {
+	case int:
+		if v > 0 {
+			return v
+		}
+	case float64:
+		if int(v) > 0 {
+			return int(v)
+		}
+	case string:
+		if parsed, err := strconv.Atoi(strings.TrimSpace(v)); err == nil && parsed > 0 {
+			return parsed
+		}
+	}
+	return fallback
+}
+
+func (u *useCase) GetAcademicPeriod(ctx context.Context) (map[string]interface{}, error) {
+	now := time.Now()
+	val, err := u.repo.GetSetting(ctx, "academic_period")
 	var res map[string]interface{}
-	if err := json.Unmarshal([]byte(val), &res); err != nil {
-		return map[string]interface{}{
-			"year":     "2026/2027",
-			"semester": "GANJIL",
-			"kkm":      75,
-			"status":   "AKTIF",
-		}, nil
+	if err != nil || strings.TrimSpace(val) == "" {
+		res = computeDefaultAcademicPeriod(now)
+	} else if uErr := json.Unmarshal([]byte(val), &res); uErr != nil || res == nil {
+		res = computeDefaultAcademicPeriod(now)
 	}
+
+	def := computeDefaultAcademicPeriod(now)
+	activeYear := firstNonEmptyStr(stringFromMap(res, "year"), stringFromMap(def, "year"))
+	activeSem := strings.ToUpper(firstNonEmptyStr(stringFromMap(res, "semester"), stringFromMap(def, "semester")))
+	defStart, defEnd := computeDateRangeForPeriod(activeYear, activeSem)
+	startDate := firstNonEmptyStr(stringFromMap(res, "startDate"), stringFromMap(res, "start_date"), defStart)
+	endDate := firstNonEmptyStr(stringFromMap(res, "endDate"), stringFromMap(res, "end_date"), defEnd)
+	kkm := numberFromMap(res, "kkm", 75)
+
+	res["year"] = activeYear
+	res["semester"] = activeSem
+	res["kkm"] = kkm
+	storedStatus := strings.ToUpper(firstNonEmptyStr(stringFromMap(res, "status"), "AKTIF"))
+	isClosed := storedStatus == "DITUTUP" || storedStatus == "ARSIP"
+	if isClosed {
+		res["status"] = "DITUTUP"
+	} else {
+		res["status"] = "AKTIF"
+	}
+	res["startDate"] = startDate
+	res["endDate"] = endDate
+	res["is_expired"] = isDateExpired(endDate, now)
+
+	history := u.loadAcademicPeriodHistory(ctx)
+	normalizedHistory := make([]map[string]interface{}, 0, len(history)+1)
+	foundActive := false
+	for idx, item := range history {
+		if item == nil {
+			continue
+		}
+		y := stringFromMap(item, "year")
+		s := strings.ToUpper(stringFromMap(item, "semester"))
+		if y == "" || s == "" {
+			continue
+		}
+		itemDefStart, itemDefEnd := computeDateRangeForPeriod(y, s)
+		iStart := firstNonEmptyStr(stringFromMap(item, "startDate"), stringFromMap(item, "start_date"), itemDefStart)
+		iEnd := firstNonEmptyStr(stringFromMap(item, "endDate"), stringFromMap(item, "end_date"), itemDefEnd)
+		isMatch := y == activeYear && s == activeSem
+		if isMatch {
+			foundActive = true
+			iStart = startDate
+			iEnd = endDate
+		}
+		status := "ARSIP"
+		if isMatch && !isClosed {
+			status = "AKTIF"
+		}
+		id := firstNonEmptyStr(stringFromMap(item, "id"), fmt.Sprintf("p-%s-%s-%d", y, s, idx+1))
+		normalizedHistory = append(normalizedHistory, map[string]interface{}{
+			"id":         id,
+			"year":       y,
+			"semester":   s,
+			"startDate":  iStart,
+			"endDate":    iEnd,
+			"kkm":        numberFromMap(item, "kkm", kkm),
+			"status":     status,
+			"is_expired": isDateExpired(iEnd, now),
+		})
+	}
+	if !foundActive {
+		entryStatus := "AKTIF"
+		if isClosed {
+			entryStatus = "ARSIP"
+		}
+		normalizedHistory = append([]map[string]interface{}{{
+			"id":         fmt.Sprintf("p-%s-%s", activeYear, activeSem),
+			"year":       activeYear,
+			"semester":   activeSem,
+			"startDate":  startDate,
+			"endDate":    endDate,
+			"kkm":        kkm,
+			"status":     entryStatus,
+			"is_expired": isDateExpired(endDate, now),
+		}}, normalizedHistory...)
+	}
+
+	histYears := make([]string, 0, len(normalizedHistory)+1)
+	histYears = append(histYears, activeYear)
+	for _, hItem := range normalizedHistory {
+		histYears = append(histYears, stringFromMap(hItem, "year"))
+	}
+	res["academic_years"] = mergeAcademicYearHistory(histYears, u.loadAcademicYearHistory(ctx))
+	res["period_history"] = normalizedHistory
 	return res, nil
 }
 
 func (u *useCase) SetAcademicPeriod(ctx context.Context, period map[string]interface{}) error {
-	bytes, err := json.Marshal(period)
+	if period == nil {
+		period = map[string]interface{}{}
+	}
+	now := time.Now()
+	def := computeDefaultAcademicPeriod(now)
+	year := firstNonEmptyStr(stringFromMap(period, "year"), stringFromMap(def, "year"))
+	sem := strings.ToUpper(firstNonEmptyStr(stringFromMap(period, "semester"), stringFromMap(def, "semester")))
+	defStart, defEnd := computeDateRangeForPeriod(year, sem)
+	startDate := firstNonEmptyStr(stringFromMap(period, "startDate"), stringFromMap(period, "start_date"), defStart)
+	endDate := firstNonEmptyStr(stringFromMap(period, "endDate"), stringFromMap(period, "end_date"), defEnd)
+	kkm := numberFromMap(period, "kkm", 75)
+	reqStatus := strings.ToUpper(strings.TrimSpace(stringFromMap(period, "status")))
+	isClosing := reqStatus == "DITUTUP" || reqStatus == "ARSIP"
+
+	var extraYears []string
+	if prevPeriod, err := u.GetAcademicPeriod(ctx); err == nil && prevPeriod != nil {
+		if prevY, ok := prevPeriod["year"].(string); ok && strings.TrimSpace(prevY) != "" {
+			extraYears = append(extraYears, prevY)
+		}
+	}
+	extraYears = append(extraYears, year)
+	if len(extraYears) > 0 {
+		history := mergeAcademicYearHistory(extraYears, u.loadAcademicYearHistory(ctx))
+		if histBytes, hErr := json.Marshal(history); hErr == nil {
+			_ = u.repo.SetSetting(ctx, "academic_year_history", string(histBytes))
+		}
+	}
+
+	targetStatus := "AKTIF"
+	historyEntryStatus := "AKTIF"
+	if isClosing {
+		targetStatus = "DITUTUP"
+		historyEntryStatus = "ARSIP"
+	}
+
+	cleanPeriod := map[string]interface{}{
+		"year":      year,
+		"semester":  sem,
+		"kkm":       kkm,
+		"status":    targetStatus,
+		"startDate": startDate,
+		"endDate":   endDate,
+	}
+
+	// Upsert ke academic_period_history agar riwayat semester tersimpan persisten di DB
+	existingHist := u.loadAcademicPeriodHistory(ctx)
+	updatedHist := make([]map[string]interface{}, 0, len(existingHist)+1)
+	updatedHist = append(updatedHist, map[string]interface{}{
+		"id":        fmt.Sprintf("p-%s-%s", year, sem),
+		"year":      year,
+		"semester":  sem,
+		"startDate": startDate,
+		"endDate":   endDate,
+		"kkm":       kkm,
+		"status":    historyEntryStatus,
+	})
+	for _, item := range existingHist {
+		if item == nil {
+			continue
+		}
+		iy := stringFromMap(item, "year")
+		is := strings.ToUpper(stringFromMap(item, "semester"))
+		if iy == "" || is == "" || (iy == year && is == sem) {
+			continue
+		}
+		iDefStart, iDefEnd := computeDateRangeForPeriod(iy, is)
+		updatedHist = append(updatedHist, map[string]interface{}{
+			"id":        firstNonEmptyStr(stringFromMap(item, "id"), fmt.Sprintf("p-%s-%s", iy, is)),
+			"year":      iy,
+			"semester":  is,
+			"startDate": firstNonEmptyStr(stringFromMap(item, "startDate"), stringFromMap(item, "start_date"), iDefStart),
+			"endDate":   firstNonEmptyStr(stringFromMap(item, "endDate"), stringFromMap(item, "end_date"), iDefEnd),
+			"kkm":       numberFromMap(item, "kkm", kkm),
+			"status":    "ARSIP",
+		})
+	}
+	if histBytes, hErr := json.Marshal(updatedHist); hErr == nil {
+		_ = u.repo.SetSetting(ctx, "academic_period_history", string(histBytes))
+	}
+
+	bytes, err := json.Marshal(cleanPeriod)
 	if err != nil {
 		return err
 	}
-	return u.repo.SetSetting(ctx, "academic_period", string(bytes))
+	if err := u.repo.SetSetting(ctx, "academic_period", string(bytes)); err != nil {
+		return err
+	}
+
+	actionCode := "UPDATE_ACADEMIC_PERIOD"
+	actionDetail := fmt.Sprintf("Mengaktifkan T.A %s Semester %s (%s s/d %s, KKM %d).", year, sem, startDate, endDate, kkm)
+	if isClosing {
+		actionCode = "CLOSE_ACADEMIC_PERIOD"
+		actionDetail = fmt.Sprintf("Mengakhiri & mengarsipkan T.A %s Semester %s (%s s/d %s).", year, sem, startDate, endDate)
+	}
+
+	_ = u.repo.InsertAuditLog(ctx, &domain.AuditLog{
+		Actor:     "Admin Sekolah",
+		ActorRole: "ADMIN",
+		Action:    actionCode,
+		Entity:    "ACADEMIC_PERIOD",
+		Detail:    actionDetail,
+		Category:  "IDENTITY",
+	})
+	return nil
+}
+
+func (u *useCase) ListAuditLogs(ctx context.Context, category, search string, limit int) ([]*domain.AuditLog, error) {
+	return u.repo.ListAuditLogs(ctx, category, search, limit)
 }

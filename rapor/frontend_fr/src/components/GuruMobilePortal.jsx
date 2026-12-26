@@ -2,11 +2,29 @@
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import Image from 'next/image';
+import {
+  ArrowRight,
+  CalendarBlank,
+  ChalkboardTeacher,
+  CheckCircle,
+  ClipboardText,
+  Clock,
+  FirstAidKit,
+  House,
+  IdentificationCard,
+  Info,
+  Lock,
+  Plus,
+  QrCode,
+  SignOut,
+  Users,
+  WarningCircle,
+} from '@phosphor-icons/react';
 import AttendanceBadge from '@/components/AttendanceBadge';
 import QRViewfinder from '@/components/QRViewfinder';
 import Modal from '@/components/Modal';
-import Button from '@/components/Button';
 import ConfirmModal from '@/components/ConfirmModal';
+import { Badge, Button, Panel, StatCard, Tile } from '@/components/ui';
 import { attendanceApi } from '@/lib/attendanceApi';
 import { attendanceAudio } from '@/lib/attendanceAudio';
 import { findStudentByTokenOrNisn } from '@/lib/studentDirectory';
@@ -392,11 +410,11 @@ export default function GuruMobilePortal({ user, onLogout }) {
   });
 
   return (
-    <div className="max-w-md mx-auto min-h-screen bg-[#F8FAFC] text-[#0F172A] flex flex-col relative pb-20 select-none">
+    <div className="max-w-md mx-auto min-h-screen flex flex-col relative pb-24 select-none">
       {/* ===================== TOP HEADER MOBILE ===================== */}
-      <header className="bg-white border-b border-[#E2E8F0] px-4 py-3 sticky top-0 z-30 flex items-center justify-between">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-white border border-slate-200 p-0.5 shadow-xs shrink-0 flex items-center justify-center">
+      <header className="shell-header px-4 py-3 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="shell-brand-logo">
             <Image
               src="/image/logo-prambon.png"
               alt="Logo SMPN 1 Prambon"
@@ -405,34 +423,35 @@ export default function GuruMobilePortal({ user, onLogout }) {
               className="object-contain"
             />
           </div>
-          <div>
-            <span className="text-[10px] font-bold text-blue-600 block uppercase tracking-wider">SMP Negeri 1 Prambon</span>
-            <h1 className="text-xs font-bold text-[#0F172A] leading-tight truncate max-w-[160px]">
+          <div className="min-w-0">
+            <span className="hint block uppercase">SMP Negeri 1 Prambon</span>
+            <h1 className="list-title truncate max-w-[160px]">
               {user?.fullName || user?.name || 'Guru'}
             </h1>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="actions shrink-0">
           {activeSession ? (
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[4px] bg-[#ECFDF5] border border-[#A7F3D0] text-[11px] font-semibold text-[#047857]">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#047857]" />
+            <Badge tone="success">
               Kelas {activeSession.class_name} Buka
-            </span>
+            </Badge>
           ) : (
-            <span className="inline-flex items-center px-2 py-0.5 rounded-[4px] bg-[#F1F5F9] border border-[#CBD5E1] text-[11px] text-[#64748B]">
+            <Badge tone="primary">
               Belum Ada Kelas
-            </span>
+            </Badge>
           )}
 
-          <button
-            type="button"
+          <Button
+            variant="danger"
+            size="sm"
             onClick={() => setIsLogoutConfirmOpen(true)}
             title="Keluar"
-            className="w-7 h-7 rounded-[6px] border border-[#CBD5E1] bg-white hover:bg-[#F1F5F9] flex items-center justify-center text-xs text-[#BE123C] cursor-pointer"
+            aria-label="Keluar dari sesi guru"
+            className="btn-icon"
           >
-            ✕
-          </button>
+            <SignOut size={16} weight="duotone" aria-hidden="true" />
+          </Button>
         </div>
       </header>
 
@@ -443,36 +462,33 @@ export default function GuruMobilePortal({ user, onLogout }) {
           <div className="space-y-4">
             {/* Status Sesi Aktif Banner */}
             {activeSession ? (
-              <div className="bg-[#ECFDF5] border border-[#A7F3D0] rounded-[10px] p-4 space-y-3">
-                <div className="flex items-start justify-between">
-                  <div>
-                    <span className="inline-block px-2 py-0.5 rounded-[4px] bg-white border border-[#A7F3D0] text-[11px] font-bold text-[#047857]">
+              <div className="alert alert-success flex-col items-stretch gap-3">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <Badge tone="success">
                       Sesi Kelas Sedang Terbuka
-                    </span>
-                    <h2 className="text-base font-bold text-[#047857] mt-1.5">
+                    </Badge>
+                    <h2 className="card-title mt-2">
                       Kelas {activeSession.class_name} — Sesi #{activeSession.session_number}
                     </h2>
-                    <p className="text-xs text-[#065F46] mt-0.5">{activeSession.topic}</p>
+                    <p className="list-meta">{activeSession.topic}</p>
                   </div>
 
-                  <div className="text-right">
-                    <span className="text-[10px] text-[#065F46] block">Sisa Hadir</span>
-                    <span
-                      className={`text-lg font-bold tabular-nums ${
-                        isCutoffPassed ? 'text-[#BE123C]' : 'text-[#B45309]'
-                      }`}
-                    >
+                  <div className="text-right shrink-0">
+                    <span className="hint block">Sisa Hadir</span>
+                    <Badge tone={isCutoffPassed ? 'danger' : 'warning'} className="tabular-nums">
                       {remainingTime}
-                    </span>
+                    </Badge>
                   </div>
                 </div>
 
-                <div className="flex gap-2 pt-1">
+                <div className="flex gap-2">
                   <Button
                     variant="primary"
                     size="sm"
                     className="flex-1"
                     onClick={() => setActiveTab('scan')}
+                    startIcon={<QrCode size={16} weight="duotone" aria-hidden="true" />}
                   >
                     Buka Scanner
                   </Button>
@@ -484,96 +500,107 @@ export default function GuruMobilePortal({ user, onLogout }) {
                       setSelectedSessionId(activeSession.id);
                       setActiveTab('absensi');
                     }}
+                    startIcon={<ClipboardText size={16} weight="duotone" aria-hidden="true" />}
                   >
                     Kelola Absensi
                   </Button>
                 </div>
               </div>
             ) : (
-              <div className="bg-white border border-[#E2E8F0] rounded-[10px] p-4 flex items-center justify-between gap-3">
-                <div>
-                  <h2 className="text-sm font-semibold text-[#0F172A]">
-                    Belum Ada Kelas Yang Dibuka
-                  </h2>
-                  <p className="text-xs text-[#64748B] mt-0.5">
-                    Buka sesi presensi sebelum memulai jam pelajaran.
-                  </p>
-                </div>
-                {assignedClasses.length > 0 && (
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    onClick={() => setIsOpenClassModalOpen(true)}
-                  >
-                    Buka Kelas
-                  </Button>
-                )}
-              </div>
+              <Panel
+                title="Status Sesi Kelas"
+                icon={<ChalkboardTeacher size={20} weight="duotone" aria-hidden="true" />}
+              >
+                <Tile tone="primary" className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="min-w-0 flex-1">
+                    <h2 className="list-title m-0">
+                      Belum Ada Kelas Yang Dibuka
+                    </h2>
+                    <p className="list-meta mt-0.5 m-0">
+                      Buka sesi presensi sebelum memulai jam pelajaran.
+                    </p>
+                  </div>
+                  {assignedClasses.length > 0 && (
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      onClick={() => setIsOpenClassModalOpen(true)}
+                      startIcon={<Plus size={16} weight="duotone" aria-hidden="true" />}
+                    >
+                      Buka Kelas
+                    </Button>
+                  )}
+                </Tile>
+              </Panel>
             )}
 
             {/* Statistik Presensi Siswa Hari Ini */}
-            <div>
-              <h3 className="text-xs font-semibold text-[#0F172A] mb-2">
+            <section className="space-y-2">
+              <h3 className="list-title">
                 Ringkasan Kehadiran Hari Ini
               </h3>
-              <div className="grid grid-cols-4 gap-2">
-                <div className="bg-white border border-[#E2E8F0] p-2.5 rounded-[6px] text-center">
-                  <span className="text-[11px] text-[#64748B] block">Hadir</span>
-                  <span className="text-base font-bold text-[#047857] tabular-nums">
-                    {activeSession ? (summary.total_hadir ?? 0) : 0}
-                  </span>
-                </div>
-                <div className="bg-white border border-[#E2E8F0] p-2.5 rounded-[6px] text-center">
-                  <span className="text-[11px] text-[#64748B] block">Terlambat</span>
-                  <span className="text-base font-bold text-[#B45309] tabular-nums">
-                    {activeSession ? (summary.total_late ?? 0) : 0}
-                  </span>
-                </div>
-                <div className="bg-white border border-[#E2E8F0] p-2.5 rounded-[6px] text-center">
-                  <span className="text-[11px] text-[#64748B] block">Sakit/Izin</span>
-                  <span className="text-base font-bold text-[#0369A1] tabular-nums">
-                    {activeSession
-                      ? (summary.total_sakit ?? 0) + (summary.total_izin ?? 0)
-                      : 0}
-                  </span>
-                </div>
-                <div className="bg-white border border-[#E2E8F0] p-2.5 rounded-[6px] text-center">
-                  <span className="text-[11px] text-[#64748B] block">Alpha</span>
-                  <span className="text-base font-bold text-[#BE123C] tabular-nums">
-                    {activeSession ? (summary.total_alpha ?? 0) : 0}
-                  </span>
-                </div>
+              <div className="grid grid-cols-2 gap-3">
+                <StatCard
+                  label="Hadir"
+                  value={activeSession ? Number(summary.total_hadir ?? 0) : 0}
+                  tone="success"
+                  icon={<CheckCircle size={22} weight="duotone" aria-hidden="true" />}
+                />
+                <StatCard
+                  label="Terlambat"
+                  value={activeSession ? Number(summary.total_late ?? 0) : 0}
+                  tone="warning"
+                  icon={<Clock size={22} weight="duotone" aria-hidden="true" />}
+                />
+                <StatCard
+                  label="Sakit/Izin"
+                  value={
+                    activeSession
+                      ? Number((summary.total_sakit ?? 0) + (summary.total_izin ?? 0))
+                      : 0
+                  }
+                  tone="info"
+                  icon={<FirstAidKit size={22} weight="duotone" aria-hidden="true" />}
+                />
+                <StatCard
+                  label="Alpha"
+                  value={activeSession ? Number(summary.total_alpha ?? 0) : 0}
+                  tone="danger"
+                  icon={<WarningCircle size={22} weight="duotone" aria-hidden="true" />}
+                />
               </div>
-            </div>
+            </section>
 
             {/* Jadwal Mengajar Guru Hari Ini */}
-            <div className="bg-white border border-[#E2E8F0] rounded-[10px] p-4 space-y-3">
-              <div className="flex items-center justify-between border-b border-[#E2E8F0] pb-2">
-                <h3 className="text-xs font-semibold text-[#0F172A]">
-                  Jadwal Mengajar Hari Ini
-                </h3>
-                <span className="text-[11px] text-[#64748B]">
-                  {new Date().toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
-                </span>
-              </div>
-
-              <div className="space-y-2 text-xs">
+            <Panel
+              title="Jadwal Mengajar Hari Ini"
+              subtitle={new Date().toLocaleDateString('id-ID', {
+                weekday: 'long',
+                day: 'numeric',
+                month: 'long',
+                year: 'numeric',
+              })}
+              icon={<CalendarBlank size={20} weight="duotone" aria-hidden="true" />}
+            >
+              <div className="list">
                 {assignedClasses.filter((c) => !c.schedule_day || c.schedule_day === new Date().toLocaleDateString('id-ID', { weekday: 'long' })).map((c) => (
-                  <div
+                  <Tile
                     key={c.id}
-                    className="p-2.5 rounded-[6px] bg-[#F8FAFC] border border-[#E2E8F0] flex items-center justify-between"
+                    tone="primary"
+                    className="flex flex-wrap items-center justify-between gap-3"
                   >
-                    <div>
-                      <span className="font-semibold text-[#0F172A]">
+                    <div className="min-w-0 flex-1">
+                      <span className="list-title block">
                         Kelas {c.class_code} ({c.course_name || c.course_code})
                       </span>
-                      <p className="text-[11px] text-[#64748B] tabular-nums mt-0.5">
+                      <p className="list-meta tabular-nums mt-0.5 m-0">
                         {classScheduleTime(c)} {c.room ? `· Ruang ${c.room}` : ''}
                       </p>
                     </div>
 
                     <Button
-                      variant={activeSession?.class_name === c.code ? 'secondary' : 'primary'}
+                      variant="tone"
+                      tone="primary"
                       size="sm"
                       onClick={() => {
                         setNewClassId(c.id);
@@ -583,34 +610,42 @@ export default function GuruMobilePortal({ user, onLogout }) {
                     >
                       {activeSession?.class_name === c.code ? 'Sedang Dibuka' : 'Buka'}
                     </Button>
-                  </div>
+                  </Tile>
                 ))}
                 {!assignedClasses.length && (
-                  <p className="rounded-lg border border-dashed border-[#CBD5E1] p-3 text-[#64748B]">
-                    Belum ada jadwal kelas yang dipetakan untuk akun guru ini.
-                  </p>
+                  <Tile tone="info" className="text-center py-6">
+                    <p className="list-meta m-0">
+                      Belum ada jadwal kelas yang dipetakan untuk akun guru ini.
+                    </p>
+                  </Tile>
                 )}
                 {assignedClasses.length > 0 && !assignedClasses.some((c) => !c.schedule_day || c.schedule_day === new Date().toLocaleDateString('id-ID', { weekday: 'long' })) && (
-                  <p className="rounded-lg border border-dashed border-[#CBD5E1] p-3 text-[#64748B]">
-                    Tidak ada jadwal mengajar untuk hari ini.
-                  </p>
+                  <Tile tone="info" className="text-center py-6">
+                    <p className="list-meta m-0">
+                      Tidak ada jadwal mengajar untuk hari ini.
+                    </p>
+                  </Tile>
                 )}
               </div>
-            </div>
+            </Panel>
 
             {/* Petunjuk Toleransi 15 Menit */}
-            <div className="bg-[#F8FAFC] border border-[#E2E8F0] p-3 rounded-[6px] text-xs text-[#64748B] space-y-1">
-              <span className="font-semibold text-[#0F172A] block">Ketentuan Presensi:</span>
-              <p>
-                1. Siswa yang memindai QR dalam 15 menit pertama tercatat sebagai <strong>Hadir</strong>.
-              </p>
-              <p>
-                2. Setelah 15 menit, siswa tercatat sebagai <strong>Terlambat</strong>.
-              </p>
-              <p>
-                3. Saat kelas ditutup, siswa yang belum memindai otomatis menjadi <strong>Alpha</strong>.
-              </p>
-            </div>
+            <Panel
+              title="Ketentuan Presensi"
+              icon={<Info size={20} weight="duotone" aria-hidden="true" />}
+            >
+              <div className="kv-panel">
+                <p className="list-meta m-0">
+                  1. Siswa yang memindai QR dalam 15 menit pertama tercatat sebagai <strong>Hadir</strong>.
+                </p>
+                <p className="list-meta m-0">
+                  2. Setelah 15 menit, siswa tercatat sebagai <strong>Terlambat</strong>.
+                </p>
+                <p className="list-meta m-0">
+                  3. Saat kelas ditutup, siswa yang belum memindai otomatis menjadi <strong>Alpha</strong>.
+                </p>
+              </div>
+            </Panel>
           </div>
         )}
 
@@ -618,43 +653,46 @@ export default function GuruMobilePortal({ user, onLogout }) {
         {activeTab === 'scan' && (
           <div className="space-y-4">
             {/* Header Mini Info */}
-            <div className="flex items-center justify-between bg-white border border-[#E2E8F0] p-2.5 rounded-[6px] text-xs">
-              <div>
-                <span className="text-[#64748B]">Kelas Aktif:</span>{' '}
-                <strong className="text-[#0F172A]">
-                  {activeSession ? `Kelas ${activeSession.class_name}` : 'Belum Ada Sesi'}
-                </strong>
-              </div>
-
-              {activeSession && (
-                <div className="text-right tabular-nums">
-                  <span className="text-[#64748B]">Sisa Waktu: </span>
-                  <strong className={isCutoffPassed ? 'text-[#BE123C]' : 'text-[#B45309]'}>
-                    {remainingTime}
+            <Panel>
+              <div className="kv-panel">
+                <div className="kv-row">
+                  <span className="list-meta">Kelas Aktif</span>
+                  <strong className="list-title">
+                    {activeSession ? `Kelas ${activeSession.class_name}` : 'Belum Ada Sesi'}
                   </strong>
                 </div>
-              )}
-            </div>
+                {activeSession && (
+                  <div className="kv-row">
+                    <span className="list-meta">Sisa Waktu</span>
+                    <Badge tone={isCutoffPassed ? 'danger' : 'warning'} className="tabular-nums">
+                      {remainingTime}
+                    </Badge>
+                  </div>
+                )}
+              </div>
+            </Panel>
 
             {/* Viewfinder Komponen */}
-            <div className="bg-white border border-[#E2E8F0] p-3.5 rounded-[10px]">
+            <Panel
+              title="Pemindai Kartu QR"
+              icon={<QrCode size={20} weight="duotone" aria-hidden="true" />}
+            >
               <QRViewfinder
                 onScan={handleScan}
                 isScanning={Boolean(activeSession)}
                 feedbackState={feedbackState}
                 statusMessage={statusMessage}
               />
-            </div>
+            </Panel>
 
-            {/* Kotak Hasil Scan Terakhir (Keterbacaan Jarak 2 Meter) */}
-            <div className="bg-white border border-[#E2E8F0] p-4 rounded-[10px]">
-              <span className="text-[11px] text-[#64748B] block mb-2 font-medium">
-                Hasil Scan Terakhir
-              </span>
-
+            {/* Kotak Hasil Scan Terakhir */}
+            <Panel
+              title="Hasil Scan Terakhir"
+              icon={<IdentificationCard size={20} weight="duotone" aria-hidden="true" />}
+            >
               {lastScanResult ? (
-                <div className="flex items-center gap-3 p-3 bg-[#F8FAFC] border border-[#E2E8F0] rounded-[6px]">
-                  <div className="w-14 h-14 rounded-[6px] bg-[#2563EB] text-white font-bold text-lg flex items-center justify-center shrink-0">
+                <Tile tone="success" className="flex items-center gap-3">
+                  <div className="shell-avatar w-12 h-12 shrink-0">
                     {lastScanResult.full_name
                       ?.split(' ')
                       .map((n) => n[0])
@@ -663,26 +701,28 @@ export default function GuruMobilePortal({ user, onLogout }) {
                   </div>
 
                   <div className="flex-1 min-w-0">
-                    <h4 className="text-lg font-bold text-[#0F172A] truncate leading-tight">
+                    <h4 className="list-title truncate m-0">
                       {lastScanResult.full_name}
                     </h4>
-                    <p className="text-xs text-[#64748B] tabular-nums mt-0.5">
+                    <p className="list-meta tabular-nums mt-0.5 m-0">
                       NISN: {lastScanResult.nisn} | {lastScanResult.class_name}
                     </p>
-                    <div className="mt-1.5 flex items-center gap-2">
+                    <div className="mt-2 actions">
                       <AttendanceBadge status={lastScanResult.status} size="sm" />
-                      <span className="text-[11px] text-[#64748B] tabular-nums">
+                      <span className="list-meta tabular-nums">
                         Pukul {lastScanResult.scan_time} WIB
                       </span>
                     </div>
                   </div>
-                </div>
+                </Tile>
               ) : (
-                <div className="border border-dashed border-[#CBD5E1] rounded-[6px] p-6 text-center text-xs text-[#64748B]">
-                  Belum ada siswa memindai pada sesi ini. Arahkan kartu QR siswa ke kamera atau scanner USB.
-                </div>
+                <Tile tone="primary" className="text-center py-6">
+                  <p className="list-meta m-0">
+                    Belum ada siswa memindai pada sesi ini. Arahkan kartu QR siswa ke kamera atau scanner USB.
+                  </p>
+                </Tile>
               )}
-            </div>
+            </Panel>
 
             {/* Navigasi Cepat ke Kelola Absensi */}
             <Button
@@ -690,8 +730,9 @@ export default function GuruMobilePortal({ user, onLogout }) {
               size="md"
               className="w-full"
               onClick={() => setActiveTab('absensi')}
+              startIcon={<ClipboardText size={16} weight="duotone" aria-hidden="true" />}
             >
-              Lihat & Kelola Daftar Absensi Kelas
+              Lihat &amp; Kelola Daftar Absensi Kelas
             </Button>
           </div>
         )}
@@ -700,49 +741,47 @@ export default function GuruMobilePortal({ user, onLogout }) {
         {activeTab === 'absensi' && (
           <div className="space-y-4">
             {/* Header & Aksi Buka Kelas */}
-            <div className="flex items-center justify-between bg-white border border-[#E2E8F0] p-3 rounded-[10px]">
-              <div>
-                <h2 className="text-sm font-semibold text-[#0F172A]">
-                  Manajemen Absensi Kelas
-                </h2>
-                <p className="text-[11px] text-[#64748B]">
-                  Buka, tutup, dan ubah status kehadiran siswa
-                </p>
-              </div>
-
-              <Button
-                variant="primary"
-                size="sm"
-                onClick={() => setIsOpenClassModalOpen(true)}
-              >
-                + Buka Kelas
-              </Button>
-            </div>
+            <Panel
+              title="Manajemen Absensi Kelas"
+              subtitle="Buka, tutup, dan ubah status kehadiran siswa"
+              icon={<ClipboardText size={20} weight="duotone" aria-hidden="true" />}
+              action={
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={() => setIsOpenClassModalOpen(true)}
+                  startIcon={<Plus size={16} weight="duotone" aria-hidden="true" />}
+                >
+                  Buka Kelas
+                </Button>
+              }
+            />
 
             {/* Status Sesi Terbuka & Tombol Tutup Kelas */}
             {activeSession && (
-              <div className="bg-[#ECFDF5] border border-[#A7F3D0] rounded-[10px] p-3.5 space-y-2.5">
-                <div className="flex items-start justify-between">
-                  <div>
-                    <span className="px-2 py-0.5 rounded-[4px] bg-white border border-[#A7F3D0] text-[11px] font-bold text-[#047857]">
+              <div className="alert alert-success flex-col items-stretch gap-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <Badge tone="success">
                       Sesi Aktif Saat Ini
-                    </span>
-                    <h3 className="text-sm font-bold text-[#047857] mt-1">
+                    </Badge>
+                    <h3 className="list-title mt-2">
                       Kelas {activeSession.class_name} — Sesi #{activeSession.session_number}
                     </h3>
-                    <p className="text-xs text-[#065F46]">{activeSession.topic}</p>
+                    <p className="list-meta">{activeSession.topic}</p>
                   </div>
 
                   <Button
                     variant="danger"
                     size="sm"
                     onClick={() => setIsCloseClassModalOpen(true)}
+                    startIcon={<Lock size={14} weight="duotone" aria-hidden="true" />}
                   >
                     Tutup Kelas
                   </Button>
                 </div>
 
-                <div className="flex items-center justify-between text-xs text-[#065F46] pt-1 border-t border-[#A7F3D0]">
+                <div className="flex items-center justify-between gap-2 list-meta">
                   <span className="tabular-nums">
                     Hadir: <strong>{summary.total_hadir ?? 0}</strong> / {summary.total_students ?? 0} Siswa
                   </span>
@@ -754,147 +793,151 @@ export default function GuruMobilePortal({ user, onLogout }) {
             )}
 
             {/* Pemilih Kelas & Sesi */}
-            <div className="bg-white border border-[#E2E8F0] p-3 rounded-[10px] space-y-2">
-              <label className="block text-xs font-semibold text-[#0F172A]">
-                Pilih Sesi Kelas yang Ingin Dikelola:
-              </label>
-              <select
-                value={selectedSessionId || ''}
-                onChange={(e) => setSelectedSessionId(e.target.value)}
-                className="w-full bg-white border border-[#CBD5E1] rounded-[6px] px-3 py-1.5 text-xs text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB]"
-              >
-                {sessions.length === 0 && (
-                  <option value="">Belum ada sesi yang dibuka</option>
-                )}
-                {sessions.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    Kelas {s.class_name} ({s.date}) — {s.status === 'OPEN' ? '[SEDANG DIBUKA]' : '[DITUTUP]'} — {s.topic}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <Panel>
+              <div className="field">
+                <label className="label">
+                  Pilih Sesi Kelas yang Ingin Dikelola:
+                </label>
+                <select
+                  value={selectedSessionId || ''}
+                  onChange={(e) => setSelectedSessionId(e.target.value)}
+                  className="select"
+                >
+                  {sessions.length === 0 && (
+                    <option value="">Belum ada sesi yang dibuka</option>
+                  )}
+                  {sessions.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      Kelas {s.class_name} ({s.date}) — {s.status === 'OPEN' ? '[SEDANG DIBUKA]' : '[DITUTUP]'} — {s.topic}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </Panel>
 
             {/* Roster & Edit Kehadiran Siswa */}
-            <div className="bg-white border border-[#E2E8F0] rounded-[10px] overflow-hidden space-y-2">
-              {/* Filter & Search Bar */}
-              <div className="p-3 border-b border-[#E2E8F0] space-y-2 bg-[#F8FAFC]">
-                <label className="block text-xs font-semibold text-[#0F172A]">
-                  Cari Siswa / NISN
-                </label>
+            <Panel
+              title="Daftar Kehadiran Siswa"
+              icon={<Users size={20} weight="duotone" aria-hidden="true" />}
+              badges={
+                <Badge tone="info" className="tabular-nums">
+                  {filteredRoster.length} Siswa
+                </Badge>
+              }
+            >
+              <div className="field">
+                <label className="label">Cari Siswa / NISN</label>
                 <input
                   type="text"
                   placeholder="Cari siswa atau NISN..."
                   value={searchRoster}
                   onChange={(e) => setSearchRoster(e.target.value)}
-                  className="w-full bg-white border border-[#CBD5E1] rounded-[6px] px-3 py-1.5 text-xs text-[#0F172A] placeholder-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB]"
+                  className="input"
                 />
+              </div>
 
-                <div className="flex items-center gap-1 overflow-x-auto pb-0.5">
-                  {['ALL', 'HADIR', 'TERLAMBAT', 'SAKIT', 'IZIN', 'ALPHA', 'PENDING'].map((st) => (
-                    <button
-                      key={st}
-                      type="button"
-                      onClick={() => setFilterRosterStatus(st)}
-                      className={`px-2 py-0.5 rounded-[4px] text-[11px] font-medium whitespace-nowrap cursor-pointer ${
-                        filterRosterStatus === st
-                          ? 'bg-[#2563EB] text-white font-semibold'
-                          : 'bg-white border border-[#CBD5E1] text-[#64748B]'
-                      }`}
-                    >
-                      {st === 'ALL' ? 'Semua' : st === 'PENDING' ? 'Belum Scan' : st.charAt(0) + st.slice(1).toLowerCase()}
-                    </button>
-                  ))}
-                </div>
+              <div className="tabs overflow-x-auto">
+                {['ALL', 'HADIR', 'TERLAMBAT', 'SAKIT', 'IZIN', 'ALPHA', 'PENDING'].map((st) => (
+                  <button
+                    key={st}
+                    type="button"
+                    onClick={() => setFilterRosterStatus(st)}
+                    className={`tab ${filterRosterStatus === st ? 'is-active' : ''}`}
+                  >
+                    {st === 'ALL' ? 'Semua' : st === 'PENDING' ? 'Belum Scan' : st.charAt(0) + st.slice(1).toLowerCase()}
+                  </button>
+                ))}
               </div>
 
               {/* Roster Siswa List */}
-              <div className="divide-y divide-[#E2E8F0] max-h-[380px] overflow-y-auto">
+              <div className="list max-h-[380px] overflow-y-auto">
                 {filteredRoster.length > 0 ? (
-                  filteredRoster.map((st, idx) => (
-                    <div
-                      key={st.id || idx}
-                      className="p-3 flex items-center justify-between gap-2 hover:bg-[#F8FAFC] transition-colors"
-                    >
-                      <div className="min-w-0">
-                        <p className="text-xs font-semibold text-[#0F172A] truncate">
-                          {idx + 1}. {st.student_name}
-                        </p>
-                        <p className="text-[11px] text-[#64748B] tabular-nums">
-                          NISN: {st.nisn}
-                          {st.notes && <span className="text-[#0369A1] ml-1">({st.notes})</span>}
-                        </p>
-                      </div>
+                  filteredRoster.map((st, idx) => {
+                    const statusTone =
+                      st.status === 'HADIR'
+                        ? 'success'
+                        : st.status === 'TERLAMBAT'
+                        ? 'warning'
+                        : st.status === 'ALPHA' || st.status === 'ALPA'
+                        ? 'danger'
+                        : st.status === 'SAKIT'
+                        ? 'info'
+                        : 'primary';
 
-                      <div className="flex items-center gap-2 shrink-0">
-                        <AttendanceBadge status={st.status} size="sm" />
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSelectedStudentForOverride(st);
-                            setOverrideStatus(st.status === 'PENDING' ? 'HADIR' : st.status);
-                            setOverrideNotes(st.notes || '');
-                            setIsOverrideModalOpen(true);
-                          }}
-                          className="px-2 py-1 rounded-[4px] border border-[#CBD5E1] bg-white hover:bg-[#F1F5F9] text-xs font-semibold text-[#0F172A] cursor-pointer"
-                        >
-                          Ubah
-                        </button>
-                      </div>
-                    </div>
-                  ))
+                    return (
+                      <Tile
+                        key={st.id || idx}
+                        tone={statusTone}
+                        className="flex flex-wrap items-center justify-between gap-3"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <p className="list-title truncate m-0">
+                            {idx + 1}. {st.student_name}
+                          </p>
+                          <p className="list-meta tabular-nums m-0">
+                            NISN: {st.nisn}
+                            {st.notes && <span className="ml-1">({st.notes})</span>}
+                          </p>
+                        </div>
+
+                        <div className="actions shrink-0">
+                          <AttendanceBadge status={st.status} size="sm" />
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => {
+                              setSelectedStudentForOverride(st);
+                              setOverrideStatus(st.status === 'PENDING' ? 'HADIR' : st.status);
+                              setOverrideNotes(st.notes || '');
+                              setIsOverrideModalOpen(true);
+                            }}
+                          >
+                            Ubah
+                          </Button>
+                        </div>
+                      </Tile>
+                    );
+                  })
                 ) : (
-                  <div className="p-8 text-center text-xs text-[#64748B]">
-                    Tidak ada siswa pada filter ini.
-                  </div>
+                  <Tile tone="primary" className="text-center py-6">
+                    <p className="list-meta m-0">
+                      Tidak ada siswa pada filter ini.
+                    </p>
+                  </Tile>
                 )}
               </div>
-            </div>
+            </Panel>
           </div>
         )}
       </main>
 
       {/* ===================== FIXED BOTTOM NAVIGATION BAR ===================== */}
-      <nav className="fixed bottom-0 left-0 right-0 max-w-md mx-auto bg-white border-t border-[#E2E8F0] px-4 py-2 flex items-center justify-around z-40 shadow-[0_-2px_10px_rgba(0,0,0,0.05)]">
-        {/* 1. Beranda */}
+      <nav className="topbar fixed bottom-0 left-0 right-0 max-w-md mx-auto z-40 justify-around">
         <button
           type="button"
           onClick={() => setActiveTab('beranda')}
-          className={`flex flex-col items-center gap-1 py-1 px-3 rounded-[6px] transition-colors cursor-pointer ${
-            activeTab === 'beranda' ? 'text-[#2563EB] font-bold' : 'text-[#64748B]'
-          }`}
+          className={`tab ${activeTab === 'beranda' ? 'is-active' : ''}`}
         >
-          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
-          </svg>
-          <span className="text-[10px]">Beranda</span>
+          <House size={18} weight="duotone" aria-hidden="true" />
+          <span>Beranda</span>
         </button>
 
-        {/* 2. Scan */}
         <button
           type="button"
           onClick={() => setActiveTab('scan')}
-          className={`flex flex-col items-center gap-1 py-1 px-4 rounded-[6px] transition-colors cursor-pointer ${
-            activeTab === 'scan' ? 'text-[#2563EB] font-bold' : 'text-[#64748B]'
-          }`}
+          className={`tab ${activeTab === 'scan' ? 'is-active' : ''}`}
         >
-          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z" />
-          </svg>
-          <span className="text-[10px]">Scan</span>
+          <QrCode size={18} weight="duotone" aria-hidden="true" />
+          <span>Scan</span>
         </button>
 
-        {/* 3. Absensi */}
         <button
           type="button"
           onClick={() => setActiveTab('absensi')}
-          className={`flex flex-col items-center gap-1 py-1 px-3 rounded-[6px] transition-colors cursor-pointer ${
-            activeTab === 'absensi' ? 'text-[#2563EB] font-bold' : 'text-[#64748B]'
-          }`}
+          className={`tab ${activeTab === 'absensi' ? 'is-active' : ''}`}
         >
-          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
-          </svg>
-          <span className="text-[10px]">Absensi</span>
+          <ClipboardText size={18} weight="duotone" aria-hidden="true" />
+          <span>Absensi</span>
         </button>
       </nav>
 
@@ -923,15 +966,13 @@ export default function GuruMobilePortal({ user, onLogout }) {
           </>
         }
       >
-        <form onSubmit={handleOpenClassSubmit} className="space-y-3 text-xs">
-          <div>
-            <label className="block text-xs font-semibold text-[#0F172A] mb-1">
-              Pilih Kelas
-            </label>
+        <form onSubmit={handleOpenClassSubmit} className="space-y-3">
+          <div className="field">
+            <label className="label">Pilih Kelas</label>
             <select
               value={newClassId}
               onChange={(e) => setNewClassId(e.target.value)}
-              className="w-full bg-white border border-[#CBD5E1] rounded-[6px] px-3 py-1.5 text-xs text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB]"
+              className="select"
             >
               {assignedClasses.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -941,36 +982,32 @@ export default function GuruMobilePortal({ user, onLogout }) {
             </select>
           </div>
 
-          <div>
-            <label className="block text-xs font-semibold text-[#0F172A] mb-1">
-              Pertemuan Ke-
-            </label>
+          <div className="field">
+            <label className="label">Pertemuan Ke-</label>
             <input
               type="number"
               min="1"
               max="36"
               value={newSessionNumber}
               onChange={(e) => setNewSessionNumber(e.target.value)}
-              className="w-full bg-white border border-[#CBD5E1] rounded-[6px] px-3 py-1.5 text-xs text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] tabular-nums"
+              className="input tabular-nums"
               required
             />
           </div>
 
-          <div>
-            <label className="block text-xs font-semibold text-[#0F172A] mb-1">
-              Materi Pelajaran
-            </label>
+          <div className="field">
+            <label className="label">Materi Pelajaran</label>
             <input
               type="text"
               placeholder="Contoh: Operasi Bilangan Bulat"
               value={newTopic}
               onChange={(e) => setNewTopic(e.target.value)}
-              className="w-full bg-white border border-[#CBD5E1] rounded-[6px] px-3 py-1.5 text-xs text-[#0F172A] placeholder-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB]"
+              className="input"
               required
             />
           </div>
 
-          <div className="bg-[#F8FAFC] border border-[#E2E8F0] p-2.5 rounded-[6px] text-xs text-[#64748B]">
+          <div className="alert alert-info">
             Batas waktu presensi tepat waktu adalah 15 menit sejak kelas dibuka.
           </div>
         </form>
@@ -1001,31 +1038,31 @@ export default function GuruMobilePortal({ user, onLogout }) {
           </>
         }
       >
-        <div className="space-y-3 text-xs">
-          <p className="text-[#0F172A]">
+        <div className="space-y-3">
+          <p>
             Apakah Anda yakin ingin menutup sesi kelas ini? Tindakan ini bersifat permanen.
             Siswa yang masih berstatus <strong>Belum Scan</strong> akan otomatis ditandai sebagai{' '}
-            <strong className="text-[#BE123C]">Alpha</strong>.
+            <Badge tone="danger">Alpha</Badge>.
           </p>
 
-          <div className="bg-[#F8FAFC] border border-[#E2E8F0] p-3 rounded-[6px] space-y-1.5 tabular-nums">
-            <div className="flex justify-between">
-              <span className="text-[#64748B]">Total Hadir:</span>
-              <span className="font-semibold text-[#047857]">
+          <div className="kv-panel tabular-nums">
+            <div className="kv-row">
+              <span className="list-meta">Total Hadir:</span>
+              <Badge tone="success">
                 {summary.total_hadir ?? 0} Siswa
-              </span>
+              </Badge>
             </div>
-            <div className="flex justify-between">
-              <span className="text-[#64748B]">Terlambat:</span>
-              <span className="font-semibold text-[#B45309]">
+            <div className="kv-row">
+              <span className="list-meta">Terlambat:</span>
+              <Badge tone="warning">
                 {summary.total_late ?? 0} Siswa
-              </span>
+              </Badge>
             </div>
-            <div className="flex justify-between">
-              <span className="text-[#64748B]">Akan Menjadi Alpha:</span>
-              <span className="font-semibold text-[#BE123C]">
+            <div className="kv-row">
+              <span className="list-meta">Akan Menjadi Alpha:</span>
+              <Badge tone="danger">
                 {summary.total_pending ?? 0} Siswa
-              </span>
+              </Badge>
             </div>
           </div>
         </div>
@@ -1057,31 +1094,25 @@ export default function GuruMobilePortal({ user, onLogout }) {
         }
       >
         {selectedStudentForOverride && (
-          <div className="space-y-3 text-xs">
-            <div className="bg-[#F8FAFC] p-2.5 rounded-[6px] border border-[#E2E8F0]">
-              <p className="font-semibold text-[#0F172A]">
+          <div className="space-y-3">
+            <div className="kv-panel">
+              <p className="list-title m-0">
                 {selectedStudentForOverride.student_name}
               </p>
-              <p className="text-[#64748B] tabular-nums">
+              <p className="list-meta tabular-nums m-0">
                 NISN: {selectedStudentForOverride.nisn}
               </p>
             </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-[#0F172A] mb-1">
-                Pilih Status Kehadiran
-              </label>
-              <div className="grid grid-cols-3 gap-1.5">
+            <div className="field">
+              <label className="label">Pilih Status Kehadiran</label>
+              <div className="grid grid-cols-3 gap-2">
                 {['HADIR', 'TERLAMBAT', 'SAKIT', 'IZIN', 'ALPHA'].map((st) => (
                   <button
                     key={st}
                     type="button"
                     onClick={() => setOverrideStatus(st)}
-                    className={`py-1.5 px-2 rounded-[6px] border text-xs font-medium cursor-pointer text-center ${
-                      overrideStatus === st
-                        ? 'bg-[#2563EB] border-[#2563EB] text-white font-semibold'
-                        : 'bg-white border-[#CBD5E1] text-[#0F172A] hover:bg-[#F1F5F9]'
-                    }`}
+                    className={`tab justify-center ${overrideStatus === st ? 'is-active' : ''}`}
                   >
                     {st.charAt(0) + st.slice(1).toLowerCase()}
                   </button>
@@ -1089,16 +1120,14 @@ export default function GuruMobilePortal({ user, onLogout }) {
               </div>
             </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-[#0F172A] mb-1">
-                Keterangan / Alasan
-              </label>
+            <div className="field">
+              <label className="label">Keterangan / Alasan</label>
               <input
                 type="text"
                 placeholder="Contoh: Ada surat izin dokter / dispensasi"
                 value={overrideNotes}
                 onChange={(e) => setOverrideNotes(e.target.value)}
-                className="w-full bg-white border border-[#CBD5E1] rounded-[6px] px-3 py-1.5 text-xs text-[#0F172A] placeholder-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB]"
+                className="input"
               />
             </div>
           </div>
@@ -1115,56 +1144,55 @@ export default function GuruMobilePortal({ user, onLogout }) {
         title="Hasil Pemindaian Kartu"
         maxWidth="max-w-sm"
         footerActions={
-          <button
-            type="button"
+          <Button
+            variant="primary"
+            className="w-full"
             onClick={() => {
               if (scanSuccessTimerRef.current) clearTimeout(scanSuccessTimerRef.current);
               setIsScanSuccessModalOpen(false);
             }}
-            className="w-full py-2.5 px-4 rounded-xl bg-[#15803D] hover:bg-[#166534] text-white text-xs font-bold transition-all shadow-xs flex items-center justify-center gap-2 cursor-pointer"
+            endIcon={<ArrowRight size={16} weight="duotone" aria-hidden="true" />}
           >
-            <span>Lanjut Scan Siswa Berikutnya →</span>
-          </button>
+            Lanjut Scan Siswa Berikutnya
+          </Button>
         }
       >
         {scannedStudentData && (
-          <div className="text-center py-2 space-y-3.5">
-            {/* Animated Success Check Icon */}
-            <div className="w-16 h-16 mx-auto rounded-2xl bg-[#DCFCE7] border-2 border-[#BBF7D0] text-[#15803D] flex items-center justify-center shadow-xs">
-              <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M5 13l4 4L19 7" />
-              </svg>
+          <div className="text-center space-y-4">
+            <div className="flex justify-center">
+              <span className="tile__icon tone-success" aria-hidden="true">
+                <CheckCircle size={24} weight="duotone" />
+              </span>
             </div>
 
             <div className="space-y-1">
-              <span className="inline-block px-3 py-0.5 rounded-full text-[11px] font-bold bg-[#DCFCE7] text-[#15803D] border border-[#BBF7D0]">
-                ✓ BARCODE BERHASIL TERDETEKSI
-              </span>
-              <h3 className="text-lg font-bold text-slate-900 leading-tight">
+              <Badge tone="success">
+                BARCODE BERHASIL TERDETEKSI
+              </Badge>
+              <h3 className="card-title mt-2">
                 {scannedStudentData.full_name || scannedStudentData.student_name}
               </h3>
-              <p className="text-xs text-slate-500 tabular-nums">
+              <p className="list-meta tabular-nums">
                 NISN: {scannedStudentData.nisn} • Kelas {scannedStudentData.class_name || activeSession?.class_name}
               </p>
             </div>
 
-            {/* Detail Box */}
-            <div className="bg-slate-50 border border-slate-200/90 p-3.5 rounded-xl flex items-center justify-between text-xs">
-              <div className="text-left">
-                <span className="text-[11px] text-slate-500 block">Status Presensi</span>
-                <span className={`font-bold ${scannedStudentData.status === 'TERLAMBAT' ? 'text-[#CA8A04]' : 'text-[#15803D]'}`}>
+            <div className="kv-panel text-left">
+              <div className="kv-row">
+                <span className="hint">Status Presensi</span>
+                <Badge tone={scannedStudentData.status === 'TERLAMBAT' ? 'warning' : 'success'}>
                   {scannedStudentData.status === 'TERLAMBAT' ? 'Terlambat' : 'Hadir Tepat Waktu'}
-                </span>
+                </Badge>
               </div>
-              <div className="text-right">
-                <span className="text-[11px] text-slate-500 block">Waktu Tercatat</span>
-                <span className="font-semibold text-slate-800 tabular-nums">
+              <div className="kv-row">
+                <span className="hint">Waktu Tercatat</span>
+                <strong className="list-title tabular-nums">
                   {scannedStudentData.scan_time || 'Baru Saja'}
-                </span>
+                </strong>
               </div>
             </div>
 
-            <p className="text-[10px] text-slate-400">
+            <p className="hint">
               Pop-up otomatis tertutup dalam 3 detik atau klik tombol di bawah
             </p>
           </div>

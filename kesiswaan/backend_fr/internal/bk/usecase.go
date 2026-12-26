@@ -238,6 +238,7 @@ func (u *useCase) CreateAISession(ctx context.Context, in CreateAISessionInput) 
 		}
 		detail.Session = sent.Session
 		detail.Messages = []AIMessage{sent.UserMessage, sent.ReplyMessage}
+		detail.AutoAppointment = sent.AutoAppointment
 	}
 	return detail, nil
 }
@@ -414,8 +415,10 @@ func (u *useCase) SendAIMessage(ctx context.Context, in SendAIMessageInput) (*Se
 	var replyText string
 	var replyRole string
 	var modelUsed string
+	var usage AITokenUsage
 	var emergencyApptID string
 	var escalationNotified bool
+	var autoAppt *BKAppointment
 
 	if crisisActive {
 		// STRICT ZERO-TOKEN GUARD: never invoke Gemini on crisis trigger or once a session is locked in crisis.
@@ -440,12 +443,45 @@ func (u *useCase) SendAIMessage(ctx context.Context, in SendAIMessageInput) (*Se
 		if plot != nil {
 			counselorName = plot.CounselorName
 		}
-		replyText, modelUsed, err = u.ai.GenerateCounselingReply(ctx, sess.StudentName, sess.ClassName, counselorName, history, content)
+		if usageAI, ok := u.ai.(AIClientWithUsage); ok {
+			replyText, modelUsed, usage, err = usageAI.GenerateCounselingReplyWithUsage(ctx, sess.StudentName, sess.ClassName, counselorName, history, content)
+		} else {
+			replyText, modelUsed, err = u.ai.GenerateCounselingReply(ctx, sess.StudentName, sess.ClassName, counselorName, history, content)
+		}
 		if err != nil {
-			replyText = BuildEmpatheticFallbackReply(sess.StudentName, sess.ClassName, counselorName, content)
+			replyText = BuildContextualFallbackReply(sess.StudentName, sess.ClassName, counselorName, history, content)
 			modelUsed = "bk-local-fallback"
+			usage = AITokenUsage{}
 		}
 		replyRole = "ASSISTANT"
+
+		var bookingIntent *AIBookingIntent
+		replyText, bookingIntent = ExtractBookingIntent(replyText)
+		if bookingIntent == nil && modelUsed == "bk-local-fallback" {
+			bookingIntent = DetectBookingRequestFallback(content, sess.Title, now)
+		}
+		if bookingIntent != nil {
+			if created := u.createAutoAppointmentFromIntent(ctx, sess, bookingIntent, now); created != nil {
+				autoAppt = created
+				bkRef := "Tim Guru BK"
+				if strings.TrimSpace(created.CounselorName) != "" {
+					bkRef = created.CounselorName
+				}
+				timeLabel := strings.TrimSpace(created.ScheduledTime)
+				if timeLabel == "" {
+					timeLabel = DefaultPreferredTimeFromEnv()
+				}
+				confirmNote := fmt.Sprintf(
+					"Jadwal konseling sudah dibuat otomatis di sistem:\n• Topik: %s\n• Tanggal: %s\n• Waktu: %s WIB\n• Lokasi: %s\n• Guru BK: %s\n\nKamu bisa melihat atau mengubah statusnya di tab Jadwal Booking.",
+					created.Topic, created.ScheduledDate, timeLabel, created.Location, bkRef,
+				)
+				if strings.TrimSpace(replyText) == "" {
+					replyText = confirmNote
+				} else {
+					replyText = strings.TrimSpace(replyText) + "\n\n" + confirmNote
+				}
+			}
+		}
 	}
 
 	replyMsg := AIMessage{
@@ -454,6 +490,9 @@ func (u *useCase) SendAIMessage(ctx context.Context, in SendAIMessageInput) (*Se
 		Role:              replyRole,
 		Content:           replyText,
 		ModelUsed:         modelUsed,
+		PromptTokens:      usage.PromptTokens,
+		CompletionTokens:  usage.CompletionTokens,
+		TotalTokens:       usage.TotalTokens,
 		IsCrisisTriggered: crisisActive,
 		CreatedAt:         time.Now(),
 	}
@@ -478,7 +517,75 @@ func (u *useCase) SendAIMessage(ctx context.Context, in SendAIMessageInput) (*Se
 		SessionLocked:          crisisActive,
 		EscalationNotified:     escalationNotified,
 		EmergencyAppointmentID: emergencyApptID,
+		AutoAppointment:        autoAppt,
 	}, nil
+}
+
+func (u *useCase) createAutoAppointmentFromIntent(ctx context.Context, sess *AISession, intent *AIBookingIntent, now time.Time) *BKAppointment {
+	if sess == nil || intent == nil {
+		return nil
+	}
+	nowWIB := now.In(wibLocation)
+	todayFloor := time.Date(nowWIB.Year(), nowWIB.Month(), nowWIB.Day(), 0, 0, 0, 0, wibLocation)
+
+	prefDate := strings.TrimSpace(intent.PreferredDate)
+	parsedDate, err := time.ParseInLocation("2006-01-02", prefDate, wibLocation)
+	if err != nil || parsedDate.Before(todayFloor) {
+		parsedDate = nextSchoolDay(nowWIB)
+	}
+	for parsedDate.Weekday() == time.Saturday || parsedDate.Weekday() == time.Sunday {
+		parsedDate = parsedDate.AddDate(0, 0, 1)
+	}
+	prefDate = parsedDate.Format("2006-01-02")
+
+	prefTime := strings.TrimSpace(intent.PreferredTime)
+	if !reTimeHHMM.MatchString(prefTime) {
+		prefTime = DefaultPreferredTimeFromEnv()
+	} else {
+		prefTime = strings.ReplaceAll(prefTime, ".", ":")
+		if len(prefTime) == 4 {
+			prefTime = "0" + prefTime
+		}
+	}
+
+	topic := strings.TrimSpace(intent.Topic)
+	if topic == "" {
+		topic = strings.TrimSpace(sess.Title)
+	}
+	if topic == "" || strings.EqualFold(topic, "Sesi Konsultasi AI BK") {
+		topic = "Konsultasi Bimbingan Konseling"
+	}
+	if len(topic) > 120 {
+		topic = topic[:120]
+	}
+
+	desc := strings.TrimSpace(intent.Description)
+	if desc == "" {
+		desc = "Dijadwalkan otomatis melalui percakapan Asisten AI BK."
+	}
+	urgency := strings.ToUpper(strings.TrimSpace(intent.Urgency))
+	if urgency != UrgencyUrgent {
+		urgency = UrgencyNormal
+	}
+
+	created, createErr := u.CreateAppointment(ctx, CreateAppointmentInput{
+		AcademicYear:  sess.AcademicYear,
+		Semester:      sess.Semester,
+		StudentSsoID:  sess.StudentSsoID,
+		StudentNISN:   sess.StudentNISN,
+		StudentName:   sess.StudentName,
+		ClassName:     sess.ClassName,
+		AISessionID:   sess.ID,
+		Topic:         topic,
+		Description:   desc,
+		PreferredDate: prefDate,
+		PreferredTime: prefTime,
+		Urgency:       urgency,
+	})
+	if createErr != nil {
+		return nil
+	}
+	return created
 }
 
 func (u *useCase) ensureCrisisEmergencyAppointment(ctx context.Context, sess *AISession, plot *CounselorPlot, now time.Time) string {
@@ -628,13 +735,12 @@ func (u *useCase) GetStudentAIQuota(ctx context.Context, studentSsoID string) (*
 }
 
 func (u *useCase) GetPublicConfig() BKPublicConfig {
-	aiLabel := "Asisten AI"
+	aiLabel := "Asisten AI BK"
+	aiEnabled := false
 	if gc, ok := u.ai.(*GeminiClient); ok {
-		aiLabel = gc.Model()
-	} else if envModel := strings.TrimSpace(os.Getenv("AI_MODEL_BK")); envModel != "" {
-		aiLabel = envModel
-	} else if envModel := strings.TrimSpace(os.Getenv("GEMINI_MODEL")); envModel != "" {
-		aiLabel = envModel
+		aiEnabled = gc.Enabled()
+	} else if u.ai != nil {
+		aiEnabled = true
 	}
 	schoolName := SchoolNameFromEnv()
 	retentionDays := BKRetentionDaysFromEnv()
@@ -648,6 +754,7 @@ func (u *useCase) GetPublicConfig() BKPublicConfig {
 	return BKPublicConfig{
 		SchoolName:           schoolName,
 		AIModelLabel:         aiLabel,
+		AIEnabled:            aiEnabled,
 		DefaultLocation:      DefaultLocationFromEnv(),
 		DefaultPreferredTime: DefaultPreferredTimeFromEnv(),
 		CrisisHotlines:       CrisisHotlinesFromEnv(),

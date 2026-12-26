@@ -8,7 +8,11 @@ import (
 	"github.com/sso/sso-be/sso/module/class_promotion/usecase"
 )
 
-type dummyPromoRepo struct{}
+type dummyPromoRepo struct {
+	executedBatch   *domain.PromotionBatch
+	executedHistory []domain.StudentClassHistory
+	executedItems   []domain.PromotionMappingItem
+}
 
 func (d *dummyPromoRepo) ListActiveStudents(ctx context.Context, sourceClass string) ([]domain.StudentCandidate, error) {
 	return nil, nil
@@ -17,6 +21,9 @@ func (d *dummyPromoRepo) FindStudentsByIDsOrNISNs(ctx context.Context, ids []str
 	return nil, nil
 }
 func (d *dummyPromoRepo) ExecutePromotionBatch(ctx context.Context, batch *domain.PromotionBatch, histories []domain.StudentClassHistory, items []domain.PromotionMappingItem) error {
+	d.executedBatch = batch
+	d.executedHistory = histories
+	d.executedItems = items
 	return nil
 }
 func (d *dummyPromoRepo) RollbackPromotionBatch(ctx context.Context, batchID, actorID string) (*domain.PromotionBatch, error) {
@@ -47,6 +54,9 @@ func TestComputeNextClassCode(t *testing.T) {
 		{in: "7A", wantClass: "8A", wantAction: "PROMOTED"},
 		{in: "8-B", wantClass: "9-B", wantAction: "PROMOTED"},
 		{in: "9D", wantClass: "", wantAction: "GRADUATED"},
+		{in: "Kelas VII-A", wantClass: "VIII-A", wantAction: "PROMOTED"},
+		{in: "Kelas 7A", wantClass: "8A", wantAction: "PROMOTED"},
+		{in: "Rombel VIII-C", wantClass: "IX-C", wantAction: "PROMOTED"},
 	}
 
 	for _, tc := range cases {
@@ -97,5 +107,35 @@ func TestDryRunSummaryAndValidation(t *testing.T) {
 	}
 	if bad.CanExecute || len(bad.Errors) == 0 {
 		t.Fatalf("expected CanExecute=false when target class is empty")
+	}
+}
+
+func TestExecuteForwardsUpdatedClassAndTargetStatus(t *testing.T) {
+	repo := &dummyPromoRepo{}
+	uc := usecase.NewUseCase(repo)
+
+	batch, err := uc.Execute(context.Background(), "admin-1", "Admin Spenspra", domain.PromotionPlanRequest{
+		FromAcademicYear: "2026/2027",
+		ToAcademicYear:   "2027/2028",
+		Notes:            "Kenaikan kelas test",
+		Items: []domain.PromotionMappingItem{
+			{StudentSSOID: "s1", StudentNISN: "001", StudentName: "Siswa Naik", FromClassName: "VII-A", ToClassName: "VIII-A", Action: "PROMOTED"},
+			{StudentSSOID: "s2", StudentNISN: "002", StudentName: "Siswa Lulus", FromClassName: "IX-A", ToClassName: "", Action: "GRADUATED"},
+		},
+	})
+	if err != nil {
+		t.Fatalf("unexpected Execute error: %v", err)
+	}
+	if batch == nil || batch.Status != "APPLIED" {
+		t.Fatalf("expected APPLIED batch, got %+v", batch)
+	}
+	if len(repo.executedItems) != 2 {
+		t.Fatalf("expected 2 executed items, got %d", len(repo.executedItems))
+	}
+	if repo.executedItems[0].ToClassName != "VIII-A" || repo.executedItems[0].TargetStatus != "ACTIVE" {
+		t.Fatalf("unexpected promoted item sync payload: %+v", repo.executedItems[0])
+	}
+	if repo.executedItems[1].ToClassName != "" || repo.executedItems[1].TargetStatus != "GRADUATED" {
+		t.Fatalf("unexpected graduated item sync payload: %+v", repo.executedItems[1])
 	}
 }

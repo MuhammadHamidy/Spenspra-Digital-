@@ -25,9 +25,10 @@ export default function MuiAlertSnackbar({
         variant="filled"
         sx={{
           width: '100%',
-          borderRadius: '6px',
+          borderRadius: 'var(--radius-card)',
+          fontFamily: 'var(--font)',
           fontWeight: 600,
-          boxShadow: '0 4px 12px rgba(15, 23, 42, 0.12)',
+          boxShadow: 'var(--shadow-card)',
         }}
       >
         {message}

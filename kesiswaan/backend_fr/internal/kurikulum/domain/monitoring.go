@@ -29,14 +29,22 @@ const (
 
 // AllDocTypes lists canonical curriculum document types supported in monitoring.
 var AllDocTypes = []string{
+	DocTypeCover,
+	DocTypeBedahCP,
+	DocTypeAnalisisKompetensi,
+	DocTypeAnalisisSKL,
+	DocTypeJurnalMengajar,
+	DocTypeKKTP,
+	DocTypePemetaanPenilaian,
+	DocTypeIPK,
+	DocTypeRPE,
+	DocTypePromes,
+	DocTypeProta,
+	DocTypeATP,
 	DocTypeRPP,
 	DocTypeModulAjar,
-	DocTypeRPE,
 	DocTypeCP,
 	DocTypeTP,
-	DocTypeATP,
-	DocTypeProta,
-	DocTypePromes,
 }
 
 // StringSlice stores a slice of strings as a JSONB array in PostgreSQL.
@@ -155,6 +163,7 @@ type UploadDocumentRequest struct {
 	SubjectCode  string `json:"subject_code"`
 	SubjectName  string `json:"subject_name"`
 	GradeLevel   string `json:"grade_level"`
+	ClassTargets string `json:"class_targets"`
 	DocType      string `json:"doc_type"`
 	Title        string `json:"title"`
 	Notes        string `json:"notes"`

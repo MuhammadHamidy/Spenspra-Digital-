@@ -422,10 +422,7 @@ func (u *useCase) GetStudentHistory(ctx context.Context, studentID string) ([]do
 
 func (u *useCase) CanManagePromotion(ctx context.Context, userID, roleName string) (bool, error) {
 	r := strings.ToUpper(strings.TrimSpace(roleName))
-	if r == "SUPER_ADMIN" || r == "ADMIN" {
-		return true, nil
-	}
-	return u.repo.HasIdentityWritePermission(ctx, userID)
+	return r == "ADMIN", nil
 }
 
 func minInt(a, b int) int {

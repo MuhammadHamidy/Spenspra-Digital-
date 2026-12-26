@@ -2,13 +2,52 @@
 
 import React, { useEffect, useState, useRef, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
+import {
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle,
+  ClipboardText,
+  ClockCountdown,
+  FirstAidKit,
+  Hourglass,
+  PencilSimple,
+  Power,
+  QrCode,
+  Scan,
+  Users,
+  Warning,
+  XCircle,
+} from '@phosphor-icons/react';
 import AttendanceBadge from '@/components/AttendanceBadge';
 import QRViewfinder from '@/components/QRViewfinder';
 import Modal from '@/components/Modal';
-import Button from '@/components/Button';
+import {
+  Badge,
+  Button,
+  PageHeader,
+  Panel,
+  StatCard,
+  Tile,
+} from '@/components/ui';
 import { attendanceApi } from '@/lib/attendanceApi';
 import { attendanceAudio } from '@/lib/attendanceAudio';
 import { findStudentByTokenOrNisn } from '@/lib/studentDirectory';
+
+function getAttendanceRowTone(status) {
+  switch (String(status || 'PENDING').toUpperCase()) {
+    case 'HADIR':
+      return 'success';
+    case 'TERLAMBAT':
+      return 'warning';
+    case 'SAKIT':
+      return 'info';
+    case 'ALPHA':
+    case 'ALPA':
+      return 'danger';
+    default:
+      return 'primary';
+  }
+}
 
 export default function ClassSessionScannerPage() {
   const params = useParams();
@@ -37,6 +76,7 @@ export default function ClassSessionScannerPage() {
   // Timer 15 Menit
   const [remainingTime, setRemainingTime] = useState('15:00');
   const [isCutoffPassed, setIsCutoffPassed] = useState(false);
+  const isCutoffPassedRef = useRef(false);
 
   // Filter & Search Roster
   const [filterStatus, setFilterStatus] = useState('ALL');
@@ -93,6 +133,7 @@ export default function ClassSessionScannerPage() {
       if (diff <= 0) {
         setRemainingTime('00:00');
         setIsCutoffPassed(true);
+        isCutoffPassedRef.current = true;
       } else {
         const mins = Math.floor(diff / 60000);
         const secs = Math.floor((diff % 60000) / 1000);
@@ -100,6 +141,7 @@ export default function ClassSessionScannerPage() {
           `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`
         );
         setIsCutoffPassed(false);
+        isCutoffPassedRef.current = false;
       }
     }, 1000);
 
@@ -153,7 +195,7 @@ export default function ClassSessionScannerPage() {
               full_name: matchedStudent.name,
               nisn: matchedStudent.nisn,
               class_name: matchedStudent.className || session?.class_name || '7A',
-              status: isCutoffPassed ? 'TERLAMBAT' : 'HADIR',
+              status: isCutoffPassedRef.current ? 'TERLAMBAT' : 'HADIR',
               scan_time: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }),
             };
             setLastScanResult(resultData);
@@ -196,7 +238,7 @@ export default function ClassSessionScannerPage() {
             }, 1500);
           }
         }
-      } catch (err) {
+      } catch {
         attendanceAudio.playErrorBuzzer();
         setFeedbackState('error');
         setStatusMessage('Terjadi kesalahan memproses kartu QR');
@@ -285,11 +327,11 @@ export default function ClassSessionScannerPage() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center p-6 text-[#0F172A]">
-        <div className="flex flex-col items-center gap-2">
-          <div className="w-8 h-8 border-2 border-[#2563EB] border-t-transparent rounded-full animate-spin" />
-          <p className="text-xs text-[#64748B]">Memuat sesi presensi...</p>
-        </div>
+      <div className="page items-center justify-center min-h-screen">
+        <Panel className="flex flex-col items-center gap-3 py-8 px-6">
+          <span className="spinner" aria-hidden="true" />
+          <p className="card-subtitle m-0">Memuat sesi presensi...</p>
+        </Panel>
       </div>
     );
   }
@@ -297,197 +339,177 @@ export default function ClassSessionScannerPage() {
   const isSessionOpen = session?.status === 'OPEN';
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A] flex flex-col">
+    <div className="page">
       {/* ===================== HEADER BAR ===================== */}
-      <header className="bg-white border-b border-[#E2E8F0] px-6 py-3.5 sticky top-0 z-20">
-        <div className="max-w-[1680px] mx-auto flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => router.push('/attendance')}
-              className="px-2.5 py-1.5 rounded-[6px] border border-[#CBD5E1] bg-white hover:bg-[#F1F5F9] text-xs font-semibold text-[#0F172A] cursor-pointer"
-            >
-              Kembali
-            </button>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-semibold text-[#64748B]">SMP NEGERI 1 PRAMBON</span>
-                <span className="text-[#CBD5E1]">|</span>
-                <h1 className="text-sm font-semibold text-[#0F172A]">
-                  Kelas: {session?.class_name || '-'}
-                </h1>
-                <span className="text-[#CBD5E1]">|</span>
-                <span className="text-xs text-[#64748B]">
-                  Mapel: {session?.topic || '-'}
-                </span>
-                <span className="text-[#CBD5E1]">|</span>
-                <span className="text-xs text-[#64748B]">
-                  Guru: {session?.teacher_name || '-'}
-                </span>
+      <PageHeader
+        category="kurikulum_presensi"
+        badge="SMP NEGERI 1 PRAMBON"
+        metaBadges={[
+          {
+            label: isSessionOpen ? 'Sesi Terbuka' : 'Sesi Ditutup',
+            tone: isSessionOpen ? 'success' : 'info',
+          },
+        ]}
+        backAction={
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => router.push('/attendance')}
+            startIcon={<ArrowLeft size={16} weight="duotone" aria-hidden="true" />}
+          >
+            Kembali
+          </Button>
+        }
+        title={`Kelas: ${session?.class_name || '-'}`}
+        keyword={session?.class_name || ''}
+        subtitle={`Mapel: ${session?.topic || '-'} • Guru: ${session?.teacher_name || '-'}`}
+        actions={
+          isSessionOpen ? (
+            <>
+              <div role="timer" className="actions">
+                <span className="hint">Sisa Waktu Hadir:</span>
+                <Badge tone={isCutoffPassed ? 'danger' : 'warning'}>
+                  <ClockCountdown size={14} weight="duotone" aria-hidden="true" />
+                  <span>
+                    {remainingTime} {isCutoffPassed ? '(Terlambat)' : '(dari 15 menit)'}
+                  </span>
+                </Badge>
               </div>
-            </div>
-          </div>
-
-          {/* Status, Countdown, & Tutup Kelas */}
-          <div className="flex items-center gap-4">
-            <span
-              className={`inline-flex items-center px-2 py-0.5 rounded-[6px] text-xs font-semibold border ${
-                isSessionOpen
-                  ? 'bg-[#ECFDF5] border-[#A7F3D0] text-[#047857]'
-                  : 'bg-[#F1F5F9] border-[#CBD5E1] text-[#64748B]'
-              }`}
-            >
-              {isSessionOpen ? 'Sesi Terbuka' : 'Sesi Ditutup'}
-            </span>
-
-            {isSessionOpen && (
-              <div
-                role="timer"
-                className="flex items-center gap-2 bg-[#F8FAFC] border border-[#E2E8F0] px-3 py-1 rounded-[6px]"
-              >
-                <span className="text-xs text-[#64748B]">Sisa Waktu Hadir:</span>
-                <span
-                  className={`text-base font-bold tabular-nums ${
-                    isCutoffPassed ? 'text-[#BE123C]' : 'text-[#B45309]'
-                  }`}
-                >
-                  {remainingTime}
-                </span>
-                <span className="text-[11px] text-[#94A3B8]">
-                  {isCutoffPassed ? '(Terlambat)' : '(dari 15 menit)'}
-                </span>
-              </div>
-            )}
-
-            {isSessionOpen && (
               <Button
                 variant="danger"
                 size="sm"
                 onClick={() => setIsCloseModalOpen(true)}
+                startIcon={<Power size={16} weight="duotone" aria-hidden="true" />}
               >
                 Tutup Kelas
               </Button>
-            )}
-          </div>
-        </div>
-      </header>
+            </>
+          ) : null
+        }
+      />
 
       {/* ===================== HERO MAIN SPLIT LAYOUT (45:55) ===================== */}
-      <main className="flex-1 p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 max-w-[1680px] w-full mx-auto">
+      <main className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         {/* ================= LEFT (45%) — SCANNER ================= */}
-        <section className="lg:col-span-5 flex flex-col gap-5">
+        <section className="lg:col-span-5 flex flex-col gap-4">
           {/* 1. Viewfinder Component */}
-          <div className="bg-white border border-[#E2E8F0] p-4 rounded-[10px]">
-            <div className="flex items-center justify-between mb-2.5">
-              <h2 className="text-xs font-semibold text-[#0F172A]">Area Pemindai QR</h2>
-              <span className="text-xs text-[#64748B]">Status: Menunggu Kartu QR</span>
-            </div>
-
+          <Panel
+            title="Area Pemindai QR"
+            subtitle="Status: Menunggu Kartu QR"
+            icon={<QrCode size={20} weight="duotone" aria-hidden="true" />}
+          >
             <QRViewfinder
               onScan={handleScan}
               isScanning={isSessionOpen}
               feedbackState={feedbackState}
               statusMessage={statusMessage}
             />
-          </div>
+          </Panel>
 
           {/* 2. Hasil Scan Terakhir (Jumbo Box - Keterbacaan Jarak 2 Meter) */}
-          <div className="bg-white border border-[#E2E8F0] p-5 rounded-[10px] flex-1 flex flex-col justify-center min-h-[170px]">
-            <p className="text-xs text-[#64748B] mb-2 font-medium">Hasil Scan Terakhir</p>
-
+          <Panel
+            title="Hasil Scan Terakhir"
+            icon={<Scan size={20} weight="duotone" aria-hidden="true" />}
+            className="flex-1 flex flex-col justify-center min-h-[170px]"
+          >
             {lastScanResult ? (
-              <div className="flex items-center gap-4 p-4 bg-[#F8FAFC] border border-[#E2E8F0] rounded-[6px]">
-                {/* Avatar Siswa Solid */}
-                <div className="w-16 h-16 rounded-[6px] bg-[#2563EB] text-white font-bold text-xl flex items-center justify-center shrink-0">
-                  {lastScanResult.full_name
-                    ?.split(' ')
-                    .map((n) => n[0])
-                    .slice(0, 2)
-                    .join('') || 'SW'}
+              <Tile
+                tone={lastScanResult.status === 'TERLAMBAT' ? 'warning' : 'success'}
+                className="flex items-center gap-4"
+              >
+                <div className="tile__icon">
+                  <span className="list-title">
+                    {lastScanResult.full_name
+                      ?.split(' ')
+                      .map((n) => n[0])
+                      .slice(0, 2)
+                      .join('') || 'SW'}
+                  </span>
                 </div>
 
-                <div className="flex-1 min-w-0">
-                  {/* Nama Siswa: Besar untuk keterbacaan 2 meter */}
-                  <h3 className="text-[24px] font-bold text-[#0F172A] truncate leading-tight tracking-tight">
+                <div className="flex-1 min-w-0 flex flex-col gap-1">
+                  <h3 className="page-title truncate">
                     {lastScanResult.full_name}
                   </h3>
-                  <p className="text-xs text-[#64748B] mt-1 tabular-nums">
+                  <p className="list-meta m-0">
                     NISN: {lastScanResult.nisn} | Kelas: {lastScanResult.class_name}
                   </p>
 
-                  <div className="mt-2 flex items-center gap-3">
+                  <div className="actions mt-1">
                     <AttendanceBadge status={lastScanResult.status} size="lg" />
-                    <span className="text-xs text-[#64748B] tabular-nums">
+                    <span className="list-meta">
                       Pukul: {lastScanResult.scan_time} WIB
                     </span>
                   </div>
                 </div>
-              </div>
+              </Tile>
             ) : (
-              <div className="border border-dashed border-[#CBD5E1] rounded-[6px] p-6 text-center text-[#64748B] text-xs">
-                0 Siswa Hadir. Minta siswa scan kartu.
-              </div>
+              <Tile tone="primary" className="text-center py-6">
+                <p className="list-meta m-0">0 Siswa Hadir. Minta siswa scan kartu.</p>
+              </Tile>
             )}
-          </div>
+          </Panel>
         </section>
 
         {/* ================= RIGHT (55%) — ROSTER KELAS ================= */}
         <section className="lg:col-span-7 flex flex-col gap-4">
           {/* Ringkasan Kehadiran Roster */}
-          <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
-            <div className="bg-white border border-[#E2E8F0] p-2.5 rounded-[6px] text-center">
-              <p className="text-[11px] text-[#64748B]">Total</p>
-              <p className="text-lg font-bold text-[#0F172A] tabular-nums">
-                {summary.total_students || 0}
-              </p>
-            </div>
-            <div className="bg-[#ECFDF5] border border-[#A7F3D0] p-2.5 rounded-[6px] text-center">
-              <p className="text-[11px] text-[#047857]">Hadir</p>
-              <p className="text-lg font-bold text-[#047857] tabular-nums">
-                {summary.total_hadir || 0}
-              </p>
-            </div>
-            <div className="bg-[#FFFBEB] border border-[#FDE68A] p-2.5 rounded-[6px] text-center">
-              <p className="text-[11px] text-[#B45309]">Terlambat</p>
-              <p className="text-lg font-bold text-[#B45309] tabular-nums">
-                {summary.total_late || 0}
-              </p>
-            </div>
-            <div className="bg-[#F0F9FF] border border-[#BAE6FD] p-2.5 rounded-[6px] text-center">
-              <p className="text-[11px] text-[#0369A1]">Sakit/Izin</p>
-              <p className="text-lg font-bold text-[#0369A1] tabular-nums">
-                {(summary.total_sakit || 0) + (summary.total_izin || 0)}
-              </p>
-            </div>
-            <div className="bg-[#FFF1F2] border border-[#FECDD3] p-2.5 rounded-[6px] text-center">
-              <p className="text-[11px] text-[#BE123C]">Alpha</p>
-              <p className="text-lg font-bold text-[#BE123C] tabular-nums">
-                {summary.total_alpha || 0}
-              </p>
-            </div>
-            <div className="bg-[#F1F5F9] border border-[#CBD5E1] p-2.5 rounded-[6px] text-center">
-              <p className="text-[11px] text-[#64748B]">Belum Scan</p>
-              <p className="text-lg font-bold text-[#64748B] tabular-nums">
-                {summary.total_pending || 0}
-              </p>
-            </div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            <StatCard
+              label="Total"
+              value={summary.total_students || 0}
+              tone="primary"
+              icon={<Users size={24} weight="duotone" aria-hidden="true" />}
+            />
+            <StatCard
+              label="Hadir"
+              value={summary.total_hadir || 0}
+              tone="success"
+              icon={<CheckCircle size={24} weight="duotone" aria-hidden="true" />}
+            />
+            <StatCard
+              label="Terlambat"
+              value={summary.total_late || 0}
+              tone="warning"
+              icon={<ClockCountdown size={24} weight="duotone" aria-hidden="true" />}
+            />
+            <StatCard
+              label="Sakit/Izin"
+              value={(summary.total_sakit || 0) + (summary.total_izin || 0)}
+              tone="info"
+              icon={<FirstAidKit size={24} weight="duotone" aria-hidden="true" />}
+            />
+            <StatCard
+              label="Alpha"
+              value={summary.total_alpha || 0}
+              tone="danger"
+              icon={<XCircle size={24} weight="duotone" aria-hidden="true" />}
+            />
+            <StatCard
+              label="Belum Scan"
+              value={summary.total_pending || 0}
+              tone="primary"
+              icon={<Hourglass size={24} weight="duotone" aria-hidden="true" />}
+            />
           </div>
 
           {/* Roster Container */}
-          <div className="bg-white border border-[#E2E8F0] rounded-[10px] flex-1 flex flex-col overflow-hidden">
+          <Panel
+            title="Roster Kehadiran Siswa"
+            subtitle="Daftar status kehadiran siswa pada sesi aktif."
+            icon={<ClipboardText size={20} weight="duotone" aria-hidden="true" />}
+            badges={<Badge tone="info">{filteredAttendances.length} Siswa</Badge>}
+            className="flex-1 flex flex-col"
+          >
             {/* Filter & Search Bar */}
-            <div className="p-3 border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-2.5 bg-[#F8FAFC]">
-              <div className="flex items-center gap-1 overflow-x-auto pb-1 sm:pb-0">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div className="tabs flex-1 min-w-0">
                 {['ALL', 'HADIR', 'TERLAMBAT', 'PENDING', 'ALPHA'].map((st) => (
                   <button
                     key={st}
                     type="button"
                     onClick={() => setFilterStatus(st)}
-                    className={`px-2.5 py-1 rounded-[6px] text-xs font-medium transition-colors cursor-pointer ${
-                      filterStatus === st
-                        ? 'bg-[#2563EB] text-white font-semibold'
-                        : 'bg-white border border-[#CBD5E1] text-[#64748B] hover:text-[#0F172A] hover:bg-[#F1F5F9]'
-                    }`}
+                    className={`tab ${filterStatus === st ? 'is-active' : ''}`.trim()}
                   >
                     {st === 'ALL'
                       ? 'Semua'
@@ -498,52 +520,54 @@ export default function ClassSessionScannerPage() {
                 ))}
               </div>
 
-              <div className="w-full sm:w-60">
-                <label className="block text-xs font-semibold text-[#0F172A] mb-1">
+              <div className="field w-full sm:w-60">
+                <label className="label" htmlFor="roster-search">
                   Cari Siswa / NISN
                 </label>
                 <input
+                  id="roster-search"
                   type="text"
                   placeholder="Cari siswa atau NISN..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full bg-white border border-[#CBD5E1] rounded-[6px] px-3 py-1.5 text-xs text-[#0F172A] placeholder-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB]"
+                  className="input"
                 />
               </div>
             </div>
 
             {/* List Tabel Kehadiran Roster */}
-            <div className="flex-1 overflow-y-auto max-h-[500px] divide-y divide-[#E2E8F0]">
+            <div className="list overflow-y-auto max-h-[500px]">
               {filteredAttendances.length > 0 ? (
                 filteredAttendances.map((item, index) => (
-                  <div
+                  <Tile
                     key={item.id || item.student_id || index}
-                    className="p-3 px-4 hover:bg-[#F8FAFC] flex items-center justify-between gap-3 transition-colors"
+                    tone={getAttendanceRowTone(item.status)}
+                    className="flex items-center justify-between gap-3 flex-wrap p-3!"
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      <span className="text-xs text-[#64748B] tabular-nums w-5">
+                      <span className="list-meta w-5 shrink-0">
                         {index + 1}.
                       </span>
-                      <div className="min-w-0">
-                        <p className="text-sm font-semibold text-[#0F172A] truncate">
+                      <div className="min-w-0 flex flex-col gap-1">
+                        <div className="list-title truncate">
                           {item.student_name || 'Nama Siswa'}
-                        </p>
-                        <p className="text-xs text-[#64748B] tabular-nums">
-                          NISN: {item.nisn || '-'}
+                        </div>
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="list-meta">
+                            NISN: {item.nisn || '-'}
+                          </span>
                           {item.notes && (
-                            <span className="text-[#0369A1] ml-1">
-                              ({item.notes})
-                            </span>
+                            <Badge tone="info">{item.notes}</Badge>
                           )}
-                        </p>
+                        </div>
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2.5">
+                    <div className="actions">
                       <AttendanceBadge status={item.status} size="sm" />
 
                       {item.timestamp && (
-                        <span className="text-xs text-[#64748B] tabular-nums hidden sm:inline">
+                        <span className="list-meta hidden sm:inline">
                           {new Date(item.timestamp).toLocaleTimeString('id-ID', {
                             hour: '2-digit',
                             minute: '2-digit',
@@ -553,8 +577,9 @@ export default function ClassSessionScannerPage() {
 
                       {/* Tombol Manual Attendance Override */}
                       {isSessionOpen && (
-                        <button
-                          type="button"
+                        <Button
+                          variant="secondary"
+                          size="sm"
                           onClick={() => {
                             setSelectedStudentForOverride(item);
                             setOverrideStatus(
@@ -563,21 +588,23 @@ export default function ClassSessionScannerPage() {
                             setOverrideNotes(item.notes || '');
                             setIsOverrideModalOpen(true);
                           }}
-                          className="px-2 py-1 rounded-[6px] border border-[#CBD5E1] bg-white hover:bg-[#F1F5F9] text-xs font-semibold text-[#0F172A] cursor-pointer"
+                          startIcon={<PencilSimple size={14} weight="duotone" aria-hidden="true" />}
                         >
                           Ubah
-                        </button>
+                        </Button>
                       )}
                     </div>
-                  </div>
+                  </Tile>
                 ))
               ) : (
-                <div className="p-10 text-center text-[#64748B] text-xs">
-                  Tidak ada data siswa yang cocok dengan filter.
-                </div>
+                <Tile tone="primary" className="text-center py-6">
+                  <p className="list-meta m-0">
+                    Tidak ada data siswa yang cocok dengan filter.
+                  </p>
+                </Tile>
               )}
             </div>
-          </div>
+          </Panel>
         </section>
       </main>
 
@@ -606,31 +633,34 @@ export default function ClassSessionScannerPage() {
           </>
         }
       >
-        <div className="space-y-3">
-          <p className="text-xs text-[#0F172A]">
-            Apakah Anda yakin ingin menutup sesi kelas ini? Tindakan ini bersifat permanen.
-            Siswa yang masih berstatus <strong>Belum Scan</strong> akan otomatis ditandai sebagai{' '}
-            <strong className="text-[#BE123C]">Alpha</strong>.
-          </p>
+        <div className="flex flex-col gap-3">
+          <div className="alert alert-warning">
+            <Warning size={20} weight="duotone" className="shrink-0" aria-hidden="true" />
+            <span>
+              Apakah Anda yakin ingin menutup sesi kelas ini? Tindakan ini bersifat permanen.
+              Siswa yang masih berstatus <strong>Belum Scan</strong> akan otomatis ditandai sebagai{' '}
+              <strong>Alpha</strong>.
+            </span>
+          </div>
 
-          <div className="bg-[#F8FAFC] border border-[#E2E8F0] p-3 rounded-[6px] text-xs space-y-1.5 tabular-nums">
-            <div className="flex justify-between">
-              <span className="text-[#64748B]">Total Hadir:</span>
-              <span className="font-semibold text-[#047857]">
+          <div className="kv-panel">
+            <div className="kv-row">
+              <span className="list-meta">Total Hadir:</span>
+              <Badge tone="success">
                 {summary.total_hadir || 0} Siswa
-              </span>
+              </Badge>
             </div>
-            <div className="flex justify-between">
-              <span className="text-[#64748B]">Terlambat:</span>
-              <span className="font-semibold text-[#B45309]">
+            <div className="kv-row">
+              <span className="list-meta">Terlambat:</span>
+              <Badge tone="warning">
                 {summary.total_late || 0} Siswa
-              </span>
+              </Badge>
             </div>
-            <div className="flex justify-between">
-              <span className="text-[#64748B]">Akan Menjadi Alpha:</span>
-              <span className="font-semibold text-[#BE123C]">
+            <div className="kv-row">
+              <span className="list-meta">Akan Menjadi Alpha:</span>
+              <Badge tone="danger">
                 {summary.total_pending || 0} Siswa
-              </span>
+              </Badge>
             </div>
           </div>
         </div>
@@ -662,48 +692,47 @@ export default function ClassSessionScannerPage() {
         }
       >
         {selectedStudentForOverride && (
-          <div className="space-y-4">
-            <div className="bg-[#F8FAFC] p-3 rounded-[6px] border border-[#E2E8F0] text-xs">
-              <p className="font-semibold text-[#0F172A]">
+          <div className="flex flex-col gap-4">
+            <Tile tone="info" className="p-4!">
+              <div className="list-title">
                 {selectedStudentForOverride.student_name}
-              </p>
-              <p className="text-[#64748B] tabular-nums">
+              </div>
+              <div className="list-meta">
                 NISN: {selectedStudentForOverride.nisn}
-              </p>
-            </div>
+              </div>
+            </Tile>
 
-            <div>
-              <label className="block text-xs font-semibold text-[#0F172A] mb-1.5">
-                Pilih Status Kehadiran
-              </label>
-              <div className="grid grid-cols-3 gap-1.5">
+            <div className="field">
+              <span className="label">Pilih Status Kehadiran</span>
+              <div className="grid grid-cols-3 gap-2">
                 {['HADIR', 'TERLAMBAT', 'SAKIT', 'IZIN', 'ALPHA'].map((st) => (
                   <button
                     key={st}
                     type="button"
                     onClick={() => setOverrideStatus(st)}
-                    className={`py-2 px-2.5 rounded-[6px] border text-xs font-medium transition-colors cursor-pointer text-center ${
-                      overrideStatus === st
-                        ? 'bg-[#2563EB] border-[#2563EB] text-white font-semibold'
-                        : 'bg-white border-[#CBD5E1] text-[#0F172A] hover:bg-[#F1F5F9]'
-                    }`}
+                    className={`choice-card items-center text-center ${
+                      overrideStatus === st ? 'is-active' : ''
+                    }`.trim()}
                   >
-                    {st.charAt(0) + st.slice(1).toLowerCase()}
+                    <span className="list-title">
+                      {st.charAt(0) + st.slice(1).toLowerCase()}
+                    </span>
                   </button>
                 ))}
               </div>
             </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-[#0F172A] mb-1">
+            <div className="field">
+              <label className="label" htmlFor="override-notes">
                 Keterangan / Alasan
               </label>
               <input
+                id="override-notes"
                 type="text"
                 placeholder="Contoh: Surat dokter nomor 12/SKD/IX/2026"
                 value={overrideNotes}
                 onChange={(e) => setOverrideNotes(e.target.value)}
-                className="w-full bg-white border border-[#CBD5E1] rounded-[6px] px-3 py-2 text-xs text-[#0F172A] placeholder-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB]"
+                className="input"
               />
             </div>
           </div>
@@ -718,58 +747,61 @@ export default function ClassSessionScannerPage() {
           setIsScanSuccessModalOpen(false);
         }}
         title="Hasil Pemindaian Kartu"
-        maxWidth="max-w-sm"
+        size="sm"
         footerActions={
-          <button
-            type="button"
+          <Button
+            variant="primary"
+            size="md"
+            className="w-full"
             onClick={() => {
               if (scanSuccessTimerRef.current) clearTimeout(scanSuccessTimerRef.current);
               setIsScanSuccessModalOpen(false);
             }}
-            className="w-full py-2.5 px-4 rounded-xl bg-[#15803D] hover:bg-[#166534] text-white text-xs font-bold transition-all shadow-xs flex items-center justify-center gap-2 cursor-pointer"
+            endIcon={<ArrowRight size={16} weight="duotone" aria-hidden="true" />}
           >
-            <span>Lanjut Scan Siswa Berikutnya →</span>
-          </button>
+            Lanjut Scan Siswa Berikutnya
+          </Button>
         }
       >
         {scannedStudentData && (
-          <div className="text-center py-2 space-y-3.5">
-            {/* Animated Success Check Icon */}
-            <div className="w-16 h-16 mx-auto rounded-2xl bg-[#DCFCE7] border-2 border-[#BBF7D0] text-[#15803D] flex items-center justify-center shadow-xs">
-              <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M5 13l4 4L19 7" />
-              </svg>
+          <div className="flex flex-col items-center text-center gap-4">
+            <div className="stat-card__icon tone-success" aria-hidden="true">
+              <CheckCircle size={24} weight="duotone" />
             </div>
 
-            <div className="space-y-1">
-              <span className="inline-block px-3 py-0.5 rounded-full text-[11px] font-bold bg-[#DCFCE7] text-[#15803D] border border-[#BBF7D0]">
-                ✓ BARCODE BERHASIL TERDETEKSI
-              </span>
-              <h3 className="text-lg font-bold text-slate-900 leading-tight">
+            <div className="flex flex-col items-center gap-1">
+              <Badge tone="success">
+                <CheckCircle size={14} weight="duotone" aria-hidden="true" />
+                <span>BARCODE BERHASIL TERDETEKSI</span>
+              </Badge>
+              <h3 className="page-title">
                 {scannedStudentData.full_name || scannedStudentData.student_name}
               </h3>
-              <p className="text-xs text-slate-500 tabular-nums">
+              <p className="card-subtitle m-0">
                 NISN: {scannedStudentData.nisn} • Kelas {scannedStudentData.class_name || session?.class_name}
               </p>
             </div>
 
             {/* Detail Box */}
-            <div className="bg-slate-50 border border-slate-200/90 p-3.5 rounded-xl flex items-center justify-between text-xs">
-              <div className="text-left">
-                <span className="text-[11px] text-slate-500 block">Status Presensi</span>
-                <span className={`font-bold ${scannedStudentData.status === 'TERLAMBAT' ? 'text-[#CA8A04]' : 'text-[#15803D]'}`}>
+            <Tile
+              tone={scannedStudentData.status === 'TERLAMBAT' ? 'warning' : 'success'}
+              className="w-full flex items-center justify-between gap-3"
+            >
+              <div className="text-left flex flex-col gap-1">
+                <span className="list-meta">Status Presensi</span>
+                <Badge tone={scannedStudentData.status === 'TERLAMBAT' ? 'warning' : 'success'}>
                   {scannedStudentData.status === 'TERLAMBAT' ? 'Terlambat' : 'Hadir Tepat Waktu'}
-                </span>
+                </Badge>
               </div>
-              <div className="text-right">
-                <span className="text-[11px] text-slate-500 block">Waktu Tercatat</span>
-                <span className="font-semibold text-slate-800 tabular-nums">
+              <div className="text-right flex flex-col gap-1">
+                <span className="list-meta">Waktu Tercatat</span>
+                <span className="list-title">
                   {scannedStudentData.scan_time || 'Baru Saja'}
                 </span>
               </div>
-            </div>
+            </Tile>
 
-            <p className="text-[10px] text-slate-400">
+            <p className="hint m-0">
               Pop-up otomatis tertutup dalam 3 detik atau klik tombol di atas
             </p>
           </div>

@@ -20,6 +20,11 @@ func NewRepository(db *gorm.DB) Repository {
 }
 
 func NewRepositoryWithCipher(db *gorm.DB, cipher *FieldCipher) Repository {
+	if db != nil {
+		_ = db.Exec(`ALTER TABLE bk_ai_messages ADD COLUMN IF NOT EXISTS prompt_tokens integer NOT NULL DEFAULT 0`).Error
+		_ = db.Exec(`ALTER TABLE bk_ai_messages ADD COLUMN IF NOT EXISTS completion_tokens integer NOT NULL DEFAULT 0`).Error
+		_ = db.Exec(`ALTER TABLE bk_ai_messages ADD COLUMN IF NOT EXISTS total_tokens integer NOT NULL DEFAULT 0`).Error
+	}
 	return &pgRepository{db: db, cipher: cipher}
 }
 

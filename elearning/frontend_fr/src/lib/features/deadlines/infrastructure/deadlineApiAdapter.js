@@ -1,32 +1,23 @@
+import { tokenStorage } from '@/lib/common/tokenStorage';
+
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080/api';
-
-const DEFAULT_DEADLINES = [
-  {
-    id: 'dl-pts-1',
-    type: 'PTS',
-    title: 'Penilaian Tengah Semester (PTS) Ganjil',
-    deadline_at: '2026-10-20T23:59:00.000Z',
-    is_open: true,
-    announcement: 'Batas akhir penginputan nilai PTS oleh guru mata pelajaran di SMPN 1 Prambon. Mohon selesaikan sebelum tenggat waktu.',
-    academic_year: '2026/2027',
-    semester: '1',
-  },
-  {
-    id: 'dl-uas-1',
-    type: 'UAS',
-    title: 'Penilaian Akhir Semester (PAS/SAS) Ganjil',
-    deadline_at: '2026-11-15T23:59:00.000Z',
-    is_open: true,
-    announcement: 'Batas akhir penginputan nilai akhir semester untuk penerbitan dan cetak buku rapor.',
-    academic_year: '2026/2027',
-    semester: '1',
-  },
-];
-
 const STORAGE_KEY = 'spenspra_rapor_deadlines';
 
+function buildDeadlineHeaders() {
+  const token = tokenStorage.getToken();
+  const institutionId =
+    typeof tokenStorage.getInstitutionId === 'function'
+      ? tokenStorage.getInstitutionId()
+      : 'smpn1prambon';
+  return {
+    'Content-Type': 'application/json',
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...(institutionId ? { 'X-Institution-Id': institutionId } : {}),
+  };
+}
+
 function getLocalDeadlines() {
-  if (typeof window === 'undefined') return DEFAULT_DEADLINES;
+  if (typeof window === 'undefined') return [];
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw !== null) {
@@ -34,7 +25,7 @@ function getLocalDeadlines() {
       if (Array.isArray(parsed)) return parsed;
     }
   } catch {}
-  return DEFAULT_DEADLINES;
+  return [];
 }
 
 function saveLocalDeadlines(list) {
@@ -48,7 +39,8 @@ export const deadlineApiAdapter = {
   getDeadlines: async () => {
     try {
       const res = await fetch(`${BASE_URL}/grades/deadlines`, {
-        headers: { 'Content-Type': 'application/json' },
+        headers: buildDeadlineHeaders(),
+        credentials: 'include',
         cache: 'no-store',
       });
       if (res.ok) {
@@ -65,51 +57,48 @@ export const deadlineApiAdapter = {
   },
 
   saveDeadline: async (deadlineData) => {
-    // 1. Simpan ke local cache terlebih dahulu
-    const current = getLocalDeadlines();
-    const idx = current.findIndex((d) => d.id === deadlineData.id || d.type === deadlineData.type);
-    let updatedList;
-    if (idx >= 0) {
-      updatedList = current.map((d, i) => (i === idx ? { ...d, ...deadlineData } : d));
-    } else {
-      updatedList = [...current, { ...deadlineData, id: deadlineData.id || `dl-${Date.now()}` }];
-    }
-    saveLocalDeadlines(updatedList);
-
-    // 2. Simpan ke backend
+    const res = await fetch(`${BASE_URL}/grades/deadlines`, {
+      method: 'POST',
+      headers: buildDeadlineHeaders(),
+      credentials: 'include',
+      body: JSON.stringify(deadlineData),
+    });
+    const text = await res.text();
+    let json = {};
     try {
-      const res = await fetch(`${BASE_URL}/grades/deadlines`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(deadlineData),
-      });
-      if (res.ok) {
-        const json = await res.json();
-        return json.data || deadlineData;
-      }
-    } catch (e) {
-      console.warn('Gagal sync deadline ke backend:', e.message);
+      json = text ? JSON.parse(text) : {};
+    } catch {}
+    if (!res.ok) {
+      throw new Error(json?.error?.message || json?.message || `Gagal menyimpan tenggat (HTTP ${res.status})`);
     }
-
-    return deadlineData;
+    const saved = json.data || deadlineData;
+    const current = getLocalDeadlines();
+    const idx = current.findIndex((d) => d.id === saved.id || d.type === saved.type);
+    const updatedList =
+      idx >= 0
+        ? current.map((d, i) => (i === idx ? { ...d, ...saved } : d))
+        : [...current, { ...saved, id: saved.id || `dl-${Date.now()}` }];
+    saveLocalDeadlines(updatedList);
+    return saved;
   },
 
   deleteDeadline: async (id) => {
-    // 1. Simpan ke local cache
+    const res = await fetch(`${BASE_URL}/grades/deadlines/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      headers: buildDeadlineHeaders(),
+      credentials: 'include',
+    });
+    const text = await res.text();
+    let json = {};
+    try {
+      json = text ? JSON.parse(text) : {};
+    } catch {}
+    if (!res.ok) {
+      throw new Error(json?.error?.message || json?.message || `Gagal menghapus tenggat (HTTP ${res.status})`);
+    }
     const current = getLocalDeadlines();
     const updatedList = current.filter((d) => d.id !== id && d.type !== id);
     saveLocalDeadlines(updatedList);
-
-    // 2. Sync ke backend
-    try {
-      await fetch(`${BASE_URL}/grades/deadlines/${id}`, {
-        method: 'DELETE',
-        headers: { 'Content-Type': 'application/json' },
-      });
-    } catch (e) {
-      console.warn('Gagal sync hapus deadline ke backend:', e.message);
-    }
-
     return updatedList;
   },
 };

@@ -28,6 +28,17 @@ type Repository struct {
 func NewRepository(db *gorm.DB) domain.AuthRepository {
 	_ = db.Exec("ALTER TABLE accounts ADD COLUMN IF NOT EXISTS initial_password VARCHAR(100);").Error
 	_ = db.Exec("CREATE TABLE IF NOT EXISTS school_settings (key VARCHAR(64) PRIMARY KEY, value TEXT NOT NULL, updated_at TIMESTAMP NOT NULL DEFAULT NOW());").Error
+	_ = db.Exec(`CREATE TABLE IF NOT EXISTS audit_logs (
+		id VARCHAR(64) PRIMARY KEY,
+		created_at TIMESTAMP NOT NULL DEFAULT NOW(),
+		actor VARCHAR(150) NOT NULL DEFAULT '',
+		actor_role VARCHAR(64) NOT NULL DEFAULT '',
+		action VARCHAR(80) NOT NULL DEFAULT '',
+		entity VARCHAR(80) NOT NULL DEFAULT '',
+		detail TEXT NOT NULL DEFAULT '',
+		category VARCHAR(40) NOT NULL DEFAULT 'AUTH'
+	);`).Error
+	_ = db.Exec("CREATE INDEX IF NOT EXISTS idx_audit_logs_created_at ON audit_logs (created_at DESC);").Error
 	// Functional indexes untuk mempercepat login serentak ratusan siswa (<2ms, bebas full table scan)
 	_ = db.Exec("CREATE INDEX IF NOT EXISTS idx_accounts_username_lower ON accounts (LOWER(TRIM(username)));").Error
 	_ = db.Exec("CREATE INDEX IF NOT EXISTS idx_accounts_nisn_lower ON accounts (LOWER(TRIM(nisn)));").Error
@@ -79,14 +90,6 @@ func (r *Repository) FindByUsername(ctx context.Context, username string) (*doma
 		uLower, uLower, uLower, uLower,
 	)
 
-	// Izinkan alias umum untuk super admin
-	if uLower == "superadmin" || uLower == "admin" {
-		query = r.db.WithContext(ctx).Where(
-			"LOWER(TRIM(username)) = ? OR LOWER(TRIM(username)) = 'superadmin.prambon' OR LOWER(TRIM(email)) = ? OR LOWER(TRIM(nim_nip)) = ?",
-			uLower, uLower, uLower,
-		)
-	}
-
 	err := query.First(&account).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, nil
@@ -96,6 +99,15 @@ func (r *Repository) FindByUsername(ctx context.Context, username string) (*doma
 	}
 
 	account.RoleName = r.getRoleNameCached(ctx, account.RoleId)
+	if strings.EqualFold(strings.TrimSpace(account.Username), domain.CentralAdminUsername) {
+		account.RoleName = "ADMIN"
+	} else if isLegacyAdminRole(account.RoleName) {
+		personType, err := r.getAccountPersonType(ctx, &account)
+		if err != nil {
+			return nil, err
+		}
+		account.PersonType = personType
+	}
 
 	var count int64
 	_ = r.db.WithContext(ctx).Table("student_faces").Where("user_id = ?", account.Id).Count(&count).Error
@@ -119,6 +131,56 @@ func (r *Repository) FindByUsername(ctx context.Context, username string) (*doma
 	r.syncClassNameFromSchoolPeople(ctx, &account)
 
 	return &account, nil
+}
+
+func isLegacyAdminRole(role string) bool {
+	switch strings.ToUpper(strings.TrimSpace(role)) {
+	case "SUPER_ADMIN", "ADMIN", "ADMIN_RAPOR", "ADMIN_PERPUS", "ADMIN_ABSENSI", "ADMIN_PROKTOR":
+		return true
+	default:
+		return false
+	}
+}
+
+func (r *Repository) getAccountPersonType(ctx context.Context, account *domain.Account) (string, error) {
+	if account == nil {
+		return "", nil
+	}
+
+	type schoolPerson struct {
+		PersonType string `gorm:"column:person_type"`
+	}
+	find := func(query string, args ...interface{}) (string, bool, error) {
+		var person schoolPerson
+		err := r.db.WithContext(ctx).
+			Table("school_people").
+			Select("person_type").
+			Where(query, args...).
+			First(&person).Error
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return "", false, nil
+		}
+		if err != nil {
+			return "", false, err
+		}
+		return strings.ToUpper(strings.TrimSpace(person.PersonType)), true, nil
+	}
+
+	identifier := strings.TrimSpace(account.NimNip)
+	if identifier == "" {
+		identifier = strings.TrimSpace(account.Nisn)
+	}
+	if identifier != "" {
+		if personType, found, err := find("nip = ? OR nisn = ?", identifier, identifier); err != nil || found {
+			return personType, err
+		}
+	}
+	if personID := strings.TrimSpace(account.PersonID); personID != "" && personID != strings.TrimSpace(account.Id) {
+		if personType, found, err := find("id = ?", personID); err != nil || found {
+			return personType, err
+		}
+	}
+	return "", nil
 }
 
 func (r *Repository) syncClassNameFromSchoolPeople(ctx context.Context, account *domain.Account) {
@@ -508,4 +570,42 @@ func (r *Repository) SetSetting(ctx context.Context, key string, value string) e
 		r.settingCacheMu.Unlock()
 	}
 	return err
+}
+
+func (r *Repository) InsertAuditLog(ctx context.Context, entry *domain.AuditLog) error {
+	if entry == nil {
+		return nil
+	}
+	if strings.TrimSpace(entry.ID) == "" {
+		entry.ID = "log-" + uuid.New().String()
+	}
+	if entry.CreatedAt.IsZero() {
+		entry.CreatedAt = time.Now()
+	}
+	return r.db.WithContext(ctx).Create(entry).Error
+}
+
+func (r *Repository) ListAuditLogs(ctx context.Context, category, search string, limit int) ([]*domain.AuditLog, error) {
+	if limit <= 0 || limit > 200 {
+		limit = 100
+	}
+	var list []*domain.AuditLog
+	q := r.db.WithContext(ctx).Model(&domain.AuditLog{})
+	cat := strings.ToUpper(strings.TrimSpace(category))
+	if cat != "" && cat != "ALL" {
+		q = q.Where("UPPER(category) = ?", cat)
+	}
+	if kw := strings.TrimSpace(search); kw != "" {
+		like := "%" + kw + "%"
+		q = q.Where("(actor ILIKE ? OR action ILIKE ? OR entity ILIKE ? OR detail ILIKE ?)", like, like, like, like)
+	}
+	if err := q.Order("created_at DESC").Limit(limit).Find(&list).Error; err != nil {
+		return nil, err
+	}
+	for _, item := range list {
+		if !item.CreatedAt.IsZero() {
+			item.Timestamp = item.CreatedAt.In(time.Local).Format("02/01/2006 15.04.05")
+		}
+	}
+	return list, nil
 }

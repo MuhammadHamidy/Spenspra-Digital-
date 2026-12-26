@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"os"
 	"strings"
 	"time"
 
@@ -39,14 +40,118 @@ func normalizeClassKey(v string) string {
 	return s
 }
 
-func triggerAsyncRaporSync() {
+func triggerAsyncRaporSync(authHeader string) {
+	tokenHeader := strings.Clone(strings.TrimSpace(authHeader))
 	go func() {
-		client := &http.Client{Timeout: 5 * time.Second}
-		req, err := http.NewRequest(http.MethodPost, "http://rapor-api:8080/api/school/sync-sso", nil)
-		if err == nil {
-			_, _ = client.Do(req)
+		base := strings.TrimRight(strings.TrimSpace(os.Getenv("RAPOR_API_URL")), "/")
+		if base == "" {
+			base = "http://localhost:8082"
 		}
+		client := &http.Client{Timeout: 5 * time.Second}
+		req, err := http.NewRequest(http.MethodPost, base+"/api/school/sync-sso", nil)
+		if err != nil {
+			return
+		}
+		if tokenHeader != "" {
+			req.Header.Set("Authorization", tokenHeader)
+		}
+		_, _ = client.Do(req)
 	}()
+}
+
+func matchingAccountsQuery(tx *gorm.DB, studentSSOID, studentNISN string) *gorm.DB {
+	nisn := strings.TrimSpace(studentNISN)
+	q := tx.Table("accounts")
+	if nisn != "" {
+		return q.Where(
+			"person_id = ? OR id = ? OR (nisn <> '' AND nisn = ?) OR (nim_nip <> '' AND nim_nip = ?) OR (username <> '' AND username = ? AND (role_id = 'role-siswa' OR role_id = 'SISWA'))",
+			studentSSOID, studentSSOID, nisn, nisn, nisn,
+		)
+	}
+	return q.Where("person_id = ? OR id = ?", studentSSOID, studentSSOID)
+}
+
+func uniqueNonEmptyIDs(ids ...string) []string {
+	seen := make(map[string]bool, len(ids))
+	out := make([]string, 0, len(ids))
+	for _, id := range ids {
+		trimmed := strings.TrimSpace(id)
+		if trimmed != "" && !seen[trimmed] {
+			seen[trimmed] = true
+			out = append(out, trimmed)
+		}
+	}
+	return out
+}
+
+func syncStudentEnrollments(
+	tx *gorm.DB,
+	accountIDs []string,
+	studentSSOID string,
+	classByKey map[string][]string,
+	fromClassName string,
+	toClassName string,
+	academicYear string,
+	isActive bool,
+	now time.Time,
+) {
+	cleanupIDs := uniqueNonEmptyIDs(append(append([]string{}, accountIDs...), studentSSOID)...)
+	if len(cleanupIDs) == 0 {
+		return
+	}
+	enrollIDs := uniqueNonEmptyIDs(accountIDs...)
+	if len(enrollIDs) == 0 {
+		enrollIDs = uniqueNonEmptyIDs(studentSSOID)
+	}
+
+	fromKey := normalizeClassKey(fromClassName)
+	targetKey := normalizeClassKey(toClassName)
+
+	if !isActive {
+		_ = tx.Table("class_enrollments").Where("student_id IN ?", cleanupIDs).Delete(nil).Error
+		return
+	}
+
+	if fromKey != "" && fromKey != targetKey {
+		if oldClassIDs := classByKey[fromKey]; len(oldClassIDs) > 0 {
+			_ = tx.Table("class_enrollments").Where("class_id IN ? AND student_id IN ?", oldClassIDs, cleanupIDs).Delete(nil).Error
+		}
+	}
+
+	trimmedTarget := strings.TrimSpace(toClassName)
+	if trimmedTarget == "" || targetKey == "" {
+		return
+	}
+	if len(classByKey[targetKey]) == 0 {
+		newClassID := uuid.New().String()
+		newClassRow := map[string]interface{}{
+			"id":            newClassID,
+			"class_code":    trimmedTarget,
+			"academic_year": academicYear,
+			"room":          "Ruang " + trimmedTarget,
+			"dosen_id":      nil,
+		}
+		if createErr := tx.Table("classes").Create(newClassRow).Error; createErr == nil {
+			classByKey[targetKey] = append(classByKey[targetKey], newClassID)
+		}
+	}
+
+	if fromKey != targetKey || len(classByKey[targetKey]) > 0 {
+		for _, cid := range classByKey[targetKey] {
+			for _, sid := range enrollIDs {
+				var cnt int64
+				_ = tx.Table("class_enrollments").Where("class_id = ? AND student_id = ?", cid, sid).Count(&cnt).Error
+				if cnt == 0 {
+					_ = tx.Table("class_enrollments").Create(map[string]interface{}{
+						"id":          uuid.New().String(),
+						"class_id":    cid,
+						"student_id":  sid,
+						"enrolled_at": now,
+					}).Error
+				}
+			}
+		}
+	}
 }
 
 func (r *repository) ListActiveStudents(ctx context.Context, sourceClass string) ([]domain.StudentCandidate, error) {
@@ -134,41 +239,45 @@ func (r *repository) ExecutePromotionBatch(ctx context.Context, batch *domain.Pr
 			}
 			if it.GraduationYear != nil {
 				spUpdates["graduation_year"] = *it.GraduationYear
+			} else if targetStatus == "ACTIVE" {
+				spUpdates["graduation_year"] = nil
 			}
-			if err := tx.Table("school_people").Where("id = ?", it.StudentSSOID).Updates(spUpdates).Error; err != nil {
-				return err
+			spRes := tx.Table("school_people").Where("id = ?", it.StudentSSOID).Updates(spUpdates)
+			if spRes.Error != nil {
+				return spRes.Error
+			}
+			if spRes.RowsAffected == 0 && strings.TrimSpace(it.StudentNISN) != "" {
+				if err := tx.Table("school_people").
+					Where("person_type = ? AND nisn = ?", "SISWA", strings.TrimSpace(it.StudentNISN)).
+					Updates(spUpdates).Error; err != nil {
+					return err
+				}
 			}
 
 			// Sinkronkan class_name & status ke tabel accounts (tanpa menyentuh username/password/nisn)
+			var accountIDs []string
+			_ = matchingAccountsQuery(tx, it.StudentSSOID, it.StudentNISN).Pluck("id", &accountIDs).Error
+
 			accUpdates := map[string]interface{}{
 				"class_name":     it.ToClassName,
 				"student_status": targetStatus,
 				"is_active":      isActive,
 				"updated_at":     now,
 			}
-			accWhere := tx.Table("accounts").Where("person_id = ? OR id = ?", it.StudentSSOID, it.StudentSSOID)
-			if strings.TrimSpace(it.StudentNISN) != "" {
-				accWhere = tx.Table("accounts").Where("person_id = ? OR id = ? OR (nisn <> '' AND nisn = ?)", it.StudentSSOID, it.StudentSSOID, strings.TrimSpace(it.StudentNISN))
-			}
-			_ = accWhere.Updates(accUpdates).Error
+			_ = matchingAccountsQuery(tx, it.StudentSSOID, it.StudentNISN).Updates(accUpdates).Error
 
-			// Perbarui enrollment kelas jika kelas baru berbeda dan terdaftar di tabel classes
-			if isActive && strings.TrimSpace(it.ToClassName) != "" && normalizeClassKey(it.FromClassName) != normalizeClassKey(it.ToClassName) {
-				if targetClassIDs, ok := classByKey[normalizeClassKey(it.ToClassName)]; ok && len(targetClassIDs) > 0 {
-					for _, cid := range targetClassIDs {
-						var cnt int64
-						_ = tx.Table("class_enrollments").Where("class_id = ? AND student_id = ?", cid, it.StudentSSOID).Count(&cnt).Error
-						if cnt == 0 {
-							_ = tx.Table("class_enrollments").Create(map[string]interface{}{
-								"id":          uuid.New().String(),
-								"class_id":    cid,
-								"student_id":  it.StudentSSOID,
-								"enrolled_at": now,
-							}).Error
-						}
-					}
-				}
-			}
+			// Perbarui enrollment kelas (auto-buat kelas tujuan jika belum ada, hapus enrollment kelas lama, tambah enrollment baru)
+			syncStudentEnrollments(
+				tx,
+				accountIDs,
+				it.StudentSSOID,
+				classByKey,
+				it.FromClassName,
+				it.ToClassName,
+				batch.ToAcademicYear,
+				isActive,
+				now,
+			)
 		}
 
 		if len(histories) > 0 {
@@ -190,7 +299,7 @@ func (r *repository) ExecutePromotionBatch(ctx context.Context, batch *domain.Pr
 		return err
 	}
 
-	triggerAsyncRaporSync()
+	triggerAsyncRaporSync(domain.AuthHeaderFromContext(ctx))
 	return nil
 }
 
@@ -214,6 +323,19 @@ func (r *repository) RollbackPromotionBatch(ctx context.Context, batchID, actorI
 			return err
 		}
 
+		var classRows []struct {
+			ID        string `gorm:"column:id"`
+			ClassCode string `gorm:"column:class_code"`
+		}
+		_ = tx.Table("classes").Select("id, class_code").Find(&classRows).Error
+		classByKey := make(map[string][]string, len(classRows))
+		for _, cr := range classRows {
+			k := normalizeClassKey(cr.ClassCode)
+			if k != "" {
+				classByKey[k] = append(classByKey[k], cr.ID)
+			}
+		}
+
 		for _, h := range histories {
 			prevStatus := h.FromStudentStatus
 			if prevStatus == "" {
@@ -228,9 +350,20 @@ func (r *repository) RollbackPromotionBatch(ctx context.Context, batchID, actorI
 				"graduation_year": nil,
 				"updated_at":      now,
 			}
-			if err := tx.Table("school_people").Where("id = ?", h.StudentSSOID).Updates(spUpdates).Error; err != nil {
-				return err
+			spRes := tx.Table("school_people").Where("id = ?", h.StudentSSOID).Updates(spUpdates)
+			if spRes.Error != nil {
+				return spRes.Error
 			}
+			if spRes.RowsAffected == 0 && strings.TrimSpace(h.StudentNISN) != "" {
+				if err := tx.Table("school_people").
+					Where("person_type = ? AND nisn = ?", "SISWA", strings.TrimSpace(h.StudentNISN)).
+					Updates(spUpdates).Error; err != nil {
+					return err
+				}
+			}
+
+			var accountIDs []string
+			_ = matchingAccountsQuery(tx, h.StudentSSOID, h.StudentNISN).Pluck("id", &accountIDs).Error
 
 			accUpdates := map[string]interface{}{
 				"class_name":     h.FromClassName,
@@ -238,11 +371,19 @@ func (r *repository) RollbackPromotionBatch(ctx context.Context, batchID, actorI
 				"is_active":      prevActive,
 				"updated_at":     now,
 			}
-			accWhere := tx.Table("accounts").Where("person_id = ? OR id = ?", h.StudentSSOID, h.StudentSSOID)
-			if strings.TrimSpace(h.StudentNISN) != "" {
-				accWhere = tx.Table("accounts").Where("person_id = ? OR id = ? OR (nisn <> '' AND nisn = ?)", h.StudentSSOID, h.StudentSSOID, strings.TrimSpace(h.StudentNISN))
-			}
-			_ = accWhere.Updates(accUpdates).Error
+			_ = matchingAccountsQuery(tx, h.StudentSSOID, h.StudentNISN).Updates(accUpdates).Error
+
+			syncStudentEnrollments(
+				tx,
+				accountIDs,
+				h.StudentSSOID,
+				classByKey,
+				h.ToClassName,
+				h.FromClassName,
+				batch.FromAcademicYear,
+				prevActive,
+				now,
+			)
 		}
 
 		if err := tx.Model(&domain.PromotionBatch{}).Where("id = ?", batchID).Updates(map[string]interface{}{
@@ -262,7 +403,7 @@ func (r *repository) RollbackPromotionBatch(ctx context.Context, batchID, actorI
 		return nil, err
 	}
 
-	triggerAsyncRaporSync()
+	triggerAsyncRaporSync(domain.AuthHeaderFromContext(ctx))
 	return &batch, nil
 }
 

@@ -1,32 +1,20 @@
-const BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080/api';
+import { API_BASE_URL } from '@/lib/common/config';
+import { tokenStorage } from '@/lib/common/tokenStorage';
 
-const DEFAULT_DEADLINES = [
-  {
-    id: 'dl-pts-1',
-    type: 'PTS',
-    title: 'Penilaian Tengah Semester (PTS) Ganjil',
-    deadline_at: '2026-10-20T23:59:00.000Z',
-    is_open: true,
-    announcement: 'Batas akhir penginputan nilai PTS oleh guru mata pelajaran di SMPN 1 Prambon. Mohon selesaikan sebelum tenggat waktu.',
-    academic_year: '2026/2027',
-    semester: '1',
-  },
-  {
-    id: 'dl-uas-1',
-    type: 'UAS',
-    title: 'Penilaian Akhir Semester (PAS/SAS) Ganjil',
-    deadline_at: '2026-11-15T23:59:00.000Z',
-    is_open: true,
-    announcement: 'Batas akhir penginputan nilai akhir semester untuk penerbitan dan cetak buku rapor.',
-    academic_year: '2026/2027',
-    semester: '1',
-  },
-];
+function buildDeadlineHeaders() {
+  const token = tokenStorage.getToken();
+  const institutionId = tokenStorage.getInstitutionId();
+  return {
+    'Content-Type': 'application/json',
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...(institutionId ? { 'X-Institution-Id': institutionId } : {}),
+  };
+}
 
 const STORAGE_KEY = 'spenspra_rapor_deadlines';
 
 function getLocalDeadlines() {
-  if (typeof window === 'undefined') return DEFAULT_DEADLINES;
+  if (typeof window === 'undefined') return [];
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw !== null) {
@@ -34,7 +22,7 @@ function getLocalDeadlines() {
       if (Array.isArray(parsed)) return parsed;
     }
   } catch {}
-  return DEFAULT_DEADLINES;
+  return [];
 }
 
 function saveLocalDeadlines(list) {
@@ -46,9 +34,13 @@ function saveLocalDeadlines(list) {
 
 export const deadlineApiAdapter = {
   getDeadlines: async () => {
+    if (!tokenStorage.getToken()) {
+      return getLocalDeadlines();
+    }
     try {
-      const res = await fetch(`${BASE_URL}/grades/deadlines`, {
-        headers: { 'Content-Type': 'application/json' },
+      const res = await fetch(`${API_BASE_URL}/grades/deadlines`, {
+        headers: buildDeadlineHeaders(),
+        credentials: 'include',
         cache: 'no-store',
       });
       if (res.ok) {
@@ -78,9 +70,10 @@ export const deadlineApiAdapter = {
 
     // 2. Simpan ke backend
     try {
-      const res = await fetch(`${BASE_URL}/grades/deadlines`, {
+      const res = await fetch(`${API_BASE_URL}/grades/deadlines`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: buildDeadlineHeaders(),
+        credentials: 'include',
         body: JSON.stringify(deadlineData),
       });
       if (res.ok) {
@@ -102,9 +95,10 @@ export const deadlineApiAdapter = {
 
     // 2. Sync ke backend
     try {
-      await fetch(`${BASE_URL}/grades/deadlines/${id}`, {
+      await fetch(`${API_BASE_URL}/grades/deadlines/${id}`, {
         method: 'DELETE',
-        headers: { 'Content-Type': 'application/json' },
+        headers: buildDeadlineHeaders(),
+        credentials: 'include',
       });
     } catch (e) {
       console.warn('Gagal sync hapus deadline ke backend:', e.message);

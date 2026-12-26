@@ -1,12 +1,37 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { CaretDown, CaretLeft, Compass, House, SignOut } from '@phosphor-icons/react';
+import ConfirmModal from '@/components/ConfirmModal';
+import OnboardingTour, {
+  triggerOpenRoleGuide,
+  triggerRestartTour,
+} from '@/components/OnboardingTour';
+import { PageBackgroundDecor } from '@/components/MotionPrimitives';
+import { Badge, Button } from '@/components/ui';
 import { kesiswaanApi } from '@/lib/kesiswaanApi';
+import { resolveRoleGuide, resolveTour } from '@/lib/tourGuides';
+
+function KesiswaanTourBridge({ pathname, user, role, disabled = false }) {
+  const searchParams = useSearchParams();
+  return (
+    <OnboardingTour
+      appKey="kesiswaan"
+      pathname={pathname}
+      searchParamsString={searchParams ? searchParams.toString() : ''}
+      user={user}
+      role={role}
+      disabled={disabled}
+      resolveTour={resolveTour}
+      resolveRoleGuide={resolveRoleGuide}
+    />
+  );
+}
 import {
   buildSsoLoginUrl,
-  canManagePlotting,
+  computeDefaultAcademicPeriod,
   getSsoPortalBaseUrl,
   getUserRole,
   isPrincipalRole,
@@ -16,7 +41,7 @@ import {
 
 export function useKesiswaanAuth() {
   const [user, setUser] = useState(null);
-  const [period, setPeriod] = useState({ academicYear: '2026/2027', semester: 'GANJIL' });
+  const [period, setPeriod] = useState(() => computeDefaultAcademicPeriod());
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -68,166 +93,387 @@ export function useKesiswaanAuth() {
     setUser(null);
     const ssoBase = getSsoPortalBaseUrl();
     if (typeof window !== 'undefined') {
-      window.location.href = `${ssoBase}/login`;
+      window.location.href = `${ssoBase}/?logout=1`;
     }
   };
 
   return { user, role: getUserRole(user), period, loading, logout };
 }
 
-export default function AppShell({ children }) {
+function getInitials(name) {
+  const parts = String(name || 'U').trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'U';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0] || ''}${parts[1][0] || ''}`.toUpperCase();
+}
+
+function getBreadcrumb(pathname) {
+  if (!pathname || pathname === '/') {
+    return { section: 'Kesiswaan', sub: 'Beranda Layanan' };
+  }
+  if (pathname.startsWith('/pelanggaran')) {
+    return { section: 'Kesiswaan', sub: 'Catat Poin Pelanggaran' };
+  }
+  if (pathname.startsWith('/sikap')) {
+    return { section: 'Kesiswaan', sub: 'Jurnal Penilaian Sikap' };
+  }
+  if (pathname.startsWith('/ekskul')) {
+    return { section: 'Kesiswaan', sub: 'Ekstrakurikuler' };
+  }
+  if (pathname.startsWith('/ketertiban')) {
+    return { section: 'Kesiswaan', sub: 'Ketertiban & Poin Pelanggaran' };
+  }
+  if (pathname.startsWith('/prestasi')) {
+    return { section: 'Kesiswaan', sub: 'Prestasi Siswa' };
+  }
+  if (pathname.startsWith('/bk/konseling')) {
+    return { section: 'Bimbingan Konseling', sub: 'Ruang Konseling' };
+  }
+  if (pathname.startsWith('/bk/panel')) {
+    return { section: 'Bimbingan Konseling', sub: 'Panel Guru BK' };
+  }
+  if (pathname.startsWith('/kurikulum/perangkat')) {
+    return { section: 'Kurikulum', sub: 'Perangkat Pembelajaran' };
+  }
+  if (pathname.startsWith('/kurikulum/monitoring')) {
+    return { section: 'Kurikulum', sub: 'Monitoring Perangkat' };
+  }
+  if (pathname.startsWith('/presensi/jurnal')) {
+    return { section: 'Presensi', sub: 'Jurnal Mengajar JP' };
+  }
+  if (pathname.startsWith('/presensi/jadwal-piket')) {
+    return { section: 'Presensi', sub: 'Jadwal & Guru Piket' };
+  }
+  if (pathname.startsWith('/presensi/wa-ortu')) {
+    return { section: 'Presensi', sub: 'Rekap WA Orang Tua' };
+  }
+  if (pathname.startsWith('/attendance/session')) {
+    return { section: 'Presensi', sub: 'Sesi Pemindai QR' };
+  }
+  if (pathname.startsWith('/attendance/monitoring')) {
+    return { section: 'Presensi', sub: 'Monitoring QR' };
+  }
+  if (pathname.startsWith('/attendance')) {
+    return { section: 'Presensi', sub: 'Presensi QR Kelas' };
+  }
+  return { section: 'Kesiswaan', sub: 'Layanan Sekolah' };
+}
+
+function formatRoleLabel(role) {
+  const r = String(role || '').toUpperCase();
+  if (!r) return 'Pengguna';
+  if (r === 'SISWA' || r === 'STUDENT' || r === 'MURID') return 'Peserta Didik';
+  if (r.includes('KEPALA')) return 'Kepala Sekolah';
+  if (r === 'SUPER_ADMIN') return 'Super Admin';
+  if (r === 'ADMIN') return 'Admin Sekolah';
+  if (r === 'GURU_BK' || r === 'BK' || r === 'KONSELOR') return 'Guru BK';
+  if (r === 'WAKA_KURIKULUM') return 'Waka Kurikulum';
+  if (r === 'WAKA_KESISWAAN') return 'Waka Kesiswaan';
+  if (r === 'WALI_KELAS') return 'Wali Kelas';
+  if (r === 'GURU') return 'Pendidik';
+  return r.replace(/_/g, ' ');
+}
+
+export default function AppShell({ children, hideBackgroundDecor = false }) {
   const pathname = usePathname();
+  const router = useRouter();
   const { user, role, period, loading, logout } = useKesiswaanAuth();
-  const [collapsed, setCollapsed] = useState(false);
-  const [mobileOpen, setMobileOpen] = useState(false);
   const isSiswa = isStudentRole(role);
   const isKepsek = isPrincipalRole(role);
-  const showBKPanel = canManagePlotting(role) && !isKepsek;
+  const isAdmin = role === 'ADMIN' || role === 'SUPER_ADMIN';
+
+  const [isAccountOpen, setIsAccountOpen] = useState(false);
+  const [isLogoutConfirmOpen, setIsLogoutConfirmOpen] = useState(false);
+  const [isEmbedded, setIsEmbedded] = useState(false);
+  const dropdownRef = useRef(null);
 
   useEffect(() => {
-    const savedState = document.cookie
-      .split('; ')
-      .find((cookie) => cookie.startsWith('kesiswaan-nav-collapsed='));
-    if (savedState) setCollapsed(savedState.split('=')[1] === 'true');
-  }, []);
+    setIsAccountOpen(false);
+    if (typeof window !== 'undefined') {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        if (params.get('embed') === '1') {
+          sessionStorage.setItem('spenspra_embed_mode', '1');
+        }
+        const inIframe = window.self !== window.top;
+        setIsEmbedded(inIframe || sessionStorage.getItem('spenspra_embed_mode') === '1');
+      } catch {
+        setIsEmbedded(false);
+      }
+    }
+  }, [pathname]);
 
   useEffect(() => {
-    if (!mobileOpen) return undefined;
-    const handleKeyDown = (event) => {
-      if (event.key === 'Escape') setMobileOpen(false);
+    if (!isEmbedded || typeof window === 'undefined') return undefined;
+    try {
+      window.parent?.postMessage(
+        { type: 'SPENSPRA_EMBED_READY', app: 'kesiswaan', path: pathname },
+        '*'
+      );
+    } catch {}
+
+    const handleEmbedMessage = (event) => {
+      if (event.source !== window.parent) return;
+      if (event.data?.type !== 'SPENSPRA_EMBED_NAVIGATE') return;
+      const nextPath = String(event.data.path || '');
+      if (nextPath.startsWith('/') && !nextPath.startsWith('//')) {
+        router.push(nextPath);
+      }
     };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [mobileOpen]);
 
-  const canMonitorKurikulum =
-    !!user &&
-    !isSiswa &&
-    (isKepsek || canManagePlotting(role) || ['ADMIN', 'SUPER_ADMIN', 'WAKA_KURIKULUM'].includes(role));
+    window.addEventListener('message', handleEmbedMessage);
+    return () => window.removeEventListener('message', handleEmbedMessage);
+  }, [isEmbedded, pathname, router]);
 
-  const navItems = [
-    { href: '/', label: 'Beranda Kesiswaan' },
-    { href: '/ketertiban', label: 'Ketertiban & Prestasi', show: !!user },
-    { href: '/kurikulum/perangkat', label: 'Perangkat Pembelajaran', show: !!user && !isSiswa },
-    { href: '/kurikulum/monitoring', label: 'Monitoring Perangkat', show: canMonitorKurikulum },
-    { href: '/presensi/jurnal', label: 'Presensi & Jurnal JP', show: !!user && !isSiswa },
-    { href: '/presensi/jadwal-piket', label: 'Jadwal & Guru Piket', show: !!user && !isSiswa },
-    { href: '/presensi/wa-ortu', label: 'Rekap WA Ortu', show: !!user && !isSiswa },
-    { href: '/attendance', label: 'Presensi QR', show: !!user && !isSiswa },
-    {
-      href: '/bk/konseling',
-      label: 'Konseling & Bot AI BK',
-      show: !!user && isSiswa && !isKepsek,
-    },
-    { href: '/bk/panel', label: 'Panel Guru BK & Plotting', show: !!user && showBKPanel },
-  ].filter((item) => item.show !== false);
+  useEffect(() => {
+    if (!isAccountOpen) return undefined;
+    const handleOutside = (e) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
+        setIsAccountOpen(false);
+      }
+    };
+    const handleEsc = (e) => {
+      if (e.key === 'Escape') setIsAccountOpen(false);
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleEsc);
+    };
+  }, [isAccountOpen]);
 
+  const ssoBase = getSsoPortalBaseUrl();
   const ssoHomeUrl = isSiswa
-    ? `${getSsoPortalBaseUrl()}/siswa`
-    : user
-      ? `${getSsoPortalBaseUrl()}/guru`
-      : `${getSsoPortalBaseUrl()}/`;
-  const ssoHomeLabel = isSiswa ? '← Portal Siswa' : user ? '← Portal Guru' : '← Portal SSO';
-  const toggleSidebar = () => {
-    const next = !collapsed;
-    setCollapsed(next);
-    document.cookie = `kesiswaan-nav-collapsed=${next}; path=/; max-age=31536000; samesite=lax`;
-  };
+    ? `${ssoBase}/siswa`
+    : isKepsek
+      ? `${ssoBase}/kepsek`
+      : isAdmin
+        ? `${ssoBase}/superadmin`
+        : user
+          ? `${ssoBase}/guru`
+          : `${ssoBase}/`;
+
+  const ssoHomeLabel = isSiswa
+    ? 'Portal Siswa'
+    : isKepsek
+      ? 'Dashboard Kepsek'
+      : isAdmin
+        ? 'Panel Admin'
+        : user
+          ? 'Portal Guru'
+          : 'Portal SSO';
+
+  const breadcrumb = getBreadcrumb(pathname);
+  const displayName = user?.name || user?.full_name || user?.fullName || user?.username || 'Pengguna';
+  const displayId = user?.nip || user?.nimNip || user?.nisn || user?.username || '-';
+  const defaultPeriod = computeDefaultAcademicPeriod();
+  const periodYear = period?.year || period?.academicYear || defaultPeriod.academicYear;
+  const periodSem = String(period?.semester || defaultPeriod.semester).toUpperCase();
+  const periodSemLabel = periodSem === 'GENAP' ? 'Genap' : 'Ganjil';
+
+  if (isEmbedded) {
+    return (
+      <div className="min-h-full bg-[var(--bg)]">
+        <main className="app-main w-full">{children}</main>
+        <Suspense fallback={null}>
+          <KesiswaanTourBridge
+            pathname={pathname}
+            user={user}
+            role={role}
+            disabled={pathname.startsWith('/sso/callback')}
+          />
+        </Suspense>
+      </div>
+    );
+  }
 
   return (
-    <div className={`app-frame${collapsed ? ' is-collapsed' : ''}`}>
-      {mobileOpen && (
-        <button
-          type="button"
-          className="app-drawer-backdrop"
-          aria-label="Tutup menu"
-          onClick={() => setMobileOpen(false)}
-        />
-      )}
-
-      <aside className={`app-sidebar${mobileOpen ? ' is-open' : ''}`} aria-label="Navigasi utama">
-        <Link href="/" className="app-brand" onClick={() => setMobileOpen(false)}>
-          <span className="app-brand-logo">
-            <img src="/image/new_logo_prambon.png" alt="Logo SMPN 1 Prambon" />
-          </span>
-          <span className="app-brand-copy">
-            <strong>KESISWAAN &amp; BK SPENSPRA</strong>
-            <small>SMP Negeri 1 Prambon · T.A {period.academicYear} ({period.semester})</small>
-          </span>
-        </Link>
-
-        <nav className="app-nav">
-          {navItems.map((item) => {
-            const active = pathname === item.href || (item.href !== '/' && pathname?.startsWith(item.href));
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                title={collapsed ? item.label : undefined}
-                aria-current={active ? 'page' : undefined}
-                onClick={() => setMobileOpen(false)}
-                className={`app-nav-link${active ? ' is-active' : ''}`}
+    <div
+      className={hideBackgroundDecor ? 'app-frame' : 'app-frame page-hero-shell'}
+      style={hideBackgroundDecor ? { background: '#F3F2FC' } : undefined}
+    >
+      {!hideBackgroundDecor && <PageBackgroundDecor />}
+      <div className="app-content relative z-10">
+        <header className="shell-header print:hidden">
+          <div className="shell-header-inner">
+            {/* Left: Single Contextual Back + Logo + Dynamic Breadcrumb */}
+            <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
+              <Button
+                href={ssoHomeUrl}
+                variant="secondary"
+                size="sm"
+                className="shrink-0"
+                title={`Kembali ke ${ssoHomeLabel}`}
+                startIcon={<CaretLeft size={14} weight="bold" aria-hidden="true" />}
               >
-                <span className="app-nav-icon" aria-hidden="true">{item.label.charAt(0)}</span>
-                <span className="app-nav-label">{item.label}</span>
+                <span className="hidden sm:inline">{ssoHomeLabel}</span>
+                <span className="sm:hidden">Portal</span>
+              </Button>
+
+              <span className="shell-divider hidden sm:block" aria-hidden="true" />
+
+              <Link href="/" className="flex min-w-0 flex-1 items-center gap-2.5">
+                <span className="shell-brand-logo">
+                  <img
+                    src="/image/new_logo_prambon.png"
+                    alt="Logo SMP Negeri 1 Prambon"
+                    className="h-full w-full object-contain"
+                  />
+                </span>
+                <div className="flex min-w-0 items-center gap-1.5">
+                  <span className="hidden sm:inline list-meta shrink-0">
+                    {breadcrumb.section}
+                  </span>
+                  <span className="hidden sm:inline list-meta" aria-hidden="true">/</span>
+                  <span className="list-title truncate max-w-[115px] sm:max-w-xs">
+                    {breadcrumb.sub}
+                  </span>
+                </div>
               </Link>
-            );
-          })}
-        </nav>
+            </div>
 
-        <div className="app-sidebar-bottom">
-          {!loading && user && (
-            <button type="button" onClick={logout} className="app-logout">
-              Keluar
-            </button>
-          )}
-          <button
-            type="button"
-            className="app-collapse-toggle"
-            aria-label={collapsed ? 'Perbesar menu' : 'Perkecil menu'}
-            aria-expanded={!collapsed}
-            onClick={toggleSidebar}
-          >
-            <span aria-hidden="true">{collapsed ? '›' : '‹'}</span>
-            <span className="app-nav-label">{collapsed ? 'Perbesar menu' : 'Perkecil menu'}</span>
-          </button>
-        </div>
-      </aside>
+            {/* Right: Active Period Pill + Account Pill Dropdown */}
+            <div className="flex shrink-0 items-center gap-2.5">
+              <Badge tone="primary" className="hidden md:inline-flex">
+                T.A {periodYear} · {periodSemLabel}
+              </Badge>
 
-      <div className="app-content">
-        <header className="app-topbar">
-          <button
-            type="button"
-            className="app-mobile-toggle"
-            aria-label="Buka menu navigasi"
-            aria-expanded={mobileOpen}
-            onClick={() => setMobileOpen(true)}
-          >
-            <span aria-hidden="true">☰</span>
-          </button>
-          <div className="app-topbar-heading">
-            <span className="app-topbar-title">KESISWAAN &amp; BK SPENSPRA</span>
-            <span className="app-topbar-period">T.A {period.academicYear} ({period.semester})</span>
-          </div>
-          <div className="app-topbar-actions">
-            <a href={ssoHomeUrl} className="app-sso-home">{ssoHomeLabel}</a>
-            {!loading && user ? (
-              <span className="app-user-chip">
-                <span className="app-user-avatar" aria-hidden="true">
-                  {(user.name || user.full_name || user.username || 'U').charAt(0).toUpperCase()}
-                </span>
-                <span className="app-user-copy">
-                  <strong>{user.name || user.full_name || user.username}</strong>
-                  <small>{role || 'USER'}</small>
-                </span>
-              </span>
-            ) : !loading ? (
-              <a href={buildSsoLoginUrl(pathname || '/')} className="app-login-link">Masuk SSO</a>
-            ) : null}
+              {!loading && user ? (
+                <div className="relative" ref={dropdownRef}>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => setIsAccountOpen((prev) => !prev)}
+                    aria-expanded={isAccountOpen}
+                    aria-haspopup="menu"
+                    title="Menu Akun & Navigasi"
+                    endIcon={
+                      <CaretDown
+                        size={14}
+                        weight="bold"
+                        className={`transition-transform duration-150 ${
+                          isAccountOpen ? 'rotate-180' : ''
+                        }`}
+                        aria-hidden="true"
+                      />
+                    }
+                  >
+                    <span className="inline-flex items-center gap-2">
+                      <span className="shell-avatar">
+                        {getInitials(displayName)}
+                      </span>
+                      <span className="hidden max-w-36 truncate sm:block">
+                        {displayName}
+                      </span>
+                    </span>
+                  </Button>
+
+                  {isAccountOpen && (
+                    <div role="menu" className="shell-dropdown">
+                      <div className="shell-dropdown-head">
+                        <p className="list-title truncate">{displayName}</p>
+                        <p className="list-meta truncate">{displayId}</p>
+                        <Badge tone="primary" className="self-start">
+                          {formatRoleLabel(role)}
+                        </Badge>
+                      </div>
+
+                      <div>
+                        {pathname !== '/' && !isSiswa && (
+                          <Link
+                            href="/"
+                            onClick={() => setIsAccountOpen(false)}
+                            className="shell-dropdown-item"
+                          >
+                            <House size={16} weight="duotone" className="shrink-0" aria-hidden="true" />
+                            <span>Beranda Kesiswaan</span>
+                          </Link>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsAccountOpen(false);
+                            triggerRestartTour();
+                          }}
+                          className="shell-dropdown-item"
+                        >
+                          <Compass size={16} weight="duotone" className="shrink-0" aria-hidden="true" />
+                          <span>Ulangi Tur Halaman</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsAccountOpen(false);
+                            triggerOpenRoleGuide();
+                          }}
+                          className="shell-dropdown-item"
+                        >
+                          <Compass size={16} weight="duotone" className="shrink-0" aria-hidden="true" />
+                          <span>Panduan Peran</span>
+                        </button>
+                        <a
+                          href={ssoHomeUrl}
+                          onClick={() => setIsAccountOpen(false)}
+                          className="shell-dropdown-item"
+                        >
+                          <CaretLeft size={16} weight="bold" className="shrink-0" aria-hidden="true" />
+                          <span>Kembali ke {ssoHomeLabel}</span>
+                        </a>
+                      </div>
+
+                      <div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsAccountOpen(false);
+                            setIsLogoutConfirmOpen(true);
+                          }}
+                          className="shell-dropdown-item is-danger"
+                        >
+                          <SignOut size={16} weight="duotone" className="shrink-0" aria-hidden="true" />
+                          <span>Keluar Sesi</span>
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ) : !loading ? (
+                <Button
+                  href={buildSsoLoginUrl(pathname || '/')}
+                  variant="primary"
+                  size="sm"
+                >
+                  Masuk SSO
+                </Button>
+              ) : null}
+            </div>
           </div>
         </header>
 
-        <main className="app-main">{children}</main>
+        <ConfirmModal
+          isOpen={isLogoutConfirmOpen}
+          title="Konfirmasi Keluar Sesi"
+          message="Apakah Anda yakin ingin keluar dari sesi SSO SMPN 1 Prambon? Seluruh akses portal sekolah aktif akan diakhiri."
+          confirmText="Ya, Keluar Sesi"
+          cancelText="Batal"
+          isDanger={true}
+          onConfirm={logout}
+          onCancel={() => setIsLogoutConfirmOpen(false)}
+        />
+
+        <main className="app-main flex-1 w-full">
+          {children}
+        </main>
+        <Suspense fallback={null}>
+          <KesiswaanTourBridge
+            pathname={pathname}
+            user={user}
+            role={role}
+            disabled={pathname.startsWith('/sso/callback')}
+          />
+        </Suspense>
       </div>
     </div>
   );

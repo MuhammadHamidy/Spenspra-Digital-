@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import {
   formatRaporDescription,
   getDynamicReportDate,
@@ -458,7 +459,7 @@ export default function BulkStudentReportModal({
     }
   }, [isOpen, students]);
 
-  if (!isOpen) return null;
+  if (!isOpen || typeof document === 'undefined') return null;
 
   const totalStudents = students.length;
   const completeStudents = students.filter((s) => s.isComplete).length;
@@ -561,36 +562,39 @@ export default function BulkStudentReportModal({
     URL.revokeObjectURL(url);
   };
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-slate-900/60 backdrop-blur-xs overflow-y-auto">
-      <div className="relative w-full max-w-4xl bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[92vh]">
+  return createPortal(
+    <div className="modal-overlay">
+      <div className="modal modal-xl">
         {/* Modal Header */}
-        <div className="flex flex-wrap items-center justify-between px-6 py-4 bg-gradient-to-r from-blue-900 via-indigo-900 to-slate-900 text-white border-b border-slate-800 gap-3">
+        <div className="modal-head flex-wrap gap-3">
           <div>
-            <div className="flex items-center gap-2">
-              <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-500/30 text-blue-200 uppercase tracking-wider border border-blue-400/30">
+            <div className="actions">
+              <span className="badge badge-primary">
                 Fitur Cetak Massal Rapor
               </span>
-              <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/30 text-emerald-200 border border-emerald-400/30">
+              <span className="badge badge-success">
                 Kelas {selectedClass} • {academicYear} ({semester})
               </span>
             </div>
-            <h2 className="text-lg font-bold text-white mt-1">
+            <h2 className="page-title mt-1">
               Cetak Massal Rapor 1 Rombel (Bulk PDF Generation)
             </h2>
-            <p className="text-xs text-blue-200">
+            <p className="modal-subtitle">
               Mencetak seluruh lembar rapor siswa dalam format A4 / F4 terstandar dalam satu dokumen PDF siap cetak.
             </p>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="actions">
             {/* Pemilih Ukuran Kertas Bulk */}
-            <div className="flex items-center gap-1.5 bg-white/10 backdrop-blur-xs border border-white/20 rounded-xl px-2.5 py-1 text-white">
-              <span className="text-[11px] font-bold text-white/80">Kertas:</span>
+            <div className="flex items-center gap-2">
+              <label className="label" htmlFor="bulk-paper-size">
+                Kertas:
+              </label>
               <select
+                id="bulk-paper-size"
                 value={paperSize}
                 onChange={(e) => setPaperSize(e.target.value)}
-                className="text-xs font-semibold text-white bg-transparent border-none focus:outline-none cursor-pointer [&>option]:text-slate-900"
+                className="select w-auto"
                 title="Pilih ukuran kertas cetak massal rapor"
               >
                 <option value="A4">A4 (210 × 297 mm)</option>
@@ -602,7 +606,8 @@ export default function BulkStudentReportModal({
             <button
               type="button"
               onClick={onClose}
-              className="p-2 text-white/70 hover:text-white hover:bg-white/10 rounded-lg transition cursor-pointer"
+              className="btn btn-ghost btn-sm"
+              aria-label="Tutup"
             >
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
@@ -612,126 +617,117 @@ export default function BulkStudentReportModal({
         </div>
 
         {/* Modal Body */}
-        <div className="flex-1 overflow-y-auto p-6 space-y-6 bg-slate-50">
+        <div className="modal-body">
           {/* Panel Konfigurasi Cetak */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">
-                Titimangsa Tanggal Rapor:
-              </label>
-              <input
-                type="text"
-                value={reportDate}
-                onChange={(e) => setReportDate(e.target.value)}
-                placeholder="Contoh: 20 April 2026"
-                className="w-full px-3 py-1.5 text-xs rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#1E4DBD] bg-white"
-              />
-              <span className="text-[10px] text-slate-500 mt-1 block">
-                Dicetak pada kolom pengesahan orang tua/wali.
-              </span>
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">
-                Format Pengesahan:
-              </label>
-              <div className="text-xs text-slate-800 font-medium py-1">
-                {endorsement?.status === 'APPROVED' || endorsement?.signature_data
-                  ? '3 Kolom (Disahkan Kepala Sekolah + Wali Kelas)'
-                  : '2 Kolom (Wali Kelas & Orang Tua/Wali)'}
+          <div className="card">
+            <div className="form">
+              <div className="field">
+                <label className="label" htmlFor="bulk-report-date">
+                  Titimangsa Tanggal Rapor:
+                </label>
+                <input
+                  id="bulk-report-date"
+                  type="text"
+                  value={reportDate}
+                  onChange={(e) => setReportDate(e.target.value)}
+                  placeholder="Contoh: 20 April 2026"
+                  className="input"
+                />
+                <span className="hint">
+                  Dicetak pada kolom pengesahan orang tua/wali.
+                </span>
               </div>
-              <span className="text-[10px] text-emerald-600 font-semibold block">
-                {endorsement?.status === 'APPROVED' || endorsement?.signature_data
-                  ? `✓ Disahkan oleh ${endorsement?.principal_name || 'Kepala Sekolah'}`
-                  : '✓ Sesuai Format Rapor Sisipan Resmi'}
-              </span>
-            </div>
 
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">
-                Wali Kelas & NIP:
-              </label>
-              <p className="text-xs font-semibold text-slate-800 truncate">
-                {teacherName || 'Wali Kelas'}
-              </p>
-              <p className="text-[11px] text-slate-500">
-                NIP. {teacherNip || '-'}
-              </p>
+              <div className="field">
+                <span className="label">Format Pengesahan:</span>
+                <div className="doc-box">
+                  <div className="list-title">
+                    {endorsement?.status === 'APPROVED' || endorsement?.signature_data
+                      ? '3 Kolom (Disahkan Kepala Sekolah + Wali Kelas)'
+                      : '2 Kolom (Wali Kelas & Orang Tua/Wali)'}
+                  </div>
+                  <div className="list-meta mt-1">
+                    {endorsement?.status === 'APPROVED' || endorsement?.signature_data
+                      ? `✓ Disahkan oleh ${endorsement?.principal_name || 'Kepala Sekolah'}`
+                      : '✓ Sesuai Format Rapor Sisipan Resmi'}
+                  </div>
+                </div>
+              </div>
+
+              <div className="field">
+                <span className="label">Wali Kelas &amp; NIP:</span>
+                <div className="doc-box">
+                  <div className="list-title truncate">
+                    {teacherName || 'Wali Kelas'}
+                  </div>
+                  <div className="list-meta mt-1">
+                    NIP. {teacherNip || '-'}
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
 
           {/* Filter Cepat Siswa */}
-          <div className="flex flex-wrap items-center justify-between gap-3 bg-white p-3.5 rounded-xl border border-slate-200">
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-bold text-slate-700">Filter Siswa:</span>
-              <button
-                type="button"
-                onClick={() => setFilterType('ALL')}
-                className={`px-2.5 py-1 rounded-md text-xs font-semibold transition cursor-pointer ${
-                  filterType === 'ALL'
-                    ? 'bg-blue-600 text-white'
-                    : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                }`}
-              >
-                Semua Siswa ({totalStudents})
-              </button>
-              <button
-                type="button"
-                onClick={() => setFilterType('COMPLETE')}
-                className={`px-2.5 py-1 rounded-md text-xs font-semibold transition cursor-pointer ${
-                  filterType === 'COMPLETE'
-                    ? 'bg-emerald-600 text-white'
-                    : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                }`}
-              >
-                Nilai Lengkap ({completeStudents})
-              </button>
-              <button
-                type="button"
-                onClick={() => setFilterType('PASSED')}
-                className={`px-2.5 py-1 rounded-md text-xs font-semibold transition cursor-pointer ${
-                  filterType === 'PASSED'
-                    ? 'bg-indigo-600 text-white'
-                    : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                }`}
-              >
-                Tuntas KKM ({passedStudents})
-              </button>
-            </div>
+          <div className="card">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="tabs">
+                <button
+                  type="button"
+                  onClick={() => setFilterType('ALL')}
+                  className={`tab ${filterType === 'ALL' ? 'is-active' : ''}`}
+                >
+                  Semua Siswa ({totalStudents})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFilterType('COMPLETE')}
+                  className={`tab ${filterType === 'COMPLETE' ? 'is-active' : ''}`}
+                >
+                  Nilai Lengkap ({completeStudents})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFilterType('PASSED')}
+                  className={`tab ${filterType === 'PASSED' ? 'is-active' : ''}`}
+                >
+                  Tuntas KKM ({passedStudents})
+                </button>
+              </div>
 
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={handleSelectAll}
-                className="text-xs text-blue-600 hover:underline font-semibold cursor-pointer"
-              >
-                Pilih Semua
-              </button>
-              <span className="text-slate-300">|</span>
-              <button
-                type="button"
-                onClick={handleDeselectAll}
-                className="text-xs text-slate-500 hover:underline font-semibold cursor-pointer"
-              >
-                Batal Pilih
-              </button>
+              <div className="actions">
+                <button
+                  type="button"
+                  onClick={handleSelectAll}
+                  className="btn btn-ghost btn-sm"
+                >
+                  Pilih Semua
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDeselectAll}
+                  className="btn btn-ghost btn-sm"
+                >
+                  Batal Pilih
+                </button>
+              </div>
             </div>
           </div>
 
           {/* Daftar Siswa Checklist */}
-          <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-xs">
-            <div className="px-4 py-3 bg-slate-100 border-b border-slate-200 flex items-center justify-between">
-              <span className="text-xs font-bold text-slate-700 uppercase tracking-wide">
+          <div className="card space-y-3">
+            <div className="card-head">
+              <h3 className="card-title">
                 Daftar Siswa untuk Dicetak ({studentsToPrint.length} dari {totalStudents} terpilih)
-              </span>
-              <span className="text-[11px] text-slate-500">
+              </h3>
+              <span className="hint">
                 1 Siswa = 1 Lembar A4 (Page Break Otomatis)
               </span>
             </div>
 
-            <div className="max-h-72 overflow-y-auto divide-y divide-slate-100">
+            <div className="list max-h-72 overflow-y-auto">
               {filteredStudents.length === 0 ? (
-                <div className="p-8 text-center text-xs text-slate-500">
+                <div className="empty">
                   Tidak ada data siswa yang cocok dengan filter.
                 </div>
               ) : (
@@ -742,40 +738,41 @@ export default function BulkStudentReportModal({
                   return (
                     <label
                       key={s.id}
-                      className={`flex items-center justify-between px-4 py-2.5 hover:bg-slate-50 transition cursor-pointer ${
-                        isChecked ? 'bg-blue-50/40' : ''
-                      }`}
+                      className="list-item cursor-pointer"
                     >
-                      <div className="flex items-center gap-3">
+                      <div className="flex items-center gap-3 min-w-0">
                         <input
                           type="checkbox"
                           checked={isChecked}
                           onChange={() => handleToggleStudent(s.id)}
-                          className="w-4 h-4 text-blue-600 rounded border-slate-300 focus:ring-blue-500"
+                          className="w-4 h-4 shrink-0 cursor-pointer"
                         />
-                        <span className="text-xs font-mono text-slate-400 w-6">
+                        <span className="list-meta w-6 shrink-0">
                           {idx + 1}.
                         </span>
-                        <div>
-                          <p className="text-xs font-bold text-slate-900">{s.name}</p>
-                          <p className="text-[10px] text-slate-500 font-mono">
+                        <div className="min-w-0">
+                          <div className="list-title truncate">{s.name}</div>
+                          <div className="list-meta">
                             NISN: {s.nisn}
-                          </p>
+                          </div>
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-2">
+                      <div className="actions shrink-0">
+                        {isChecked && (
+                          <span className="badge badge-primary">Dipilih</span>
+                        )}
                         {scoreCount >= 12 ? (
-                          <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                          <span className="badge badge-success">
                             Lengkap (12 Mapel)
                           </span>
                         ) : (
-                          <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-amber-100 text-amber-800 border border-amber-200">
+                          <span className="badge badge-warning">
                             {scoreCount}/12 Mapel
                           </span>
                         )}
 
-                        <span className="text-xs font-semibold text-slate-700 w-12 text-right">
+                        <span className="list-title w-12 text-right">
                           {s.avgScore || '-'}
                         </span>
                       </div>
@@ -788,16 +785,16 @@ export default function BulkStudentReportModal({
         </div>
 
         {/* Modal Footer */}
-        <div className="px-6 py-4 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
-          <div className="text-xs text-slate-600">
-            Siap mencetak <strong className="text-blue-700">{studentsToPrint.length}</strong> lembar rapor.
+        <div className="modal-foot justify-between items-center">
+          <div className="list-meta">
+            Siap mencetak <strong>{studentsToPrint.length}</strong> lembar rapor.
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="actions">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-100 text-xs font-semibold transition cursor-pointer"
+              className="btn btn-secondary"
             >
               Batal
             </button>
@@ -805,10 +802,10 @@ export default function BulkStudentReportModal({
               type="button"
               onClick={handleDownloadCombinedHTML}
               disabled={studentsToPrint.length === 0}
-              className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold transition flex items-center gap-1.5 shadow-xs cursor-pointer disabled:opacity-50"
+              className="btn btn-secondary"
               title="Unduh berkas HTML gabungan untuk arsip offline"
             >
-              <svg className="w-4 h-4 text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
               </svg>
               <span>Unduh Arsip HTML</span>
@@ -817,9 +814,9 @@ export default function BulkStudentReportModal({
               type="button"
               onClick={handleBulkPrint}
               disabled={studentsToPrint.length === 0 || isGenerating}
-              className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition flex items-center gap-2 shadow-sm cursor-pointer disabled:opacity-50"
+              className="btn btn-primary"
             >
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
               </svg>
               <span>{isGenerating ? 'Menyiapkan Lembar...' : 'Cetak Semua Rapor (PDF)'}</span>
@@ -827,6 +824,7 @@ export default function BulkStudentReportModal({
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

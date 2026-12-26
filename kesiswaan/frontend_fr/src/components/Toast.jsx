@@ -3,9 +3,11 @@
 import { useEffect } from 'react';
 
 const TONE_CLASSES = {
-  error: 'kesiswaan-toast--error',
-  warning: 'kesiswaan-toast--warning',
-  success: 'kesiswaan-toast--success',
+  error: 'toast-danger',
+  danger: 'toast-danger',
+  warning: 'toast-warning',
+  success: 'toast-success',
+  info: 'toast-info',
 };
 
 export default function Toast({ banner, onClose }) {
@@ -17,21 +19,25 @@ export default function Toast({ banner, onClose }) {
 
   if (!banner) return null;
 
+  const tone = TONE_CLASSES[banner.type] || 'toast-success';
+
   return (
-    <aside
-      className={`kesiswaan-toast ${TONE_CLASSES[banner.type] || TONE_CLASSES.success}`}
-      role={banner.type === 'error' ? 'alert' : 'status'}
-      aria-live={banner.type === 'error' ? 'assertive' : 'polite'}
-    >
-      <p className="min-w-0 flex-1 text-sm font-medium">{banner.message}</p>
-      <button
-        type="button"
-        className="kesiswaan-toast-close"
-        aria-label="Tutup notifikasi"
-        onClick={() => onClose(null)}
+    <div className="toast-wrap">
+      <aside
+        className={`toast ${tone}`}
+        role={banner.type === 'error' ? 'alert' : 'status'}
+        aria-live={banner.type === 'error' ? 'assertive' : 'polite'}
       >
-        <span aria-hidden="true">&times;</span>
-      </button>
-    </aside>
+        <p className="min-w-0 flex-1">{banner.message}</p>
+        <button
+          type="button"
+          className="btn btn-ghost btn-sm btn-icon shrink-0"
+          aria-label="Tutup notifikasi"
+          onClick={() => onClose(null)}
+        >
+          ✕
+        </button>
+      </aside>
+    </div>
   );
 }

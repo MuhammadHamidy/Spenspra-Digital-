@@ -90,8 +90,28 @@ function purgeBloatedCookies() {
   } catch (e) {}
 }
 
+let legacyCleanupDone = false;
+
+/**
+ * Bersihkan cookie & localStorage usang hanya sekali per siklus halaman
+ * untuk menghindari write churn di setiap pembacaan token/profil.
+ */
+function runLegacyCleanupOnce() {
+  if (typeof window === 'undefined' || legacyCleanupDone) return;
+  legacyCleanupDone = true;
+  purgeBloatedCookies();
+  try {
+    localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(USER_KEY);
+    localStorage.removeItem('elearning_auth_token');
+    localStorage.removeItem('elearning_auth_user');
+    localStorage.removeItem('sso_auth_token');
+    localStorage.removeItem('sso_auth_user');
+  } catch (e) {}
+}
+
 // Jalankan pembersihan saat modul pertama kali di-load
-purgeBloatedCookies();
+runLegacyCleanupOnce();
 
 function parseJwtUser(token) {
   if (!token) return null;
@@ -138,14 +158,7 @@ function parseJwtUser(token) {
 export const tokenStorage = {
   getToken: () => {
     if (typeof window === 'undefined') return null;
-    purgeBloatedCookies();
-
-    // Pastikan sisa token usang di localStorage dibersihkan (Mode Session Only)
-    try {
-      localStorage.removeItem(TOKEN_KEY);
-      localStorage.removeItem('elearning_auth_token');
-      localStorage.removeItem('sso_auth_token');
-    } catch (e) {}
+    runLegacyCleanupOnce();
 
     // 1. Coba dari sessionStorage (aktif per tab)
     let token = null;
@@ -183,14 +196,7 @@ export const tokenStorage = {
 
   getUser: () => {
     if (typeof window === 'undefined') return null;
-    purgeBloatedCookies();
-
-    // Pastikan user usang di localStorage dibersihkan (Mode Session Only)
-    try {
-      localStorage.removeItem(USER_KEY);
-      localStorage.removeItem('elearning_auth_user');
-      localStorage.removeItem('sso_auth_user');
-    } catch (e) {}
+    runLegacyCleanupOnce();
 
     const currentToken = tokenStorage.getToken();
     const jwtUser = parseJwtUser(currentToken);
@@ -299,6 +305,29 @@ export const tokenStorage = {
       if (token && !getCookie(TOKEN_KEY)) {
         setSessionCookie(TOKEN_KEY, token);
       }
+    }
+  },
+
+  getInstitutionId: () => {
+    if (typeof window === 'undefined') return 'smpn1prambon';
+    try {
+      const fromStorage =
+        localStorage.getItem('spenspra_institution_id') ||
+        sessionStorage.getItem('spenspra_institution_id') ||
+        getCookie('rapor_institution_id');
+      if (fromStorage) return fromStorage;
+      const u = tokenStorage.getUser();
+      if (u?.institution_id) return u.institution_id;
+    } catch {}
+    return 'smpn1prambon';
+  },
+
+  setInstitutionId: (id) => {
+    if (typeof window !== 'undefined' && id) {
+      try {
+        localStorage.setItem('spenspra_institution_id', String(id));
+        sessionStorage.setItem('spenspra_institution_id', String(id));
+      } catch {}
     }
   },
 };

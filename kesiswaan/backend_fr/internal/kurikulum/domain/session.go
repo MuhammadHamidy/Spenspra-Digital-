@@ -34,9 +34,22 @@ type TeachingScheduleSummary struct {
 	GradeLevel        string   `json:"grade_level"`
 	ClassNames        []string `json:"class_names"`
 	WeeklyJP          int      `json:"weekly_jp"`
+	TotalLoadJP       int      `json:"total_load_jp,omitempty"`
 	SessionsPerWeek   int      `json:"sessions_per_week"`
+	JPSource          string   `json:"jp_source,omitempty"`
+	AssignmentSource  string   `json:"assignment_source,omitempty"`
 	AlokasiWaktuLabel string   `json:"alokasi_waktu_label"`
 	ScheduleSlots     []string `json:"schedule_slots,omitempty"`
+}
+
+type TeachingAssignmentInput struct {
+	CourseCode  string
+	CourseName  string
+	ClassCode   string
+	GradeLevel  string
+	TeacherID   string
+	DosenID     string
+	TeacherName string
 }
 
 type CalendarEventBrief struct {
@@ -48,12 +61,19 @@ type CalendarEventBrief struct {
 
 type CalendarSummary struct {
 	EffectiveWeeksEstimate int                  `json:"effective_weeks_estimate"`
+	TotalWeeks             int                  `json:"total_weeks,omitempty"`
+	NonEffectiveWeeks      int                  `json:"non_effective_weeks,omitempty"`
+	Verified               bool                 `json:"verified,omitempty"`
+	Source                 string               `json:"source,omitempty"`
 	ImportantEvents        []CalendarEventBrief `json:"important_events"`
 }
 
 type MasterSubjectBrief struct {
-	Code string `json:"code"`
-	Name string `json:"name"`
+	ID         string         `json:"id,omitempty"`
+	Code       string         `json:"code"`
+	Name       string         `json:"name"`
+	DefaultJP  int            `json:"default_jp,omitempty"`
+	JPPerGrade map[string]int `json:"jp_per_grade,omitempty"`
 }
 
 type MasterClassBrief struct {
@@ -65,13 +85,18 @@ type MasterClassBrief struct {
 
 type TeachingContextResponse struct {
 	SchoolName      string                    `json:"school_name"`
+	SchoolAddress   string                    `json:"school_address,omitempty"`
+	PrincipalName   string                    `json:"principal_name,omitempty"`
+	PrincipalNIP    string                    `json:"principal_nip,omitempty"`
 	TeacherID       string                    `json:"teacher_id"`
 	TeacherName     string                    `json:"teacher_name"`
+	TeacherNIP      string                    `json:"teacher_nip,omitempty"`
 	AcademicYear    string                    `json:"academic_year"`
 	Semester        string                    `json:"semester"`
 	PeriodStartDate string                    `json:"period_start_date,omitempty"`
 	PeriodEndDate   string                    `json:"period_end_date,omitempty"`
 	KKM             int                       `json:"kkm,omitempty"`
+	MinutesPerJP    int                       `json:"minutes_per_jp"`
 	MyTeaching      []TeachingScheduleSummary `json:"my_teaching"`
 	AllSubjects     []MasterSubjectBrief      `json:"all_subjects"`
 	AllClasses      []MasterClassBrief        `json:"all_classes"`
@@ -286,9 +311,10 @@ type ConsistencyInput struct {
 	Values          map[string]interface{}
 }
 
-func inferGradeLevelFromClassName(className string) string {
-	up := strings.ToUpper(strings.TrimSpace(className))
-	up = strings.TrimPrefix(up, "KELAS ")
+// ExtractGradeFromClassCode menormalkan kode rombel/tingkat menjadi "7", "8", atau "9".
+func ExtractGradeFromClassCode(classCode string) string {
+	up := strings.ToUpper(strings.TrimSpace(classCode))
+	up = strings.TrimSpace(strings.TrimPrefix(up, "KELAS"))
 	switch {
 	case strings.HasPrefix(up, "IX") || strings.HasPrefix(up, "9"):
 		return "9"
@@ -299,6 +325,126 @@ func inferGradeLevelFromClassName(className string) string {
 	default:
 		return "7"
 	}
+}
+
+func inferGradeLevelFromClassName(className string) string {
+	return ExtractGradeFromClassCode(className)
+}
+
+func resolveSubjectJP(courses []MasterSubjectBrief, code, name, grade string) (int, string, string) {
+	cUp := strings.ToUpper(strings.TrimSpace(code))
+	nLow := strings.ToLower(strings.TrimSpace(name))
+	for _, c := range courses {
+		match := (cUp != "" && strings.EqualFold(strings.TrimSpace(c.Code), cUp)) ||
+			(nLow != "" && strings.EqualFold(strings.TrimSpace(c.Name), nLow))
+		if !match {
+			continue
+		}
+		if g := ExtractGradeFromClassCode(grade); g != "" && len(c.JPPerGrade) > 0 {
+			if v := c.JPPerGrade[g]; v > 0 {
+				return v, "master_mapel_tingkat", c.Name
+			}
+		}
+		if c.DefaultJP > 0 {
+			return c.DefaultJP, "master_mapel", c.Name
+		}
+		return 0, "", c.Name
+	}
+	return 0, "", ""
+}
+
+// BuildTeachingSummariesFromAssignments mengelompokkan rombel guru dari Daftar Penugasan Guru Pengampu.
+// JP perangkat ajar diambil per 1 rombel dari MasterSubjectBrief (JP per tingkat bila ada, selain itu DefaultJP/SKS)
+// dan TIDAK dibagi jumlah guru maupun dikalikan jumlah rombel.
+func BuildTeachingSummariesFromAssignments(
+	assignments []TeachingAssignmentInput,
+	courses []MasterSubjectBrief,
+	minutesPerJP int,
+) []TeachingScheduleSummary {
+	if minutesPerJP <= 0 {
+		minutesPerJP = 40
+	}
+	type groupAgg struct {
+		subjectCode string
+		subjectName string
+		gradeLevel  string
+		classSet    map[string]bool
+	}
+	groups := make(map[string]*groupAgg)
+	for _, a := range assignments {
+		code := strings.ToUpper(strings.TrimSpace(a.CourseCode))
+		name := strings.TrimSpace(a.CourseName)
+		if code == "" && name == "" {
+			continue
+		}
+		if code == "" {
+			code = NormalizeCode(name)
+		}
+		grade := strings.TrimSpace(a.GradeLevel)
+		if grade == "" {
+			grade = ExtractGradeFromClassCode(a.ClassCode)
+		} else {
+			grade = ExtractGradeFromClassCode(grade)
+		}
+		key := code + "|" + grade
+		g, ok := groups[key]
+		if !ok {
+			g = &groupAgg{
+				subjectCode: code,
+				subjectName: name,
+				gradeLevel:  grade,
+				classSet:    make(map[string]bool),
+			}
+			groups[key] = g
+		}
+		if g.subjectName == "" && name != "" {
+			g.subjectName = name
+		}
+		cls := strings.TrimSpace(a.ClassCode)
+		if cls != "" {
+			g.classSet[cls] = true
+		}
+	}
+
+	out := make([]TeachingScheduleSummary, 0, len(groups))
+	for _, g := range groups {
+		classes := make([]string, 0, len(g.classSet))
+		for cls := range g.classSet {
+			classes = append(classes, cls)
+		}
+		sort.Strings(classes)
+
+		jp, jpSource, masterName := resolveSubjectJP(courses, g.subjectCode, g.subjectName, g.gradeLevel)
+		if g.subjectName == "" && masterName != "" {
+			g.subjectName = masterName
+		}
+		label := ""
+		if jp > 0 {
+			label = fmt.Sprintf("%d JP / minggu (%d menit/JP)", jp, minutesPerJP)
+		}
+		totalLoad := 0
+		if jp > 0 && len(classes) > 0 {
+			totalLoad = jp * len(classes)
+		}
+		out = append(out, TeachingScheduleSummary{
+			SubjectCode:       g.subjectCode,
+			SubjectName:       g.subjectName,
+			GradeLevel:        g.gradeLevel,
+			ClassNames:        classes,
+			WeeklyJP:          jp,
+			TotalLoadJP:       totalLoad,
+			JPSource:          jpSource,
+			AssignmentSource:  "penugasan_pengampu",
+			AlokasiWaktuLabel: label,
+		})
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].GradeLevel != out[j].GradeLevel {
+			return out[i].GradeLevel < out[j].GradeLevel
+		}
+		return out[i].SubjectCode < out[j].SubjectCode
+	})
+	return out
 }
 
 func indonesianDayName(day int) string {

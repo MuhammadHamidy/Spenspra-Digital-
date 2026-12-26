@@ -25,12 +25,19 @@ function getKesiswaanApiBases() {
 async function fetchWithFallback(endpoint, options = {}) {
   let lastError = null;
   for (const base of getKesiswaanApiBases()) {
+    const controller = !options.signal && typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), 8000) : null;
     try {
-      const res = await fetch(`${base}${endpoint}`, options);
+      const res = await fetch(`${base}${endpoint}`, {
+        ...options,
+        ...(controller ? { signal: controller.signal } : {}),
+      });
       if (res.status === 404) continue;
       return res;
     } catch (err) {
       lastError = err;
+    } finally {
+      if (timer) clearTimeout(timer);
     }
   }
   throw lastError || new Error('Koneksi ke server Kesiswaan gagal');
@@ -339,4 +346,81 @@ export const kurikulumApi = {
     fetchKurikulumJson(`/kurikulum/reminders/${encodeURIComponent(reminderId)}/read`, {
       method: 'POST',
     }),
+
+  // ---- Endpoint Publik Tanpa Login (Zona Layanan Umum Sekolah) ----
+  getPublicMeta: async () => {
+    try {
+      const res = await fetchWithFallback('/kurikulum/public/meta', {
+        method: 'GET',
+        headers: { 'Content-Type': 'application/json' },
+      });
+      return await res.json();
+    } catch (err) {
+      return { success: false, error: { code: 'NETWORK_ERROR', message: err.message } };
+    }
+  },
+
+  getPublicTeacherFolders: async ({ academicYear = '', semester = '', search = '', status = '', docType = '' } = {}) => {
+    const q = new URLSearchParams();
+    if (academicYear) q.set('academic_year', academicYear);
+    if (semester) q.set('semester', semester);
+    if (search) q.set('search', search);
+    if (status && status !== 'all') q.set('status', status);
+    if (docType) q.set('doc_type', docType);
+    const qs = q.toString();
+    try {
+      const res = await fetchWithFallback(`/kurikulum/public/teacher-folders${qs ? `?${qs}` : ''}`, {
+        method: 'GET',
+        headers: { 'Content-Type': 'application/json' },
+      });
+      return await res.json();
+    } catch (err) {
+      return { success: false, error: { code: 'NETWORK_ERROR', message: err.message } };
+    }
+  },
+
+  downloadPublicUploadedFile: async (id, titleFallback = 'Dokumen_Perangkat_Ajar') => {
+    const res = await fetchWithFallback(`/kurikulum/public/documents/${encodeURIComponent(id)}/download`, {
+      method: 'GET',
+    });
+    if (!res.ok) {
+      throw new Error(`Gagal mengunduh file dokumen (${res.status})`);
+    }
+    const disposition = res.headers.get('Content-Disposition') || '';
+    const match = disposition.match(/filename="([^"]+)"/i);
+    const filename = match?.[1] || `${String(titleFallback).replace(/[^a-zA-Z0-9._-]+/g, '_')}.pdf`;
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  },
+
+  downloadPublicExport: async (id, format = 'docx', titleFallback = 'Dokumen_Perangkat_Ajar') => {
+    const res = await fetchWithFallback(
+      `/kurikulum/public/documents/${encodeURIComponent(id)}/export?format=${encodeURIComponent(format)}`,
+      { method: 'GET' }
+    );
+    if (!res.ok) {
+      throw new Error(`Gagal mengekspor dokumen (${res.status})`);
+    }
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    if (format === 'html') {
+      window.open(url, '_blank', 'noopener,noreferrer');
+      setTimeout(() => URL.revokeObjectURL(url), 15000);
+      return;
+    }
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${String(titleFallback).replace(/[^a-zA-Z0-9_-]+/g, '_')}.docx`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  },
 };

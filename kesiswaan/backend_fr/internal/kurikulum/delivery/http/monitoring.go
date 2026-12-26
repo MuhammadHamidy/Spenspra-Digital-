@@ -14,7 +14,7 @@ import (
 func requireAdminOrWakakur(c *fiber.Ctx) error {
 	role := strings.ToUpper(actorRole(c))
 	switch role {
-	case "ADMIN", "WAKA_KURIKULUM":
+	case "ADMIN", "SUPER_ADMIN", "ADMIN_SEKOLAH", "WAKA_KURIKULUM", "ADMIN_KURIKULUM", "ADMIN_KESISWAAN", "ADMIN_RAPOR", "WAKA_KESISWAAN", "KESISWAAN":
 		return c.Next()
 	default:
 		return c.Status(http.StatusForbidden).JSON(
@@ -26,7 +26,7 @@ func requireAdminOrWakakur(c *fiber.Ctx) error {
 func requireAdminOrPrincipal(c *fiber.Ctx) error {
 	role := strings.ToUpper(actorRole(c))
 	switch role {
-	case "ADMIN", "WAKA_KURIKULUM", "KEPALA_SEKOLAH", "WAKA_KESISWAAN", "KESISWAAN":
+	case "ADMIN", "SUPER_ADMIN", "ADMIN_SEKOLAH", "WAKA_KURIKULUM", "ADMIN_KURIKULUM", "ADMIN_KESISWAAN", "ADMIN_RAPOR", "KEPALA_SEKOLAH", "WAKA_KESISWAAN", "KESISWAAN":
 		return c.Next()
 	default:
 		if middleware.IsPrincipalRole(role) {
@@ -80,6 +80,7 @@ func (h *KurikulumHandler) UploadDocument(c *fiber.Ctx) error {
 		SubjectCode:  formStr(c, "subject_code"),
 		SubjectName:  formStr(c, "subject_name"),
 		GradeLevel:   formStr(c, "grade_level"),
+		ClassTargets: formStr(c, "class_targets"),
 		DocType:      formStr(c, "doc_type"),
 		Title:        formStr(c, "title"),
 		Notes:        formStr(c, "notes"),
@@ -102,6 +103,72 @@ func (h *KurikulumHandler) DownloadUploadedDocument(c *fiber.Ctx) error {
 	c.Set("Content-Type", contentType)
 	c.Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, fileName))
 	return c.Send(payload)
+}
+
+func (h *KurikulumHandler) GetPublicKurikulumMeta(c *fiber.Ctx) error {
+	meta, err := h.useCase.GetPublicKurikulumMeta(c.Context())
+	if err != nil {
+		return c.Status(http.StatusInternalServerError).JSON(failResp("PUBLIC_META_ERROR", err.Error()))
+	}
+	return c.Status(http.StatusOK).JSON(okResp(meta, "Metadata publik perangkat pembelajaran berhasil dimuat"))
+}
+
+func (h *KurikulumHandler) ListPublicTeacherFolders(c *fiber.Ctx) error {
+	res, err := h.useCase.ListPublicTeacherFolders(c.Context(), domain.TeacherFolderFilter{
+		AcademicYear: queryStr(c, "academic_year"),
+		Semester:     queryStr(c, "semester"),
+		Search:       queryStr(c, "search"),
+		Status:       queryStr(c, "status"),
+		DocType:      queryStr(c, "doc_type"),
+	})
+	if err != nil {
+		return c.Status(http.StatusInternalServerError).JSON(failResp("PUBLIC_TEACHER_FOLDERS_ERROR", err.Error()))
+	}
+	return c.Status(http.StatusOK).JSON(okResp(res, "Daftar folder perangkat pembelajaran publik berhasil dimuat"))
+}
+
+func (h *KurikulumHandler) DownloadPublicUploadedDocument(c *fiber.Ctx) error {
+	fileName, contentType, payload, err := h.useCase.DownloadPublicUploadedDocument(c.Context(), paramStr(c, "id"))
+	if err != nil {
+		return c.Status(http.StatusNotFound).JSON(failResp("PUBLIC_FILE_NOT_FOUND", err.Error()))
+	}
+	c.Set("Content-Type", contentType)
+	c.Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, fileName))
+	return c.Send(payload)
+}
+
+func (h *KurikulumHandler) ExportPublicDocument(c *fiber.Ctx) error {
+	fileName, contentType, payload, err := h.useCase.ExportPublicDocument(
+		c.Context(),
+		paramStr(c, "id"),
+		queryStr(c, "format"),
+	)
+	if err != nil {
+		return c.Status(http.StatusNotFound).JSON(failResp("PUBLIC_EXPORT_ERROR", err.Error()))
+	}
+	c.Set("Content-Type", contentType)
+	if !strings.HasPrefix(contentType, "text/html") {
+		c.Set("Content-Disposition", `attachment; filename="`+fileName+`"`)
+	}
+	return c.Send(payload)
+}
+
+func (h *KurikulumHandler) ListTeacherFolders(c *fiber.Ctx) error {
+	res, err := h.useCase.ListTeacherFolders(ctxWithAuth(c), domain.TeacherFolderFilter{
+		AcademicYear:  queryStr(c, "academic_year"),
+		Semester:      queryStr(c, "semester"),
+		Search:        queryStr(c, "search"),
+		Status:        queryStr(c, "status"),
+		DocType:       queryStr(c, "doc_type"),
+		ActorID:       actorID(c),
+		ActorUsername: actorUsername(c),
+		ActorName:     actorName(c),
+		ActorRole:     actorRole(c),
+	})
+	if err != nil {
+		return c.Status(http.StatusInternalServerError).JSON(failResp("TEACHER_FOLDERS_ERROR", err.Error()))
+	}
+	return c.Status(http.StatusOK).JSON(okResp(res, "Daftar folder perangkat pembelajaran guru berhasil dimuat"))
 }
 
 func (h *KurikulumHandler) ListAssignments(c *fiber.Ctx) error {

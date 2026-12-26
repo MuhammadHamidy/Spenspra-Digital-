@@ -2,6 +2,7 @@ package bk
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"time"
 )
@@ -77,11 +78,20 @@ type AIMessage struct {
 	Role              string    `json:"role" gorm:"column:role"` // USER | ASSISTANT | SYSTEM_CRISIS
 	Content           string    `json:"content" gorm:"column:content"`
 	ModelUsed         string    `json:"model_used" gorm:"column:model_used"`
+	PromptTokens      int       `json:"prompt_tokens" gorm:"column:prompt_tokens;default:0"`
+	CompletionTokens  int       `json:"completion_tokens" gorm:"column:completion_tokens;default:0"`
+	TotalTokens       int       `json:"total_tokens" gorm:"column:total_tokens;default:0"`
 	IsCrisisTriggered bool      `json:"is_crisis_triggered" gorm:"column:is_crisis_triggered"`
 	CreatedAt         time.Time `json:"created_at" gorm:"column:created_at"`
 }
 
 func (AIMessage) TableName() string { return "bk_ai_messages" }
+
+type AITokenUsage struct {
+	PromptTokens     int `json:"prompt_tokens"`
+	CompletionTokens int `json:"completion_tokens"`
+	TotalTokens      int `json:"total_tokens"`
+}
 
 type BKAppointment struct {
 	ID             string    `json:"id" gorm:"column:id;primaryKey"`
@@ -207,9 +217,18 @@ type SendAIMessageInput struct {
 	Content      string `json:"content"`
 }
 
+type AIBookingIntent struct {
+	Topic         string `json:"topic"`
+	PreferredDate string `json:"preferred_date"`
+	PreferredTime string `json:"preferred_time"`
+	Urgency       string `json:"urgency"`
+	Description   string `json:"description"`
+}
+
 type AISessionDetail struct {
-	Session  AISession   `json:"session"`
-	Messages []AIMessage `json:"messages"`
+	Session         AISession      `json:"session"`
+	Messages        []AIMessage    `json:"messages"`
+	AutoAppointment *BKAppointment `json:"auto_appointment,omitempty"`
 }
 
 type SendAIMessageOutput struct {
@@ -224,6 +243,7 @@ type SendAIMessageOutput struct {
 	SessionLocked          bool           `json:"session_locked,omitempty"`
 	EscalationNotified     bool           `json:"escalation_notified,omitempty"`
 	EmergencyAppointmentID string         `json:"emergency_appointment_id,omitempty"`
+	AutoAppointment        *BKAppointment `json:"auto_appointment,omitempty"`
 }
 
 type OptionItem struct {
@@ -241,6 +261,7 @@ type CrisisHotline struct {
 type BKPublicConfig struct {
 	SchoolName            string          `json:"school_name"`
 	AIModelLabel          string          `json:"ai_model_label"`
+	AIEnabled             bool            `json:"ai_enabled"`
 	DefaultLocation       string          `json:"default_location"`
 	DefaultPreferredTime  string          `json:"default_preferred_time"`
 	CrisisHotlines        []CrisisHotline `json:"crisis_hotlines"`
@@ -415,6 +436,11 @@ type AIClient interface {
 	GenerateCounselingReply(ctx context.Context, studentName, className, counselorName string, history []AIMessage, latestUserMsg string) (reply string, modelUsed string, err error)
 }
 
+type AIClientWithUsage interface {
+	AIClient
+	GenerateCounselingReplyWithUsage(ctx context.Context, studentName, className, counselorName string, history []AIMessage, latestUserMsg string) (reply string, modelUsed string, usage AITokenUsage, err error)
+}
+
 type UseCase interface {
 	UpsertPlot(ctx context.Context, in UpsertPlotInput) (*CounselorPlot, error)
 	ListPlots(ctx context.Context, academicYear, semester string) ([]CounselorPlot, error)
@@ -448,12 +474,24 @@ func NormalizeClassName(v string) string {
 }
 
 func DefaultPeriod(year, sem string) (string, string) {
+	now := time.Now()
 	y := strings.TrimSpace(year)
 	if y == "" {
-		y = "2026/2027"
+		yr := now.Year()
+		if now.Month() >= time.July {
+			y = fmt.Sprintf("%d/%d", yr, yr+1)
+		} else {
+			y = fmt.Sprintf("%d/%d", yr-1, yr)
+		}
 	}
 	s := strings.ToUpper(strings.TrimSpace(sem))
-	if s != "GENAP" {
+	if s == "" {
+		if now.Month() >= time.July {
+			s = "GANJIL"
+		} else {
+			s = "GENAP"
+		}
+	} else if s != "GENAP" {
 		s = "GANJIL"
 	}
 	return y, s

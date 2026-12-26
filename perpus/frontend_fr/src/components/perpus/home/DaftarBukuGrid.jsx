@@ -1,9 +1,11 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { ArrowClockwise, ArrowRight, Books, WarningCircle } from '@phosphor-icons/react';
+import { Button, Panel } from '@/components/ui';
 import { berandaApi } from '@/lib/features/beranda/berandaApi';
+import { tokenStorage } from '@/lib/common/tokenStorage';
 import BookCard from '@/components/perpus/BookCard';
 
 export default function DaftarBukuGrid() {
@@ -12,6 +14,7 @@ export default function DaftarBukuGrid() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [bookmarks, setBookmarks] = useState({});
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
 
   const fetchBooks = useCallback(async () => {
     try {
@@ -30,12 +33,16 @@ export default function DaftarBukuGrid() {
   useEffect(() => {
     fetchBooks();
 
-    // Baca bookmark dari localStorage
-    try {
-      const stored = localStorage.getItem('spenspra_lib_bookmarks');
-      if (stored) setBookmarks(JSON.parse(stored));
-    } catch (e) {
-      // ignore
+    const loggedIn = Boolean(tokenStorage.getToken() && tokenStorage.getUser());
+    setIsLoggedIn(loggedIn);
+
+    if (loggedIn) {
+      try {
+        const stored = localStorage.getItem('spenspra_lib_bookmarks');
+        if (stored) setBookmarks(JSON.parse(stored));
+      } catch (e) {
+        // ignore
+      }
     }
   }, [fetchBooks]);
 
@@ -68,62 +75,70 @@ export default function DaftarBukuGrid() {
   };
 
   return (
-    <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-12 mb-16 font-sans">
-      <div className="flex items-center justify-between mb-6">
-        <h2 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight font-sans">
-          Daftar Buku Bacaan
-        </h2>
+    <section className="max-w-[1200px] mx-auto px-4 sm:px-6 mt-12 mb-16">
+      <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
+        <div>
+          <h2 className="section-title">Daftar Buku Bacaan</h2>
+          <span className="section-accent" />
+        </div>
+        <Button
+          variant="ghost"
+          size="sm"
+          href="/bibliografi"
+          endIcon={<ArrowRight size={16} weight="duotone" aria-hidden="true" />}
+        >
+          Lihat Selengkapnya
+        </Button>
       </div>
 
       {/* 3 State Wajib: Error, Loading, Empty, atau Data */}
       {error ? (
-        <div className="p-12 text-center text-sm text-slate-600 bg-white rounded-3xl border border-red-100 shadow-xs">
-          <p className="text-red-600 font-semibold mb-3">{error}</p>
-          <button
-            type="button"
+        <Panel className="text-center py-8">
+          <div className="alert alert-danger justify-center mb-4" role="alert">
+            <WarningCircle size={20} weight="duotone" className="shrink-0" aria-hidden="true" />
+            <span>{error}</span>
+          </div>
+          <Button
+            variant="primary"
             onClick={fetchBooks}
-            className="px-5 py-2 rounded-xl bg-[#1E2538] hover:bg-[#141B2B] text-white text-xs font-semibold transition-colors cursor-pointer"
+            startIcon={<ArrowClockwise size={16} weight="duotone" aria-hidden="true" />}
           >
             Coba Lagi
-          </button>
-        </div>
+          </Button>
+        </Panel>
       ) : loading ? (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-6">
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4 sm:gap-5">
           {[...Array(10)].map((_, i) => (
-            <div key={i} className="animate-pulse bg-white p-3.5 rounded-2xl border border-slate-100 shadow-xs">
-              <div className="w-full aspect-[3/4] bg-slate-200 rounded-xl mb-3" />
-              <div className="h-4 bg-slate-200 rounded-sm mb-2 w-3/4" />
-              <div className="h-3 bg-slate-100 rounded-sm w-1/2" />
+            <div key={i} className="card p-3.5 space-y-3">
+              <div className="skeleton w-full aspect-[3/4]" />
+              <div className="skeleton h-4 w-3/4" />
+              <div className="skeleton h-3 w-1/2" />
             </div>
           ))}
         </div>
       ) : bukuList.length === 0 ? (
-        <div className="p-12 text-center text-sm text-slate-500 bg-white rounded-3xl border border-slate-100">
-          Koleksi buku belum tersedia saat ini.
+        <div className="empty space-y-2">
+          <Books
+            size={36}
+            weight="duotone"
+            className="mx-auto text-[var(--primary)]"
+            aria-hidden="true"
+          />
+          <p className="list-title m-0">Koleksi buku belum tersedia saat ini.</p>
         </div>
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-5 sm:gap-6">
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4 sm:gap-5">
           {bukuList.map((buku) => (
             <BookCard
               key={buku.id}
               book={buku}
               isBookmarked={Boolean(bookmarks[buku.id])}
-              onToggleBookmark={(e, b) => toggleBookmark(e, b)}
+              onToggleBookmark={isLoggedIn ? (e, b) => toggleBookmark(e, b) : undefined}
               onClick={handleCardClick}
             />
           ))}
         </div>
       )}
-
-      {/* Centered "Lihat Selengkapnya" */}
-      <div className="text-center mt-10">
-        <Link
-          href="/bibliografi"
-          className="text-sm font-semibold text-[#0084FF] hover:text-[#0070DE] hover:underline inline-flex items-center gap-1.5 transition-colors"
-        >
-          <span>Lihat Selengkapnya</span>
-        </Link>
-      </div>
     </section>
   );
 }

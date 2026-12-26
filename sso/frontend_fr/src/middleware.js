@@ -2,8 +2,13 @@ import { NextResponse } from 'next/server';
 
 export function middleware(request) {
   const { pathname } = request.nextUrl;
-  // Portal aplikasi harus dapat dilihat publik sebelum autentikasi.
-  if (pathname === '/' || pathname === '/login') {
+  // Portal aplikasi dan halaman layanan publik harus dapat dilihat sebelum autentikasi.
+  if (
+    pathname === '/' ||
+    pathname === '/login' ||
+    pathname === '/perangkat' ||
+    pathname.startsWith('/perangkat/')
+  ) {
     return NextResponse.next();
   }
 

@@ -101,6 +101,11 @@ var crisisKeywords = []string{
 	"disiksa",
 	"dihajar di rumah",
 	"kekerasan berat",
+	"dibunuh",
+	"mau dibunuh",
+	"diancam dibunuh",
+	"ancam bunuh",
+	"nyawa terancam",
 }
 
 var warningKeywords = []string{
@@ -114,6 +119,9 @@ var warningKeywords = []string{
 	"takut pulang ke rumah",
 	"sering dipukul",
 	"tidak punya harapan",
+	"takut cerita",
+	"diancam",
+	"takut kalau",
 }
 
 var cuttingSafeContextWords = []string{

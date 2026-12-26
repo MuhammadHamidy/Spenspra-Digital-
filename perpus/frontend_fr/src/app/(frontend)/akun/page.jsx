@@ -2,9 +2,22 @@
 
 import React, { useState, useEffect } from 'react';
 import Image from 'next/image';
-import Link from 'next/link';
+import {
+  Buildings,
+  ChalkboardTeacher,
+  EnvelopeSimple,
+  GraduationCap,
+  IdentificationCard,
+  Phone,
+  SignOut,
+  SquaresFour,
+  User,
+  UserCircle,
+} from '@phosphor-icons/react';
 import Navbar from '@/components/perpus/home/Navbar';
 import PerpusFooterMain from '@/components/perpus/home/PerpusFooterMain';
+import { Badge, Button, PageHeader, Panel, Tile } from '@/components/ui';
+import { useRevealOnScroll } from '@/components/MotionPrimitives';
 import { tokenStorage } from '@/lib/common/tokenStorage';
 import { berandaApi } from '@/lib/features/beranda/berandaApi';
 import { redirectToSsoLogout } from '@/lib/features/beranda/ssoHelper';
@@ -34,7 +47,6 @@ export function resolveRoleConfig(currentUser) {
     ''
   ).toUpperCase();
 
-  // 1. PENDIDIK / GURU
   const isTeacher =
     roleUpper === 'GURU' ||
     roleUpper === 'PENDIDIK' ||
@@ -47,19 +59,16 @@ export function resolveRoleConfig(currentUser) {
     nameUpper.includes('DRA.') ||
     nameUpper.includes('DRS.');
 
-  // 2. PUSTAKAWAN / ADMIN PERPUS
   const isLibrarian =
     roleUpper === 'PUSTAKAWAN' ||
     roleUpper === 'ADMIN_PERPUS' ||
     titleUpper.includes('PUSTAKAWAN');
 
-  // 3. KEPALA SEKOLAH
   const isPrincipal =
     roleUpper === 'KEPALA_SEKOLAH' ||
     roleUpper === 'PRINCIPAL' ||
     titleUpper.includes('KEPALA SEKOLAH');
 
-  // 4. TENAGA KEPENDIDIKAN / TATA USAHA
   const isStaff =
     roleUpper === 'STAFF' ||
     roleUpper === 'STAF' ||
@@ -71,71 +80,71 @@ export function resolveRoleConfig(currentUser) {
   if (isTeacher) {
     return {
       type: 'PENDIDIK',
-      pageTitle: 'AKUN PENDIDIK',
-      subtitle: 'SMP NEGERI 1 PRAMBON – SIDOARJO',
+      pageTitle: 'Akun Pendidik',
+      subtitle: 'SMP Negeri 1 Prambon – Sidoarjo',
       idLabel: 'NIP / NUPTK',
       groupLabel: 'Status / Jabatan',
       defaultGroupValue: 'Pendidik',
       isStaff: true,
-      badgeColor: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+      tone: 'primary',
     };
   }
 
   if (isLibrarian) {
     return {
       type: 'PUSTAKAWAN',
-      pageTitle: 'AKUN PUSTAKAWAN',
-      subtitle: 'SMP NEGERI 1 PRAMBON – SIDOARJO',
+      pageTitle: 'Akun Pustakawan',
+      subtitle: 'SMP Negeri 1 Prambon – Sidoarjo',
       idLabel: 'NIP / ID Petugas',
       groupLabel: 'Jabatan',
       defaultGroupValue: 'Pustakawan Perpustakaan',
       isStaff: true,
-      badgeColor: 'bg-purple-50 text-purple-700 border-purple-200',
+      tone: 'primary',
     };
   }
 
   if (isPrincipal) {
     return {
       type: 'KEPALA_SEKOLAH',
-      pageTitle: 'AKUN KEPALA SEKOLAH',
-      subtitle: 'SMP NEGERI 1 PRAMBON – SIDOARJO',
+      pageTitle: 'Akun Kepala Sekolah',
+      subtitle: 'SMP Negeri 1 Prambon – Sidoarjo',
       idLabel: 'NIP',
       groupLabel: 'Jabatan',
       defaultGroupValue: 'Kepala Sekolah',
       isStaff: true,
-      badgeColor: 'bg-amber-50 text-amber-700 border-amber-200',
+      tone: 'warning',
     };
   }
 
   if (isStaff) {
     return {
       type: 'STAFF',
-      pageTitle: 'AKUN TENAGA KEPENDIDIKAN',
-      subtitle: 'SMP NEGERI 1 PRAMBON – SIDOARJO',
+      pageTitle: 'Akun Tenaga Kependidikan',
+      subtitle: 'SMP Negeri 1 Prambon – Sidoarjo',
       idLabel: 'NIP / NIK',
       groupLabel: 'Unit Kerja',
       defaultGroupValue: 'Tenaga Kependidikan',
       isStaff: true,
-      badgeColor: 'bg-blue-50 text-blue-700 border-blue-200',
+      tone: 'info',
     };
   }
 
-  // 5. Default: SISWA
   return {
     type: 'SISWA',
-    pageTitle: 'AKUN SISWA',
-    subtitle: 'SMP NEGERI 1 PRAMBON – SIDOARJO',
+    pageTitle: 'Akun Siswa',
+    subtitle: 'SMP Negeri 1 Prambon – Sidoarjo',
     idLabel: 'NIS',
     groupLabel: 'Kelas',
     defaultGroupValue: 'VII A',
     isStaff: false,
-    badgeColor: 'bg-slate-100 text-slate-700 border-slate-200',
+    tone: 'info',
   };
 }
 
 export default function AkunPage() {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
+  const cardReveal = useRevealOnScroll(0.05);
 
   useEffect(() => {
     async function loadProfile() {
@@ -178,7 +187,6 @@ export default function AkunPage() {
           peran: currentUser.peran || currentUser.roleName || currentUser.role || '',
         });
       } else {
-        // Fallback Siswa default
         setUser({
           nama: 'Rizky Fernandez',
           nisNip: '10018',
@@ -202,11 +210,8 @@ export default function AkunPage() {
   };
 
   const roleMeta = resolveRoleConfig(user);
-
-  // Nilai Grup/Kelas/Jabatan yang tampil
   const displayGroupValue = user?.kelasAtauJabatan || roleMeta.defaultGroupValue;
 
-  // Nilai Email
   const displayEmail =
     user?.email && !user.email.includes('rizkyfr20')
       ? user.email
@@ -218,7 +223,6 @@ export default function AkunPage() {
           .replace(/^\.|\.$/g, '')}@smpn1prambon.sch.id`
       : user?.email || '-';
 
-  // Nilai Telepon
   const displayPhone =
     user?.telepon && user.telepon !== '0851009001'
       ? user.telepon
@@ -226,211 +230,186 @@ export default function AkunPage() {
       ? '-'
       : user?.telepon || '-';
 
+  const initials = (user?.nama || 'S')
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0])
+    .join('')
+    .toUpperCase();
+
   return (
-    <div className="min-h-screen bg-white flex flex-col justify-between font-sans text-slate-800">
+    <div className="min-h-screen flex flex-col justify-between bg-[var(--bg)] text-[var(--text)]">
       <div>
         <Navbar user={user} />
 
-        <main className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 pb-20">
-          {/* Header Title & Subtitle disesuaikan secara dinamis dengan Role */}
-          <div className="mb-8">
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-[#1E2538] tracking-tight uppercase">
-              {roleMeta.pageTitle}
-            </h1>
-            <p className="mt-1 text-sm sm:text-base text-slate-600 font-medium tracking-wide">
-              {roleMeta.subtitle}
-            </p>
-          </div>
-
-          {/* 1. Loading Skeleton */}
-          {loading && (
-            <div className="p-8 sm:p-10 border border-slate-700/60 rounded-2xl animate-pulse">
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-center">
-                <div className="md:col-span-4 max-w-[240px] aspect-3/4 bg-slate-200 rounded-xl" />
-                <div className="md:col-span-8 space-y-6">
-                  {[...Array(5)].map((_, i) => (
-                    <div key={i} className="h-6 bg-slate-200 rounded-md w-3/4" />
-                  ))}
-                </div>
+        <main className="page">
+          <PageHeader
+            badge={roleMeta.type.replace('_', ' ')}
+            category="siswa"
+            title={roleMeta.pageTitle}
+            keyword="Akun"
+            subtitle={roleMeta.subtitle}
+            actions={
+              <div className="actions">
+                {roleMeta.isStaff && (
+                  <Button
+                    variant="secondary"
+                    href="/pustakawan"
+                    startIcon={<SquaresFour size={16} weight="duotone" />}
+                  >
+                    Dashboard Admin Pustakawan
+                  </Button>
+                )}
+                <Button
+                  variant="danger"
+                  onClick={handleLogout}
+                  endIcon={<SignOut size={16} weight="duotone" />}
+                >
+                  Keluar Akun
+                </Button>
               </div>
-            </div>
-          )}
+            }
+          />
 
-          {/* 2. Kartu Profil Akun Terstruktur Sesuai Peran */}
-          {!loading && user && (
-            <div>
-              <div className="p-6 sm:p-8 md:p-10 border border-slate-700/80 rounded-2xl bg-white shadow-2xs">
-                <div className="grid grid-cols-1 md:grid-cols-12 gap-8 lg:gap-12 items-center">
-                  {/* Kolom Kiri: Pas Foto Formal Latar Merah */}
-                  <div className="md:col-span-5 lg:col-span-4 flex justify-center md:justify-start">
-                    <div className="relative w-full max-w-[240px] aspect-3/4 rounded-xl overflow-hidden shadow-md bg-gradient-to-br from-red-600 to-red-700 flex items-center justify-center border border-red-800/20">
+          <div
+            ref={cardReveal.ref}
+            className={`reveal ${cardReveal.visible ? 'is-visible' : ''}`}
+          >
+            {loading && (
+              <Panel
+                title="Memuat Profil Akun"
+                icon={<UserCircle size={20} weight="duotone" />}
+              >
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
+                  <div className="md:col-span-4 flex justify-center">
+                    <div className="skeleton w-48 aspect-3/4" />
+                  </div>
+                  <div className="md:col-span-8 kv-panel">
+                    {[...Array(5)].map((_, i) => (
+                      <div key={i} className="skeleton h-6 w-full" />
+                    ))}
+                  </div>
+                </div>
+              </Panel>
+            )}
+
+            {!loading && user && (
+              <Panel
+                title="Identitas Akun Pengguna"
+                subtitle="Informasi akun terhubung dengan layanan Single Sign-On (SSO) sekolah."
+                icon={<UserCircle size={20} weight="duotone" />}
+                badges={<Badge tone={roleMeta.tone}>{roleMeta.type.replace('_', ' ')}</Badge>}
+              >
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-stretch">
+                  <div className="md:col-span-4 flex">
+                    <Tile
+                      category="siswa"
+                      className="w-full flex flex-col items-center justify-center gap-4 text-center"
+                    >
                       {user.foto ? (
-                        <Image
-                          src={user.foto}
-                          alt={user.nama}
-                          fill
-                          sizes="(max-width: 768px) 240px, 280px"
-                          className="object-cover"
-                        />
-                      ) : roleMeta.isStaff ? (
-                        /* Pas Foto Formal Pendidik / Guru Latar Merah */
-                        <div className="relative w-full h-full flex flex-col items-center justify-end overflow-hidden">
-                          {/* Kepala dan Rambut Dewasa */}
-                          <div className="relative z-10 flex flex-col items-center mb-1">
-                            <div className="w-22 h-26 rounded-full bg-[#fbd0b4] relative flex flex-col items-center shadow-inner">
-                              {/* Rambut Rapi Pendidik */}
-                              <div className="absolute -top-3 w-24 h-16 bg-slate-900 rounded-t-full shadow-xs" />
-                              {/* Alis & Mata Dewasa */}
-                              <div className="mt-9 flex gap-4">
-                                <div className="w-2.5 h-1 bg-slate-900 rounded-full" />
-                                <div className="w-2.5 h-1 bg-slate-900 rounded-full" />
-                              </div>
-                              {/* Hidung & Senyum Ramah */}
-                              <div className="mt-2.5 w-1.5 h-2.5 bg-[#e29367] rounded-full" />
-                              <div className="mt-1.5 w-5 h-1 border-b-2 border-slate-700 rounded-full" />
-                            </div>
-                            {/* Leher */}
-                            <div className="w-9 h-7 bg-[#f7c29e] -mt-1" />
-                          </div>
-
-                          {/* Pakaian Dinas Formal Pendidik / Batik Guru */}
-                          <div className="w-48 h-26 bg-[#172033] rounded-t-3xl relative flex flex-col items-center shadow-lg border-t border-slate-600/40">
-                            {/* Kemeja Putih Berkerah di Balik Jas/Blazer */}
-                            <div className="w-16 h-12 bg-white flex justify-center items-start pt-1">
-                              <div className="w-3 h-10 bg-slate-800" />
-                            </div>
-                            {/* Lencana Pin Dinas / KORPRI di Dada Kiri */}
-                            <div className="absolute left-6 top-8 w-4 h-5 bg-amber-400 border border-amber-300 rounded-xs shadow-xs" />
-                          </div>
+                        <div className="relative w-full max-w-[220px] aspect-3/4 rounded-[var(--radius-md)] overflow-hidden border border-[var(--border)] bg-[var(--surface)]">
+                          <Image
+                            src={user.foto}
+                            alt={user.nama}
+                            fill
+                            sizes="(max-width: 768px) 220px, 260px"
+                            className="object-cover"
+                          />
                         </div>
                       ) : (
-                        /* Pas Foto Siswa Berseragam OSIS SMP Latar Merah */
-                        <div className="relative w-full h-full flex flex-col items-center justify-end overflow-hidden">
-                          {/* Kepala dan Rambut Siswa */}
-                          <div className="relative z-10 flex flex-col items-center mb-1">
-                            <div className="w-20 h-24 rounded-full bg-[#fcd5b8] relative flex flex-col items-center shadow-inner">
-                              <div className="absolute -top-3 w-22 h-14 bg-slate-900 rounded-t-full" />
-                              <div className="mt-8 flex gap-4">
-                                <div className="w-2 h-1 bg-slate-800 rounded-full" />
-                                <div className="w-2 h-1 bg-slate-800 rounded-full" />
-                              </div>
-                              <div className="mt-2 w-1.5 h-2 bg-[#e29367] rounded-full" />
-                              <div className="mt-1.5 w-4 h-1 border-b-2 border-slate-700 rounded-full" />
-                            </div>
-                            <div className="w-8 h-6 bg-[#f7c29e] -mt-1" />
-                          </div>
-
-                          {/* Baju Putih OSIS SMP & Dasi Biru */}
-                          <div className="w-44 h-24 bg-white rounded-t-3xl relative flex flex-col items-center shadow-md">
-                            <div className="w-0 h-0 border-l-[14px] border-l-transparent border-r-[14px] border-r-transparent border-t-[14px] border-t-slate-200" />
-                            <div className="w-3.5 h-16 bg-[#1A3D63] rounded-b-md shadow-xs -mt-1 flex flex-col items-center">
-                              <div className="w-4 h-3 bg-[#132d4b] rounded-t-xs" />
-                            </div>
-                            <div className="absolute right-6 top-8 w-4 h-5 bg-[#D97706]/20 border border-[#D97706] rounded-xs" />
+                        <div className="w-full max-w-[220px] aspect-3/4 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] flex flex-col items-center justify-center gap-3 p-6">
+                          <span className="tile__icon">
+                            {roleMeta.isStaff ? (
+                              <ChalkboardTeacher size={28} weight="duotone" />
+                            ) : (
+                              <GraduationCap size={28} weight="duotone" />
+                            )}
+                          </span>
+                          <span className="shell-avatar">{initials}</span>
+                          <div className="space-y-1">
+                            <p className="list-title m-0">{user.nama}</p>
+                            <p className="hint m-0">{displayGroupValue}</p>
                           </div>
                         </div>
                       )}
-                    </div>
+                      <Badge tone={roleMeta.tone} useToneVar>
+                        {displayGroupValue}
+                      </Badge>
+                    </Tile>
                   </div>
 
-                  {/* Kolom Kanan: Rincian Data Disesuaikan Labelnya */}
-                  <div className="md:col-span-7 lg:col-span-8 flex flex-col justify-center">
-                    <div className="space-y-6 sm:space-y-7 text-sm sm:text-base">
-                      {/* Baris 1: Nama */}
-                      <div className="grid grid-cols-12 gap-2 items-center">
-                        <span className="col-span-4 sm:col-span-3 font-semibold text-slate-800">
-                          Nama
+                  <div className="md:col-span-8 flex flex-col justify-between gap-4">
+                    <div className="kv-panel flex-1 justify-center">
+                      <div className="kv-row">
+                        <span className="inline-flex items-center gap-2 text-[var(--text-muted)]">
+                          <User size={16} weight="duotone" />
+                          <span>Nama</span>
                         </span>
-                        <div className="col-span-8 sm:col-span-9 flex items-center font-bold text-slate-900">
-                          <span className="mr-3 font-normal text-slate-500">:</span>
-                          <span>{user.nama}</span>
-                        </div>
+                        <strong className="text-[var(--text)] text-right">{user.nama}</strong>
                       </div>
 
-                      {/* Baris 2: NIP untuk Pendidik/Staf, NIS untuk Siswa */}
-                      <div className="grid grid-cols-12 gap-2 items-center">
-                        <span className="col-span-4 sm:col-span-3 font-semibold text-slate-800">
-                          {roleMeta.idLabel}
+                      <div className="kv-row">
+                        <span className="inline-flex items-center gap-2 text-[var(--text-muted)]">
+                          <IdentificationCard size={16} weight="duotone" />
+                          <span>{roleMeta.idLabel}</span>
                         </span>
-                        <div className="col-span-8 sm:col-span-9 flex items-center font-semibold text-slate-900 font-mono">
-                          <span className="mr-3 font-normal font-sans text-slate-500">:</span>
-                          <span>{user.nisNip}</span>
-                        </div>
+                        <strong className="text-[var(--text)] tabular-nums text-right">
+                          {user.nisNip}
+                        </strong>
                       </div>
 
-                      {/* Baris 3: Status / Jabatan untuk Pendidik, Kelas untuk Siswa */}
-                      <div className="grid grid-cols-12 gap-2 items-center">
-                        <span className="col-span-4 sm:col-span-3 font-semibold text-slate-800">
-                          {roleMeta.groupLabel}
+                      <div className="kv-row">
+                        <span className="inline-flex items-center gap-2 text-[var(--text-muted)]">
+                          <Buildings size={16} weight="duotone" />
+                          <span>{roleMeta.groupLabel}</span>
                         </span>
-                        <div className="col-span-8 sm:col-span-9 flex items-center font-semibold text-slate-900">
-                          <span className="mr-3 font-normal text-slate-500">:</span>
-                          <span>{displayGroupValue}</span>
-                        </div>
+                        <Badge tone={roleMeta.tone}>{displayGroupValue}</Badge>
                       </div>
 
-                      {/* Baris 4: E-Mail */}
-                      <div className="grid grid-cols-12 gap-2 items-center">
-                        <span className="col-span-4 sm:col-span-3 font-semibold text-slate-800">
-                          E-Mail
+                      <div className="kv-row">
+                        <span className="inline-flex items-center gap-2 text-[var(--text-muted)]">
+                          <EnvelopeSimple size={16} weight="duotone" />
+                          <span>E-Mail</span>
                         </span>
-                        <div className="col-span-8 sm:col-span-9 flex items-center font-medium text-slate-800">
-                          <span className="mr-3 font-normal text-slate-500">:</span>
-                          <span>{displayEmail}</span>
-                        </div>
+                        <strong className="text-[var(--text)] text-right break-all">
+                          {displayEmail}
+                        </strong>
                       </div>
 
-                      {/* Baris 5: No. Telepon */}
-                      <div className="grid grid-cols-12 gap-2 items-center">
-                        <span className="col-span-4 sm:col-span-3 font-semibold text-slate-800">
-                          No. Telepon
+                      <div className="kv-row">
+                        <span className="inline-flex items-center gap-2 text-[var(--text-muted)]">
+                          <Phone size={16} weight="duotone" />
+                          <span>No. Telepon</span>
                         </span>
-                        <div className="col-span-8 sm:col-span-9 flex items-center font-semibold text-slate-900 font-mono">
-                          <span className="mr-3 font-normal font-sans text-slate-500">:</span>
-                          <span>{displayPhone}</span>
-                        </div>
+                        <strong className="text-[var(--text)] tabular-nums text-right">
+                          {displayPhone}
+                        </strong>
                       </div>
+                    </div>
+
+                    <div className="actions justify-end">
+                      {roleMeta.isStaff && (
+                        <Button
+                          variant="secondary"
+                          href="/pustakawan"
+                          startIcon={<SquaresFour size={16} weight="duotone" />}
+                        >
+                          Dashboard Admin Pustakawan
+                        </Button>
+                      )}
+                      <Button
+                        variant="primary"
+                        onClick={handleLogout}
+                        endIcon={<SignOut size={16} weight="duotone" />}
+                      >
+                        Keluar Akun
+                      </Button>
                     </div>
                   </div>
                 </div>
-              </div>
-
-              {/* Tombol Aksi di Bagian Bawah */}
-              <div className="mt-6 flex items-center justify-between">
-                <div>
-                  {roleMeta.isStaff && (
-                    <Link
-                      href="/pustakawan"
-                      className="px-5 py-2.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-[#1E2538] text-xs sm:text-sm font-semibold flex items-center gap-2 transition-colors shadow-2xs"
-                    >
-                      <svg className="w-4 h-4 text-[#1E2538]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
-                      </svg>
-                      <span>Dashboard Admin Pustakawan</span>
-                    </Link>
-                  )}
-                </div>
-
-                <div className="flex justify-end">
-                  <button
-                    type="button"
-                    onClick={handleLogout}
-                    className="px-6 py-2.5 rounded-md bg-[#1E2538] hover:bg-[#141B2B] text-white text-xs sm:text-sm font-semibold flex items-center gap-2.5 transition-colors duration-150 cursor-pointer shadow-sm"
-                  >
-                    <span>Keluar Akun</span>
-                    <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth="2"
-                        d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"
-                      />
-                    </svg>
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
+              </Panel>
+            )}
+          </div>
         </main>
       </div>
 

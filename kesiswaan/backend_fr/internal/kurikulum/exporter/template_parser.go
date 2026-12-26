@@ -642,7 +642,9 @@ func buildOutlineSummary(docType string, paragraphs []parsedParagraph, tables []
 	var b strings.Builder
 	b.WriteString(fmt.Sprintf("Jenis: %s | Paragraf: %d | Tabel: %d\n", docType, len(paragraphs), len(tables)))
 	if len(placeholders) > 0 {
-		b.WriteString("Placeholder terdeteksi: " + strings.Join(placeholders, ", ") + "\n")
+		b.WriteString("Placeholder terdeteksi: ")
+		b.WriteString(strings.Join(placeholders, ", "))
+		b.WriteByte('\n')
 	}
 	b.WriteString("Heading & Garis Besar:\n")
 	added := 0
@@ -655,7 +657,9 @@ func buildOutlineSummary(docType string, paragraphs []parsedParagraph, tables []
 			if len([]rune(line)) > 140 {
 				line = string([]rune(line)[:140]) + "..."
 			}
-			b.WriteString("- " + line + "\n")
+			b.WriteString("- ")
+			b.WriteString(line)
+			b.WriteByte('\n')
 			added++
 		}
 		if b.Len() > 3600 {

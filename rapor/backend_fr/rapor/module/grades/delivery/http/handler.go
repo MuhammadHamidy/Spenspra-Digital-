@@ -1,9 +1,11 @@
 package http
 
 import (
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/rapor/rapor-be/libraries/middleware"
@@ -35,7 +37,7 @@ func raporActorRole(c *fiber.Ctx) string {
 
 func isRaporAdminRole(role string) bool {
 	switch strings.ToUpper(strings.TrimSpace(role)) {
-	case "ADMIN_RAPOR", "SUPER_ADMIN", "ADMIN":
+	case "ADMIN":
 		return true
 	default:
 		return false
@@ -78,6 +80,7 @@ func (h *GradeHandler) RegisterRoutes(app *fiber.App, authMw *middleware.Authori
 		api.Get("/monitoring/summary", requireRaporStaff, h.GetSummary)
 		api.Get("/grades/deadlines", h.GetDeadlines)
 		api.Post("/grades/deadlines", requireRaporAdmin, h.SaveDeadline)
+		api.Delete("/grades/deadlines/:id", requireRaporAdmin, h.DeleteDeadline)
 
 		// Kunci Nilai & Log
 		api.Get("/grades/locks", h.GetLocks)
@@ -104,6 +107,7 @@ func (h *GradeHandler) RegisterRoutes(app *fiber.App, authMw *middleware.Authori
 		app.Get("/api/monitoring/summary", h.GetSummary)
 		app.Get("/api/grades/deadlines", h.GetDeadlines)
 		app.Post("/api/grades/deadlines", h.SaveDeadline)
+		app.Delete("/api/grades/deadlines/:id", h.DeleteDeadline)
 		app.Get("/api/grades/locks", h.GetLocks)
 		app.Post("/api/grades/locks", h.SetLock)
 		app.Get("/api/grades/logs", h.GetLogs)
@@ -202,14 +206,32 @@ func (h *GradeHandler) SaveDeadline(c *fiber.Ctx) error {
 	return c.Status(http.StatusOK).JSON(responses.Success(dl, "Tenggat nilai berhasil disimpan"))
 }
 
+func (h *GradeHandler) DeleteDeadline(c *fiber.Ctx) error {
+	id := strings.Clone(c.Params("id"))
+	if err := h.useCase.DeleteDeadline(c.Context(), id); err != nil {
+		return c.Status(http.StatusBadRequest).JSON(responses.Fail("DELETE_DEADLINE_ERROR", err.Error()))
+	}
+	return c.Status(http.StatusOK).JSON(responses.Success(true, "Tenggat nilai berhasil dihapus"))
+}
+
+func currentDefaultYearSemester() (string, string) {
+	now := time.Now()
+	y := now.Year()
+	if now.Month() >= time.July {
+		return fmt.Sprintf("%d/%d", y, y+1), "GANJIL"
+	}
+	return fmt.Sprintf("%d/%d", y-1, y), "GENAP"
+}
+
 // ===== Kunci Nilai & Log Handlers =====
 
 func (h *GradeHandler) GetLocks(c *fiber.Ctx) error {
+	defYear, defSem := currentDefaultYearSemester()
 	className := c.Query("class_name")
 	subjectCode := c.Query("subject_code")
 	assessmentType := c.Query("assessment_type", "PTS")
-	academicYear := c.Query("academic_year", "2025/2026")
-	semester := c.Query("semester", "GENAP")
+	academicYear := c.Query("academic_year", defYear)
+	semester := c.Query("semester", defSem)
 
 	if subjectCode != "" {
 		lock, err := h.useCase.GetLock(c.Context(), className, subjectCode, assessmentType, academicYear, semester)
@@ -264,8 +286,9 @@ func (h *GradeHandler) GetLogs(c *fiber.Ctx) error {
 // ===== Pengesahan Rapor Kepala Sekolah Handlers =====
 
 func (h *GradeHandler) GetEndorsements(c *fiber.Ctx) error {
-	academicYear := c.Query("academic_year", "2025/2026")
-	semester := c.Query("semester", "GENAP")
+	defYear, defSem := currentDefaultYearSemester()
+	academicYear := c.Query("academic_year", defYear)
+	semester := c.Query("semester", defSem)
 	list, err := h.useCase.GetEndorsements(c.Context(), academicYear, semester)
 	if err != nil {
 		return c.Status(http.StatusInternalServerError).JSON(responses.Fail("SERVER_ERROR", err.Error()))

@@ -1,4 +1,5 @@
 import React from 'react';
+import { createPortal } from 'react-dom';
 import { KOP_IMAGE_DATA_URI, WATERMARK_IMAGE_DATA_URI } from '@/lib/reportAssets';
 import {
   getOrderedRaporSubjects,
@@ -495,7 +496,7 @@ export default function StudentReportModal({
     return () => window.removeEventListener('rapor-subject-order-changed', handleOrderChange);
   }, [isOpen]);
 
-  if (!isOpen || !student) return null;
+  if (!isOpen || !student || typeof document === 'undefined') return null;
 
   const formattedReportDate = getDynamicReportDate(reportDate);
   const displayTeacherName = teacherName || student?.homeroom_teacher || 'Wali Kelas';
@@ -533,28 +534,31 @@ export default function StudentReportModal({
     }
   };
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-slate-900/60 backdrop-blur-xs overflow-y-auto">
-      <div className="relative w-full max-w-4xl bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[92vh]">
+  return createPortal(
+    <div className="modal-overlay">
+      <div className="modal modal-xl">
         {/* Modal Header */}
-        <div className="flex flex-wrap items-center justify-between px-6 py-4 bg-slate-50 border-b border-slate-200 gap-3">
+        <div className="modal-head flex-wrap gap-3">
           <div>
-            <span className="text-[10px] font-bold tracking-wider uppercase text-blue-700 bg-blue-50 px-2 py-0.5 rounded border border-blue-200">
-              Format Rapor Sisipan Semester Genap TA 2025/2026 • SMPN 1 Prambon
+            <span className="badge badge-primary">
+              Format Rapor Sisipan Semester {String(semester || '').toUpperCase().includes('GANJIL') ? 'Ganjil' : 'Genap'} TA {academicYear || '-'} • SMPN 1 Prambon
             </span>
-            <h2 className="text-base sm:text-lg font-extrabold text-slate-900 mt-1">
+            <h2 className="page-title mt-1">
               Pratinjau Rapor: {student.name} ({student.nisn})
             </h2>
           </div>
 
-          <div className="flex items-center gap-2.5 flex-wrap">
+          <div className="actions">
             {/* Pilihan Ukuran Kertas Cetak */}
-            <div className="flex items-center gap-1.5 bg-white border border-slate-300 rounded-xl px-2.5 py-1.5 shadow-2xs">
-              <span className="text-[11px] font-bold text-slate-600">Ukuran Kertas:</span>
+            <div className="flex items-center gap-2">
+              <label className="label" htmlFor="sr-paper-size">
+                Ukuran Kertas:
+              </label>
               <select
+                id="sr-paper-size"
                 value={paperSize}
                 onChange={(e) => setPaperSize(e.target.value)}
-                className="text-xs font-semibold text-slate-800 bg-transparent border-none focus:outline-none cursor-pointer"
+                className="select w-auto"
                 title="Pilih ukuran kertas cetak rapor"
               >
                 <option value="A4">A4 (210 × 297 mm)</option>
@@ -566,7 +570,7 @@ export default function StudentReportModal({
             <button
               type="button"
               onClick={handlePrintPDF}
-              className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition shadow-sm flex items-center gap-1.5 cursor-pointer"
+              className="btn btn-secondary btn-sm"
               title={`Cetak langsung atau simpan sebagai dokumen PDF resmi (${paperSize})`}
             >
               <span>🖨️ Cetak Rapor (PDF)</span>
@@ -574,7 +578,8 @@ export default function StudentReportModal({
             <button
               type="button"
               onClick={onClose}
-              className="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-lg transition cursor-pointer"
+              className="btn btn-ghost btn-sm"
+              aria-label="Tutup"
             >
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
@@ -584,11 +589,11 @@ export default function StudentReportModal({
         </div>
 
         {/* Modal Body */}
-        <div className="flex-1 overflow-y-auto p-6 sm:p-8 space-y-6 bg-slate-100/60">
-          <div className="max-w-[760px] mx-auto bg-white p-8 sm:p-10 rounded-xl shadow-xs border border-slate-300 text-black text-xs font-sans relative overflow-hidden">
-            <div className="relative z-10">
+        <div className="modal-body">
+          <div className="doc-sheet max-w-[760px] mx-auto w-full relative overflow-hidden">
+            <div className="relative z-10 space-y-4">
               {/* Kop Surat Gambar Resmi */}
-              <div className="text-center mb-3">
+              <div className="text-center">
                 <img
                   src={KOP_IMAGE_DATA_URI}
                   alt="Kop SMP Negeri 1 Prambon"
@@ -597,15 +602,15 @@ export default function StudentReportModal({
               </div>
 
               {/* Judul Laporan */}
-              <div className="text-center my-3">
+              <div className="text-center">
                 <h2 className="text-sm font-bold uppercase tracking-wide m-0">RAPOR SISIPAN TENGAH SEMESTER</h2>
-                <h3 className="text-sm font-bold uppercase tracking-wide m-0 mt-0.5">
-                  SEMESTER ${String(semester).toUpperCase()} TAHUN AJARAN {academicYear}
+                <h3 className="text-sm font-bold uppercase tracking-wide m-0 mt-1">
+                  SEMESTER {String(semester).toUpperCase()} TAHUN AJARAN {academicYear}
                 </h3>
               </div>
 
               {/* Identitas Siswa */}
-              <table className="w-full text-xs mb-3">
+              <table className="w-full text-xs">
                 <tbody>
                   <tr>
                     <td className="w-60 py-0.5">Satuan Pendidikan</td>
@@ -636,7 +641,7 @@ export default function StudentReportModal({
               </table>
 
               {/* Tabel Nilai & Deskripsi dengan Watermark Lambang Sekolah Tepat di Belakang Tabel */}
-              <div className="relative mb-3">
+              <div className="relative">
                 <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-0">
                   <img
                     src={WATERMARK_IMAGE_DATA_URI}
@@ -645,24 +650,24 @@ export default function StudentReportModal({
                   />
                 </div>
 
-                <table className="w-full border-collapse border border-black text-xs relative z-10 bg-transparent">
+                <table className="doc-table relative z-10">
                   <thead>
-                    <tr className="bg-transparent">
-                      <th className="border border-black p-1 text-center w-10 font-bold bg-transparent">No</th>
-                      <th className="border border-black p-1 text-center w-52 font-bold bg-transparent">Mata Pelajaran</th>
-                      <th className="border border-black p-1 text-center w-14 font-bold bg-transparent">Nilai</th>
-                      <th className="border border-black p-1 text-center font-bold bg-transparent">Deskripsi</th>
+                    <tr>
+                      <th className="text-center w-10">No</th>
+                      <th className="text-center w-52">Mata Pelajaran</th>
+                      <th className="text-center w-14">Nilai</th>
+                      <th className="text-center">Deskripsi</th>
                     </tr>
                   </thead>
-                  <tbody className="bg-transparent">
+                  <tbody>
                     {activeSubjects.map((item) => {
                       if (item.isMulokHeader) {
                         return (
-                          <tr key="mulok-header" className="bg-transparent">
-                            <td className="border border-black p-1 text-center font-normal bg-transparent">{item.no}</td>
-                            <td className="border border-black p-1 font-bold bg-transparent">{item.name}</td>
-                            <td className="border border-black p-1 text-center bg-transparent"></td>
-                            <td className="border border-black p-1 bg-transparent"></td>
+                          <tr key="mulok-header">
+                            <td className="text-center">{item.no}</td>
+                            <td className="font-bold">{item.name}</td>
+                            <td className="text-center"></td>
+                            <td></td>
                           </tr>
                         );
                       }
@@ -676,15 +681,15 @@ export default function StudentReportModal({
                         : '-';
 
                       return (
-                        <tr key={item.code} className="bg-transparent">
-                          <td className="border border-black p-1 text-center bg-transparent">{item.no}</td>
-                          <td className={`border border-black p-1 bg-transparent ${item.isMulokItem ? 'pl-4' : ''}`}>
+                        <tr key={item.code}>
+                          <td className="text-center">{item.no}</td>
+                          <td className={item.isMulokItem ? 'pl-4' : ''}>
                             {item.name}
                           </td>
-                          <td className="border border-black p-1 text-center font-semibold bg-transparent">
+                          <td className="text-center font-semibold">
                             {displayScore}
                           </td>
-                          <td className="border border-black p-1 text-[11px] leading-tight bg-transparent">
+                          <td className="text-xs leading-tight">
                             {descriptionText}
                           </td>
                         </tr>
@@ -695,20 +700,20 @@ export default function StudentReportModal({
               </div>
 
               {/* Data Kehadiran Murid */}
-              <p className="font-bold text-xs mb-1 mt-3">Data Kehadiran Murid</p>
-              <table className="w-full border-collapse border border-black text-xs mb-4">
+              <p className="font-bold text-xs">Data Kehadiran Murid</p>
+              <table className="doc-table">
                 <thead>
-                  <tr className="bg-transparent">
-                    <th className="border border-black p-1.5 text-left w-1/3 font-bold">Jumlah Sakit:</th>
-                    <th className="border border-black p-1.5 text-left w-1/3 font-bold">Jumlah Izin:</th>
-                    <th className="border border-black p-1.5 text-left w-1/3 font-bold">Jumlah Tanpa Keterangan:</th>
+                  <tr>
+                    <th className="w-1/3">Jumlah Sakit:</th>
+                    <th className="w-1/3">Jumlah Izin:</th>
+                    <th className="w-1/3">Jumlah Tanpa Keterangan:</th>
                   </tr>
                 </thead>
                 <tbody>
                   <tr>
-                    <td className="border border-black p-1.5">{attendance.sakit ?? 0} hari</td>
-                    <td className="border border-black p-1.5">{attendance.izin ?? 0} hari</td>
-                    <td className="border border-black p-1.5">{attendance.alfa ?? 0} hari</td>
+                    <td>{attendance.sakit ?? 0} hari</td>
+                    <td>{attendance.izin ?? 0} hari</td>
+                    <td>{attendance.alfa ?? 0} hari</td>
                   </tr>
                 </tbody>
               </table>
@@ -718,7 +723,7 @@ export default function StudentReportModal({
                 <div className="grid grid-cols-3 gap-4 text-xs pt-3">
                   <div>
                     <p className="m-0">&nbsp;</p>
-                    <p className="m-0 mt-0.5">Orang Tua/Wali,</p>
+                    <p className="m-0 mt-1">Orang Tua/Wali,</p>
                     <div className="h-16 flex items-end">
                       {/* Ruang Tanda Tangan */}
                     </div>
@@ -727,18 +732,18 @@ export default function StudentReportModal({
 
                   <div className="px-2">
                     <p className="m-0">&nbsp;</p>
-                    <p className="m-0 mt-0.5">Wali Kelas,</p>
+                    <p className="m-0 mt-1">Wali Kelas,</p>
                     <div className="h-16 flex items-end">
                       {/* Ruang Tanda Tangan */}
                     </div>
-                    <p className="m-0 font-normal">{displayTeacherName}</p>
-                    <p className="m-0 mt-0.5 text-slate-600">NIP. {displayTeacherNip}</p>
+                    <p className="m-0">{displayTeacherName}</p>
+                    <p className="list-meta m-0 mt-0.5">NIP. {displayTeacherNip}</p>
                   </div>
 
                   <div className="pl-2">
-                    <p className="m-0 text-slate-700">Kabupaten Sidoarjo, {formattedReportDate}</p>
-                    <p className="m-0 mt-0.5">Mengetahui,</p>
-                    <p className="m-0 font-semibold text-slate-900">Kepala SMPN 1 Prambon,</p>
+                    <p className="m-0">Kabupaten Sidoarjo, {formattedReportDate}</p>
+                    <p className="m-0 mt-1">Mengetahui,</p>
+                    <p className="m-0 font-semibold">Kepala SMPN 1 Prambon,</p>
                     <div className="h-12 flex items-center">
                       {endorsement?.signature_data ? (
                         <img
@@ -747,11 +752,11 @@ export default function StudentReportModal({
                           className="max-h-12 max-w-[120px] object-contain"
                         />
                       ) : (
-                        <div className="text-[10px] text-emerald-700 italic">Disahkan Digital</div>
+                        <span className="badge badge-success">Disahkan Digital</span>
                       )}
                     </div>
-                    <p className="m-0 font-bold underline text-slate-900">{endorsement?.principal_name || 'Kepala Sekolah'}</p>
-                    <p className="m-0 mt-0.5 text-slate-600 font-mono text-[11px]">
+                    <p className="m-0 font-bold underline">{endorsement?.principal_name || 'Kepala Sekolah'}</p>
+                    <p className="list-meta m-0 mt-0.5">
                       {endorsement?.principal_nip ? `NIP. ${endorsement.principal_nip}` : 'NIP. -'}
                     </p>
                   </div>
@@ -760,17 +765,17 @@ export default function StudentReportModal({
                 <div className="grid grid-cols-2 gap-8 text-xs pt-3">
                   <div>
                     <p className="m-0">&nbsp;</p>
-                    <p className="m-0 mt-0.5">Wali Kelas,</p>
+                    <p className="m-0 mt-1">Wali Kelas,</p>
                     <div className="h-16 flex items-end">
                       {/* Ruang Tanda Tangan */}
                     </div>
-                    <p className="m-0 font-normal">{displayTeacherName}</p>
-                    <p className="m-0 mt-0.5 text-slate-600">NIP. {displayTeacherNip}</p>
+                    <p className="m-0">{displayTeacherName}</p>
+                    <p className="list-meta m-0 mt-0.5">NIP. {displayTeacherNip}</p>
                   </div>
 
                   <div className="pl-4">
-                    <p className="m-0 text-slate-700">Kabupaten Sidoarjo, {formattedReportDate}</p>
-                    <p className="m-0 mt-0.5">Orang Tua/Wali,</p>
+                    <p className="m-0">Kabupaten Sidoarjo, {formattedReportDate}</p>
+                    <p className="m-0 mt-1">Orang Tua/Wali,</p>
                     <div className="h-16 flex items-end">
                       {/* Ruang Tanda Tangan */}
                     </div>
@@ -783,28 +788,29 @@ export default function StudentReportModal({
         </div>
 
         {/* Modal Footer */}
-        <div className="flex items-center justify-between px-6 py-3 bg-slate-50 border-t border-slate-200 text-xs">
-          <p className="text-slate-500 text-[11px]">
-            💡 Format cetak rapor sisipan ini 100% identik dengan format resmi template Word & PDF SMPN 1 Prambon.
+        <div className="modal-foot justify-between items-center">
+          <p className="hint m-0">
+            💡 Format cetak rapor sisipan ini 100% identik dengan format resmi template Word &amp; PDF SMPN 1 Prambon.
           </p>
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={handlePrintPDF}
-              className="px-4 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold transition cursor-pointer"
-            >
-              Cetak PDF
-            </button>
+          <div className="actions">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-700 font-semibold transition cursor-pointer"
+              className="btn btn-secondary btn-sm"
             >
               Tutup
+            </button>
+            <button
+              type="button"
+              onClick={handlePrintPDF}
+              className="btn btn-primary btn-sm"
+            >
+              Cetak PDF
             </button>
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

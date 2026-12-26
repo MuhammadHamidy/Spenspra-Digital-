@@ -13,8 +13,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"os"
+	"strings"
 	"time"
 )
 
@@ -40,6 +42,29 @@ type ssoResponse struct {
 	Message string  `json:"message"`
 }
 
+type authHeaderCtxKey struct{}
+
+// WithAuthHeader menyimpan header Authorization (Bearer JWT) ke dalam context
+// agar diteruskan oleh ssoclient saat memanggil endpoint SSO yang terproteksi.
+func WithAuthHeader(ctx context.Context, authHeader string) context.Context {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	trimmed := strings.TrimSpace(authHeader)
+	if trimmed == "" {
+		return ctx
+	}
+	return context.WithValue(ctx, authHeaderCtxKey{}, trimmed)
+}
+
+func authHeaderFromContext(ctx context.Context) string {
+	if ctx == nil {
+		return ""
+	}
+	v, _ := ctx.Value(authHeaderCtxKey{}).(string)
+	return v
+}
+
 // Client adalah SSO HTTP client.
 type Client struct {
 	baseURL    string
@@ -49,15 +74,20 @@ type Client struct {
 
 // New membuat SSO client dari environment variable.
 func New() *Client {
-	baseURL := os.Getenv("SSO_API_URL")
+	baseURL := strings.TrimRight(strings.TrimSpace(os.Getenv("SSO_API_URL")), "/")
 	if baseURL == "" {
-		baseURL = "http://sso-api:8080"
+		env := strings.ToLower(strings.TrimSpace(os.Getenv("APP_ENV")))
+		if env == "local" || env == "dev" || env == "development" {
+			baseURL = "http://127.0.0.1:8080"
+		} else {
+			baseURL = "http://sso-api:8080"
+		}
 	}
 	return &Client{
 		baseURL: baseURL,
-		apiKey:  os.Getenv("SSO_API_KEY"),
+		apiKey:  strings.TrimSpace(os.Getenv("SSO_API_KEY")),
 		httpClient: &http.Client{
-			Timeout: 5 * time.Second,
+			Timeout: 15 * time.Second,
 		},
 	}
 }
@@ -65,10 +95,10 @@ func New() *Client {
 // NewWithConfig membuat SSO client dengan konfigurasi eksplisit (berguna untuk testing).
 func NewWithConfig(baseURL, apiKey string) *Client {
 	return &Client{
-		baseURL: baseURL,
-		apiKey:  apiKey,
+		baseURL: strings.TrimRight(strings.TrimSpace(baseURL), "/"),
+		apiKey:  strings.TrimSpace(apiKey),
 		httpClient: &http.Client{
-			Timeout: 5 * time.Second,
+			Timeout: 15 * time.Second,
 		},
 	}
 }
@@ -98,6 +128,9 @@ func (c *Client) ResolveBarcode(ctx context.Context, barcodeToken string) (*Pers
 	if c.apiKey != "" {
 		req.Header.Set("X-Service-Key", c.apiKey)
 	}
+	if authHeader := authHeaderFromContext(ctx); authHeader != "" {
+		req.Header.Set("Authorization", authHeader)
+	}
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
@@ -109,6 +142,11 @@ func (c *Client) ResolveBarcode(ctx context.Context, barcodeToken string) (*Pers
 		return nil, errors.New("barcode tidak valid atau sudah tidak aktif")
 	}
 	if resp.StatusCode != http.StatusOK {
+		rawErr, _ := io.ReadAll(io.LimitReader(resp.Body, 256))
+		detail := strings.TrimSpace(string(rawErr))
+		if detail != "" {
+			return nil, fmt.Errorf("ssoclient: SSO mengembalikan status %d: %s", resp.StatusCode, detail)
+		}
 		return nil, fmt.Errorf("ssoclient: SSO mengembalikan status %d", resp.StatusCode)
 	}
 
@@ -148,6 +186,9 @@ func (c *Client) FetchAllPeople(ctx context.Context, personType string) ([]*Pers
 	if c.apiKey != "" {
 		req.Header.Set("X-Service-Key", c.apiKey)
 	}
+	if authHeader := authHeaderFromContext(ctx); authHeader != "" {
+		req.Header.Set("Authorization", authHeader)
+	}
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
@@ -156,6 +197,11 @@ func (c *Client) FetchAllPeople(ctx context.Context, personType string) ([]*Pers
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
+		rawErr, _ := io.ReadAll(io.LimitReader(resp.Body, 256))
+		detail := strings.TrimSpace(string(rawErr))
+		if detail != "" {
+			return nil, fmt.Errorf("ssoclient: SSO mengembalikan status %d: %s", resp.StatusCode, detail)
+		}
 		return nil, fmt.Errorf("ssoclient: SSO mengembalikan status %d", resp.StatusCode)
 	}
 
@@ -189,6 +235,9 @@ func (c *Client) FetchAllClasses(ctx context.Context) ([]*SSOClass, error) {
 	if c.apiKey != "" {
 		req.Header.Set("X-Service-Key", c.apiKey)
 	}
+	if authHeader := authHeaderFromContext(ctx); authHeader != "" {
+		req.Header.Set("Authorization", authHeader)
+	}
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
@@ -197,6 +246,11 @@ func (c *Client) FetchAllClasses(ctx context.Context) ([]*SSOClass, error) {
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
+		rawErr, _ := io.ReadAll(io.LimitReader(resp.Body, 256))
+		detail := strings.TrimSpace(string(rawErr))
+		if detail != "" {
+			return nil, fmt.Errorf("ssoclient: SSO mengembalikan status %d: %s", resp.StatusCode, detail)
+		}
 		return nil, fmt.Errorf("ssoclient: SSO mengembalikan status %d", resp.StatusCode)
 	}
 

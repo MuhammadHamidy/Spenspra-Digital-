@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -17,8 +19,8 @@ func buildMasterDefaultsForSession(sess *domain.AISession, tc *domain.TeachingCo
 	defaults := map[string]string{
 		domain.FieldSourceMasterSekolah:  "SMP Negeri 1 Prambon",
 		domain.FieldSourceMasterGuru:     "Guru Mata Pelajaran",
-		domain.FieldSourceMasterTahun:    "2026/2027",
-		domain.FieldSourceMasterSemester: "GANJIL",
+		domain.FieldSourceMasterTahun:    normalizeYear(""),
+		domain.FieldSourceMasterSemester: normalizeSemester(""),
 	}
 	if tc != nil {
 		if strings.TrimSpace(tc.SchoolName) != "" {
@@ -55,7 +57,7 @@ func buildMasterDefaultsForSession(sess *domain.AISession, tc *domain.TeachingCo
 			defaults[domain.FieldSourceMasterMapel] = sess.SubjectCode
 		}
 		if strings.TrimSpace(sess.GradeLevel) != "" {
-			defaults[domain.FieldSourceMasterTingkat] = "Kelas " + sess.GradeLevel + " (Fase D)"
+			defaults[domain.FieldSourceMasterTingkat] = "Kelas " + domain.GradeToRoman(sess.GradeLevel) + " / Fase D"
 		}
 		if strings.TrimSpace(sess.ClassTargets) != "" {
 			defaults[domain.FieldSourceMasterKelas] = sess.ClassTargets
@@ -79,6 +81,9 @@ func buildMasterDefaultsForSession(sess *domain.AISession, tc *domain.TeachingCo
 }
 
 func defaultFallbackTemplateSchema(docType string) *domain.TemplateSchema {
+	if domain.IsDeepLearningDocType(docType) {
+		return domain.BuildDeepLearningModulAjarSchema(docType)
+	}
 	s := &domain.TemplateSchema{
 		Version: 1,
 		Mode:    domain.TemplateModeStructuredExample,
@@ -145,6 +150,159 @@ func (u *useCase) resolveSessionTemplateSchema(ctx context.Context, sess *domain
 	return &schema, tpl, nil
 }
 
+func (u *useCase) resolveSchoolProfile(ctx context.Context, authHeader string) domain.SchoolProfileMeta {
+	schoolName := nonEmptyStr(os.Getenv("SCHOOL_NAME"), "SMP Negeri 1 Prambon")
+	schoolAddress := nonEmptyStr(os.Getenv("SCHOOL_ADDRESS"), "Jl. Raya Prambon, Kabupaten Sidoarjo")
+	principalName := strings.TrimSpace(os.Getenv("SCHOOL_PRINCIPAL_NAME"))
+	principalNIP := strings.TrimSpace(os.Getenv("SCHOOL_PRINCIPAL_NIP"))
+
+	if u.ssoClient != nil {
+		var people []ssoclient.Person
+		if pList, err := u.ssoClient.ListPeople(ctx, authHeader, "KEPALA_SEKOLAH"); err == nil && len(pList) > 0 {
+			people = pList
+		} else if allList, err := u.ssoClient.ListPeople(ctx, authHeader, ""); err == nil {
+			people = allList
+		}
+		for _, p := range people {
+			pt := strings.ToUpper(strings.TrimSpace(p.PersonType))
+			if pt == "KEPALA_SEKOLAH" || strings.Contains(pt, "KEPALA") {
+				if strings.TrimSpace(p.FullName) != "" {
+					principalName = strings.TrimSpace(p.FullName)
+				}
+				if strings.TrimSpace(p.NIP) != "" {
+					principalNIP = strings.TrimSpace(p.NIP)
+				}
+				break
+			}
+		}
+	}
+
+	return domain.SchoolProfileMeta{
+		Name:          schoolName,
+		Address:       schoolAddress,
+		PrincipalName: principalName,
+		PrincipalNIP:  principalNIP,
+	}
+}
+
+func (u *useCase) resolveTeacherNIP(ctx context.Context, authHeader, actorID, actorName string) string {
+	if u.ssoClient == nil {
+		return ""
+	}
+	teachers, err := u.ssoClient.ListPeople(ctx, authHeader, "GURU")
+	if err != nil || len(teachers) == 0 {
+		teachers, _ = u.ssoClient.ListPeople(ctx, authHeader, "")
+	}
+	aid := strings.TrimSpace(actorID)
+	aname := strings.TrimSpace(actorName)
+	for _, p := range teachers {
+		if (aid != "" && strings.EqualFold(strings.TrimSpace(p.ID), aid)) ||
+			(aname != "" && strings.EqualFold(strings.TrimSpace(p.FullName), aname)) {
+			if nip := strings.TrimSpace(p.NIP); nip != "" {
+				return nip
+			}
+		}
+	}
+	return ""
+}
+
+func (u *useCase) GetKurikulumMeta(ctx context.Context, actorID, actorName string) (*domain.KurikulumMetaResponse, error) {
+	authHeader := ssoclient.AuthHeaderFromContext(ctx)
+	schoolProfile := u.resolveSchoolProfile(ctx, authHeader)
+
+	activeAY := ""
+	activeSem := ""
+	var startDate, endDate string
+	var kkm int
+	var allClasses []domain.MasterClassBrief
+	var periodYears []string
+
+	if u.ssoClient != nil {
+		if period, err := u.ssoClient.GetAcademicPeriod(ctx); err == nil && period != nil {
+			activeAY = strings.TrimSpace(period.Year)
+			activeSem = strings.ToUpper(strings.TrimSpace(period.Semester))
+			startDate = strings.TrimSpace(period.StartDate)
+			endDate = strings.TrimSpace(period.EndDate)
+			kkm = period.KKM
+			periodYears = period.AcademicYears
+		}
+		if classes, err := u.ssoClient.ListClasses(ctx, authHeader); err == nil {
+			for _, cl := range classes {
+				allClasses = append(allClasses, domain.MasterClassBrief{
+					Code:       cl.Code,
+					Name:       cl.Name,
+					GradeLevel: cl.GradeLevel,
+					Homeroom:   cl.Homeroom,
+				})
+			}
+		}
+	}
+
+	if activeAY == "" {
+		activeAY = normalizeYear("")
+	}
+	if activeSem == "" {
+		activeSem = normalizeSemester("")
+	}
+
+	yearSet := map[string]bool{activeAY: true}
+	for _, y := range periodYears {
+		if trimmed := strings.TrimSpace(y); trimmed != "" {
+			yearSet[trimmed] = true
+		}
+	}
+	if dbYears, err := u.repo.ListDistinctAcademicYears(ctx); err == nil {
+		for _, y := range dbYears {
+			if trimmed := strings.TrimSpace(y); trimmed != "" {
+				yearSet[trimmed] = true
+			}
+		}
+	}
+	academicYears := make([]string, 0, len(yearSet))
+	for y := range yearSet {
+		academicYears = append(academicYears, y)
+	}
+	sort.Slice(academicYears, func(i, j int) bool {
+		return academicYears[i] > academicYears[j]
+	})
+
+	qCfg := domain.LoadAIQuotaConfigFromEnv()
+
+	return &domain.KurikulumMetaResponse{
+		SchoolProfile: schoolProfile,
+		ActivePeriod: domain.AcademicPeriodMeta{
+			AcademicYear: activeAY,
+			Semester:     activeSem,
+			StartDate:    startDate,
+			EndDate:      endDate,
+			KKM:          kkm,
+		},
+		AcademicYears:             academicYears,
+		Semesters:                 domain.CanonicalSemesters(),
+		GradeLevels:               domain.BuildGradeLevelsFromClasses(allClasses),
+		DocTypes:                  domain.CanonicalDocTypes(),
+		DocStatuses:               domain.CanonicalDocStatuses(),
+		DefaultRequiredDocTypes:   []string{domain.DocTypeRPP, domain.DocTypeModulAjar, domain.DocTypeRPE},
+		TemplateFieldTypes:        domain.CanonicalTemplateFieldTypes(),
+		TemplateFieldSources:      domain.CanonicalTemplateFieldSources(),
+		MeetingCountOptions:       []string{"1", "2", "3", "4", "5", "6"},
+		DefaultTargetPesertaDidik: "Peserta Didik Reguler/Tipikal",
+		DefaultMeetingCount:       "2",
+		DefaultSchemas: map[string]*domain.TemplateSchema{
+			"deep_learning": domain.BuildDeepLearningModulAjarSchema(domain.DocTypeModulAjar),
+			"standard":      defaultFallbackTemplateSchema(domain.DocTypeCP),
+		},
+		DefaultWeights: domain.CanonicalDefaultWeights(),
+		DefaultContent: domain.CanonicalDefaultContent(),
+		QuotaDefaults: domain.QuotaDefaultsMeta{
+			MonthlyPoints: qCfg.MonthlyPoints,
+			DailyPoints:   qCfg.DailyPoints,
+			ActionWeights: qCfg.ActionWeights,
+		},
+		StarterPrompt: domain.CanonicalStarterPrompt(),
+	}, nil
+}
+
 func (u *useCase) GetTeachingContext(
 	ctx context.Context,
 	actorID, actorName, academicYear, semester string,
@@ -153,11 +311,21 @@ func (u *useCase) GetTeachingContext(
 	sem := strings.ToUpper(strings.TrimSpace(semester))
 	var startDate, endDate string
 	var kkm int
+	minutesPerJP := 40
+	if rawMin := strings.TrimSpace(os.Getenv("SCHOOL_MINUTES_PER_JP")); rawMin != "" {
+		if parsed, pErr := strconv.Atoi(rawMin); pErr == nil && parsed > 0 {
+			minutesPerJP = parsed
+		}
+	}
 	authHeader := ssoclient.AuthHeaderFromContext(ctx)
+
+	schoolProfile := u.resolveSchoolProfile(ctx, authHeader)
+	teacherNIP := u.resolveTeacherNIP(ctx, authHeader, actorID, actorName)
 
 	var allSubjects []domain.MasterSubjectBrief
 	var allClasses []domain.MasterClassBrief
-	calSummary := domain.CalendarSummary{EffectiveWeeksEstimate: 18}
+	var rawAssignments []domain.TeachingAssignmentInput
+	calSummary := domain.CalendarSummary{EffectiveWeeksEstimate: 0}
 
 	if u.ssoClient != nil {
 		if period, err := u.ssoClient.GetAcademicPeriod(ctx); err == nil && period != nil {
@@ -173,67 +341,126 @@ func (u *useCase) GetTeachingContext(
 		}
 		if courses, err := u.ssoClient.ListCourses(ctx, authHeader); err == nil {
 			for _, c := range courses {
-				allSubjects = append(allSubjects, domain.MasterSubjectBrief{Code: c.Code, Name: c.Name})
-			}
-		}
-		if classes, err := u.ssoClient.ListClasses(ctx, authHeader); err == nil {
-			for _, cl := range classes {
-				allClasses = append(allClasses, domain.MasterClassBrief{
-					Code:       cl.Code,
-					Name:       cl.Name,
-					GradeLevel: cl.GradeLevel,
-					Homeroom:   cl.Homeroom,
+				allSubjects = append(allSubjects, domain.MasterSubjectBrief{
+					ID:         c.ID,
+					Code:       c.Code,
+					Name:       c.Name,
+					DefaultJP:  c.SKS,
+					JPPerGrade: c.JPPerGrade,
 				})
 			}
 		}
+		if classes, err := u.ssoClient.ListClasses(ctx, authHeader); err == nil {
+			seenClass := make(map[string]bool)
+			for _, cl := range classes {
+				clsCode := strings.TrimSpace(cl.ClassCode)
+				if clsCode == "" {
+					clsCode = strings.TrimSpace(cl.Code)
+				}
+				clsName := strings.TrimSpace(cl.Name)
+				if clsName == "" {
+					clsName = clsCode
+				}
+				grade := strings.TrimSpace(cl.GradeLevel)
+				if grade == "" && clsCode != "" {
+					grade = domain.ExtractGradeFromClassCode(clsCode)
+				}
+				if clsCode != "" {
+					key := strings.ToUpper(clsCode)
+					if !seenClass[key] {
+						seenClass[key] = true
+						allClasses = append(allClasses, domain.MasterClassBrief{
+							Code:       clsCode,
+							Name:       clsName,
+							GradeLevel: grade,
+							Homeroom:   cl.Homeroom,
+						})
+					}
+				}
+
+				if strings.TrimSpace(cl.CourseCode) != "" || strings.TrimSpace(cl.CourseName) != "" {
+					if matchesTeacherAssignment(actorID, teacherNIP, actorName, cl) {
+						rawAssignments = append(rawAssignments, domain.TeachingAssignmentInput{
+							CourseCode:  cl.CourseCode,
+							CourseName:  cl.CourseName,
+							ClassCode:   clsCode,
+							GradeLevel:  grade,
+							TeacherID:   cl.TeacherID,
+							DosenID:     cl.DosenID,
+							TeacherName: cl.TeacherName,
+						})
+					}
+				}
+			}
+		}
 		if events, err := u.ssoClient.ListCalendarEvents(ctx, authHeader, startDate, endDate); err == nil && len(events) > 0 {
-			disruptionWeeks := 0
-			for i, ev := range events {
-				if i < 12 {
-					calSummary.ImportantEvents = append(calSummary.ImportantEvents, domain.CalendarEventBrief{
-						Title:     ev.Title,
-						Category:  ev.Category,
-						StartDate: ev.StartDate,
-						EndDate:   ev.EndDate,
-					})
-				}
-				cat := strings.ToUpper(strings.TrimSpace(ev.Category))
-				if cat == "LIBUR" || cat == "UJIAN" {
-					disruptionWeeks++
-				}
+			for _, ev := range events {
+				calSummary.ImportantEvents = append(calSummary.ImportantEvents, domain.CalendarEventBrief{
+					Title:     ev.Title,
+					Category:  ev.Category,
+					StartDate: ev.StartDate,
+					EndDate:   ev.EndDate,
+				})
 			}
-			est := 20 - disruptionWeeks
-			if est < 12 {
-				est = 12
-			}
-			calSummary.EffectiveWeeksEstimate = est
 		}
 	}
 
 	if ay == "" {
-		ay = "2026/2027"
+		ay = normalizeYear("")
 	}
 	if sem == "" {
-		sem = "GANJIL"
+		sem = normalizeSemester("")
 	}
 
-	rows, err := u.repo.ListTeacherSchedules(ctx, actorID, actorName, ay, sem)
-	if err != nil {
-		rows = nil
+	if ewResp, ewErr := u.GetEffectiveWeeks(ctx, ay, sem); ewErr == nil && ewResp != nil {
+		calSummary.EffectiveWeeksEstimate = ewResp.Result.EffectiveWeeks
+		calSummary.TotalWeeks = ewResp.Result.TotalWeeks
+		calSummary.NonEffectiveWeeks = ewResp.Result.NonEffectiveWeeks
+		calSummary.Verified = ewResp.CalendarVerified
+		calSummary.Source = ewResp.Source
 	}
-	if len(rows) == 0 && (ay != "" || sem != "") {
-		// Fallback bila jadwal tersimpan tanpa filter periode yang persis sama
-		if alt, altErr := u.repo.ListTeacherSchedules(ctx, actorID, actorName, "", ""); altErr == nil {
-			rows = alt
+
+	var myTeaching []domain.TeachingScheduleSummary
+	if len(rawAssignments) > 0 {
+		myTeaching = domain.BuildTeachingSummariesFromAssignments(rawAssignments, allSubjects, minutesPerJP)
+	}
+
+	// Fallback ke jadwal presensi bila belum ada penugasan pengampu di e-Rapor untuk guru ini.
+	if len(myTeaching) == 0 {
+		rows, err := u.repo.ListTeacherSchedules(ctx, actorID, actorName, ay, sem)
+		if err != nil {
+			rows = nil
+		}
+		if len(rows) == 0 && (ay != "" || sem != "") {
+			if alt, altErr := u.repo.ListTeacherSchedules(ctx, actorID, actorName, "", ""); altErr == nil {
+				rows = alt
+			}
+		}
+		myTeaching = domain.BuildTeachingScheduleSummaries(rows)
+		for i := range myTeaching {
+			myTeaching[i].AssignmentSource = "jadwal_presensi"
+			myTeaching[i].JPSource = "jadwal_presensi"
+			if masterJP, jpSrc := lookupMasterSubjectJP(allSubjects, myTeaching[i].SubjectCode, myTeaching[i].SubjectName, myTeaching[i].GradeLevel); masterJP > 0 {
+				myTeaching[i].WeeklyJP = masterJP
+				myTeaching[i].JPSource = jpSrc
+				myTeaching[i].AlokasiWaktuLabel = fmt.Sprintf("%d JP / minggu (%d menit/JP)", masterJP, minutesPerJP)
+			}
+			if myTeaching[i].WeeklyJP > 0 && len(myTeaching[i].ClassNames) > 0 {
+				myTeaching[i].TotalLoadJP = myTeaching[i].WeeklyJP * len(myTeaching[i].ClassNames)
+			}
 		}
 	}
-	myTeaching := domain.BuildTeachingScheduleSummaries(rows)
 
 	defaults := map[string]string{
-		domain.FieldSourceMasterSekolah:  "SMP Negeri 1 Prambon",
+		domain.FieldSourceMasterSekolah:  schoolProfile.Name,
 		domain.FieldSourceMasterGuru:     strings.TrimSpace(actorName),
 		domain.FieldSourceMasterTahun:    ay,
 		domain.FieldSourceMasterSemester: sem,
+		"master:kepala_sekolah":          schoolProfile.PrincipalName,
+		"master:nip_kepala_sekolah":      schoolProfile.PrincipalNIP,
+		"master:nip_guru":                teacherNIP,
+		"master:target_peserta_didik":    "Peserta Didik Reguler/Tipikal",
+		"master:jumlah_pertemuan":        "2",
 	}
 	if len(myTeaching) > 0 {
 		first := myTeaching[0]
@@ -242,7 +469,7 @@ func (u *useCase) GetTeachingContext(
 		} else {
 			defaults[domain.FieldSourceMasterMapel] = first.SubjectCode
 		}
-		defaults[domain.FieldSourceMasterTingkat] = "Kelas " + first.GradeLevel + " (Fase D)"
+		defaults[domain.FieldSourceMasterTingkat] = "Kelas " + domain.GradeToRoman(first.GradeLevel) + " / Fase D"
 		if len(first.ClassNames) > 0 {
 			defaults[domain.FieldSourceMasterKelas] = strings.Join(first.ClassNames, ", ")
 		}
@@ -250,20 +477,68 @@ func (u *useCase) GetTeachingContext(
 	}
 
 	return &domain.TeachingContextResponse{
-		SchoolName:      "SMP Negeri 1 Prambon",
+		SchoolName:      schoolProfile.Name,
+		SchoolAddress:   schoolProfile.Address,
+		PrincipalName:   schoolProfile.PrincipalName,
+		PrincipalNIP:    schoolProfile.PrincipalNIP,
 		TeacherID:       strings.TrimSpace(actorID),
 		TeacherName:     strings.TrimSpace(actorName),
+		TeacherNIP:      teacherNIP,
 		AcademicYear:    ay,
 		Semester:        sem,
 		PeriodStartDate: startDate,
 		PeriodEndDate:   endDate,
 		KKM:             kkm,
+		MinutesPerJP:    minutesPerJP,
 		MyTeaching:      myTeaching,
 		AllSubjects:     allSubjects,
 		AllClasses:      allClasses,
 		Calendar:        calSummary,
 		MasterDefaults:  defaults,
 	}, nil
+}
+
+func matchesTeacherAssignment(actorID, teacherNIP, actorName string, cl ssoclient.SchoolClass) bool {
+	aid := strings.TrimSpace(actorID)
+	anip := strings.TrimSpace(teacherNIP)
+	aname := strings.TrimSpace(actorName)
+	for _, cid := range []string{cl.TeacherID, cl.DosenID} {
+		tid := strings.TrimSpace(cid)
+		if tid == "" {
+			continue
+		}
+		if aid != "" && strings.EqualFold(tid, aid) {
+			return true
+		}
+		if anip != "" && strings.EqualFold(tid, anip) {
+			return true
+		}
+	}
+	if aname != "" && strings.TrimSpace(cl.TeacherName) != "" && strings.EqualFold(strings.TrimSpace(cl.TeacherName), aname) {
+		return true
+	}
+	return false
+}
+
+func lookupMasterSubjectJP(subjects []domain.MasterSubjectBrief, code, name, grade string) (int, string) {
+	cUp := strings.ToUpper(strings.TrimSpace(code))
+	nLow := strings.ToLower(strings.TrimSpace(name))
+	gKey := domain.ExtractGradeFromClassCode(grade)
+	for _, s := range subjects {
+		if (cUp != "" && strings.EqualFold(strings.TrimSpace(s.Code), cUp)) ||
+			(nLow != "" && strings.EqualFold(strings.TrimSpace(s.Name), nLow)) {
+			if gKey != "" && len(s.JPPerGrade) > 0 {
+				if v := s.JPPerGrade[gKey]; v > 0 {
+					return v, "master_mapel_tingkat"
+				}
+			}
+			if s.DefaultJP > 0 {
+				return s.DefaultJP, "master_mapel"
+			}
+			return 0, ""
+		}
+	}
+	return 0, ""
 }
 
 func (u *useCase) ListAISessions(ctx context.Context, actorID, documentID, templateID string) ([]domain.AISession, error) {
@@ -350,15 +625,16 @@ func (u *useCase) CreateAISession(ctx context.Context, actorID, actorName string
 		}
 	}
 	if ay == "" {
-		ay = "2026/2027"
+		ay = normalizeYear("")
 	}
 	if sem == "" {
-		sem = "GANJIL"
+		sem = normalizeSemester("")
 	}
 	if grade == "" {
 		grade = "7"
 	}
 
+	starter := domain.CanonicalStarterPrompt()
 	now := time.Now()
 	greeting := domain.AISessionMessage{
 		ID:   newID("msg"),
@@ -366,10 +642,8 @@ func (u *useCase) CreateAISession(ctx context.Context, actorID, actorName string
 		Content: fmt.Sprintf("Halo %s! Saya siap berdiskusi menyusun perangkat ajar %s (%s Kelas %s, Semester %s %s). Ceritakan topik utama atau kendala belajar siswa yang ingin Anda tekankan agar kita bisa merancangnya bersama sebelum mengisi template.",
 			nonEmptyStr(actorName, "Bapak/Ibu Guru"),
 			docType, nonEmptyStr(subjName, subjCode, "Mata Pelajaran"), grade, sem, ay),
-		Questions: []string{
-			"Bab atau topik materi apa yang akan kita susun pada sesi ini?",
-			"Model pembelajaran apa yang paling nyaman Anda terapkan untuk kelas tersebut?",
-		},
+		Questions:  starter.Questions,
+		Options:    starter.Options,
 		ActionType: "greeting",
 		CreatedAt:  now,
 	}
@@ -558,6 +832,20 @@ func (u *useCase) FillTemplateFromSession(
 	tc, _ := u.GetTeachingContext(ctx, sess.GuruID, sess.GuruName, sess.AcademicYear, sess.Semester)
 	masterDefaults := buildMasterDefaultsForSession(sess, tc)
 
+	trimmedExtra := strings.TrimSpace(req.ExtraInstruction)
+	if trimmedExtra != "" {
+		if strings.TrimSpace(sess.Topic) == "" && strings.TrimSpace(decisions["topik_utama"]) == "" {
+			decisions["prompt_utama"] = trimmedExtra
+		}
+		history = append(history, domain.AISessionMessage{
+			ID:         newID("msg"),
+			Role:       "user",
+			Content:    trimmedExtra,
+			ActionType: "prompt",
+			CreatedAt:  time.Now(),
+		})
+	}
+
 	var out domain.FillTemplateOutput
 	var aiNotice string
 	model, usage, fromAI, pointsUsed, quota, execErr := u.reserveAndExecuteAI(
@@ -593,6 +881,7 @@ func (u *useCase) FillTemplateFromSession(
 
 	valsRaw, _ := json.Marshal(out.Values)
 	sess.DraftValuesJSON = valsRaw
+	sess.DecisionsJSON, _ = json.Marshal(decisions)
 	sess.Stage = domain.SessionStageTersusun
 	history = append(history, domain.AISessionMessage{
 		ID:         newID("msg"),

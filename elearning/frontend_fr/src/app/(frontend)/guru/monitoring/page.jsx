@@ -1,19 +1,46 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, useCallback, Suspense } from 'react';
+import React, { useState, useEffect, useMemo, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import Card from '@/components/Card';
-import Button from '@/components/Button';
-import StatusBadge from '@/components/StatusBadge';
+import {
+  ArrowLeft,
+  ArrowsClockwise,
+  BookOpen,
+  CaretDown,
+  Check,
+  CheckCircle,
+  CheckSquare,
+  Desktop,
+  FileText,
+  ListNumbers,
+  Lock,
+  LockOpen,
+  Minus,
+  PencilSimple,
+  ShieldCheck,
+  Star,
+  Trash,
+  Trophy,
+  UserCheck,
+  UsersThree,
+  Warning,
+  XCircle,
+} from '@phosphor-icons/react';
+import {
+  Badge,
+  Button,
+  PageHeader,
+  Panel,
+  StatCard,
+  Tile,
+} from '@/components/ui';
 import Modal from '@/components/Modal';
 import ConfirmModal from '@/components/ConfirmModal';
-import AppIcon from '@/components/AppIcon';
 import MathText from '@/components/MathText';
 import { elearningApi, extractGradeLevelDigit, normalizeClassCode } from '@/lib/elearningApi';
 import { tokenStorage } from '@/lib/common/tokenStorage';
 import {
   CBT_CHANNELS_LIST,
-  categoryToChannel,
   channelToCategory,
   getChannelMeta,
   normalizeChannel,
@@ -169,8 +196,15 @@ function LiveProctoringMonitoringContent() {
     };
   }, [isExamPickerOpen]);
 
+  const CHANNEL_TONE_MAP = {
+    BELAJAR: 'primary',
+    UTS: 'info',
+    UAS: 'warning',
+    TKA: 'success',
+  };
+
   const getExamMeta = (ex) => {
-    if (!ex) return { cat: 'REGULAR', ch: 'BELAJAR', badge: 'UH', badgeCls: 'bg-primary-100 text-primary-800 border-primary-300', target: '-', requiresProctor: false };
+    if (!ex) return { cat: 'REGULAR', ch: 'BELAJAR', badge: 'UH', tone: 'primary', target: '-', requiresProctor: false };
     const ch = resolveExamChannel(ex);
     const chMeta = getChannelMeta(ch);
     const cat = chMeta.category;
@@ -181,7 +215,7 @@ function LiveProctoringMonitoringContent() {
       cat,
       ch,
       badge: chMeta.shortLabel,
-      badgeCls: chMeta.badgeStyle,
+      tone: CHANNEL_TONE_MAP[ch] || 'primary',
       target,
       requiresProctor: chMeta.requiresProctor,
     };
@@ -937,140 +971,163 @@ function LiveProctoringMonitoringContent() {
       unansweredCount,
     } = scoreBreakdown;
 
+    const studentViolationsCount =
+      ((activeStudentAnswers.violations || []).filter((v) => isActualCheatingViolation(v.type)).length) ||
+      activeStudentAnswers.violationsCount ||
+      0;
+
     return (
-      <div className="space-y-6 max-w-5xl mx-auto pb-24 animate-in fade-in duration-200">
-        {/* Top Header & Navigation Bar */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-5 rounded-lg border border-neutral-200 shadow-2xs">
-          <div className="space-y-1.5">
-            <button
+      <div className="page pb-24">
+        {/* Page Header */}
+        <PageHeader
+          backAction={
+            <Button
+              variant="ghost"
+              size="sm"
               onClick={() => setActiveStudentAnswers(null)}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-neutral-600 hover:text-primary-700 transition-colors mb-1 cursor-pointer"
+              startIcon={<ArrowLeft size={16} weight="duotone" aria-hidden="true" />}
             >
-              <AppIcon name="arrow-back" color="grey" size={14} />
-              <span>Kembali ke Live Monitoring</span>
-            </button>
-            <div className="flex items-center gap-2.5 flex-wrap">
-              <h1 className="text-xl sm:text-2xl font-bold text-neutral-900 tracking-tight">
-                Lembar Jawaban & Koreksi Siswa
-              </h1>
-              <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${
-                activeStudentAnswers.status === 'SUBMITTED'
-                  ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                  : 'bg-amber-50 text-amber-700 border border-amber-200'
-              }`}>
-                {activeStudentAnswers.status === 'SUBMITTED' ? 'Telah Selesai' : 'Sedang Mengerjakan'}
-              </span>
-            </div>
-            <p className="text-xs text-neutral-500">
-              <span className="font-bold text-neutral-800">{activeStudentAnswers.studentName}</span> • Kelas {activeStudentAnswers.className || selectedExam?.className} • NISN: {
+              Kembali ke Live Monitoring
+            </Button>
+          }
+          badge="Koreksi Jawaban"
+          tone="primary"
+          metaBadges={[
+            {
+              label: activeStudentAnswers.status === 'SUBMITTED' ? 'Telah Selesai' : 'Sedang Mengerjakan',
+              tone: activeStudentAnswers.status === 'SUBMITTED' ? 'success' : 'warning',
+            },
+          ]}
+          title="Lembar Jawaban & Koreksi Siswa"
+          keyword="Koreksi Siswa"
+          subtitle={
+            <>
+              <strong>{activeStudentAnswers.studentName}</strong> • Kelas {activeStudentAnswers.className || selectedExam?.className} • NISN: {
                 (activeStudentAnswers.nisn && activeStudentAnswers.nisn !== '-')
                   ? activeStudentAnswers.nisn
                   : (classStudents.find((s) => String(s.id) === String(activeStudentAnswers.studentId) || (s.fullName && s.fullName.toLowerCase() === (activeStudentAnswers.studentName || '').toLowerCase()))?.nisn || activeStudentAnswers.studentNISN || activeStudentAnswers.student_nisn || '-')
               }
-            </p>
-          </div>
+            </>
+          }
+          actions={
+            <>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => setActiveStudentAnswers(null)}
+              >
+                Kembali
+              </Button>
+              <Button
+                variant="danger"
+                size="sm"
+                onClick={() => handleDeleteStudentAnswers(activeStudentAnswers)}
+                title="Hapus seluruh jawaban & reset sesi ujian siswa ini"
+                startIcon={<Trash size={16} weight="duotone" aria-hidden="true" />}
+              >
+                Hapus Jawaban
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                loading={savingGrade}
+                disabled={savingGrade}
+                onClick={handleSaveEssayScore}
+                startIcon={<Check size={16} weight="duotone" aria-hidden="true" />}
+              >
+                {savingGrade ? 'Menyimpan...' : 'Simpan Koreksi & Nilai'}
+              </Button>
+            </>
+          }
+        />
 
-          <div className="flex items-center gap-2.5 shrink-0 flex-wrap">
-            <Button
-              variant="outline"
-              size="md"
-              onClick={() => setActiveStudentAnswers(null)}
-              className="cursor-pointer text-xs font-semibold"
+        {/* Info Mata Pelajaran & Status Sesi */}
+        <Panel
+          title="Ringkasan Sesi Peserta"
+          icon={<UserCheck size={20} weight="duotone" aria-hidden="true" />}
+        >
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <Tile tone="primary" className="space-y-1">
+              <div className="stat-label">Mata Pelajaran</div>
+              <div className="card-title truncate m-0">{selectedExam?.subject || selectedExam?.title}</div>
+              <div className="hint">Target: Kelas {selectedExam?.className || '-'}</div>
+            </Tile>
+            <Tile
+              tone={activeStudentAnswers.status === 'SUBMITTED' ? 'success' : 'warning'}
+              className="space-y-1"
             >
-              Kembali
-            </Button>
-            <Button
-              variant="outline"
-              size="md"
-              onClick={() => handleDeleteStudentAnswers(activeStudentAnswers)}
-              className="cursor-pointer text-xs font-bold border-rose-200 text-rose-700 hover:bg-rose-50 hover:border-rose-300 flex items-center gap-1.5"
-              title="Hapus seluruh jawaban & reset sesi ujian siswa ini"
-            >
-              <AppIcon name="delete" color="red" size={14} />
-              <span>Hapus Jawaban</span>
-            </Button>
-            <Button
-              variant="primary"
-              size="md"
-              disabled={savingGrade}
-              onClick={handleSaveEssayScore}
-              className="font-bold cursor-pointer bg-emerald-600 hover:bg-emerald-700 text-white flex items-center gap-1.5 shadow-xs"
-            >
-              <AppIcon name="tick" color="white" size={14} />
-              <span>{savingGrade ? 'Menyimpan...' : 'Simpan Koreksi & Nilai'}</span>
-            </Button>
+              <div className="stat-label">Status Sesi</div>
+              <div className="card-title m-0">
+                {activeStudentAnswers.status === 'SUBMITTED' ? 'Sudah Selesai' : 'Sedang Ujian'}
+              </div>
+              <div className="hint">Pelanggaran: {studentViolationsCount}x</div>
+            </Tile>
           </div>
-        </div>
+        </Panel>
 
-        {/* KPI Stats Cards Siswa */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
-          <div className="p-4 bg-white rounded-xl border border-neutral-200 space-y-1">
-            <p className="text-[11px] font-semibold text-neutral-500">Mata Pelajaran</p>
-            <p className="text-base font-bold text-neutral-900 truncate">{selectedExam?.subject || selectedExam?.title}</p>
-            <p className="text-[10px] text-neutral-400">Target: Kelas {selectedExam?.className || '-'}</p>
-          </div>
-          <div className="p-4 bg-white rounded-xl border border-neutral-200 space-y-1">
-            <p className="text-[11px] font-semibold text-neutral-500">Status Sesi</p>
-            <p className="text-base font-bold text-emerald-700">
-              {activeStudentAnswers.status === 'SUBMITTED' ? 'Sudah Selesai' : 'Sedang Ujian'}
-            </p>
-            <p className="text-[10px] text-neutral-400">
-              Pelanggaran: {((activeStudentAnswers.violations || []).filter((v) => isActualCheatingViolation(v.type)).length) || activeStudentAnswers.violationsCount || 0}x
-            </p>
-          </div>
-          <div className="p-4 bg-white rounded-xl border border-neutral-200 space-y-1">
-            <p className="text-[11px] font-semibold text-neutral-500">Soal Dijawab Siswa</p>
-            <p className="text-base font-bold text-neutral-900">{answeredCount} / {totalQuestions} Soal</p>
-            <p className="text-[10px] text-neutral-500">
-              {unansweredCount > 0 ? `${unansweredCount} soal tidak dijawab` : 'Semua soal terjawab'}
-            </p>
-          </div>
-          <div className="p-4 bg-white rounded-xl border border-neutral-200 space-y-1">
-            <p className="text-[11px] font-semibold text-neutral-500">Jawaban Objektif Benar</p>
-            <p className="text-base font-bold text-primary-700">{autoCorrectCount} / {autoTotalCount} Butir</p>
-            <p className="text-[10px] text-neutral-400">
-              {essayCount > 0 ? `+ ${essayCount} Soal Esai (Total ${totalQuestions} Soal)` : 'PG, PGK, B/S, Jodoh'}
-            </p>
-          </div>
-          <div className="p-4 bg-emerald-50/60 rounded-xl border border-emerald-200 space-y-1 col-span-2 sm:col-span-1">
-            <p className="text-[11px] font-semibold text-emerald-800">Skor Akhir Siswa</p>
-            <p className="text-xl font-black text-emerald-700">{finalScore} / {totalMax}</p>
-            <p className="text-[10px] text-emerald-800 font-medium">
-              {totalEarned} dari {totalMax} total poin ({totalQuestions} soal)
-            </p>
-          </div>
-        </div>
+        {/* KPI Stats Cards Numerik Siswa */}
+        <section className="stats-grid" aria-label="Statistik penilaian siswa">
+          <StatCard
+            label="Soal Dijawab Siswa"
+            value={answeredCount}
+            tone="info"
+            icon={<CheckSquare size={24} weight="duotone" aria-hidden="true" />}
+            hint={`Dari ${totalQuestions} soal • ${
+              unansweredCount > 0 ? `${unansweredCount} soal tidak dijawab` : 'Semua soal terjawab'
+            }`}
+          />
+          <StatCard
+            label="Jawaban Objektif Benar"
+            value={autoCorrectCount}
+            tone="success"
+            icon={<CheckCircle size={24} weight="duotone" aria-hidden="true" />}
+            hint={`Dari ${autoTotalCount} butir • ${
+              essayCount > 0 ? `+ ${essayCount} Soal Esai (Total ${totalQuestions} Soal)` : 'PG, PGK, B/S, Jodoh'
+            }`}
+          />
+          <StatCard
+            label="Skor Akhir Siswa"
+            value={finalScore}
+            tone="primary"
+            icon={<Trophy size={24} weight="duotone" aria-hidden="true" />}
+            hint={`${totalEarned} dari ${totalMax} total poin (${totalQuestions} soal)`}
+          />
+        </section>
 
         {/* Daftar Butir Soal & Jawaban Siswa */}
         {examQuestions.length === 0 ? (
-          <div className="py-20 text-center space-y-3 bg-white rounded-xl border border-neutral-200">
-            <div className="w-10 h-10 border-3 border-primary-600 border-t-transparent rounded-full animate-spin mx-auto" />
-            <p className="text-xs font-semibold text-neutral-600">Memuat lembar soal dan jawaban siswa...</p>
-          </div>
+          <Panel>
+            <Tile tone="info" className="text-center">
+              <div className="actions justify-center py-6">
+                <span className="spinner" aria-hidden="true" />
+                <span className="hint">Memuat lembar soal dan jawaban siswa...</span>
+              </div>
+            </Tile>
+          </Panel>
         ) : (
-          <div className="space-y-4">
+          <div className="list gap-4">
             {examQuestions.map((q, idx) => {
               const qType = normalizeQuestionType(q);
               const qPoints = Number(q.points) > 0 ? Number(q.points) : 10;
               const ans = resolveStudentAnswer(q, idx, studentAnswers);
 
               // Tipe Spesifik Data
-              let typeBadgeClass = 'bg-neutral-100 text-neutral-700';
+              let typeTone = 'primary';
               let typeLabel = 'Soal';
               if (qType === 'MCQ') {
-                typeBadgeClass = 'bg-blue-50 text-blue-700 border border-blue-200';
+                typeTone = 'info';
                 typeLabel = 'Pilihan Ganda';
               } else if (qType === 'COMPLEX_MCQ') {
-                typeBadgeClass = 'bg-sky-50 text-sky-700 border border-sky-200';
+                typeTone = 'info';
                 typeLabel = 'Pilihan Ganda Kompleks';
               } else if (qType === 'TRUE_FALSE') {
-                typeBadgeClass = 'bg-teal-50 text-teal-700 border border-teal-200';
+                typeTone = 'primary';
                 typeLabel = 'Benar / Salah';
               } else if (qType === 'MATCHING') {
-                typeBadgeClass = 'bg-amber-50 text-amber-800 border border-amber-200';
+                typeTone = 'warning';
                 typeLabel = 'Menjodohkan / Pencocokan';
               } else if (qType === 'ESSAY') {
-                typeBadgeClass = 'bg-purple-50 text-purple-700 border border-purple-200';
+                typeTone = 'primary';
                 typeLabel = 'Uraian / Esai';
               }
 
@@ -1084,24 +1141,20 @@ function LiveProctoringMonitoringContent() {
                 const isCorrect = isAnswered && studentOption.trim().toUpperCase() === correctOption.trim().toUpperCase();
 
                 if (!isAnswered) {
-                  statusBadge = (
-                    <span className="px-2.5 py-1 rounded-full text-xs font-medium bg-neutral-100 text-neutral-500 border border-neutral-200">
-                      Tidak Dijawab
-                    </span>
-                  );
+                  statusBadge = <Badge tone="primary">Tidak Dijawab</Badge>;
                 } else if (isCorrect) {
                   statusBadge = (
-                    <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-300 inline-flex items-center gap-1">
-                      <AppIcon name="tick" color="green" size={11} />
+                    <Badge tone="success">
+                      <Check size={12} weight="duotone" aria-hidden="true" />
                       <span>BENAR (+{qPoints} Poin)</span>
-                    </span>
+                    </Badge>
                   );
                 } else {
                   statusBadge = (
-                    <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-danger-100 text-danger-800 border border-danger-300 inline-flex items-center gap-1">
-                      <AppIcon name="close-cancel" color="red" size={11} />
+                    <Badge tone="danger">
+                      <XCircle size={12} weight="duotone" aria-hidden="true" />
                       <span>SALAH (0 Poin)</span>
-                    </span>
+                    </Badge>
                   );
                 }
               } else if (qType === 'COMPLEX_MCQ') {
@@ -1124,24 +1177,20 @@ function LiveProctoringMonitoringContent() {
                 const isCorrect = isAnswered && sSorted === cSorted;
 
                 if (!isAnswered) {
-                  statusBadge = (
-                    <span className="px-2.5 py-1 rounded-full text-xs font-medium bg-neutral-100 text-neutral-500 border border-neutral-200">
-                      Tidak Dijawab
-                    </span>
-                  );
+                  statusBadge = <Badge tone="primary">Tidak Dijawab</Badge>;
                 } else if (isCorrect) {
                   statusBadge = (
-                    <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-300 inline-flex items-center gap-1">
-                      <AppIcon name="tick" color="green" size={11} />
+                    <Badge tone="success">
+                      <Check size={12} weight="duotone" aria-hidden="true" />
                       <span>BENAR (+{qPoints} Poin)</span>
-                    </span>
+                    </Badge>
                   );
                 } else {
                   statusBadge = (
-                    <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-danger-100 text-danger-800 border border-danger-300 inline-flex items-center gap-1">
-                      <AppIcon name="close-cancel" color="red" size={11} />
+                    <Badge tone="danger">
+                      <XCircle size={12} weight="duotone" aria-hidden="true" />
                       <span>SALAH (Kunci: {correctOpts.join(', ')})</span>
-                    </span>
+                    </Badge>
                   );
                 }
               } else if (qType === 'TRUE_FALSE') {
@@ -1158,24 +1207,20 @@ function LiveProctoringMonitoringContent() {
                 const isCorrect = isAnswered && ((isStudentTrue && isCorrectTrue) || (isStudentFalse && !isCorrectTrue));
 
                 if (!isAnswered) {
-                  statusBadge = (
-                    <span className="px-2.5 py-1 rounded-full text-xs font-medium bg-neutral-100 text-neutral-500 border border-neutral-200">
-                      Tidak Dijawab
-                    </span>
-                  );
+                  statusBadge = <Badge tone="primary">Tidak Dijawab</Badge>;
                 } else if (isCorrect) {
                   statusBadge = (
-                    <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-300 inline-flex items-center gap-1">
-                      <AppIcon name="tick" color="green" size={11} />
+                    <Badge tone="success">
+                      <Check size={12} weight="duotone" aria-hidden="true" />
                       <span>BENAR (+{qPoints} Poin)</span>
-                    </span>
+                    </Badge>
                   );
                 } else {
                   statusBadge = (
-                    <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-danger-100 text-danger-800 border border-danger-300 inline-flex items-center gap-1">
-                      <AppIcon name="close-cancel" color="red" size={11} />
+                    <Badge tone="danger">
+                      <XCircle size={12} weight="duotone" aria-hidden="true" />
                       <span>SALAH (Kunci: {isCorrectTrue ? 'Benar' : 'Salah'})</span>
-                    </span>
+                    </Badge>
                   );
                 }
               } else if (qType === 'MATCHING') {
@@ -1218,150 +1263,141 @@ function LiveProctoringMonitoringContent() {
                 const earnedPoints = pairs.length > 0 ? Math.round((matchedCorrect / pairs.length) * qPoints) : 0;
 
                 if (!hasAnsweredAny) {
-                  statusBadge = (
-                    <span className="px-2.5 py-1 rounded-full text-xs font-medium bg-neutral-100 text-neutral-500 border border-neutral-200">
-                      Tidak Dijawab
-                    </span>
-                  );
+                  statusBadge = <Badge tone="primary">Tidak Dijawab</Badge>;
                 } else {
                   statusBadge = (
-                    <span className={`px-2.5 py-1 rounded-full text-xs font-bold ${
-                      earnedPoints === qPoints
-                        ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
-                        : earnedPoints > 0
-                        ? 'bg-amber-100 text-amber-800 border-amber-300'
-                        : 'bg-danger-100 text-danger-800 border-danger-300'
-                    } border inline-flex items-center gap-1`}>
-                      <span>+{earnedPoints} / {qPoints} Poin ({matchedCorrect}/{pairs.length} Cocok)</span>
-                    </span>
+                    <Badge
+                      tone={
+                        earnedPoints === qPoints
+                          ? 'success'
+                          : earnedPoints > 0
+                          ? 'warning'
+                          : 'danger'
+                      }
+                    >
+                      +{earnedPoints} / {qPoints} Poin ({matchedCorrect}/{pairs.length} Cocok)
+                    </Badge>
                   );
                 }
               } else if (qType === 'ESSAY') {
                 const currentScore = essayScores[q.id];
                 const isScored = currentScore !== undefined && currentScore !== '' && currentScore !== null;
                 statusBadge = (
-                  <span className={`px-2.5 py-1 rounded-full text-xs font-bold ${
-                    isScored ? 'bg-purple-100 text-purple-800 border-purple-300' : 'bg-amber-100 text-amber-800 border-amber-300'
-                  } border`}>
+                  <Badge tone={isScored ? 'success' : 'warning'}>
                     {isScored ? `Telah Dinilai (${currentScore}/${qPoints} Poin)` : 'Menunggu Penilaian Guru'}
-                  </span>
+                  </Badge>
                 );
               }
 
               return (
-                <div
+                <Panel
                   key={q.id || idx}
-                  className="p-5 rounded-xl border border-neutral-200 bg-white shadow-2xs space-y-4"
+                  icon={<ListNumbers size={20} weight="duotone" aria-hidden="true" />}
+                  title={`Soal #${idx + 1}`}
+                  subtitle={`Bobot: ${qPoints} Poin`}
+                  badges={<Badge tone={typeTone}>{typeLabel}</Badge>}
+                  action={statusBadge}
                 >
-                  {/* Header Soal */}
-                  <div className="flex items-center justify-between pb-3 border-b border-neutral-100 flex-wrap gap-2">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="px-2.5 py-0.5 rounded-md font-bold text-xs bg-neutral-900 text-white">
-                        Soal #{idx + 1}
-                      </span>
-                      <span className={`px-2.5 py-0.5 rounded-md text-[11px] font-bold ${typeBadgeClass}`}>
-                        {typeLabel}
-                      </span>
-                      <span className="text-xs font-semibold text-neutral-500">
-                        (Bobot: {qPoints} Poin)
-                      </span>
-                    </div>
-
-                    <div>{statusBadge}</div>
-                  </div>
-
                   {/* Stimulus Kasus (jika ada) */}
                   {q.stimulusText && (
-                    <div className="p-3.5 rounded-lg bg-amber-50/70 border border-amber-200 text-amber-950 text-xs sm:text-sm whitespace-pre-wrap leading-relaxed">
-                      <strong className="flex items-center gap-1.5 text-amber-900 mb-1 font-bold">
-                        <AppIcon name="file" color="yellow" size={14} />
+                    <Tile tone="warning" className="space-y-1">
+                      <strong className="flex items-center gap-1.5">
+                        <FileText size={16} weight="duotone" aria-hidden="true" />
                         <span>Wacana / Stimulus:</span>
                       </strong>
-                      {q.stimulusText}
-                    </div>
+                      <div className="whitespace-pre-wrap">{q.stimulusText}</div>
+                    </Tile>
                   )}
 
                   {/* Gambar Soal (jika ada) */}
                   {q.imageUrl && (
-                    <div className="p-3 rounded-lg bg-neutral-50 border border-neutral-200 flex justify-center">
+                    <div className="kv-panel items-center">
                       <img
                         src={q.imageUrl}
                         alt={`Gambar Soal #${idx + 1}`}
-                        className="max-h-56 w-auto rounded object-contain"
+                        className="max-h-56 w-auto object-contain"
                       />
                     </div>
                   )}
 
                   {/* Teks Pertanyaan */}
-                  <div className="text-sm sm:text-base font-semibold text-neutral-900 leading-relaxed whitespace-pre-wrap">
+                  <div className="card-title whitespace-pre-wrap">
                     <MathText text={q.questionText} />
                   </div>
 
                   {/* KONTEN TIPE 1: PILIHAN GANDA (MCQ) */}
                   {qType === 'MCQ' && (
-                    <div className="space-y-2 pt-1">
-                      <div className="text-[11px] font-bold text-neutral-500 uppercase tracking-wider">
-                        Pilihan Jawaban & Hasil:
-                      </div>
-                      <div className="grid grid-cols-1 gap-2">
+                    <div className="space-y-2">
+                      <div className="section-heading">Pilihan Jawaban &amp; Hasil:</div>
+                      <div className="list">
                         {q.options?.map((opt) => {
                           const studentOption = typeof ans === 'string' ? ans : (ans?.selectedOption || ans?.selected_option || '');
                           const correctOption = q.correctOption || q.correct_option || 'A';
                           const isStudentPick = studentOption.trim().toUpperCase() === opt.key.toUpperCase();
                           const isKey = correctOption.trim().toUpperCase() === opt.key.toUpperCase();
 
-                          let cardStyle = 'bg-neutral-50/60 border-neutral-200 text-neutral-700';
-                          if (isKey) {
-                            cardStyle = 'bg-emerald-50/80 border-emerald-400 text-emerald-950 font-medium ring-1 ring-emerald-400';
-                          } else if (isStudentPick && !isKey) {
-                            cardStyle = 'bg-danger-50/80 border-danger-400 text-danger-950 font-medium';
+                          const rowContent = (
+                            <>
+                              <div className="flex items-center gap-3 flex-1 min-w-0">
+                                <Badge
+                                  tone={
+                                    isStudentPick
+                                      ? isKey
+                                        ? 'success'
+                                        : 'danger'
+                                      : isKey
+                                      ? 'success'
+                                      : 'primary'
+                                  }
+                                  className="shrink-0"
+                                >
+                                  {opt.key}
+                                </Badge>
+                                <div className="space-y-1 flex-1 min-w-0">
+                                  {opt.text && <span className="block"><MathText text={opt.text} /></span>}
+                                  {(opt.imageUrl || opt.image_url) && (
+                                    <img
+                                      src={opt.imageUrl || opt.image_url}
+                                      alt={`Opsi ${opt.key}`}
+                                      className="max-h-44 max-w-full object-contain"
+                                    />
+                                  )}
+                                </div>
+                              </div>
+                              <div className="actions shrink-0">
+                                {isStudentPick && (
+                                  <Badge tone={isKey ? 'success' : 'danger'}>
+                                    {isKey ? 'Pilihan Siswa (Benar)' : 'Pilihan Siswa (Salah)'}
+                                  </Badge>
+                                )}
+                                {isKey && !isStudentPick && (
+                                  <Badge tone="success">
+                                    <Check size={12} weight="duotone" aria-hidden="true" />
+                                    <span>Kunci Jawaban</span>
+                                  </Badge>
+                                )}
+                              </div>
+                            </>
+                          );
+
+                          if (isKey || (isStudentPick && !isKey)) {
+                            return (
+                              <Tile
+                                key={opt.key}
+                                tone={isKey ? 'success' : 'danger'}
+                                className="flex items-center justify-between flex-wrap gap-3"
+                              >
+                                {rowContent}
+                              </Tile>
+                            );
                           }
 
                           return (
                             <div
                               key={opt.key}
-                              className={`p-3 rounded-lg border text-xs sm:text-sm flex items-center justify-between gap-3 ${cardStyle}`}
+                              className="kv-panel flex-row items-center justify-between flex-wrap gap-3"
                             >
-                              <div className="flex items-center gap-2.5 flex-1 min-w-0">
-                                <span
-                                  className={`w-7 h-7 rounded-md flex items-center justify-center font-bold text-xs shrink-0 ${
-                                    isStudentPick
-                                      ? isKey
-                                        ? 'bg-emerald-600 text-white'
-                                        : 'bg-danger-600 text-white'
-                                      : isKey
-                                      ? 'bg-emerald-200 text-emerald-800'
-                                      : 'bg-neutral-200 text-neutral-700'
-                                  }`}
-                                >
-                                  {opt.key}
-                                </span>
-                                <div className="space-y-1 flex-1 min-w-0">
-                                  {opt.text && <span className="leading-snug block"><MathText text={opt.text} /></span>}
-                                  {(opt.imageUrl || opt.image_url) && (
-                                    <img
-                                      src={opt.imageUrl || opt.image_url}
-                                      alt={`Opsi ${opt.key}`}
-                                      className="max-h-44 max-w-full rounded border border-neutral-200 bg-white p-1 object-contain my-1"
-                                    />
-                                  )}
-                                </div>
-                              </div>
-                              <div className="flex items-center gap-1.5 shrink-0">
-                                {isStudentPick && (
-                                  <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                                    isKey ? 'bg-emerald-700 text-white' : 'bg-danger-700 text-white'
-                                  }`}>
-                                    {isKey ? 'Pilihan Siswa (Benar)' : 'Pilihan Siswa (Salah)'}
-                                  </span>
-                                )}
-                                {isKey && !isStudentPick && (
-                                  <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-700 text-white inline-flex items-center gap-1">
-                                    <AppIcon name="tick" color="white" size={10} />
-                                    <span>Kunci Jawaban</span>
-                                  </span>
-                                )}
-                              </div>
+                              {rowContent}
                             </div>
                           );
                         })}
@@ -1371,7 +1407,7 @@ function LiveProctoringMonitoringContent() {
 
                   {/* KONTEN TIPE 2: PILIHAN GANDA KOMPLEKS (COMPLEX_MCQ) */}
                   {qType === 'COMPLEX_MCQ' && (
-                    <div className="space-y-2.5 pt-1">
+                    <div className="space-y-2">
                       {(() => {
                         let studentOpts = [];
                         if (Array.isArray(ans?.selectedOptions)) {
@@ -1389,68 +1425,76 @@ function LiveProctoringMonitoringContent() {
 
                         return (
                           <>
-                            <div className="flex items-center justify-between gap-2 flex-wrap text-xs">
-                              <span className="text-[11px] font-bold text-neutral-500 uppercase tracking-wider">
-                                Opsi Jawaban (Multi-Pilihan):
+                            <div className="flex items-center justify-between gap-2 flex-wrap">
+                              <span className="section-heading">Opsi Jawaban (Multi-Pilihan):</span>
+                              <span className="list-meta">
+                                Kunci Benar: <strong>{correctOpts.join(', ')}</strong> | Dipilih Siswa: <strong>{studentOpts.length > 0 ? studentOpts.join(', ') : '(Tidak Dijawab)'}</strong>
                               </span>
-                              <div className="text-[11px] text-neutral-600">
-                                Kunci Benar: <strong className="text-emerald-700 font-bold">{correctOpts.join(', ')}</strong> | Dipilih Siswa: <strong className="text-primary-700 font-bold">{studentOpts.length > 0 ? studentOpts.join(', ') : '(Tidak Dijawab)'}</strong>
-                              </div>
                             </div>
-                            <div className="grid grid-cols-1 gap-2">
+                            <div className="list">
                               {q.options?.map((opt) => {
                                 const isStudentPick = studentOpts.map((s) => s.toUpperCase()).includes(opt.key.toUpperCase());
                                 const isKey = correctOpts.map((k) => k.toUpperCase()).includes(opt.key.toUpperCase());
 
-                                let cardStyle = 'bg-neutral-50/60 border-neutral-200 text-neutral-700';
-                                if (isKey) {
-                                  cardStyle = 'bg-emerald-50/80 border-emerald-400 text-emerald-950 font-medium ring-1 ring-emerald-400';
-                                } else if (isStudentPick && !isKey) {
-                                  cardStyle = 'bg-danger-50/80 border-danger-400 text-danger-950 font-medium';
+                                const rowContent = (
+                                  <>
+                                    <div className="flex items-center gap-3 flex-1 min-w-0">
+                                      <Badge
+                                        tone={isStudentPick ? (isKey ? 'success' : 'danger') : 'primary'}
+                                        className="shrink-0"
+                                      >
+                                        {isStudentPick ? (
+                                          <Check size={12} weight="duotone" aria-hidden="true" />
+                                        ) : (
+                                          <Minus size={12} weight="duotone" aria-hidden="true" />
+                                        )}
+                                      </Badge>
+                                      <strong className="shrink-0">{opt.key}.</strong>
+                                      <div className="space-y-1 flex-1 min-w-0">
+                                        {opt.text && <span className="block"><MathText text={opt.text} /></span>}
+                                        {(opt.imageUrl || opt.image_url) && (
+                                          <img
+                                            src={opt.imageUrl || opt.image_url}
+                                            alt={`Opsi ${opt.key}`}
+                                            className="max-h-40 max-w-full object-contain"
+                                          />
+                                        )}
+                                      </div>
+                                    </div>
+                                    <div className="actions shrink-0">
+                                      {isStudentPick && (
+                                        <Badge tone={isKey ? 'success' : 'danger'}>
+                                          {isKey ? 'Dipilih Siswa (Benar)' : 'Dipilih Siswa (Salah)'}
+                                        </Badge>
+                                      )}
+                                      {isKey && !isStudentPick && (
+                                        <Badge tone="success">
+                                          <Check size={12} weight="duotone" aria-hidden="true" />
+                                          <span>Kunci Benar</span>
+                                        </Badge>
+                                      )}
+                                    </div>
+                                  </>
+                                );
+
+                                if (isKey || (isStudentPick && !isKey)) {
+                                  return (
+                                    <Tile
+                                      key={opt.key}
+                                      tone={isKey ? 'success' : 'danger'}
+                                      className="flex items-center justify-between flex-wrap gap-3"
+                                    >
+                                      {rowContent}
+                                    </Tile>
+                                  );
                                 }
 
                                 return (
                                   <div
                                     key={opt.key}
-                                    className={`p-3 rounded-lg border text-xs sm:text-sm flex items-center justify-between gap-3 ${cardStyle}`}
+                                    className="kv-panel flex-row items-center justify-between flex-wrap gap-3"
                                   >
-                                    <div className="flex items-center gap-2.5 flex-1 min-w-0">
-                                      <div
-                                        className={`w-6 h-6 rounded flex items-center justify-center font-bold text-xs border shrink-0 ${
-                                          isStudentPick
-                                            ? 'bg-primary-600 border-primary-700 text-white'
-                                            : 'bg-white border-neutral-300 text-neutral-400'
-                                        }`}
-                                      >
-                                        {isStudentPick ? '✓' : ''}
-                                      </div>
-                                      <span className="font-bold text-neutral-800 shrink-0">{opt.key}.</span>
-                                      <div className="space-y-1 flex-1 min-w-0">
-                                        {opt.text && <span className="leading-snug block"><MathText text={opt.text} /></span>}
-                                        {(opt.imageUrl || opt.image_url) && (
-                                          <img
-                                            src={opt.imageUrl || opt.image_url}
-                                            alt={`Opsi ${opt.key}`}
-                                            className="max-h-40 max-w-full rounded border border-neutral-200 bg-white p-1 object-contain my-1"
-                                          />
-                                        )}
-                                      </div>
-                                    </div>
-                                    <div className="flex items-center gap-1.5 shrink-0">
-                                      {isStudentPick && (
-                                        <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                                          isKey ? 'bg-emerald-700 text-white' : 'bg-danger-700 text-white'
-                                        }`}>
-                                          {isKey ? 'Dipilih Siswa (Benar)' : 'Dipilih Siswa (Salah)'}
-                                        </span>
-                                      )}
-                                      {isKey && !isStudentPick && (
-                                        <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-700 text-white inline-flex items-center gap-1">
-                                          <AppIcon name="tick" color="white" size={10} />
-                                          <span>Kunci Benar</span>
-                                        </span>
-                                      )}
-                                    </div>
+                                    {rowContent}
                                   </div>
                                 );
                               })}
@@ -1463,7 +1507,7 @@ function LiveProctoringMonitoringContent() {
 
                   {/* KONTEN TIPE 3: BENAR / SALAH (TRUE_FALSE) */}
                   {qType === 'TRUE_FALSE' && (
-                    <div className="space-y-2.5 pt-1">
+                    <div className="space-y-2">
                       {(() => {
                         const rawStudent = ans?.selectedOption ?? (ans?.trueFalseAnswer !== undefined ? (ans.trueFalseAnswer ? 'TRUE' : 'FALSE') : (typeof ans === 'string' ? ans : ''));
                         const sNorm = String(rawStudent || '').trim().toUpperCase();
@@ -1474,87 +1518,103 @@ function LiveProctoringMonitoringContent() {
                         const cNorm = String(rawCorrect || '').trim().toUpperCase();
                         const isCorrectTrue = cNorm === 'TRUE' || cNorm === 'BENAR' || cNorm === 'T' || q.trueFalseAnswer === true;
 
+                        const trueContent = (
+                          <>
+                            <div className="flex items-center gap-3">
+                              <Badge
+                                tone={
+                                  isStudentTrue
+                                    ? isCorrectTrue ? 'success' : 'danger'
+                                    : isCorrectTrue ? 'success' : 'primary'
+                                }
+                              >
+                                B
+                              </Badge>
+                              <div>
+                                <div className="list-title">BENAR</div>
+                                <div className="hint">Pernyataan bernilai benar</div>
+                              </div>
+                            </div>
+                            <div className="actions">
+                              {isStudentTrue && (
+                                <Badge tone={isCorrectTrue ? 'success' : 'danger'}>
+                                  {isCorrectTrue ? 'Pilihan Siswa (Benar)' : 'Pilihan Siswa (Salah)'}
+                                </Badge>
+                              )}
+                              {isCorrectTrue && !isStudentTrue && (
+                                <Badge tone="success">
+                                  <Check size={12} weight="duotone" aria-hidden="true" />
+                                  <span>Kunci Benar</span>
+                                </Badge>
+                              )}
+                            </div>
+                          </>
+                        );
+
+                        const falseContent = (
+                          <>
+                            <div className="flex items-center gap-3">
+                              <Badge
+                                tone={
+                                  isStudentFalse
+                                    ? !isCorrectTrue ? 'success' : 'danger'
+                                    : !isCorrectTrue ? 'success' : 'primary'
+                                }
+                              >
+                                S
+                              </Badge>
+                              <div>
+                                <div className="list-title">SALAH</div>
+                                <div className="hint">Pernyataan bernilai salah</div>
+                              </div>
+                            </div>
+                            <div className="actions">
+                              {isStudentFalse && (
+                                <Badge tone={!isCorrectTrue ? 'success' : 'danger'}>
+                                  {!isCorrectTrue ? 'Pilihan Siswa (Benar)' : 'Pilihan Siswa (Salah)'}
+                                </Badge>
+                              )}
+                              {!isCorrectTrue && !isStudentFalse && (
+                                <Badge tone="success">
+                                  <Check size={12} weight="duotone" aria-hidden="true" />
+                                  <span>Kunci Benar</span>
+                                </Badge>
+                              )}
+                            </div>
+                          </>
+                        );
+
                         return (
                           <>
-                            <div className="text-[11px] font-bold text-neutral-500 uppercase tracking-wider">
-                              Pernyataan Benar atau Salah:
-                            </div>
+                            <div className="section-heading">Pernyataan Benar atau Salah:</div>
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                               {/* Option BENAR */}
-                              <div className={`p-4 rounded-xl border flex items-center justify-between gap-3 ${
-                                isCorrectTrue
-                                  ? 'bg-emerald-50 border-emerald-400 text-emerald-950 ring-1 ring-emerald-400'
-                                  : isStudentTrue
-                                  ? 'bg-danger-50 border-danger-400 text-danger-950'
-                                  : 'bg-neutral-50 border-neutral-200 text-neutral-700'
-                              }`}>
-                                <div className="flex items-center gap-2.5">
-                                  <span className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-sm ${
-                                    isStudentTrue
-                                      ? isCorrectTrue ? 'bg-emerald-600 text-white' : 'bg-danger-600 text-white'
-                                      : isCorrectTrue ? 'bg-emerald-200 text-emerald-900' : 'bg-neutral-200 text-neutral-700'
-                                  }`}>
-                                    B
-                                  </span>
-                                  <div>
-                                    <p className="font-bold text-sm">BENAR</p>
-                                    <p className="text-[11px] text-neutral-500">Pernyataan bernilai benar</p>
-                                  </div>
+                              {isCorrectTrue || isStudentTrue ? (
+                                <Tile
+                                  tone={isCorrectTrue ? 'success' : 'danger'}
+                                  className="flex items-center justify-between gap-3"
+                                >
+                                  {trueContent}
+                                </Tile>
+                              ) : (
+                                <div className="kv-panel flex-row items-center justify-between gap-3">
+                                  {trueContent}
                                 </div>
-                                <div className="flex flex-col items-end gap-1">
-                                  {isStudentTrue && (
-                                    <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                                      isCorrectTrue ? 'bg-emerald-700 text-white' : 'bg-danger-700 text-white'
-                                    }`}>
-                                      {isCorrectTrue ? 'Pilihan Siswa (Benar)' : 'Pilihan Siswa (Salah)'}
-                                    </span>
-                                  )}
-                                  {isCorrectTrue && !isStudentTrue && (
-                                    <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-700 text-white inline-flex items-center gap-1">
-                                      <AppIcon name="tick" color="white" size={10} />
-                                      <span>Kunci Benar</span>
-                                    </span>
-                                  )}
-                                </div>
-                              </div>
+                              )}
 
                               {/* Option SALAH */}
-                              <div className={`p-4 rounded-xl border flex items-center justify-between gap-3 ${
-                                !isCorrectTrue
-                                  ? 'bg-emerald-50 border-emerald-400 text-emerald-950 ring-1 ring-emerald-400'
-                                  : isStudentFalse
-                                  ? 'bg-danger-50 border-danger-400 text-danger-950'
-                                  : 'bg-neutral-50 border-neutral-200 text-neutral-700'
-                              }`}>
-                                <div className="flex items-center gap-2.5">
-                                  <span className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-sm ${
-                                    isStudentFalse
-                                      ? !isCorrectTrue ? 'bg-emerald-600 text-white' : 'bg-danger-600 text-white'
-                                      : !isCorrectTrue ? 'bg-emerald-200 text-emerald-900' : 'bg-neutral-200 text-neutral-700'
-                                  }`}>
-                                    S
-                                  </span>
-                                  <div>
-                                    <p className="font-bold text-sm">SALAH</p>
-                                    <p className="text-[11px] text-neutral-500">Pernyataan bernilai salah</p>
-                                  </div>
+                              {!isCorrectTrue || isStudentFalse ? (
+                                <Tile
+                                  tone={!isCorrectTrue ? 'success' : 'danger'}
+                                  className="flex items-center justify-between gap-3"
+                                >
+                                  {falseContent}
+                                </Tile>
+                              ) : (
+                                <div className="kv-panel flex-row items-center justify-between gap-3">
+                                  {falseContent}
                                 </div>
-                                <div className="flex flex-col items-end gap-1">
-                                  {isStudentFalse && (
-                                    <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                                      !isCorrectTrue ? 'bg-emerald-700 text-white' : 'bg-danger-700 text-white'
-                                    }`}>
-                                      {!isCorrectTrue ? 'Pilihan Siswa (Benar)' : 'Pilihan Siswa (Salah)'}
-                                    </span>
-                                  )}
-                                  {!isCorrectTrue && !isStudentFalse && (
-                                    <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-700 text-white inline-flex items-center gap-1">
-                                      <AppIcon name="tick" color="white" size={10} />
-                                      <span>Kunci Benar</span>
-                                    </span>
-                                  )}
-                                </div>
-                              </div>
+                              )}
                             </div>
                           </>
                         );
@@ -1564,7 +1624,7 @@ function LiveProctoringMonitoringContent() {
 
                   {/* KONTEN TIPE 4: MENJODOHKAN / PENCOCOKAN (MATCHING) */}
                   {qType === 'MATCHING' && (
-                    <div className="space-y-2.5 pt-1">
+                    <div className="space-y-2">
                       {(() => {
                         let matchingAns = ans?.matchingAnswers;
                         if (!matchingAns && typeof ans?.selectedOption === 'string' && ans.selectedOption.startsWith('{')) {
@@ -1581,21 +1641,19 @@ function LiveProctoringMonitoringContent() {
 
                         return (
                           <>
-                            <div className="text-[11px] font-bold text-neutral-500 uppercase tracking-wider">
-                              Pasangan Menjodohkan / Pencocokan:
-                            </div>
-                            <div className="overflow-x-auto rounded-lg border border-neutral-200">
-                              <table className="w-full text-xs text-left">
-                                <thead className="bg-neutral-50 text-neutral-700 font-bold border-b border-neutral-200">
+                            <div className="section-heading">Pasangan Menjodohkan / Pencocokan:</div>
+                            <div className="overflow-x-auto rounded-lg border border-[var(--border)] bg-[var(--bg)]">
+                              <table className="table">
+                                <thead>
                                   <tr>
-                                    <th className="py-2.5 px-3 w-10 text-center">#</th>
-                                    <th className="py-2.5 px-3">Premis / Pernyataan (Kiri)</th>
-                                    <th className="py-2.5 px-3">Jawaban Dipilih Siswa</th>
-                                    <th className="py-2.5 px-3">Kunci Pasangan Seharusnya</th>
-                                    <th className="py-2.5 px-3 w-28 text-center">Status</th>
+                                    <th className="w-10 text-center">#</th>
+                                    <th>Premis / Pernyataan (Kiri)</th>
+                                    <th>Jawaban Dipilih Siswa</th>
+                                    <th>Kunci Pasangan Seharusnya</th>
+                                    <th className="text-center">Status</th>
                                   </tr>
                                 </thead>
-                                <tbody className="divide-y divide-neutral-200 bg-white">
+                                <tbody>
                                   {pairs.map((p, pIdx) => {
                                     const rawStudentVal =
                                       matchingAns[p.id] ??
@@ -1617,71 +1675,62 @@ function LiveProctoringMonitoringContent() {
                                     const matchOk = Boolean(hasStudent && sSet.length === eSet.length && sSet.every((v, idx) => v === eSet[idx]));
 
                                     return (
-                                      <tr key={p.id || pIdx} className={matchOk ? 'bg-emerald-50/40' : (hasStudent ? 'bg-danger-50/30' : 'bg-neutral-50/40')}>
-                                        <td className="py-2.5 px-3 text-center font-bold text-neutral-500">{pIdx + 1}</td>
-                                        <td className="py-2.5 px-3 font-semibold text-neutral-900">
-                                          <MathText text={p.left} />
+                                      <tr key={p.id || pIdx} className="is-hover">
+                                        <td className="text-center">{pIdx + 1}</td>
+                                        <td>
+                                          <strong><MathText text={p.left} /></strong>
                                         </td>
-                                        <td className="py-2.5 px-3">
+                                        <td>
                                           {hasStudent ? (
                                             studentList.length > 1 ? (
-                                              <div className="flex flex-wrap gap-1">
+                                              <div className="actions">
                                                 {studentList.map((val, vIdx) => {
                                                   const itemOk = eSet.includes(val.toLowerCase());
                                                   return (
-                                                    <span
+                                                    <Badge
                                                       key={vIdx}
-                                                      className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold border ${
-                                                        itemOk
-                                                          ? 'bg-emerald-50 text-emerald-900 border-emerald-200'
-                                                          : 'bg-danger-50 text-danger-900 border-danger-200'
-                                                      }`}
+                                                      tone={itemOk ? 'success' : 'danger'}
                                                     >
                                                       <MathText text={val} />
-                                                    </span>
+                                                    </Badge>
                                                   );
                                                 })}
                                               </div>
                                             ) : (
-                                              <span className={`font-semibold ${matchOk ? 'text-emerald-900' : 'text-danger-900'}`}>
+                                              <Badge tone={matchOk ? 'success' : 'danger'}>
                                                 <MathText text={studentList[0]} />
-                                              </span>
+                                              </Badge>
                                             )
                                           ) : (
-                                            <span className="text-neutral-400 italic">(Tidak Dijawab)</span>
+                                            <span className="hint">(Tidak Dijawab)</span>
                                           )}
                                         </td>
-                                        <td className="py-2.5 px-3 font-semibold text-emerald-800">
+                                        <td>
                                           {expectedList.length > 1 ? (
-                                            <div className="flex flex-wrap gap-1">
+                                            <div className="actions">
                                               {expectedList.map((val, vIdx) => (
-                                                <span
-                                                  key={vIdx}
-                                                  className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200"
-                                                >
+                                                <Badge key={vIdx} tone="success">
                                                   <MathText text={val} />
-                                                </span>
+                                                </Badge>
                                               ))}
                                             </div>
                                           ) : (
                                             <MathText text={expectedList[0] || p.right || ''} />
                                           )}
                                         </td>
-                                        <td className="py-2.5 px-3 text-center">
+                                        <td className="text-center">
                                           {matchOk ? (
-                                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
-                                              <AppIcon name="tick" color="green" size={10} />
+                                            <Badge tone="success">
+                                              <Check size={12} weight="duotone" aria-hidden="true" />
                                               <span>Cocok</span>
-                                            </span>
+                                            </Badge>
                                           ) : hasStudent ? (
-                                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-danger-100 text-danger-800 border border-danger-300">
-                                              <AppIcon name="close-cancel" color="red" size={10} />
+                                            <Badge tone="danger">
+                                              <XCircle size={12} weight="duotone" aria-hidden="true" />
                                               <span>Tidak Cocok</span>
-                                            </span>
+                                            </Badge>
                                           ) : (
-                                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-neutral-100 text-neutral-600 border border-neutral-200">
-                                              Kosong
-                                            </span>
+                                            <Badge tone="primary">Kosong</Badge>
                                           )}
                                         </td>
                                       </tr>
@@ -1698,7 +1747,7 @@ function LiveProctoringMonitoringContent() {
 
                   {/* KONTEN TIPE 5: URAIAN / ESAI (ESSAY) */}
                   {qType === 'ESSAY' && (
-                    <div className="space-y-3.5 pt-1">
+                    <div className="space-y-4">
                       {(() => {
                         const essayText = typeof ans === 'string'
                           ? ans
@@ -1706,16 +1755,16 @@ function LiveProctoringMonitoringContent() {
 
                         return (
                           <>
-                            <div className="space-y-1.5">
-                              <label className="text-xs font-bold text-purple-900 flex items-center gap-1.5">
-                                <AppIcon name="edit" color="purple" size={14} />
+                            <div className="field">
+                              <span className="label flex items-center gap-1.5">
+                                <PencilSimple size={16} weight="duotone" aria-hidden="true" />
                                 <span>Lembar Jawaban Teks Siswa:</span>
-                              </label>
-                              <div className="p-4 rounded-xl bg-purple-50/60 border border-purple-200 text-xs sm:text-sm text-neutral-900 leading-relaxed font-sans whitespace-pre-wrap min-h-24">
+                              </span>
+                              <div className="kv-panel whitespace-pre-wrap min-h-24">
                                 {essayText && essayText.trim() ? (
                                   essayText.trim()
                                 ) : (
-                                  <span className="text-neutral-400 italic">
+                                  <span className="hint">
                                     (Siswa tidak/belum menuliskan jawaban untuk butir esai ini)
                                   </span>
                                 )}
@@ -1724,28 +1773,29 @@ function LiveProctoringMonitoringContent() {
 
                             {/* Pedoman Acuan Koreksi Guru */}
                             {q.essayRubric && (
-                              <div className="p-3 rounded-lg bg-neutral-50 border border-neutral-200 text-xs text-neutral-600 space-y-1">
-                                <span className="font-bold text-neutral-700 flex items-center gap-1.5">
-                                  <AppIcon name="document-book" color="grey" size={13} />
+                              <Tile tone="info" className="space-y-1">
+                                <strong className="flex items-center gap-1.5">
+                                  <BookOpen size={16} weight="duotone" aria-hidden="true" />
                                   <span>Pedoman / Kunci Acuan Koreksi Guru:</span>
-                                </span>
-                                <p className="whitespace-pre-wrap leading-relaxed">{q.essayRubric}</p>
-                              </div>
+                                </strong>
+                                <p className="whitespace-pre-wrap m-0">{q.essayRubric}</p>
+                              </Tile>
                             )}
 
                             {/* Form Penilaian Skor Guru */}
-                            <div className="p-4 rounded-xl bg-amber-50/70 border border-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                            <Tile tone="warning" className="flex items-center justify-between flex-wrap gap-4">
                               <div>
-                                <label className="text-xs font-bold text-amber-950 flex items-center gap-1.5">
-                                  <AppIcon name="star" color="yellow" size={14} />
+                                <label className="label flex items-center gap-1.5" htmlFor={`essay-score-${q.id || idx}`}>
+                                  <Star size={16} weight="duotone" aria-hidden="true" />
                                   <span>Beri Skor / Nilai Esai Ini:</span>
                                 </label>
-                                <p className="text-[11px] text-amber-800 mt-0.5">
+                                <p className="hint m-0">
                                   Maksimal bobot nilai: <strong>{qPoints} Poin</strong>. Nilai akhir di atas akan otomatis terkalkulasi.
                                 </p>
                               </div>
-                              <div className="flex items-center gap-2">
+                              <div className="actions">
                                 <input
+                                  id={`essay-score-${q.id || idx}`}
                                   type="number"
                                   min="0"
                                   max={qPoints}
@@ -1757,280 +1807,244 @@ function LiveProctoringMonitoringContent() {
                                     })
                                   }
                                   placeholder="0"
-                                  className="w-24 p-2 text-center text-sm font-bold rounded-xl border-2 border-amber-300 bg-white shadow-2xs focus:outline-hidden focus:ring-4 focus:ring-amber-500/20 focus:border-amber-500 transition-all"
+                                  className="input w-24 text-center"
                                 />
-                                <span className="text-xs font-bold text-amber-950">/ {qPoints} Poin</span>
+                                <span className="label">/ {qPoints} Poin</span>
                               </div>
-                            </div>
+                            </Tile>
                           </>
                         );
                       })()}
                     </div>
                   )}
-                </div>
+                </Panel>
               );
             })}
           </div>
         )}
 
         {/* Sticky Action Footer */}
-        <div className="sticky bottom-4 z-40 bg-neutral-900/95 backdrop-blur-md text-white p-4 rounded-xl shadow-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 border border-neutral-700 animate-in slide-in-from-bottom-2">
-          <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-lg bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center justify-center font-bold text-lg">
-              {finalScore}
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-bold tracking-wide uppercase text-neutral-300">
-                  Total Nilai Akhir:
-                </span>
-                <span className="text-sm font-extrabold text-emerald-400">
-                  {finalScore} / {totalMax}
-                </span>
+        <Panel className="sticky bottom-4 z-40">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <Badge tone="success">{finalScore}</Badge>
+              <div>
+                <div className="list-title">
+                  Total Nilai Akhir: {finalScore} / {totalMax}
+                </div>
+                <div className="list-meta">
+                  Poin diperoleh: {totalEarned} dari {totalMax} total bobot soal
+                </div>
               </div>
-              <p className="text-[11px] text-neutral-400">
-                Poin diperoleh: {totalEarned} dari {totalMax} total bobot soal
-              </p>
+            </div>
+
+            <div className="actions">
+              <Button
+                variant="secondary"
+                size="md"
+                onClick={() => setActiveStudentAnswers(null)}
+              >
+                Kembali
+              </Button>
+              <Button
+                variant="primary"
+                size="md"
+                loading={savingGrade}
+                disabled={savingGrade}
+                onClick={handleSaveEssayScore}
+                startIcon={<Check size={16} weight="duotone" aria-hidden="true" />}
+              >
+                {savingGrade ? 'Menyimpan...' : 'Simpan Koreksi & Nilai Akhir'}
+              </Button>
             </div>
           </div>
-
-          <div className="flex items-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => setActiveStudentAnswers(null)}
-              className="px-4 py-2.5 rounded-full cursor-pointer text-xs font-bold text-white bg-neutral-800 hover:bg-neutral-700 border border-neutral-600 transition-colors whitespace-nowrap"
-            >
-              Kembali
-            </button>
-            <Button
-              variant="primary"
-              size="md"
-              disabled={savingGrade}
-              onClick={handleSaveEssayScore}
-              className="font-bold cursor-pointer bg-emerald-600 hover:bg-emerald-500 text-white flex items-center gap-1.5 shadow-md"
-            >
-              <AppIcon name="tick" color="white" size={14} />
-              <span>{savingGrade ? 'Menyimpan...' : 'Simpan Koreksi & Nilai Akhir'}</span>
-            </Button>
-          </div>
-        </div>
+        </Panel>
 
         {notice && (
-          <div className="fixed bottom-5 right-5 z-50 bg-neutral-900 text-white px-4 py-2.5 rounded-md text-xs font-medium shadow-lg animate-in fade-in">
-            {notice}
+          <div className="toast-wrap">
+            <div className="toast toast-info">{notice}</div>
           </div>
         )}
+
+        <ConfirmModal
+          {...confirmModal}
+          onCancel={() => setConfirmModal((prev) => ({ ...prev, isOpen: false }))}
+        />
       </div>
     );
   }
 
+  const activeExamMeta = getExamMeta(selectedExam);
+  const isProctorMode =
+    String(user?.roleName || user?.role || user?.role_name || '').toUpperCase().includes('PROKTOR') ||
+    String(user?.roleName || user?.role || user?.role_name || '').toUpperCase().includes('KOORDINATOR') ||
+    String(user?.roleName || user?.role || user?.role_name || '').toUpperCase().includes('ADMIN') ||
+    activeExamMeta.requiresProctor;
+
   return (
-    <div className="space-y-6 max-w-7xl mx-auto pb-10">
-      {/* Header Bar */}
-      <div className="bg-white p-5 rounded-lg border border-neutral-300 space-y-4">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="space-y-1.5">
-            <div className="flex items-center gap-2 flex-wrap">
-              <h1 className="text-xl sm:text-2xl font-bold text-neutral-1000 tracking-tight">
-                {queryChannelMeta ? `Pantau & Rekap Nilai — ${queryChannelMeta.label}` : 'Live Proctoring & Rekap Nilai CBT'}
-              </h1>
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-danger-50 text-danger-500 border border-danger-300">
-                <span className="w-2 h-2 rounded-full bg-danger-500 animate-ping" />
-                Live Anti-Cheat
-              </span>
-              {(String(user?.roleName || user?.role || user?.role_name || '').toUpperCase().includes('PROKTOR') ||
-                String(user?.roleName || user?.role || user?.role_name || '').toUpperCase().includes('KOORDINATOR') ||
-                String(user?.roleName || user?.role || user?.role_name || '').toUpperCase().includes('ADMIN') ||
-                getExamMeta(selectedExam).requiresProctor) && (
-                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-accent-100 text-accent-1000 border border-accent-300">
-                  Mode Proktor Aktif · Pengawasan, Buka Kunci PIN &amp; Rekap Nilai Siswa
-                </span>
-              )}
-            </div>
-            <p className="text-xs text-neutral-600">
-              Audit aktivitas siswa secara real-time, buka kunci pengawas, koreksi esai, hitung ulang nilai, dan ekspor hasil per kanal ujian.
-            </p>
-          </div>
+    <div className="page">
+      {/* Page Header */}
+      <PageHeader
+        badge={queryChannelMeta ? queryChannelMeta.label : 'Pantau CBT'}
+        tone={queryChannelMeta ? activeExamMeta.tone : 'primary'}
+        metaBadges={[
+          { label: 'Live Anti-Cheat', tone: 'danger' },
+          ...(isProctorMode
+            ? [{ label: 'Mode Proktor Aktif · Pengawasan, Buka Kunci PIN & Rekap Nilai Siswa', tone: 'warning' }]
+            : []),
+        ]}
+        title={queryChannelMeta ? `Pantau & Rekap Nilai — ${queryChannelMeta.label}` : 'Live Proctoring & Rekap Nilai CBT'}
+        keyword={queryChannelMeta ? queryChannelMeta.label : 'Live Proctoring'}
+        subtitle="Audit aktivitas siswa secara real-time, buka kunci pengawas, koreksi esai, hitung ulang nilai, dan ekspor hasil per kanal ujian."
+        actions={
+          <div ref={examPickerRef} className="relative w-full md:w-auto">
+            {(() => {
+              const activeMeta = activeExamMeta;
+              const filteredPickerExams = (exams || []).filter((ex) => {
+                const m = getExamMeta(ex);
+                if (examPickerCategory !== 'ALL' && m.cat !== examPickerCategory) return false;
+                if (examPickerSearch.trim()) {
+                  const q = examPickerSearch.trim().toLowerCase();
+                  const hay = `${ex.title || ''} ${ex.subject || ''} ${m.target} ${m.badge} ${ex.token || ''}`.toLowerCase();
+                  if (!hay.includes(q)) return false;
+                }
+                return true;
+              });
 
-          {/* Modern Searchable & Categorized Exam Session Picker */}
-          <div ref={examPickerRef} className="relative w-full md:w-auto self-start md:self-center">
-          {(() => {
-            const activeMeta = getExamMeta(selectedExam);
-            const filteredPickerExams = (exams || []).filter((ex) => {
-              const m = getExamMeta(ex);
-              if (examPickerCategory !== 'ALL' && m.cat !== examPickerCategory) return false;
-              if (examPickerSearch.trim()) {
-                const q = examPickerSearch.trim().toLowerCase();
-                const hay = `${ex.title || ''} ${ex.subject || ''} ${m.target} ${m.badge} ${ex.token || ''}`.toLowerCase();
-                if (!hay.includes(q)) return false;
-              }
-              return true;
-            });
-
-            return (
-              <>
-                <button
-                  type="button"
-                  onClick={() => setIsExamPickerOpen((prev) => !prev)}
-                  className="w-full md:w-[340px] flex items-center justify-between gap-2.5 bg-slate-50 hover:bg-white px-3.5 py-2.5 rounded-xl border border-slate-200 hover:border-primary-400 shadow-2xs transition-all cursor-pointer text-left"
-                >
-                  <div className="min-w-0 flex-1 space-y-0.5">
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                        Sesi Ujian
-                      </span>
-                      {selectedExam && (
-                        <span className={`px-1.5 py-0.2 rounded text-[10px] font-bold border ${activeMeta.badgeCls}`}>
-                          {activeMeta.badge}
-                        </span>
-                      )}
-                      {selectedExam && (
-                        <span className="text-[10px] font-semibold text-slate-500">
-                          • {activeMeta.target}
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-xs sm:text-sm font-bold text-slate-900 truncate">
-                      {selectedExam?.title || 'Pilih Sesi Ujian...'}
-                    </p>
-                  </div>
-                  <svg
-                    className={`w-4 h-4 text-slate-500 shrink-0 transition-transform ${isExamPickerOpen ? 'rotate-180' : ''}`}
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
+              return (
+                <>
+                  <Tile
+                    interactive
+                    tone={activeMeta.tone}
+                    onClick={() => setIsExamPickerOpen((prev) => !prev)}
+                    className="w-full md:w-80"
                   >
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M19 9l-7 7-7-7" />
-                  </svg>
-                </button>
-
-                {isExamPickerOpen && (
-                  <div className="absolute right-0 mt-2 w-full sm:w-[440px] z-50 rounded-2xl bg-white border border-slate-200 shadow-2xl overflow-hidden">
-                    {/* Search & Category Tabs */}
-                    <div className="p-3 bg-slate-50 border-b border-slate-200 space-y-2.5">
-                      <input
-                        type="text"
-                        value={examPickerSearch}
-                        onChange={(e) => setExamPickerSearch(e.target.value)}
-                        placeholder="Cari judul ujian, mapel, tingkat, atau token..."
-                        className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-primary-500"
-                      />
-                      {!queryChannel && (
-                      <div className="flex items-center gap-1 overflow-x-auto pb-0.5">
-                        {[
-                          { key: 'ALL', label: 'Semua' },
-                          { key: 'SEMESTER_UAS', label: 'ASAS' },
-                          { key: 'SEMESTER_UTS', label: 'ASTS' },
-                          { key: 'TKA', label: 'TKA' },
-                          { key: 'REGULAR', label: 'Reguler' },
-                        ].map((tab) => {
-                          const cnt = tab.key === 'ALL'
-                            ? exams.length
-                            : exams.filter((e) => getExamMeta(e).cat === tab.key).length;
-                          const active = examPickerCategory === tab.key;
-                          return (
-                            <button
-                              key={tab.key}
-                              type="button"
-                              onClick={() => setExamPickerCategory(tab.key)}
-                              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap transition cursor-pointer flex items-center gap-1 ${
-                                active
-                                  ? 'bg-primary-600 text-white shadow-2xs'
-                                  : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
-                              }`}
-                            >
-                              <span>{tab.label}</span>
-                              <span className={`text-[10px] px-1.5 rounded-full ${active ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-500'}`}>
-                                {cnt}
-                              </span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                      )}
-                    </div>
-
-                    {/* Exam List */}
-                    <div className="max-h-72 overflow-y-auto divide-y divide-slate-100">
-                      {filteredPickerExams.length === 0 ? (
-                        <div className="p-6 text-center text-xs text-slate-400">
-                          Tidak ada sesi ujian yang cocok.
+                    <div className="flex items-center justify-between gap-2 w-full">
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <div className="actions">
+                          <span className="section-heading">Sesi Ujian</span>
+                          {selectedExam && (
+                            <Badge tone={activeMeta.tone}>{activeMeta.badge}</Badge>
+                          )}
+                          {selectedExam && (
+                            <span className="hint">• {activeMeta.target}</span>
+                          )}
                         </div>
-                      ) : (
-                        filteredPickerExams.map((ex) => {
-                          const m = getExamMeta(ex);
-                          const isSelected = ex.id === selectedExamId;
-                          return (
-                            <button
-                              key={ex.id}
-                              type="button"
-                              onClick={() => {
-                                setSelectedExamId(ex.id);
-                                setIsExamPickerOpen(false);
-                              }}
-                              className={`w-full px-3.5 py-2.5 text-left transition flex items-start justify-between gap-2 cursor-pointer ${
-                                isSelected ? 'bg-primary-50/80' : 'hover:bg-slate-50'
-                              }`}
-                            >
-                              <div className="min-w-0 flex-1 space-y-0.5">
-                                <div className="flex items-center gap-1.5 flex-wrap">
-                                  <span className={`px-1.5 py-0.2 rounded text-[10px] font-bold border ${m.badgeCls}`}>
-                                    {m.badge}
-                                  </span>
-                                  <span className="text-[11px] font-semibold text-primary-700 truncate">
-                                    {ex.subject || 'Mapel'}
-                                  </span>
-                                  <span className="text-[10px] text-slate-400">•</span>
-                                  <span className="text-[10px] font-semibold text-slate-600">
-                                    {m.target}
-                                  </span>
-                                </div>
-                                <p className={`text-xs font-bold truncate ${isSelected ? 'text-primary-900' : 'text-slate-900'}`}>
-                                  {ex.title}
-                                </p>
-                              </div>
-                              <div className="flex flex-col items-end gap-1 shrink-0">
-                                {ex.status === 'ACTIVE' && (
-                                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                                    Aktif
-                                  </span>
-                                )}
-                                {isSelected && (
-                                  <span className="text-xs font-black text-primary-600">✓</span>
-                                )}
-                              </div>
-                            </button>
-                          );
-                        })
-                      )}
+                        <div className="list-title truncate">
+                          {selectedExam?.title || 'Pilih Sesi Ujian...'}
+                        </div>
+                      </div>
+                      <CaretDown size={16} weight="duotone" className="shrink-0" aria-hidden="true" />
                     </div>
-                  </div>
-                )}
-              </>
-            );
-          })()}
-          </div>
-        </div>
+                  </Tile>
 
-        {/* 4-Channel Filter Strip (hanya tampil bila tidak terkunci pada ?channel=) */}
-        {!queryChannel && (
-        <div className="pt-3 border-t border-neutral-300 max-w-full overflow-x-auto">
-          <div className="inline-flex items-center gap-1.5 min-w-max">
-            <span className="text-[11px] font-bold text-neutral-600 mr-1">Kanal Ujian:</span>
+                  {isExamPickerOpen && (
+                    <div className="portal-panel absolute right-0 mt-2 w-full sm:w-96 z-50 overflow-hidden">
+                      {/* Search & Category Tabs */}
+                      <div className="p-3 space-y-3">
+                        <input
+                          type="text"
+                          value={examPickerSearch}
+                          onChange={(e) => setExamPickerSearch(e.target.value)}
+                          placeholder="Cari judul ujian, mapel, tingkat, atau token..."
+                          className="input"
+                        />
+                        {!queryChannel && (
+                          <div className="tabs">
+                            {[
+                              { key: 'ALL', label: 'Semua' },
+                              { key: 'SEMESTER_UAS', label: 'ASAS' },
+                              { key: 'SEMESTER_UTS', label: 'ASTS' },
+                              { key: 'TKA', label: 'TKA' },
+                              { key: 'REGULAR', label: 'Reguler' },
+                            ].map((tab) => {
+                              const cnt = tab.key === 'ALL'
+                                ? exams.length
+                                : exams.filter((e) => getExamMeta(e).cat === tab.key).length;
+                              const active = examPickerCategory === tab.key;
+                              return (
+                                <button
+                                  key={tab.key}
+                                  type="button"
+                                  onClick={() => setExamPickerCategory(tab.key)}
+                                  className={`tab ${active ? 'is-active' : ''}`.trim()}
+                                >
+                                  <span>{tab.label}</span>
+                                  <Badge tone={active ? 'primary' : 'info'}>{cnt}</Badge>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Exam List */}
+                      <div className="max-h-72 overflow-y-auto p-2 list">
+                        {filteredPickerExams.length === 0 ? (
+                          <Tile tone="info" className="text-center">
+                            <p className="list-meta m-0">Tidak ada sesi ujian yang cocok.</p>
+                          </Tile>
+                        ) : (
+                          filteredPickerExams.map((ex) => {
+                            const m = getExamMeta(ex);
+                            const isSelected = ex.id === selectedExamId;
+                            return (
+                              <Tile
+                                key={ex.id}
+                                interactive
+                                tone={m.tone}
+                                onClick={() => {
+                                  setSelectedExamId(ex.id);
+                                  setIsExamPickerOpen(false);
+                                }}
+                                className={isSelected ? 'ring-2 ring-[var(--primary)]' : ''}
+                              >
+                                <div className="flex items-start justify-between gap-2 w-full">
+                                  <div className="min-w-0 flex-1 space-y-1">
+                                    <div className="actions">
+                                      <Badge tone={m.tone}>{m.badge}</Badge>
+                                      <span className="list-meta truncate">{ex.subject || 'Mapel'}</span>
+                                      <span className="hint">• {m.target}</span>
+                                    </div>
+                                    <div className="list-title truncate">{ex.title}</div>
+                                  </div>
+                                  <div className="actions shrink-0">
+                                    {ex.status === 'ACTIVE' && (
+                                      <Badge tone="success">Aktif</Badge>
+                                    )}
+                                    {isSelected && (
+                                      <Badge tone="primary">
+                                        <Check size={12} weight="duotone" aria-hidden="true" />
+                                      </Badge>
+                                    )}
+                                  </div>
+                                </div>
+                              </Tile>
+                            );
+                          })
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </>
+              );
+            })()}
+          </div>
+        }
+      />
+
+      {/* 4-Channel Filter Strip (hanya tampil bila tidak terkunci pada ?channel=) */}
+      {!queryChannel && (
+        <Panel className="py-3">
+          <div className="tabs">
+            <span className="hint">Kanal Ujian:</span>
             <button
               type="button"
               onClick={() => handleSelectChannelStrip('ALL')}
-              className={`px-3 py-1.5 rounded-md text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5 border ${
-                examPickerCategory === 'ALL'
-                  ? 'bg-primary-500 text-white border-primary-500'
-                  : 'bg-neutral-100 text-neutral-600 border-neutral-300 hover:bg-white hover:text-neutral-1000'
-              }`}
+              className={`tab ${examPickerCategory === 'ALL' ? 'is-active' : ''}`.trim()}
             >
               <span>Semua Kanal</span>
-              <span className={`px-1.5 py-0.5 rounded-full text-[10px] ${examPickerCategory === 'ALL' ? 'bg-white/20 text-white' : 'bg-white text-neutral-600'}`}>
-                {exams.length}
-              </span>
+              <Badge tone="primary">{exams.length}</Badge>
             </button>
             {CBT_CHANNELS_LIST.map((ch) => {
               const isActive = examPickerCategory === ch.category;
@@ -2040,231 +2054,192 @@ function LiveProctoringMonitoringContent() {
                   key={ch.key}
                   type="button"
                   onClick={() => handleSelectChannelStrip(ch.key)}
-                  className={`px-3 py-1.5 rounded-md text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5 border ${
-                    isActive
-                      ? `${ch.activeTabClass} border-transparent`
-                      : 'bg-neutral-100 text-neutral-600 border-neutral-300 hover:bg-white hover:text-neutral-1000'
-                  }`}
+                  className={`tab ${isActive ? 'is-active' : ''}`.trim()}
                 >
                   <span>{ch.label}</span>
                   {ch.requiresProctor && (
-                    <span className={`px-1.5 py-0.5 rounded-full text-[9px] font-bold ${isActive ? 'bg-white/20 text-white' : 'bg-accent-100 text-accent-1000'}`}>
-                      Proktor
-                    </span>
+                    <Badge tone="warning">Proktor</Badge>
                   )}
-                  <span className={`px-1.5 py-0.5 rounded-full text-[10px] ${isActive ? 'bg-white/20 text-white' : 'bg-white text-neutral-600'}`}>
-                    {cnt}
-                  </span>
+                  <Badge tone={isActive ? 'primary' : 'info'}>{cnt}</Badge>
                 </button>
               );
             })}
           </div>
-        </div>
-        )}
-      </div>
+        </Panel>
+      )}
 
       {/* KPI Stats Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
-        {/* Total Roster */}
-        <Card noPadding className="p-4 bg-white border border-neutral-200 rounded-lg hover:border-neutral-300 transition-colors">
-          <div className="flex items-center justify-between">
-            <p className="text-[11px] font-semibold text-neutral-500">Total Siswa Kelas</p>
-            <AppIcon name="student" color="blue" size={18} />
-          </div>
-          <p className="text-2xl font-bold text-neutral-900 mt-1">{totalStudents}</p>
-          <p className="text-[10px] text-neutral-500 mt-0.5">
-            Kelas {selectedExam?.className || '-'} ({notStartedCount} belum mulai)
-          </p>
-        </Card>
+      <section className="stats-grid" aria-label="Ringkasan statistik pengawasan ujian">
+        <StatCard
+          label="Total Siswa Kelas"
+          value={totalStudents}
+          tone="info"
+          loading={loading}
+          icon={<UsersThree size={24} weight="duotone" aria-hidden="true" />}
+          hint={`Kelas ${selectedExam?.className || '-'} (${notStartedCount} belum mulai)`}
+        />
 
-        {/* In Progress */}
-        <Card noPadding className="p-4 bg-white border border-secondary-200 rounded-lg hover:border-secondary-300 transition-colors">
-          <div className="flex items-center justify-between">
-            <p className="text-[11px] font-semibold text-secondary-700">Sedang Mengerjakan</p>
-            <span className="w-2 h-2 rounded-full bg-secondary-500 animate-pulse" />
-          </div>
-          <p className="text-2xl font-bold text-secondary-700 mt-1">{inProgressCount}</p>
-          <p className="text-[10px] text-secondary-600 mt-0.5">Aktif di layar ujian CBT</p>
-        </Card>
+        <StatCard
+          label="Sedang Mengerjakan"
+          value={inProgressCount}
+          tone="primary"
+          loading={loading}
+          icon={<Desktop size={24} weight="duotone" aria-hidden="true" />}
+          hint="Aktif di layar ujian CBT (Live)"
+        />
 
-        {/* Screen Locked */}
-        <Card noPadding className="p-4 bg-danger-50/50 border border-danger-200 rounded-lg hover:border-danger-300 transition-colors">
-          <div className="flex items-center justify-between">
-            <p className="text-[11px] font-semibold text-danger-700">Layar Terkunci</p>
-            <AppIcon name="lock" color="red" size={18} />
-          </div>
-          <p className="text-2xl font-bold text-danger-700 mt-1">{lockedCount}</p>
-          <p className="text-[10px] text-danger-600 font-bold mt-0.5">Perlu buka kunci pengawas</p>
-        </Card>
+        <StatCard
+          label="Layar Terkunci"
+          value={lockedCount}
+          tone="danger"
+          loading={loading}
+          icon={<Lock size={24} weight="duotone" aria-hidden="true" />}
+          hint="Perlu buka kunci pengawas"
+        />
 
-        {/* Completed */}
-        <Card noPadding className="p-4 bg-white border border-success-200 rounded-lg hover:border-success-300 transition-colors">
-          <div className="flex items-center justify-between">
-            <p className="text-[11px] font-semibold text-success-700">Telah Selesai</p>
-            <AppIcon name="circle-tick" color="green" size={18} />
-          </div>
-          <p className="text-2xl font-bold text-success-700 mt-1">{submittedCount}</p>
-          <p className="text-[10px] text-success-600 mt-0.5">Jawaban sudah dikirim</p>
-        </Card>
+        <StatCard
+          label="Telah Selesai"
+          value={submittedCount}
+          tone="success"
+          loading={loading}
+          icon={<CheckCircle size={24} weight="duotone" aria-hidden="true" />}
+          hint="Jawaban sudah dikirim"
+        />
 
-        {/* Violations Count */}
-        <Card noPadding className="p-4 bg-amber-50/50 border border-amber-200 rounded-lg col-span-2 sm:col-span-1">
-          <div className="flex items-center justify-between">
-            <p className="text-[11px] font-semibold text-amber-800">Total Pelanggaran</p>
-            <AppIcon name="caution" color="yellow" size={18} />
-          </div>
-          <p className="text-2xl font-bold text-amber-800 mt-1">{totalViolations}</p>
-          <p className="text-[10px] text-amber-700 mt-0.5">
-            {violatingList.length} siswa tercatat melanggar
-          </p>
-        </Card>
-      </div>
+        <StatCard
+          label="Total Pelanggaran"
+          value={totalViolations}
+          tone="warning"
+          loading={loading}
+          icon={<Warning size={24} weight="duotone" aria-hidden="true" />}
+          hint={`${violatingList.length} siswa tercatat melanggar`}
+        />
+      </section>
 
       {/* Main Roster Table */}
-      <Card noPadding className="overflow-hidden border border-neutral-200 bg-white rounded-lg">
+      <Panel
+        title="Daftar Peserta & Pengawasan Ujian"
+        subtitle={`Toleransi: ${selectedExam?.maxViolations || 3}x Pelanggaran`}
+        icon={<ShieldCheck size={20} weight="duotone" aria-hidden="true" />}
+        badges={
+          <>
+            <Badge tone="success">Sinkron Otomatis (4s)</Badge>
+            <Badge tone="primary">Token: {selectedExam?.token || '-'}</Badge>
+          </>
+        }
+      >
         {/* Table Toolbar */}
-        <div className="p-4 border-b border-neutral-100 flex flex-col md:flex-row md:items-center justify-between gap-3 bg-neutral-50/60">
-          <div className="flex items-center gap-3 flex-wrap">
-            <div className="flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-success-500 animate-pulse" />
-              <p className="text-xs font-bold text-neutral-800">
-                Sinkron Otomatis (4s)
-              </p>
-            </div>
-            <span className="text-neutral-300">|</span>
-            <span className="text-xs font-mono font-bold text-primary-700 bg-primary-50 px-2 py-0.5 rounded border border-primary-200">
-              Token: {selectedExam?.token || '-'}
-            </span>
-            <span className="text-neutral-300">|</span>
-            <span className="text-xs text-neutral-600 font-medium">
-              Toleransi: <strong>{selectedExam?.maxViolations || 3}x Pelanggaran</strong>
-            </span>
-          </div>
-
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full md:w-auto">
+        <div className="toolbar justify-between">
+          <div className="toolbar">
             {availableClassFilters.length > 1 && (
-              <div className="flex items-center gap-1.5 bg-white border-2 border-slate-200 rounded-xl px-3 py-1.5 shadow-2xs shrink-0">
-                <AppIcon name="filter" color="grey" size={13} />
-                <select
-                  value={selectedClassFilter}
-                  onChange={(e) => setSelectedClassFilter(e.target.value)}
-                  className="text-xs font-bold text-slate-800 bg-transparent outline-none cursor-pointer pr-1"
-                  title="Saring peserta per rombel kelas yang sesuai ujian"
-                >
-                  <option value="ALL">
-                    Semua Kelas ({availableClassFilters.length} Rombel)
+              <select
+                value={selectedClassFilter}
+                onChange={(e) => setSelectedClassFilter(e.target.value)}
+                className="select"
+                aria-label="Saring Kelas"
+                title="Saring peserta per rombel kelas yang sesuai ujian"
+              >
+                <option value="ALL">
+                  Semua Kelas ({availableClassFilters.length} Rombel)
+                </option>
+                {availableClassFilters.map((cls) => (
+                  <option key={cls} value={cls}>
+                    Kelas {cls}
                   </option>
-                  {availableClassFilters.map((cls) => (
-                    <option key={cls} value={cls}>
-                      Kelas {cls}
-                    </option>
-                  ))}
-                </select>
-              </div>
+                ))}
+              </select>
             )}
 
-            <div className="w-full sm:w-72">
-              <input
-                type="search"
-                placeholder="Cari nama atau NISN siswa..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full text-xs px-3.5 py-2 rounded-xl border-2 border-slate-200 bg-white font-medium text-slate-800 placeholder:text-slate-400 focus:outline-hidden focus:border-primary-500 focus:ring-4 focus:ring-primary-500/10 shadow-2xs transition-all"
-              />
-            </div>
-
-            {selectedExamId && (
-              <div className="flex items-center gap-2 shrink-0 flex-wrap">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={regrading || submittedCount === 0}
-                  onClick={handleRegradeAllScores}
-                  className="cursor-pointer text-xs font-bold border-2 border-emerald-200 text-emerald-700 hover:bg-emerald-50 hover:border-emerald-300 disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 rounded-xl py-2 px-3"
-                  title="Hitung ulang nilai seluruh siswa yang sudah selesai berdasarkan kunci jawaban & bobot poin terbaru di server"
-                >
-                  <AppIcon name="refresh" color="emerald" size={14} />
-                  <span>{regrading ? 'Menghitung...' : 'Hitung Ulang Nilai'}</span>
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={classScopedRoster.filter((s) => s.status !== 'NOT_STARTED').length === 0}
-                  onClick={handleResetAllExamAnswers}
-                  className="cursor-pointer text-xs font-bold border-2 border-rose-200 text-rose-700 hover:bg-rose-50 hover:border-rose-300 disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 rounded-xl py-2 px-3"
-                  title="Hapus seluruh sesi, jawaban, dan log pelanggaran siswa pada ujian/kelas yang dipilih agar mulai dari 0"
-                >
-                  <AppIcon name="delete" color="red" size={14} />
-                  <span>
-                    {selectedClassFilter !== 'ALL'
-                      ? `Reset Jawaban ${selectedClassFilter}`
-                      : 'Reset Semua Jawaban'}
-                  </span>
-                </Button>
-              </div>
-            )}
+            <input
+              type="search"
+              placeholder="Cari nama atau NISN siswa..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="input"
+            />
           </div>
+
+          {selectedExamId && (
+            <div className="actions">
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                loading={regrading}
+                disabled={regrading || submittedCount === 0}
+                onClick={handleRegradeAllScores}
+                title="Hitung ulang nilai seluruh siswa yang sudah selesai berdasarkan kunci jawaban & bobot poin terbaru di server"
+                startIcon={<ArrowsClockwise size={16} weight="duotone" aria-hidden="true" />}
+              >
+                {regrading ? 'Menghitung...' : 'Hitung Ulang Nilai'}
+              </Button>
+              <Button
+                type="button"
+                variant="danger"
+                size="sm"
+                disabled={classScopedRoster.filter((s) => s.status !== 'NOT_STARTED').length === 0}
+                onClick={handleResetAllExamAnswers}
+                title="Hapus seluruh sesi, jawaban, dan log pelanggaran siswa pada ujian/kelas yang dipilih agar mulai dari 0"
+                startIcon={<Trash size={16} weight="duotone" aria-hidden="true" />}
+              >
+                {selectedClassFilter !== 'ALL'
+                  ? `Reset Jawaban ${selectedClassFilter}`
+                  : 'Reset Semua Jawaban'}
+              </Button>
+            </div>
+          )}
         </div>
 
-        {/* Filter Quick Tabs (Segmented Control Affordance) */}
-        <div className="p-2.5 border-b border-slate-100 bg-slate-50/60 overflow-x-auto">
-          <div className="inline-flex items-center gap-1.5 p-1 bg-slate-100/90 rounded-2xl border border-slate-200/90 shadow-2xs">
-            {[
-              { id: 'ALL', label: 'Semua Peserta', count: totalStudents },
-              { id: 'VIOLATION', label: 'Melanggar', count: violatingList.length, highlight: violatingList.length > 0 },
-              { id: 'LOCKED', label: 'Layar Terkunci', count: lockedCount, danger: lockedCount > 0 },
-              { id: 'IN_PROGRESS', label: 'Sedang Ujian', count: inProgressCount },
-              { id: 'SUBMITTED', label: 'Selesai', count: submittedCount },
-              { id: 'NOT_STARTED', label: 'Belum Bergabung', count: notStartedCount },
-            ].map((tab) => {
-              const isActive = activeFilter === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setActiveFilter(tab.id)}
-                  className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl font-bold text-xs whitespace-nowrap transition-all cursor-pointer ${
-                    isActive
-                      ? 'bg-white text-slate-900 shadow-xs border border-slate-200/80'
-                      : tab.danger
-                      ? 'text-rose-700 hover:bg-rose-50/80 hover:text-rose-800'
+        {/* Filter Quick Tabs */}
+        <div className="tabs">
+          {[
+            { id: 'ALL', label: 'Semua Peserta', count: totalStudents },
+            { id: 'VIOLATION', label: 'Melanggar', count: violatingList.length, highlight: violatingList.length > 0 },
+            { id: 'LOCKED', label: 'Layar Terkunci', count: lockedCount, danger: lockedCount > 0 },
+            { id: 'IN_PROGRESS', label: 'Sedang Ujian', count: inProgressCount },
+            { id: 'SUBMITTED', label: 'Selesai', count: submittedCount },
+            { id: 'NOT_STARTED', label: 'Belum Bergabung', count: notStartedCount },
+          ].map((tab) => {
+            const isActive = activeFilter === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveFilter(tab.id)}
+                className={`tab ${isActive ? 'is-active' : ''}`.trim()}
+              >
+                <span>{tab.label}</span>
+                <Badge
+                  tone={
+                    tab.danger
+                      ? 'danger'
                       : tab.highlight
-                      ? 'text-amber-800 hover:bg-amber-50/80 hover:text-amber-900'
-                      : 'text-slate-600 hover:bg-white/60 hover:text-slate-900'
-                  }`}
+                      ? 'warning'
+                      : isActive
+                      ? 'primary'
+                      : 'info'
+                  }
                 >
-                  <span>{tab.label}</span>
-                  <span
-                    className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
-                      isActive
-                        ? 'bg-primary-500 text-white'
-                        : tab.danger
-                        ? 'bg-rose-100 text-rose-700'
-                        : tab.highlight
-                        ? 'bg-amber-100 text-amber-800'
-                        : 'bg-slate-200/80 text-slate-600'
-                    }`}
-                  >
-                    {tab.count}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+                  {tab.count}
+                </Badge>
+              </button>
+            );
+          })}
         </div>
 
-        {/* MOBILE & TABLET VIEW (< lg): Responsive Student Cards */}
-        <div className="lg:hidden divide-y divide-neutral-100">
+        {/* MOBILE & TABLET VIEW (< lg): Responsive Student Tiles */}
+        <div className="lg:hidden list">
           {loading ? (
-            <div className="py-8 text-center text-xs text-neutral-400">
-              Memuat data sinkronisasi kelas...
-            </div>
+            <Tile tone="info" className="text-center">
+              <div className="actions justify-center py-4">
+                <span className="spinner" aria-hidden="true" />
+                <span className="hint">Memuat data sinkronisasi kelas...</span>
+              </div>
+            </Tile>
           ) : filteredRoster.length === 0 ? (
-            <div className="py-8 text-center text-xs text-neutral-400">
-              Tidak ada siswa yang sesuai dengan filter ini.
-            </div>
+            <Tile tone="primary" className="text-center">
+              <p className="list-meta m-0">Tidak ada siswa yang sesuai dengan filter ini.</p>
+            </Tile>
           ) : (
             filteredRoster.map((s) => {
               const isLocked = s.status === 'LOCKED';
@@ -2279,166 +2254,156 @@ function LiveProctoringMonitoringContent() {
                 ? actualViolations.length
                 : (violations.length === 0 ? Number(s.violationsCount || 0) : 0);
 
+              const rowTone = isLocked
+                ? 'danger'
+                : isSubmitted
+                ? 'success'
+                : isNotStarted
+                ? 'info'
+                : 'primary';
+
               return (
-                <div
+                <Tile
                   key={s.sessionId || s.studentId}
-                  className={`p-4 space-y-3 ${
-                    isLocked ? 'bg-danger-50/40' : realViolCount > 0 ? 'bg-amber-50/20' : 'bg-white'
-                  }`}
+                  tone={rowTone}
+                  className="space-y-3"
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <div
-                        className={`w-8 h-8 rounded-md flex items-center justify-center font-bold text-xs shrink-0 ${
-                          isLocked
-                            ? 'bg-danger-600 text-white'
-                            : isSubmitted
-                            ? 'bg-success-600 text-white'
-                            : isNotStarted
-                            ? 'bg-neutral-100 text-neutral-500'
-                            : 'bg-primary-600 text-white'
-                        }`}
-                      >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <Badge tone={rowTone} className="shrink-0">
                         {s.studentName.charAt(0)}
-                      </div>
+                      </Badge>
                       <div className="min-w-0">
-                        <p className="font-bold text-xs sm:text-sm text-neutral-900 truncate">
+                        <div className="list-title truncate">
                           {s.studentName}
-                        </p>
-                        <p className="text-[11px] text-neutral-500 font-medium">
-                          Kelas {s.className || selectedExam?.className || '-'} • <span className="font-mono">NISN: {s.nisn || '-'}</span>
-                        </p>
+                        </div>
+                        <div className="list-meta">
+                          Kelas {s.className || selectedExam?.className || '-'} • NISN: {s.nisn || '-'}
+                        </div>
                       </div>
                     </div>
 
                     <div className="shrink-0">
                       {isLocked ? (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200 whitespace-nowrap">
-                          <AppIcon name="lock" color="red" size={11} />
+                        <Badge tone="danger">
+                          <Lock size={12} weight="duotone" aria-hidden="true" />
                           <span>TERKUNCI</span>
-                        </span>
+                        </Badge>
                       ) : isSubmitted ? (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap">
-                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                        <Badge tone="success">
                           <span>SELESAI {s.score !== null && s.score !== undefined ? `(${s.score})` : ''}</span>
-                        </span>
+                        </Badge>
                       ) : isNotStarted ? (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-500 border border-slate-200 whitespace-nowrap">
-                          <span className="w-1.5 h-1.5 rounded-full bg-slate-400" />
-                          <span>Belum Mulai</span>
-                        </span>
+                        <Badge tone="info">Belum Mulai</Badge>
                       ) : (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-50 text-blue-700 border border-blue-200 whitespace-nowrap">
-                          <span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse" />
-                          <span>MENGERJAKAN</span>
-                        </span>
+                        <Badge tone="info">MENGERJAKAN</Badge>
                       )}
                     </div>
                   </div>
 
                   {/* Violation info row */}
-                  <div className="flex items-center justify-between gap-2 p-2.5 rounded-lg bg-slate-50 border border-slate-200/70 text-xs">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span
-                        className={`inline-flex items-center justify-center px-2 py-0.5 rounded-full text-[11px] font-bold border shrink-0 ${
-                          realViolCount >= (selectedExam?.maxViolations || 3)
-                            ? 'bg-rose-600 text-white border-rose-700'
-                            : realViolCount > 0
-                            ? 'bg-amber-100 text-amber-900 border-amber-300'
-                            : 'bg-slate-100 text-slate-500 border-slate-200'
-                        }`}
-                      >
-                        Pelanggaran: {realViolCount}x
+                  <div className="kv-panel flex-row items-center justify-between gap-2 flex-wrap">
+                    <Badge
+                      tone={
+                        realViolCount >= (selectedExam?.maxViolations || 3)
+                          ? 'danger'
+                          : realViolCount > 0
+                          ? 'warning'
+                          : 'success'
+                      }
+                      className="shrink-0"
+                    >
+                      Pelanggaran: {realViolCount}x
+                    </Badge>
+                    {lastViolation ? (
+                      <span className="list-meta truncate">
+                        {formatViolationTypeLabel(lastViolation.type)} ({new Date(lastViolation.timestamp).toLocaleTimeString('id-ID')} WIB)
                       </span>
-                      {lastViolation ? (
-                        <span className="text-[11px] text-neutral-600 truncate">
-                          {formatViolationTypeLabel(lastViolation.type)} ({new Date(lastViolation.timestamp).toLocaleTimeString('id-ID')} WIB)
-                        </span>
-                      ) : (
-                        <span className="text-[11px] text-neutral-400">Tidak ada pelanggaran</span>
-                      )}
-                    </div>
+                    ) : (
+                      <span className="hint">Tidak ada pelanggaran</span>
+                    )}
                   </div>
 
                   {/* Actions row */}
                   {(s.status !== 'NOT_STARTED' || violations.length > 0 || isLocked) && (
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div className="actions">
                       {s.status !== 'NOT_STARTED' && (
                         <>
                           <Button
-                            variant="primary"
-                            size="xs"
+                            variant="secondary"
+                            size="sm"
                             onClick={() => handleOpenStudentAnswers(s)}
-                            className="flex-1 font-bold cursor-pointer flex items-center justify-center gap-1.5 shadow-xs whitespace-nowrap"
+                            startIcon={<PencilSimple size={14} weight="duotone" aria-hidden="true" />}
                           >
-                            <AppIcon name="edit" color="white" size={13} />
-                            <span>Periksa Jawaban</span>
+                            Periksa Jawaban
                           </Button>
                           <Button
-                            variant="outline"
-                            size="xs"
+                            variant="danger"
+                            size="sm"
                             onClick={() => handleDeleteStudentAnswers(s)}
-                            className="font-bold cursor-pointer border-rose-200 text-rose-700 hover:bg-rose-50 hover:border-rose-300 flex items-center justify-center gap-1 shadow-2xs whitespace-nowrap"
                             title="Hapus jawaban & reset sesi ujian siswa ini"
+                            startIcon={<Trash size={14} weight="duotone" aria-hidden="true" />}
                           >
-                            <AppIcon name="delete" color="red" size={13} />
-                            <span>Hapus</span>
+                            Hapus
                           </Button>
                         </>
                       )}
                       {violations.length > 0 && (
                         <Button
-                          variant="outline"
-                          size="xs"
+                          variant="ghost"
+                          size="sm"
                           onClick={() => setActiveStudentAudit(s)}
-                          className="font-semibold cursor-pointer border-slate-300 hover:border-slate-400 hover:bg-slate-50 text-slate-700 shadow-2xs whitespace-nowrap"
                         >
                           Riwayat ({violations.length})
                         </Button>
                       )}
                       {isLocked && (
                         <Button
-                          variant="accent"
-                          size="xs"
+                          variant="secondary"
+                          size="sm"
                           onClick={() => handleUnlockStudent(s)}
-                          className="font-bold cursor-pointer flex items-center justify-center gap-1.5 shadow-xs whitespace-nowrap"
+                          startIcon={<LockOpen size={14} weight="duotone" aria-hidden="true" />}
                         >
-                          <AppIcon name="unlock" color="grey" size={13} />
-                          <span>Buka Kunci</span>
+                          Buka Kunci
                         </Button>
                       )}
                     </div>
                   )}
-                </div>
+                </Tile>
               );
             })
           )}
         </div>
 
         {/* DESKTOP VIEW (>= lg): Table Content */}
-        <div className="hidden lg:block overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs">
+        <div className="hidden lg:block overflow-x-auto rounded-lg border border-[var(--border)] bg-[var(--bg)]">
+          <table className="table">
             <thead>
-              <tr className="bg-neutral-50 text-neutral-500 font-bold border-b border-neutral-200 uppercase text-[10px] tracking-wider">
-                <th className="py-3 px-4 whitespace-nowrap">Nama Siswa</th>
-                <th className="py-3 px-4 whitespace-nowrap">Kelas</th>
-                <th className="py-3 px-4 whitespace-nowrap">Status Sesi</th>
-                <th className="py-3 px-4 text-center whitespace-nowrap">Pelanggaran</th>
-                <th className="py-3 px-4 whitespace-nowrap">Log Pelanggaran Terakhir</th>
-                <th className="py-3 px-4 text-right whitespace-nowrap">Aksi Pengawas</th>
+              <tr>
+                <th>Nama Siswa</th>
+                <th>Kelas</th>
+                <th>Status Sesi</th>
+                <th className="text-center">Pelanggaran</th>
+                <th>Log Pelanggaran Terakhir</th>
+                <th className="text-right">Aksi Pengawas</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-neutral-100">
+            <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={6} className="py-8 text-center text-neutral-400">
-                    Memuat data sinkronisasi kelas...
+                  <td colSpan={6} className="py-8 text-center">
+                    <div className="actions justify-center">
+                      <span className="spinner" aria-hidden="true" />
+                      <span className="hint">Memuat data sinkronisasi kelas...</span>
+                    </div>
                   </td>
                 </tr>
               ) : filteredRoster.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-8 text-center text-neutral-400">
-                    Tidak ada siswa yang sesuai dengan filter ini.
+                  <td colSpan={6}>
+                    <Tile tone="primary" className="text-center">
+                      <p className="list-meta m-0">Tidak ada siswa yang sesuai dengan filter ini.</p>
+                    </Tile>
                   </td>
                 </tr>
               ) : (
@@ -2455,134 +2420,120 @@ function LiveProctoringMonitoringContent() {
                     ? actualViolations.length
                     : (violations.length === 0 ? Number(s.violationsCount || 0) : 0);
 
+                  const avatarTone = isLocked
+                    ? 'danger'
+                    : isSubmitted
+                    ? 'success'
+                    : isNotStarted
+                    ? 'info'
+                    : 'primary';
+
                   return (
                     <tr
                       key={s.sessionId || s.studentId}
-                      className={`hover:bg-neutral-50/80 transition-colors ${
-                        isLocked ? 'bg-danger-50/40' : realViolCount > 0 ? 'bg-amber-50/20' : ''
-                      }`}
+                      className="is-hover"
                     >
-                      <td className="py-3 px-4 font-semibold text-neutral-900">
-                        <div className="flex items-center gap-2.5">
-                          <div
-                            className={`w-7 h-7 rounded-md flex items-center justify-center font-bold text-xs shrink-0 ${
-                              isLocked
-                                ? 'bg-danger-600 text-white'
-                                : isSubmitted
-                                ? 'bg-success-600 text-white'
-                                : isNotStarted
-                                ? 'bg-neutral-100 text-neutral-500'
-                                : 'bg-primary-600 text-white'
-                            }`}
-                          >
+                      <td>
+                        <div className="flex items-center gap-3">
+                          <Badge tone={avatarTone} className="shrink-0">
                             {s.studentName.charAt(0)}
-                          </div>
-                          <div className="space-y-0.5">
-                            <p className="font-bold text-neutral-900 truncate max-w-50">
+                          </Badge>
+                          <div className="min-w-0">
+                            <div className="list-title truncate max-w-52">
                               {s.studentName}
-                            </p>
-                            <p className="text-[10px] text-neutral-400 font-mono">
+                            </div>
+                            <div className="list-meta">
                               NISN: {s.nisn || '-'}
-                            </p>
+                            </div>
                           </div>
                         </div>
                       </td>
 
-                      <td className="py-3 px-4 text-neutral-600 font-medium whitespace-nowrap">
+                      <td className="whitespace-nowrap">
                         Kelas {s.className || selectedExam?.className || '-'}
                       </td>
 
-                      <td className="py-3 px-4 whitespace-nowrap">
+                      <td className="whitespace-nowrap">
                         {isLocked ? (
-                          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200 shadow-2xs select-none">
-                            <AppIcon name="lock" color="red" size={12} />
+                          <Badge tone="danger">
+                            <Lock size={12} weight="duotone" aria-hidden="true" />
                             <span>LAYAR TERKUNCI</span>
-                          </span>
+                          </Badge>
                         ) : isSubmitted ? (
-                          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 shadow-2xs select-none">
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                          <Badge tone="success">
                             <span>SELESAI {s.score !== null && s.score !== undefined ? `(${s.score})` : ''}</span>
-                          </span>
+                          </Badge>
                         ) : isNotStarted ? (
-                          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-500 border border-slate-200 select-none">
-                            <span className="w-1.5 h-1.5 rounded-full bg-slate-400" />
-                            <span>Belum Bergabung</span>
-                          </span>
+                          <Badge tone="info">Belum Bergabung</Badge>
                         ) : (
-                          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200 shadow-2xs select-none">
-                            <span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse" />
-                            <span>MENGERJAKAN</span>
-                          </span>
+                          <Badge tone="info">MENGERJAKAN</Badge>
                         )}
                       </td>
 
-                      <td className="py-3 px-4 text-center">
-                        <span
-                          className={`inline-flex items-center justify-center min-w-7 h-6 px-2.5 rounded-full text-xs font-bold border ${
+                      <td className="text-center">
+                        <Badge
+                          tone={
                             realViolCount >= (selectedExam?.maxViolations || 3)
-                              ? 'bg-rose-600 text-white border-rose-700 shadow-xs animate-bounce'
+                              ? 'danger'
                               : realViolCount > 0
-                              ? 'bg-amber-100 text-amber-900 border-amber-300 shadow-2xs'
-                              : 'bg-slate-100 text-slate-500 border-slate-200'
-                          }`}
+                              ? 'warning'
+                              : 'success'
+                          }
                         >
                           {realViolCount}x
-                        </span>
+                        </Badge>
                       </td>
 
-                      <td className="py-3 px-4 text-neutral-600">
+                      <td>
                         {lastViolation ? (
-                          <div className="space-y-0.5">
-                            <div className="flex items-center gap-1">
-                              <span className="text-[10px] font-bold text-danger-700 bg-danger-100 px-1.5 py-0.5 rounded">
+                          <div className="space-y-1">
+                            <div className="actions">
+                              <Badge tone="danger">
                                 {formatViolationTypeLabel(lastViolation.type)}
-                              </span>
-                              <span className="text-[10px] text-neutral-400 font-mono">
+                              </Badge>
+                              <span className="hint">
                                 {new Date(lastViolation.timestamp).toLocaleTimeString('id-ID')} WIB
                               </span>
                             </div>
-                            <p className="text-[11px] text-neutral-700 line-clamp-1 max-w-65" title={formatViolationDesc(lastViolation.description, lastViolation.type)}>
+                            <p className="list-meta line-clamp-1 max-w-64 m-0" title={formatViolationDesc(lastViolation.description, lastViolation.type)}>
                               {formatViolationDesc(lastViolation.description, lastViolation.type)}
                             </p>
                           </div>
                         ) : (
-                          <span className="text-neutral-400 text-[11px]">- Bersih -</span>
+                          <span className="hint">- Bersih -</span>
                         )}
                       </td>
 
-                      <td className="py-3 px-4 text-right whitespace-nowrap">
-                        <div className="flex items-center justify-end gap-2">
+                      <td className="text-right whitespace-nowrap">
+                        <div className="actions justify-end">
                           {s.status !== 'NOT_STARTED' && (
                             <>
                               <Button
-                                variant="primary"
-                                size="xs"
+                                variant="secondary"
+                                size="sm"
                                 onClick={() => handleOpenStudentAnswers(s)}
-                                className="font-bold cursor-pointer flex items-center gap-1.5 shadow-xs"
                                 title="Periksa dan koreksi lembar jawaban siswa"
+                                startIcon={<PencilSimple size={14} weight="duotone" aria-hidden="true" />}
                               >
-                                <AppIcon name="edit" color="white" size={13} />
-                                <span>Periksa Jawaban</span>
+                                Periksa Jawaban
                               </Button>
                               <Button
-                                variant="outline"
-                                size="xs"
+                                variant="danger"
+                                size="sm"
                                 onClick={() => handleDeleteStudentAnswers(s)}
-                                className="font-bold cursor-pointer border-rose-200 text-rose-700 hover:bg-rose-50 hover:border-rose-300 flex items-center gap-1 shadow-2xs"
                                 title="Hapus seluruh jawaban & reset sesi siswa agar dapat ujian ulang"
+                                startIcon={<Trash size={14} weight="duotone" aria-hidden="true" />}
                               >
-                                <AppIcon name="delete" color="red" size={13} />
-                                <span>Hapus</span>
+                                Hapus
                               </Button>
                             </>
                           )}
 
                           {violations.length > 0 && (
                             <Button
-                              variant="outline"
-                              size="xs"
+                              variant="ghost"
+                              size="sm"
                               onClick={() => setActiveStudentAudit(s)}
-                              className="font-semibold cursor-pointer border-slate-300 hover:border-slate-400 hover:bg-slate-50 text-slate-700 shadow-2xs"
                             >
                               Riwayat ({violations.length})
                             </Button>
@@ -2590,13 +2541,12 @@ function LiveProctoringMonitoringContent() {
 
                           {isLocked && (
                             <Button
-                              variant="accent"
-                              size="xs"
+                              variant="secondary"
+                              size="sm"
                               onClick={() => handleUnlockStudent(s)}
-                              className="font-bold cursor-pointer flex items-center gap-1.5 shadow-xs"
+                              startIcon={<LockOpen size={14} weight="duotone" aria-hidden="true" />}
                             >
-                              <AppIcon name="unlock" color="grey" size={13} />
-                              <span>Buka Kunci</span>
+                              Buka Kunci
                             </Button>
                           )}
                         </div>
@@ -2608,7 +2558,7 @@ function LiveProctoringMonitoringContent() {
             </tbody>
           </table>
         </div>
-      </Card>
+      </Panel>
 
       {/* Audit Detail Modal */}
       <Modal
@@ -2631,70 +2581,66 @@ function LiveProctoringMonitoringContent() {
 
             return (
               <>
-                <div className={`p-3.5 rounded-xl border text-xs flex items-center justify-between ${
-                  totalActual > 0
-                    ? 'bg-danger-50 border-danger-200 text-danger-900'
-                    : 'bg-emerald-50 border-emerald-200 text-emerald-900'
-                }`}>
-                  <div className="space-y-0.5">
-                    <span className="font-bold text-xs">Total Pelanggaran Siswa:</span>
-                    <p className="text-[11px] text-neutral-500">
+                <Tile
+                  tone={totalActual > 0 ? 'danger' : 'success'}
+                  className="flex items-center justify-between gap-3"
+                >
+                  <div>
+                    <div className="list-title">Total Pelanggaran Siswa:</div>
+                    <p className="hint m-0">
                       (Membuka tab baru, muncul notifikasi/keluar aplikasi, keluar fullscreen)
                     </p>
                   </div>
-                  <span className={`font-black text-sm px-3 py-1 rounded-full shrink-0 ${
-                    totalActual > 0 ? 'bg-danger-200 text-danger-900' : 'bg-emerald-200 text-emerald-900'
-                  }`}>
+                  <Badge tone={totalActual > 0 ? 'danger' : 'success'} className="shrink-0">
                     {totalActual} Kali Kejadian
-                  </span>
-                </div>
+                  </Badge>
+                </Tile>
 
-                <div className="space-y-2.5 max-h-72 overflow-y-auto pr-1">
+                <div className="list max-h-72 overflow-y-auto">
                   {rawViolations.length === 0 ? (
-                    <div className="py-6 text-center text-xs text-neutral-400">
-                      Belum ada catatan aktivitas atau pelanggaran untuk siswa ini.
-                    </div>
+                    <Tile tone="info" className="text-center">
+                      <p className="list-meta m-0">
+                        Belum ada catatan aktivitas atau pelanggaran untuk siswa ini.
+                      </p>
+                    </Tile>
                   ) : (
                     rawViolations.map((v, i) => {
                       const isCheating = isActualCheatingViolation(v.type);
                       const isUnlock = v.type === 'SUPERVISOR_UNLOCK';
 
-                      let badgeClass = 'bg-neutral-100 text-neutral-700 border-neutral-200';
-                      let cardClass = 'bg-neutral-50/70 border-neutral-200';
+                      let badgeTone = 'warning';
                       let tagLabel = 'Catatan Sistem';
 
                       if (isCheating) {
                         violIndexCounter++;
-                        badgeClass = 'bg-danger-100 text-danger-800 border-danger-300';
-                        cardClass = 'bg-danger-50/40 border-danger-200';
+                        badgeTone = 'danger';
                         tagLabel = `Pelanggaran #${violIndexCounter}`;
                       } else if (isUnlock) {
-                        badgeClass = 'bg-emerald-100 text-emerald-800 border-emerald-300';
-                        cardClass = 'bg-emerald-50/50 border-emerald-200';
+                        badgeTone = 'success';
                         tagLabel = 'Tindakan Pengawas';
                       } else {
-                        badgeClass = 'bg-amber-100 text-amber-800 border-amber-300';
-                        cardClass = 'bg-amber-50/50 border-amber-200';
+                        badgeTone = 'warning';
                         tagLabel = 'Status Sistem';
                       }
 
                       return (
-                        <div
+                        <Tile
                           key={i}
-                          className={`p-3.5 rounded-xl border space-y-1.5 text-xs ${cardClass}`}
+                          tone={badgeTone}
+                          className="space-y-2"
                         >
-                          <div className="flex items-center justify-between font-bold flex-wrap gap-1">
-                            <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md border ${badgeClass}`}>
+                          <div className="flex items-center justify-between flex-wrap gap-2">
+                            <Badge tone={badgeTone}>
                               {tagLabel}: {formatViolationTypeLabel(v.type)}
-                            </span>
-                            <span className="text-[10px] text-neutral-400 font-mono">
+                            </Badge>
+                            <span className="hint">
                               {new Date(v.timestamp).toLocaleTimeString('id-ID')} WIB
                             </span>
                           </div>
-                          <p className="text-[11px] text-neutral-700 leading-relaxed pt-0.5">
+                          <p className="list-meta m-0">
                             {formatViolationDesc(v.description, v.type)}
                           </p>
-                        </div>
+                        </Tile>
                       );
                     })
                   )}
@@ -2703,26 +2649,24 @@ function LiveProctoringMonitoringContent() {
             );
           })()}
 
-          <div className="flex items-center justify-end gap-2 pt-2 border-t border-neutral-100">
+          <div className="actions justify-end pt-2">
             {activeStudentAudit?.status === 'LOCKED' && (
               <Button
-                variant="accent"
+                variant="primary"
                 size="sm"
                 onClick={() => {
                   handleUnlockStudent(activeStudentAudit);
                   setActiveStudentAudit(null);
                 }}
-                className="font-bold cursor-pointer flex items-center gap-1.5 bg-amber-500 hover:bg-amber-600 text-neutral-900"
+                startIcon={<LockOpen size={14} weight="duotone" aria-hidden="true" />}
               >
-                <AppIcon name="unlock" color="grey" size={14} />
-                <span>Buka Kunci Layar Siswa</span>
+                Buka Kunci Layar Siswa
               </Button>
             )}
             <Button
-              variant="outline"
+              variant="secondary"
               size="sm"
               onClick={() => setActiveStudentAudit(null)}
-              className="cursor-pointer"
             >
               Tutup
             </Button>
@@ -2731,8 +2675,8 @@ function LiveProctoringMonitoringContent() {
       </Modal>
 
       {notice && (
-        <div className="fixed bottom-5 right-5 z-50 bg-neutral-900 text-white px-4 py-2.5 rounded-md text-xs font-medium shadow-lg animate-in fade-in">
-          {notice}
+        <div className="toast-wrap">
+          <div className="toast toast-info">{notice}</div>
         </div>
       )}
 
@@ -2747,7 +2691,20 @@ function LiveProctoringMonitoringContent() {
 
 export default function LiveProctoringMonitoringPage() {
   return (
-    <Suspense fallback={<div className="p-6 text-xs text-neutral-600">Memuat live proctoring CBT...</div>}>
+    <Suspense
+      fallback={
+        <div className="page">
+          <Panel>
+            <Tile tone="info" className="text-center">
+              <div className="actions justify-center py-4">
+                <span className="spinner" aria-hidden="true" />
+                <span className="hint">Memuat live proctoring CBT...</span>
+              </div>
+            </Tile>
+          </Panel>
+        </div>
+      }
+    >
       <LiveProctoringMonitoringContent />
     </Suspense>
   );

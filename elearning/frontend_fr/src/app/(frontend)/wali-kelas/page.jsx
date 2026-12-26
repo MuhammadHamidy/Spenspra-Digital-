@@ -13,6 +13,17 @@ import WaliKelasHeaderBanner from '@/features/wali-kelas/components/WaliKelasHea
 import WaliKelasStatsBar from '@/features/wali-kelas/components/WaliKelasStatsBar';
 import WaliKelasToolbar from '@/features/wali-kelas/components/WaliKelasToolbar';
 import WaliKelasStudentTable, { SUBJECT_COLUMNS } from '@/features/wali-kelas/components/WaliKelasStudentTable';
+import {
+  ArrowsClockwise,
+  BookOpenText,
+  CheckCircle,
+  DownloadSimple,
+  Lock,
+  Trophy,
+  X,
+} from '@phosphor-icons/react';
+import { Badge, Button, Panel, Tile } from '@/components/ui';
+import { useRevealOnScroll } from '@/components/MotionPrimitives';
 
 // Lazy loading modals agar tidak membebani initial bundle
 const StudentReportModal = dynamic(() => import('@/components/StudentReportModal'), {
@@ -47,7 +58,7 @@ export default function WaliKelasRaporPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [academicYear, setAcademicYear] = useState(() => getSchoolAcademicPeriod().year);
   const [semester, setSemester] = useState(() => getSchoolAcademicPeriod().semester);
-  const [schoolKkm, setSchoolKkm] = useState(() => getSchoolAcademicPeriod().kkm);
+  const [schoolKkm] = useState(() => getSchoolAcademicPeriod().kkm);
   const [endorsement, setEndorsement] = useState(null);
   const [selectedStudentForReport, setSelectedStudentForReport] = useState(null);
   const [isBulkPrintModalOpen, setIsBulkPrintModalOpen] = useState(false);
@@ -72,6 +83,7 @@ export default function WaliKelasRaporPage() {
   const [tempAttendance, setTempAttendance] = useState({});
   const [attendanceSaveNotice, setAttendanceSaveNotice] = useState(false);
   const [allTeachers, setAllTeachers] = useState([]);
+  const { ref: uasRecapRevealRef, visible: uasRecapVisible } = useRevealOnScroll();
 
   useEffect(() => {
     const period = getSchoolAcademicPeriod();
@@ -576,53 +588,45 @@ export default function WaliKelasRaporPage() {
 
   if (isCheckingWalas) {
     return (
-      <div className="max-w-7xl mx-auto py-20 flex items-center justify-center">
-        <div className="flex flex-col items-center gap-3">
-          <div className="w-8 h-8 border-3 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
-          <p className="text-xs font-semibold text-slate-500">Memeriksa penugasan wali kelas...</p>
-        </div>
+      <div className="page">
+        <Panel className="py-16 flex flex-col items-center justify-center gap-3">
+          <span className="spinner" aria-hidden="true" />
+          <p className="list-meta m-0">Memeriksa penugasan wali kelas...</p>
+        </Panel>
       </div>
     );
   }
 
   if (!isWalas && !isAdminOrKepalaSekolah) {
     return (
-      <div className="max-w-4xl mx-auto py-12 px-4 space-y-6">
-        <div className="rounded-2xl border border-slate-200 bg-white p-8 md:p-12 shadow-sm text-center">
-          <div className="w-16 h-16 rounded-2xl bg-amber-50 border border-amber-200 text-amber-600 flex items-center justify-center mx-auto mb-5 shadow-xs">
-            <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-            </svg>
-          </div>
-          <span className="px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-amber-100 text-amber-800">
-            Akses Terkunci
+      <div className="page">
+        <Panel className="max-w-2xl mx-auto text-center space-y-4">
+          <span className="tile__icon mx-auto" aria-hidden="true">
+            <Lock size={22} weight="duotone" />
           </span>
-          <h2 className="text-xl font-bold text-slate-900 mt-3">
+          <div>
+            <Badge tone="warning">Akses Terkunci</Badge>
+          </div>
+          <h2 className="page-title">
             Anda Belum Ditugaskan Sebagai Wali Kelas
           </h2>
-          <p className="text-sm text-slate-600 max-w-lg mx-auto mt-2 leading-relaxed">
+          <p className="page-subtitle max-w-lg mx-auto">
             Halaman Rekapitulasi dan Buku Nilai Wali Kelas hanya dapat diakses oleh Bapak/Ibu Guru yang telah ditugaskan secara resmi sebagai Wali Kelas untuk Tahun Ajaran <strong>{academicYear} ({semester})</strong>.
           </p>
-          <div className="mt-6 p-4 rounded-xl bg-slate-50 border border-slate-200/80 max-w-md mx-auto text-left text-xs text-slate-600 space-y-2">
-            <div className="flex items-center gap-2 font-semibold text-slate-800">
-              <span className="w-2 h-2 rounded-full bg-blue-600"></span>
-              <span>Nama Guru: {teacherName}</span>
-            </div>
-            <div className="flex items-center gap-2 text-slate-500">
-              <span className="w-2 h-2 rounded-full bg-slate-400"></span>
-              <span>NIP: {teacherNip}</span>
-            </div>
-            <p className="text-[11px] text-slate-500 pt-1 border-t border-slate-200">
-              Jika Anda merupakan wali kelas aktif pada tahun ajaran ini, silakan hubungi <strong>Administrator e-Rapor</strong> untuk memperbarui penugasan kelas Anda di menu <em>Data Guru & Walas</em>.
+          <Tile category="akademik" className="max-w-md mx-auto text-left space-y-2">
+            <div className="list-title">Nama Guru: {teacherName}</div>
+            <div className="list-meta">NIP: {teacherNip}</div>
+            <p className="hint m-0">
+              Jika Anda merupakan wali kelas aktif pada tahun ajaran ini, silakan hubungi <strong>Administrator e-Rapor</strong> untuk memperbarui penugasan kelas Anda di menu <em>Data Guru &amp; Walas</em>.
             </p>
-          </div>
-        </div>
+          </Tile>
+        </Panel>
       </div>
     );
   }
 
   return (
-    <div className="max-w-7xl mx-auto space-y-6 pb-12">
+    <div className="page pb-12">
       {/* 1. Header Banner */}
       <WaliKelasHeaderBanner
         selectedClass={selectedClass}
@@ -638,47 +642,49 @@ export default function WaliKelasRaporPage() {
       />
 
       {/* Tab Navigation Menu Wali Kelas */}
-      <div className="flex items-center gap-2 border-b border-neutral-200 pb-2">
+      <div className="tabs print:hidden" role="tablist" aria-label="Menu Wali Kelas">
         <button
           type="button"
+          role="tab"
+          aria-selected={walasActiveTab === 'RAPOR_SUMMARY'}
           onClick={() => setWalasActiveTab('RAPOR_SUMMARY')}
-          className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 ${
-            walasActiveTab === 'RAPOR_SUMMARY'
-              ? 'bg-primary-600 text-white shadow-xs'
-              : 'bg-white text-neutral-600 hover:bg-neutral-100 border border-neutral-200'
-          }`}
+          className={`tab ${walasActiveTab === 'RAPOR_SUMMARY' ? 'is-active' : ''}`.trim()}
         >
-          <span>📘</span>
-          <span>Buku Nilai Rapor Sisipan & Kehadiran</span>
+          <BookOpenText size={18} weight="duotone" aria-hidden="true" />
+          <span>Buku Nilai Rapor Sisipan &amp; Kehadiran</span>
         </button>
 
         <button
           type="button"
+          role="tab"
+          aria-selected={walasActiveTab === 'UAS_RECAP'}
           onClick={() => {
             setWalasActiveTab('UAS_RECAP');
             if (!uasRecapData && selectedClass) loadUasRecap(selectedClass);
           }}
-          className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 ${
-            walasActiveTab === 'UAS_RECAP'
-              ? 'bg-primary-600 text-white shadow-xs'
-              : 'bg-white text-primary-700 hover:bg-primary-50 border border-primary-200'
-          }`}
+          className={`tab ${walasActiveTab === 'UAS_RECAP' ? 'is-active' : ''}`.trim()}
         >
-          <span>🏆</span>
+          <Trophy size={18} weight="duotone" aria-hidden="true" />
           <span>Rekapitulasi Hasil UAS / ASAS Semester (CBT)</span>
         </button>
       </div>
 
       {/* Notifikasi Penyimpanan Kehadiran */}
       {attendanceSaveNotice && (
-        <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center justify-between shadow-xs">
+        <div className="alert alert-success tone-success justify-between items-center print:hidden">
           <div className="flex items-center gap-2">
-            <svg className="w-4 h-4 text-emerald-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 13l4 4L19 7" />
-            </svg>
+            <CheckCircle size={20} weight="duotone" className="shrink-0" aria-hidden="true" />
             <span>Data kehadiran siswa berhasil disimpan dan otomatis masuk ke lembar Rapor Sisipan!</span>
           </div>
-          <button type="button" onClick={() => setAttendanceSaveNotice(false)} className="text-emerald-600 hover:text-emerald-800 font-bold cursor-pointer">✕</button>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setAttendanceSaveNotice(false)}
+            className="btn-icon"
+            aria-label="Tutup notifikasi"
+          >
+            <X size={16} weight="bold" aria-hidden="true" />
+          </Button>
         </div>
       )}
 
@@ -728,196 +734,205 @@ export default function WaliKelasRaporPage() {
 
       {/* KONTEN TAB 2: REKAPITULASI HASIL UAS / ASAS SEMESTER (CBT SERENTAK) */}
       {walasActiveTab === 'UAS_RECAP' && (
-        <div className="space-y-4 animate-in fade-in duration-150">
+        <div className="space-y-4">
           {/* Toolbar UAS Rekap */}
-          <div className="bg-white p-4 sm:p-5 rounded-2xl border border-neutral-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="space-y-1">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-primary-100 text-primary-900 border border-primary-200">
-                  UAS / ASAS Semester
-                </span>
-                <h2 className="text-base sm:text-lg font-bold text-neutral-900 tracking-tight">
-                  Rekapitulasi Nilai Seluruh Mata Pelajaran Kelas {selectedClass}
-                </h2>
+          <Panel
+            title={`Rekapitulasi Nilai Seluruh Mata Pelajaran Kelas ${selectedClass}`}
+            subtitle="Nilai CBT mengalir otomatis dari lembar pengerjaan siswa. Data siswa & mata pelajaran terintegrasi 100% dari SSO & e-Rapor."
+            icon={<Trophy size={20} weight="duotone" aria-hidden="true" />}
+            badges={<Badge tone="primary">UAS / ASAS Semester</Badge>}
+            action={
+              <>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  loading={isLoadingUasRecap}
+                  onClick={() => loadUasRecap(selectedClass)}
+                  disabled={isLoadingUasRecap}
+                  title="Muat Ulang Data Nilai dari Server"
+                  startIcon={<ArrowsClockwise size={16} weight="duotone" aria-hidden="true" />}
+                >
+                  {isLoadingUasRecap ? 'Memuat...' : 'Segarkan'}
+                </Button>
+
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={handleExportUasExcel}
+                  disabled={!uasRecapData?.matrix?.length}
+                  title="Unduh format spreadsheet Excel (.xlsx)"
+                  startIcon={<DownloadSimple size={16} weight="duotone" aria-hidden="true" />}
+                >
+                  Unduh Rekap Excel (.xlsx)
+                </Button>
+              </>
+            }
+          >
+            {/* Filter Pencarian Siswa */}
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="w-full max-w-xs">
+                <input
+                  type="text"
+                  placeholder="Cari siswa atau NISN..."
+                  aria-label="Cari siswa atau NISN"
+                  value={uasSearchQuery}
+                  onChange={(e) => setUasSearchQuery(e.target.value)}
+                  className="input"
+                />
               </div>
-              <p className="text-xs text-neutral-500">
-                Nilai CBT mengalir otomatis dari lembar pengerjaan siswa. Data siswa & mata pelajaran terintegrasi 100% dari SSO & e-Rapor.
-              </p>
-            </div>
 
-            <div className="flex items-center gap-2 self-start sm:self-center">
-              <button
-                type="button"
-                onClick={() => loadUasRecap(selectedClass)}
-                disabled={isLoadingUasRecap}
-                className="px-3 py-2 rounded-xl border border-neutral-300 bg-white hover:bg-neutral-50 text-neutral-700 font-bold text-xs flex items-center gap-1.5 transition-all cursor-pointer"
-                title="Muat Ulang Data Nilai dari Server"
-              >
-                <span>🔄</span>
-                <span>{isLoadingUasRecap ? 'Memuat...' : 'Segarkan'}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={handleExportUasExcel}
-                disabled={!uasRecapData?.matrix?.length}
-                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-2 shadow-xs transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                title="Unduh format spreadsheet Excel (.xlsx)"
-              >
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                </svg>
-                <span>📥 Unduh Rekap Excel (.xlsx)</span>
-              </button>
+              <div className="actions">
+                <span className="list-meta">
+                  Total Siswa (SSO): <strong>{uasRecapData?.students?.length || 0}</strong>
+                </span>
+                <span className="list-meta">•</span>
+                <span className="list-meta">
+                  Ujian Terbit: <strong>{uasRecapData?.uasExams?.length || 0} Mapel</strong>
+                </span>
+              </div>
             </div>
-          </div>
-
-          {/* Filter Pencarian Siswa */}
-          <div className="flex items-center justify-between gap-3 bg-white p-3 rounded-xl border border-neutral-200">
-            <div className="relative w-full max-w-xs">
-              <input
-                type="text"
-                placeholder="Cari siswa atau NISN..."
-                value={uasSearchQuery}
-                onChange={(e) => setUasSearchQuery(e.target.value)}
-                className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-neutral-300 text-xs focus:outline-hidden focus:ring-1 focus:ring-primary-500"
-              />
-              <span className="absolute left-2.5 top-2 text-neutral-400 text-xs">🔍</span>
-            </div>
-
-            <div className="flex items-center gap-2 text-[11px] text-neutral-500">
-              <span>Total Siswa (SSO): <strong>{uasRecapData?.students?.length || 0}</strong></span>
-              <span>•</span>
-              <span>Ujian Terbit: <strong>{uasRecapData?.uasExams?.length || 0} Mapel</strong></span>
-            </div>
-          </div>
+          </Panel>
 
           {/* Tabel Matriks Nilai UAS */}
-          <div className="bg-white rounded-2xl border border-neutral-200 shadow-xs overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse text-xs">
-                <thead>
-                  <tr className="bg-neutral-50 text-neutral-600 font-bold border-b border-neutral-200 uppercase text-[10px] tracking-wider">
-                    <th className="py-3 px-3 w-10 text-center sticky left-0 bg-neutral-50 z-10 border-r border-neutral-200">No</th>
-                    <th className="py-3 px-3 w-28 sticky left-10 bg-neutral-50 z-10 border-r border-neutral-200">NISN</th>
-                    <th className="py-3 px-4 min-w-[180px] sticky left-38 bg-neutral-50 z-10 border-r border-neutral-200 shadow-xs">Nama Siswa</th>
-                    {(uasRecapData?.subjects || []).map((sb) => (
-                      <th key={sb.id || sb.code} className="py-3 px-3 text-center min-w-[70px]" title={sb.name}>
-                        {sb.code || sb.name}
-                      </th>
-                    ))}
-                    <th className="py-3 px-3 text-center font-bold text-neutral-900 bg-neutral-100/60 min-w-[75px]">Total</th>
-                    <th className="py-3 px-3 text-center font-bold text-primary-700 bg-primary-50/60 min-w-[75px]">Rata²</th>
-                    <th className="py-3 px-3 text-center font-bold text-amber-800 bg-amber-50/60 min-w-[65px]">Rank</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-neutral-100">
-                  {isLoadingUasRecap ? (
+          <div ref={uasRecapRevealRef} className={`reveal ${uasRecapVisible ? 'is-visible' : ''}`.trim()}>
+            <Panel>
+              <div className="table-wrap">
+                <table className="table">
+                  <thead>
                     <tr>
-                      <td colSpan={(uasRecapData?.subjects?.length || 0) + 6} className="py-12 text-center text-neutral-400">
-                        <div className="flex flex-col items-center gap-2">
-                          <div className="w-6 h-6 border-2 border-primary-600 border-t-transparent rounded-full animate-spin" />
-                          <span className="text-xs">Mengambil rekap nilai UAS dari server e-learning & SSO...</span>
-                        </div>
-                      </td>
+                      <th className="w-10 text-center">No</th>
+                      <th className="min-w-[110px]">NISN</th>
+                      <th className="min-w-[180px]">Nama Siswa</th>
+                      {(uasRecapData?.subjects || []).map((sb) => (
+                        <th key={sb.id || sb.code} className="text-center min-w-[70px]" title={sb.name}>
+                          {sb.code || sb.name}
+                        </th>
+                      ))}
+                      <th className="text-center min-w-[75px]">Total</th>
+                      <th className="text-center min-w-[75px]">Rata²</th>
+                      <th className="text-center min-w-[65px]">Rank</th>
                     </tr>
-                  ) : !uasRecapData?.matrix?.length ? (
-                    <tr>
-                      <td colSpan={(uasRecapData?.subjects?.length || 0) + 6} className="py-12 text-center text-neutral-400">
-                        <p className="font-bold text-neutral-600">Belum Ada Data Siswa atau Nilai UAS Terdaftar</p>
-                        <p className="text-[11px] text-neutral-400 mt-1">
-                          Pastikan siswa terdaftar pada Kelas {selectedClass} di SSO dan ujian UAS telah diterbitkan koordinator mapel.
-                        </p>
-                      </td>
-                    </tr>
-                  ) : (
-                    uasRecapData.matrix
-                      .filter((row) => {
-                        if (!uasSearchQuery.trim()) return true;
-                        const q = uasSearchQuery.toLowerCase();
-                        return (row.name && row.name.toLowerCase().includes(q)) || (row.nisn && row.nisn.includes(q));
-                      })
-                      .map((row, idx) => (
-                        <tr key={row.studentId || idx} className="hover:bg-neutral-50/70 transition-colors">
-                          <td className="py-2.5 px-3 text-center font-bold text-neutral-400 sticky left-0 bg-white border-r border-neutral-100">
-                            {idx + 1}
-                          </td>
-                          <td className="py-2.5 px-3 font-mono text-[11px] text-neutral-600 sticky left-10 bg-white border-r border-neutral-100">
-                            {row.nisn}
-                          </td>
-                          <td className="py-2.5 px-4 font-bold text-neutral-900 sticky left-38 bg-white border-r border-neutral-100 shadow-xs">
-                            {row.name}
-                          </td>
-                          {(uasRecapData?.subjects || []).map((sb) => {
-                            const key = sb.code || sb.name;
-                            const score = row.scores[key];
-                            return (
-                              <td key={key} className="py-2.5 px-3 text-center font-mono text-xs">
-                                {score !== null && score !== undefined ? (
-                                  <span className={`font-bold ${score < 75 ? 'text-danger-600' : 'text-neutral-900'}`}>
-                                    {score}
-                                  </span>
-                                ) : (
-                                  <span className="text-neutral-300">-</span>
-                                )}
-                              </td>
-                            );
-                          })}
-                          <td className="py-2.5 px-3 text-center font-bold font-mono text-neutral-800 bg-neutral-50/40">
-                            {row.totalScore > 0 ? row.totalScore : '-'}
-                          </td>
-                          <td className="py-2.5 px-3 text-center font-black font-mono text-primary-700 bg-primary-50/30">
-                            {row.average !== null ? row.average : '-'}
-                          </td>
-                          <td className="py-2.5 px-3 text-center font-bold font-mono text-amber-800 bg-amber-50/30">
-                            {row.rank !== '-' ? (
-                              <span className="px-2 py-0.5 rounded-full bg-amber-100 border border-amber-300 text-amber-900 text-[10px]">
-                                #{row.rank}
-                              </span>
-                            ) : '-'}
-                          </td>
-                        </tr>
-                      ))
-                  )}
-                </tbody>
+                  </thead>
+                  <tbody>
+                    {isLoadingUasRecap ? (
+                      <tr>
+                        <td colSpan={(uasRecapData?.subjects?.length || 0) + 6}>
+                          <div className="empty flex flex-col items-center gap-2">
+                            <span className="spinner" aria-hidden="true" />
+                            <span>Mengambil rekap nilai UAS dari server e-learning &amp; SSO...</span>
+                          </div>
+                        </td>
+                      </tr>
+                    ) : !uasRecapData?.matrix?.length ? (
+                      <tr>
+                        <td colSpan={(uasRecapData?.subjects?.length || 0) + 6}>
+                          <div className="empty space-y-1">
+                            <div className="list-title">Belum Ada Data Siswa atau Nilai UAS Terdaftar</div>
+                            <div className="list-meta">
+                              Pastikan siswa terdaftar pada Kelas {selectedClass} di SSO dan ujian UAS telah diterbitkan koordinator mapel.
+                            </div>
+                          </div>
+                        </td>
+                      </tr>
+                    ) : (
+                      uasRecapData.matrix
+                        .filter((row) => {
+                          if (!uasSearchQuery.trim()) return true;
+                          const q = uasSearchQuery.toLowerCase();
+                          return (row.name && row.name.toLowerCase().includes(q)) || (row.nisn && row.nisn.includes(q));
+                        })
+                        .map((row, idx) => (
+                          <tr key={row.studentId || idx} className="is-hover">
+                            <td className="text-center">
+                              <span className="list-meta">{idx + 1}</span>
+                            </td>
+                            <td>
+                              <span className="list-meta">{row.nisn}</span>
+                            </td>
+                            <td>
+                              <span className="list-title">{row.name}</span>
+                            </td>
+                            {(uasRecapData?.subjects || []).map((sb) => {
+                              const key = sb.code || sb.name;
+                              const score = row.scores[key];
+                              return (
+                                <td key={key} className="text-center">
+                                  {score !== null && score !== undefined ? (
+                                    score < 75 ? (
+                                      <Badge tone="danger">{score}</Badge>
+                                    ) : (
+                                      <span className="list-title">{score}</span>
+                                    )
+                                  ) : (
+                                    <span className="hint">-</span>
+                                  )}
+                                </td>
+                              );
+                            })}
+                            <td className="text-center">
+                              <span className="list-title">{row.totalScore > 0 ? row.totalScore : '-'}</span>
+                            </td>
+                            <td className="text-center">
+                              {row.average !== null ? (
+                                <Badge tone="primary">{row.average}</Badge>
+                              ) : (
+                                <span className="hint">-</span>
+                              )}
+                            </td>
+                            <td className="text-center">
+                              {row.rank !== '-' ? (
+                                <Badge tone="warning">#{row.rank}</Badge>
+                              ) : (
+                                <span className="hint">-</span>
+                              )}
+                            </td>
+                          </tr>
+                        ))
+                    )}
+                  </tbody>
 
-                {/* Footer Statistik per Mapel */}
-                {uasRecapData?.matrix?.length > 0 && (
-                  <tfoot className="border-t-2 border-neutral-200 bg-neutral-50/80 font-bold text-[11px]">
-                    <tr>
-                      <td colSpan={3} className="py-2.5 px-4 text-neutral-800 text-right sticky left-0 bg-neutral-50 border-r border-neutral-200">
-                        Rata-Rata Kelas:
-                      </td>
-                      {(uasRecapData?.subjects || []).map((sb) => {
-                        const key = sb.code || sb.name;
-                        const avg = uasRecapData.subjectStats?.[key]?.average;
-                        return (
-                          <td key={key} className="py-2.5 px-3 text-center font-mono text-primary-700">
-                            {avg !== null && avg !== undefined ? avg : '-'}
-                          </td>
-                        );
-                      })}
-                      <td colSpan={3} className="bg-neutral-50"></td>
-                    </tr>
-                    <tr className="border-t border-neutral-200 text-neutral-500 text-[10px]">
-                      <td colSpan={3} className="py-2 px-4 text-right sticky left-0 bg-neutral-50 border-r border-neutral-200">
-                        Nilai Tertinggi / Terendah:
-                      </td>
-                      {(uasRecapData?.subjects || []).map((sb) => {
-                        const key = sb.code || sb.name;
-                        const stat = uasRecapData.subjectStats?.[key];
-                        return (
-                          <td key={key} className="py-2 px-3 text-center font-mono">
-                            {stat?.count > 0 ? `${stat.highest}/${stat.lowest}` : '-'}
-                          </td>
-                        );
-                      })}
-                      <td colSpan={3} className="bg-neutral-50"></td>
-                    </tr>
-                  </tfoot>
-                )}
-              </table>
-            </div>
+                  {/* Footer Statistik per Mapel */}
+                  {uasRecapData?.matrix?.length > 0 && (
+                    <tfoot>
+                      <tr>
+                        <td colSpan={3} className="text-right">
+                          <span className="list-title">Rata-Rata Kelas:</span>
+                        </td>
+                        {(uasRecapData?.subjects || []).map((sb) => {
+                          const key = sb.code || sb.name;
+                          const avg = uasRecapData.subjectStats?.[key]?.average;
+                          return (
+                            <td key={key} className="text-center">
+                              <Badge tone="primary">
+                                {avg !== null && avg !== undefined ? avg : '-'}
+                              </Badge>
+                            </td>
+                          );
+                        })}
+                        <td colSpan={3}></td>
+                      </tr>
+                      <tr>
+                        <td colSpan={3} className="text-right">
+                          <span className="list-meta">Nilai Tertinggi / Terendah:</span>
+                        </td>
+                        {(uasRecapData?.subjects || []).map((sb) => {
+                          const key = sb.code || sb.name;
+                          const stat = uasRecapData.subjectStats?.[key];
+                          return (
+                            <td key={key} className="text-center">
+                              <span className="list-meta">
+                                {stat?.count > 0 ? `${stat.highest}/${stat.lowest}` : '-'}
+                              </span>
+                            </td>
+                          );
+                        })}
+                        <td colSpan={3}></td>
+                      </tr>
+                    </tfoot>
+                  )}
+                </table>
+              </div>
+            </Panel>
           </div>
         </div>
       )}

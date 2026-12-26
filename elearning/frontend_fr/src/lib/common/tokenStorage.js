@@ -132,23 +132,22 @@ export const tokenStorage = {
       localStorage.removeItem('elearning_auth_token');
     } catch (e) {}
 
-    // 1. Coba dari sessionStorage (aktif per tab)
-    let token = null;
+    // Bandingkan cookie cross-subdomain dengan sessionStorage agar pergantian akun SSO langsung sinkron
+    let sessionToken = null;
     try {
-      token = sessionStorage.getItem(TOKEN_KEY);
+      sessionToken = sessionStorage.getItem(TOKEN_KEY);
     } catch (e) {}
 
-    // 2. Fallback ke session cookie cross-subdomain (hanya aktif selama browser terbuka)
-    if (!token) {
-      token = getCookie(TOKEN_KEY);
-      if (token) {
-        try {
-          sessionStorage.setItem(TOKEN_KEY, token);
-        } catch (e) {}
-      }
+    const cookieToken = getCookie(TOKEN_KEY);
+    if (cookieToken && cookieToken !== sessionToken) {
+      try {
+        sessionStorage.setItem(TOKEN_KEY, cookieToken);
+        sessionStorage.removeItem(USER_KEY);
+      } catch (e) {}
+      return cookieToken;
     }
 
-    return token;
+    return sessionToken || cookieToken || null;
   },
 
   setToken: (token) => {
@@ -175,6 +174,31 @@ export const tokenStorage = {
       localStorage.removeItem(USER_KEY);
       localStorage.removeItem('elearning_auth_user');
     } catch (e) {}
+
+    // Jika baru dialihkan dari server Route Handler SSO callback, baca payload user sementara lalu hapus cookie
+    const ssoUserB64 = getCookie('spenspra_sso_user_b64');
+    if (ssoUserB64) {
+      let decodedUser = null;
+      const normalized = ssoUserB64.replace(/ /g, '+');
+      try {
+        decodedUser = JSON.parse(decodeURIComponent(escape(atob(normalized))));
+      } catch {
+        try {
+          decodedUser = JSON.parse(atob(normalized));
+        } catch {}
+      }
+      removeCookie('spenspra_sso_user_b64');
+      if (decodedUser && typeof decodedUser === 'object') {
+        const jwtUser = parseJwtUser(tokenStorage.getToken()) || {};
+        const merged = { ...jwtUser, ...decodedUser };
+        try {
+          sessionStorage.setItem(USER_KEY, JSON.stringify(merged));
+          sessionStorage.setItem(SESSION_ACTIVE_KEY, '1');
+          sessionStorage.setItem(LAST_ACTIVITY_KEY, String(Date.now()));
+        } catch (e) {}
+        return merged;
+      }
+    }
 
     let data = null;
     try {

@@ -17,9 +17,9 @@ func TestAllowedAudiencesForRole(t *testing.T) {
 		t.Fatalf("expected [ALL GURU] for GURU, got %+v", guru)
 	}
 
-	admin := domain.AllowedAudiencesForRole("SUPER_ADMIN")
+	admin := domain.AllowedAudiencesForRole("ADMIN")
 	if admin != nil {
-		t.Fatalf("expected nil (all audiences) for SUPER_ADMIN, got %+v", admin)
+		t.Fatalf("expected nil (all audiences) for ADMIN, got %+v", admin)
 	}
 
 	kepsek := domain.AllowedAudiencesForRole("KEPALA_SEKOLAH")

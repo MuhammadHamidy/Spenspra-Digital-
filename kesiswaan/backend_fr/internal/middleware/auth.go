@@ -195,6 +195,7 @@ func (a *AuthMiddleware) Authenticate() fiber.Handler {
 		c.Locals("full_name", strings.Clone(user.Name))
 		c.Locals("class_name", strings.Clone(user.ClassName))
 		c.Locals("nisn", strings.Clone(user.NISN))
+		c.Locals("nip", strings.Clone(user.NIP))
 
 		// Hydrate Authorization header when authenticated via HttpOnly cookie so downstream SSO/Rapor proxies forward cleanly.
 		if strings.TrimSpace(c.Get("Authorization")) == "" {
@@ -263,6 +264,13 @@ func ActorNISN(c *fiber.Ctx) string {
 	return ""
 }
 
+func ActorNIP(c *fiber.Ctx) string {
+	if v, ok := c.Locals("nip").(string); ok {
+		return strings.Clone(v)
+	}
+	return ""
+}
+
 func IsStaffRole(role string) bool {
 	r := strings.ToUpper(strings.TrimSpace(role))
 	return r != "" && !IsStudentRole(r)
@@ -290,6 +298,7 @@ func IsCounselorRole(role string) bool {
 func CanManageDiscipline(role string) bool {
 	switch strings.ToUpper(strings.TrimSpace(role)) {
 	case "GURU_BK", "BK", "KONSELOR", "GURU_TATIB", "TATIB", "TIM_TATIB",
+		"TIM_KETERTIBAN", "KETERTIBAN", "GURU_KETERTIBAN",
 		"KESISWAAN", "WAKA_KESISWAAN", "ADMIN":
 		return true
 	default:

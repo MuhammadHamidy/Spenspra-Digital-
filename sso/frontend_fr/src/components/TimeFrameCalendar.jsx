@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
+import { ArrowRight, CaretLeft, CaretRight, Plus } from '@phosphor-icons/react';
 
 const MONTH_NAMES = [
   'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
@@ -12,33 +13,28 @@ const HOUR_SLOTS = [
   '11:00', '12:00', '13:00', '14:00', '15:00', '16:00',
 ];
 
+const HOUR_HEIGHT = 68;
+const START_MINUTE = 7 * 60;
+const END_MINUTE = 17 * 60;
+const GRID_TOTAL_HEIGHT = 10 * HOUR_HEIGHT;
+
 const EVENT_TONE_CLASSES = {
-  primary: {
-    block: 'bg-primary-500 text-neutral-50 border border-primary-700 hover:bg-primary-700',
-    pill: 'bg-primary-100 text-primary-800 border border-primary-300',
-    dot: 'bg-primary-500',
-  },
-  secondary: {
-    block: 'bg-secondary-100 text-secondary-1000 border border-secondary-300 hover:bg-secondary-300/60',
-    pill: 'bg-secondary-100 text-secondary-1000 border border-secondary-300',
-    dot: 'bg-secondary-500',
-  },
-  accent: {
-    block: 'bg-accent-100 text-accent-1000 border border-accent-300 hover:bg-accent-300/70',
-    pill: 'bg-accent-100 text-accent-1000 border border-accent-300',
-    dot: 'bg-accent-500',
-  },
-  success: {
-    block: 'bg-success-50 text-success-800 border border-success-300 hover:bg-success-300/40',
-    pill: 'bg-success-50 text-success-800 border border-success-300',
-    dot: 'bg-success-500',
-  },
-  danger: {
-    block: 'bg-danger-50 text-danger-800 border border-danger-300 hover:bg-danger-300/40',
-    pill: 'bg-danger-50 text-danger-500 border border-danger-300',
-    dot: 'bg-danger-500',
-  },
+  primary: { toneClass: 'tone-primary', badge: 'badge-primary' },
+  info: { toneClass: 'tone-info', badge: 'badge-info' },
+  secondary: { toneClass: 'tone-info', badge: 'badge-info' },
+  warning: { toneClass: 'tone-warning', badge: 'badge-warning' },
+  accent: { toneClass: 'tone-warning', badge: 'badge-warning' },
+  success: { toneClass: 'tone-success', badge: 'badge-success' },
+  danger: { toneClass: 'tone-danger', badge: 'badge-danger' },
 };
+
+function getEventTooltip(ev, catLabel) {
+  const parts = [ev.title];
+  if (catLabel) parts.push(catLabel);
+  if (ev.badge) parts.push(ev.badge);
+  if (ev.location) parts.push(ev.location);
+  return parts.filter(Boolean).join(' · ');
+}
 
 function pad2(n) {
   return String(n).padStart(2, '0');
@@ -98,12 +94,62 @@ function eventOverlapsDate(ev, dateStr) {
   return start <= dateStr && dateStr <= end;
 }
 
-function parseHourBucket(timeStr) {
-  const m = String(timeStr || '').match(/^(\d{2}):/);
+function parseTimeToMinutes(timeStr) {
+  const m = String(timeStr || '').trim().match(/^(\d{1,2}):(\d{2})$/);
   if (!m) return null;
   const h = Number(m[1]);
+  const mins = Number(m[2]);
+  if (Number.isNaN(h) || Number.isNaN(mins) || h < 0 || h > 23 || mins < 0 || mins > 59) return null;
+  return h * 60 + mins;
+}
+
+function parseHourBucket(timeStr) {
+  const totalMins = parseTimeToMinutes(timeStr);
+  if (totalMins === null) return null;
+  const h = Math.floor(totalMins / 60);
   if (h >= 7 && h <= 16) return `${pad2(h)}:00`;
   return 'OTHER';
+}
+
+function computeTimedLayout(dayEvents) {
+  const items = dayEvents
+    .map((ev) => {
+      const startMin = parseTimeToMinutes(ev.startTime);
+      if (startMin === null) return null;
+      const h = Math.floor(startMin / 60);
+      if (h < 7 || h > 16) return null;
+      const rawEnd = parseTimeToMinutes(ev.endTime);
+      const endMin = rawEnd !== null && rawEnd > startMin ? rawEnd : startMin + 60;
+      const clampedStart = Math.max(START_MINUTE, startMin);
+      const clampedEnd = Math.min(END_MINUTE, Math.max(clampedStart + 30, endMin));
+      const topPx = Math.round(((clampedStart - START_MINUTE) / 60) * HOUR_HEIGHT);
+      const heightPx = Math.max(
+        38,
+        Math.min(GRID_TOTAL_HEIGHT - topPx, Math.round(((clampedEnd - clampedStart) / 60) * HOUR_HEIGHT))
+      );
+      return { ev, startMin: clampedStart, endMin: clampedEnd, topPx, heightPx };
+    })
+    .filter(Boolean)
+    .sort((a, b) => a.startMin - b.startMin || b.endMin - a.endMin);
+
+  const columnsEnd = [];
+  for (const item of items) {
+    let col = columnsEnd.findIndex((end) => end <= item.startMin);
+    if (col === -1) {
+      col = columnsEnd.length;
+      columnsEnd.push(item.endMin);
+    } else {
+      columnsEnd[col] = item.endMin;
+    }
+    item.col = col;
+  }
+
+  for (const item of items) {
+    const overlapping = items.filter((other) => other.startMin < item.endMin && item.startMin < other.endMin);
+    const maxCol = overlapping.reduce((mx, o) => Math.max(mx, o.col), 0);
+    item.totalCols = Math.max(1, maxCol + 1);
+  }
+  return items;
 }
 
 function formatDateReadable(dateStr) {
@@ -122,6 +168,7 @@ export default function TimeFrameCalendar({
   onCreateClick,
   onSelectEvent,
   loading = false,
+  loadingFallback = null,
   emptyMessage = 'Belum ada jadwal pada rentang waktu ini.',
 }) {
   const [view, setView] = useState(initialView); // 'daily' | 'weekly' | 'monthly'
@@ -154,16 +201,21 @@ export default function TimeFrameCalendar({
     });
   }, [events, enabledCats]);
 
-  const eventDatesSet = useMemo(() => {
-    const set = new Set();
+  const eventToneByDate = useMemo(() => {
+    const map = new Map();
     const cells = getMonthGrid(cursorMonth.year, cursorMonth.month);
     for (const c of cells) {
-      if (filteredEvents.some((ev) => eventOverlapsDate(ev, c.dateStr))) {
-        set.add(c.dateStr);
+      const matching = filteredEvents.filter((ev) => eventOverlapsDate(ev, c.dateStr));
+      if (matching.length > 0) {
+        const meta = catMetaMap[String(matching[0].category || '').toUpperCase()];
+        map.set(c.dateStr, {
+          tone: meta?.tone || 'primary',
+          count: matching.length,
+        });
       }
     }
-    return set;
-  }, [filteredEvents, cursorMonth]);
+    return map;
+  }, [filteredEvents, cursorMonth, catMetaMap]);
 
   const miniGrid = useMemo(
     () => getMonthGrid(cursorMonth.year, cursorMonth.month),
@@ -182,6 +234,11 @@ export default function TimeFrameCalendar({
       };
     });
   }, [selectedDate]);
+
+  const weekDateSet = useMemo(
+    () => new Set(weekDates.map((wd) => wd.dateStr)),
+    [weekDates]
+  );
 
   const monthPrefix = `${cursorMonth.year}-${pad2(cursorMonth.month + 1)}`;
   const monthEventCount = useMemo(
@@ -223,9 +280,7 @@ export default function TimeFrameCalendar({
     const map = {};
     for (const wd of weekDates) {
       map[wd.dateStr] = filteredEvents.filter(
-        (ev) =>
-          eventOverlapsDate(ev, wd.dateStr) &&
-          (ev.isAllDay || !ev.startTime || String(ev.endDate || ev.startDate) > String(ev.startDate))
+        (ev) => eventOverlapsDate(ev, wd.dateStr) && (ev.isAllDay || !ev.startTime)
       );
     }
     return map;
@@ -299,74 +354,58 @@ export default function TimeFrameCalendar({
   };
 
   return (
-    <div className="rounded-xl bg-primary-100 border border-primary-300 p-4 sm:p-6 space-y-5 shadow-md font-sans">
-      {/* Top Bar sesuai TimeFrame Layout + Token DESIGN fix.md */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="space-y-0.5">
-          <h2 className="text-[22px] sm:text-[26px] font-bold leading-[1.25] text-primary-1000 tracking-tight">
-            {title}
-          </h2>
-          <p className="text-xs text-primary-800">{subtitle}</p>
-        </div>
+    <div className="card space-y-5">
+      {/* Header & Single-Row Toolbar */}
+      <div className="space-y-4">
+        {(title || subtitle) && (
+          <div className="space-y-1">
+            {title && <h2 className="section-title m-0">{title}</h2>}
+            {subtitle && <p className="page-subtitle m-0">{subtitle}</p>}
+          </div>
+        )}
 
-        {/* Center Pill Switcher: Harian | Mingguan | Bulanan */}
-        <div className="inline-flex items-center gap-1 rounded-full bg-neutral-50 border border-primary-300 p-1 self-start lg:self-auto shadow-sm">
-          {[
-            { key: 'daily', label: 'Harian' },
-            { key: 'weekly', label: 'Mingguan' },
-            { key: 'monthly', label: 'Bulanan' },
-          ].map((tab) => {
-            const active = view === tab.key;
-            return (
-              <button
-                key={tab.key}
-                type="button"
-                onClick={() => setView(tab.key)}
-                className={`px-4 py-1.5 rounded-full text-xs font-semibold transition cursor-pointer ${
-                  active
-                    ? 'bg-primary-500 text-neutral-50 shadow-sm'
-                    : 'text-neutral-700 hover:bg-primary-50 hover:text-primary-800'
-                }`}
-              >
-                {tab.label}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Right KPI Counters + Optional Create CTA */}
-        <div className="flex flex-wrap items-center gap-4 sm:gap-5">
-          <div className="flex items-center gap-5">
-            <div>
-              <p className="text-[10px] font-semibold uppercase tracking-wider text-primary-800">
-                Agenda Bulan Ini
-              </p>
-              <p className="text-xl font-bold text-primary-1000 leading-tight">
-                {monthEventCount}{' '}
-                <span className="text-xs font-normal text-primary-800">agenda</span>
-              </p>
-            </div>
-            <div>
-              <p className="text-[10px] font-semibold uppercase tracking-wider text-primary-800">
-                Agenda Hari Ini
-              </p>
-              <p className="text-xl font-bold text-primary-1000 leading-tight">
-                {filteredEvents.filter((ev) => eventOverlapsDate(ev, todayStr)).length}{' '}
-                <span className="text-xs font-normal text-primary-800">kegiatan</span>
-              </p>
-            </div>
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          {/* Segmented Control 1 Baris: Harian | Mingguan | Bulanan */}
+          <div className="tf-segmented self-start" role="tablist" aria-label="Tampilan Kalender">
+            {[
+              { key: 'daily', label: 'Harian' },
+              { key: 'weekly', label: 'Mingguan' },
+              { key: 'monthly', label: 'Bulanan' },
+            ].map((tab) => {
+              const active = view === tab.key;
+              return (
+                <button
+                  key={tab.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setView(tab.key)}
+                  className={`tf-seg-btn ${active ? 'is-active' : ''}`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
           </div>
 
-          {canCreate && onCreateClick && (
-            <button
-              type="button"
-              onClick={() => onCreateClick(selectedDate)}
-              className="inline-flex items-center gap-1.5 rounded-full bg-primary-800 hover:bg-primary-700 text-neutral-50 px-4 py-2.5 text-xs font-semibold shadow-sm transition cursor-pointer"
-            >
-              <span>+</span>
-              <span>{createLabel}</span>
-            </button>
-          )}
+          {/* Right KPI Badges + Optional Create CTA */}
+          <div className="flex flex-wrap items-center gap-2 md:justify-end">
+            <span className="badge">Bulan Ini: {monthEventCount} agenda</span>
+            <span className="badge badge-primary">
+              Hari Ini: {filteredEvents.filter((ev) => eventOverlapsDate(ev, todayStr)).length} kegiatan
+            </span>
+
+            {canCreate && onCreateClick && (
+              <button
+                type="button"
+                onClick={() => onCreateClick(selectedDate)}
+                className="btn btn-primary btn-sm"
+              >
+                <Plus size={14} weight="bold" aria-hidden="true" />
+                <span>{createLabel}</span>
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
@@ -374,84 +413,82 @@ export default function TimeFrameCalendar({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* Left Sidebar: Mini Month + Category Checklist + Upcoming Agenda */}
         <div className="lg:col-span-4 space-y-4">
-          {/* 1. Mini Monthly Calendar (Primary Purple Solid Card) */}
-          <div className="rounded-lg bg-primary-500 text-neutral-50 p-4 shadow-md space-y-3">
+          {/* 1. Mini Monthly Calendar (Layer kv-panel --bg) */}
+          <div className="kv-panel space-y-3">
             <div className="flex items-center justify-between">
-              <p className="text-sm font-bold">
+              <p className="list-title m-0">
                 {MONTH_NAMES[cursorMonth.month]} {cursorMonth.year}
               </p>
               <div className="flex items-center gap-1">
                 <button
                   type="button"
                   onClick={() => shiftMiniMonth(-1)}
-                  className="w-7 h-7 rounded-full bg-primary-700 hover:bg-primary-800 flex items-center justify-center text-xs font-bold cursor-pointer"
+                  className="btn btn-ghost btn-icon btn-sm"
                   aria-label="Bulan sebelumnya"
+                  title="Bulan sebelumnya"
                 >
-                  ‹
+                  <CaretLeft size={16} weight="bold" aria-hidden="true" />
                 </button>
                 <button
                   type="button"
                   onClick={() => shiftMiniMonth(1)}
-                  className="w-7 h-7 rounded-full bg-primary-700 hover:bg-primary-800 flex items-center justify-center text-xs font-bold cursor-pointer"
+                  className="btn btn-ghost btn-icon btn-sm"
                   aria-label="Bulan berikutnya"
+                  title="Bulan berikutnya"
                 >
-                  ›
+                  <CaretRight size={16} weight="bold" aria-hidden="true" />
                 </button>
               </div>
             </div>
 
-            <div className="grid grid-cols-7 text-center text-[10px] font-semibold text-primary-100">
+            <div className="grid grid-cols-7">
               {WEEKDAY_SHORT.map((d) => (
-                <span key={d} className="py-1">
+                <span key={d} className="tf-mini-weekday">
                   {d}
                 </span>
               ))}
             </div>
 
-            <div className="grid grid-cols-7 gap-y-1 text-center text-xs">
+            <div className="grid grid-cols-7 gap-1 text-center">
               {miniGrid.map((cell) => {
                 const isSelected = cell.dateStr === selectedDate;
                 const isToday = cell.dateStr === todayStr;
-                const hasEv = eventDatesSet.has(cell.dateStr);
+                const isInWeek = view === 'weekly' && weekDateSet.has(cell.dateStr) && !isSelected;
+                const evMeta = eventToneByDate.get(cell.dateStr);
+                const toneCfg = evMeta ? (EVENT_TONE_CLASSES[evMeta.tone] || EVENT_TONE_CLASSES.primary) : null;
+
+                const cellClasses = ['tf-mini-cell'];
+                if (isInWeek) cellClasses.push('is-in-week');
+                if (toneCfg && !isSelected) cellClasses.push(toneCfg.toneClass);
+                if (isSelected) cellClasses.push('is-selected');
+                else if (isToday) cellClasses.push('is-today');
+                else if (!cell.inMonth) cellClasses.push('is-muted');
+
                 return (
                   <button
                     key={cell.dateStr}
                     type="button"
                     onClick={() => selectDayAndSyncMonth(cell.dateStr)}
-                    className={`relative mx-auto w-8 h-8 rounded-full flex flex-col items-center justify-center font-semibold transition cursor-pointer ${
-                      isSelected
-                        ? 'bg-accent-500 text-neutral-1000 font-bold shadow-sm'
-                        : isToday
-                        ? 'border border-accent-300 text-neutral-50'
-                        : cell.inMonth
-                        ? 'text-neutral-50 hover:bg-primary-700'
-                        : 'text-primary-300'
-                    }`}
+                    title={evMeta ? `${evMeta.count} agenda terjadwal` : undefined}
+                    className={cellClasses.join(' ')}
                   >
                     <span>{cell.dayNum}</span>
-                    {hasEv && (
-                      <span
-                        className={`w-1 h-1 rounded-full absolute bottom-1 ${
-                          isSelected ? 'bg-neutral-1000' : 'bg-accent-300'
-                        }`}
-                      />
-                    )}
                   </button>
                 );
               })}
             </div>
           </div>
 
-          {/* 2. Filter Kategori */}
+          {/* 2. Filter Kategori (Layer kv-panel --bg, baris kontrol --surface) */}
           {categories.length > 0 && (
-            <div className="rounded-lg bg-neutral-50 border border-neutral-300 p-4 shadow-md space-y-3">
-              <div className="flex items-center justify-between">
-                <h3 className="text-sm font-bold text-neutral-1000">Kategori Agenda</h3>
+            <div className="kv-panel space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="list-title m-0">Kategori Agenda</h3>
                 {enabledCats.size > 0 && (
                   <button
                     type="button"
                     onClick={() => setEnabledCats(new Set())}
-                    className="text-[11px] font-semibold text-primary-500 hover:underline cursor-pointer"
+                    className="btn btn-ghost btn-sm"
                   >
                     Tampilkan Semua
                   </button>
@@ -462,7 +499,7 @@ export default function TimeFrameCalendar({
                 {categories.map((cat) => {
                   const keyUpper = String(cat.key).toUpperCase();
                   const isActive = enabledCats.size === 0 || enabledCats.has(keyUpper);
-                  const style = EVENT_TONE_CLASSES[cat.tone] || EVENT_TONE_CLASSES.primary;
+                  const toneCfg = EVENT_TONE_CLASSES[cat.tone] || EVENT_TONE_CLASSES.primary;
                   const count = (events || []).filter(
                     (e) => String(e.category || '').toUpperCase() === keyUpper
                   ).length;
@@ -472,17 +509,13 @@ export default function TimeFrameCalendar({
                       key={cat.key}
                       type="button"
                       onClick={() => toggleCategory(keyUpper)}
-                      className={`w-full flex items-center justify-between rounded-md px-3 py-2 text-xs font-semibold border transition cursor-pointer ${
-                        isActive
-                          ? 'border-neutral-300 bg-neutral-100 text-neutral-1000'
-                          : 'border-transparent bg-neutral-50 text-neutral-500'
-                      }`}
+                      className={`tf-cat-btn ${isActive ? 'is-active' : ''}`}
                     >
                       <span className="flex items-center gap-2.5 truncate">
-                        <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${style.dot}`} />
+                        <span className={`tf-cat-dot ${toneCfg.toneClass}`} />
                         <span className="truncate">{cat.label}</span>
                       </span>
-                      <span className="text-[11px] font-bold text-neutral-700">{count}</span>
+                      <span className="badge">{count}</span>
                     </button>
                   );
                 })}
@@ -490,38 +523,38 @@ export default function TimeFrameCalendar({
             </div>
           )}
 
-          {/* 3. Agenda Terdekat */}
-          <div className="rounded-lg bg-neutral-50 border border-neutral-300 p-4 shadow-md space-y-3">
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold text-neutral-1000">Agenda Terdekat</h3>
-              <span className="text-[11px] font-semibold text-neutral-700">
-                {upcomingEvents.length} item
-              </span>
+          {/* 3. Agenda Terdekat (Layer kv-panel --bg, item pakai tone-soft + border-left 3px) */}
+          <div className="kv-panel space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="list-title m-0">Agenda Terdekat</h3>
+              <span className="badge">{upcomingEvents.length} item</span>
             </div>
 
             {upcomingEvents.length === 0 ? (
-              <p className="text-xs text-neutral-700 py-2">Belum ada agenda terjadwal.</p>
+              <p className="list-meta">Belum ada agenda terjadwal.</p>
             ) : (
               <div className="space-y-2">
                 {upcomingEvents.map((ev) => {
-                  const style = getToneStyle(ev.category);
+                  const toneCfg = getToneStyle(ev.category);
+                  const catLabel = catMetaMap[String(ev.category || '').toUpperCase()]?.label || ev.category;
                   return (
                     <button
                       key={ev.id}
                       type="button"
                       onClick={() => onSelectEvent && onSelectEvent(ev)}
-                      className="w-full text-left rounded-md border border-neutral-300 bg-neutral-100 hover:border-primary-300 hover:bg-primary-50 px-3 py-2.5 transition cursor-pointer space-y-1"
+                      title={getEventTooltip(ev, catLabel)}
+                      className={`tf-event p-3 space-y-1.5 ${toneCfg.toneClass}`}
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${style.pill}`}>
-                          {catMetaMap[String(ev.category || '').toUpperCase()]?.label || ev.category}
+                        <span className={`badge ${toneCfg.badge}`}>
+                          {catLabel}
                         </span>
-                        <span className="text-[10px] font-semibold text-neutral-700 shrink-0">
+                        <span className="tf-event__meta shrink-0">
                           {formatDateReadable(ev.startDate)}
                         </span>
                       </div>
-                      <p className="text-xs font-bold text-neutral-1000 line-clamp-1">{ev.title}</p>
-                      <p className="text-[10px] text-neutral-700 truncate">
+                      <p className="tf-event__title text-xs m-0">{ev.title}</p>
+                      <p className="tf-event__meta truncate m-0">
                         {ev.isAllDay ? 'Sepanjang hari' : `${ev.startTime || '07:00'}–${ev.endTime || '09:00'} WIB`}
                         {ev.location ? ` · ${ev.location}` : ''}
                       </p>
@@ -534,45 +567,49 @@ export default function TimeFrameCalendar({
         </div>
 
         {/* Right Main Schedule Panel */}
-        <div className="lg:col-span-8 rounded-lg bg-neutral-50 border border-neutral-300 shadow-md overflow-hidden">
+        <div className="lg:col-span-8 tf-panel">
           {/* Panel Header Bar */}
-          <div className="bg-primary-500 text-neutral-50 px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
-            <h3 className="text-sm sm:text-base font-bold">{mainRangeTitle}</h3>
+          <div className="tf-panel-bar">
+            <h3 className="m-0 font-semibold">{mainRangeTitle}</h3>
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => selectDayAndSyncMonth(todayStr)}
-                className="px-3 py-1 rounded-full bg-primary-700 hover:bg-primary-800 text-xs font-semibold text-neutral-50 cursor-pointer"
+                className="btn btn-ghost btn-sm"
               >
                 Hari Ini
               </button>
               <button
                 type="button"
                 onClick={() => shiftMainRange(-1)}
-                className="w-7 h-7 rounded-full bg-primary-700 hover:bg-primary-800 flex items-center justify-center text-xs font-bold cursor-pointer"
+                className="btn btn-ghost btn-icon btn-sm"
                 aria-label="Rentang sebelumnya"
+                title="Rentang sebelumnya"
               >
-                ‹
+                <CaretLeft size={16} weight="bold" aria-hidden="true" />
               </button>
               <button
                 type="button"
                 onClick={() => shiftMainRange(1)}
-                className="w-7 h-7 rounded-full bg-primary-700 hover:bg-primary-800 flex items-center justify-center text-xs font-bold cursor-pointer"
+                className="btn btn-ghost btn-icon btn-sm"
                 aria-label="Rentang berikutnya"
+                title="Rentang berikutnya"
               >
-                ›
+                <CaretRight size={16} weight="bold" aria-hidden="true" />
               </button>
             </div>
           </div>
 
           {loading ? (
-            <div className="p-10 text-center text-xs text-neutral-700">Memuat jadwal kalender...</div>
+            loadingFallback || (
+              <div className="empty">Memuat jadwal kalender...</div>
+            )
           ) : view === 'weekly' ? (
             <div className="overflow-x-auto">
               <div className="min-w-[700px]">
                 {/* Weekday Header Strip */}
-                <div className="grid grid-cols-8 border-b border-neutral-300 bg-neutral-100">
-                  <div className="p-2.5 text-[10px] font-bold text-neutral-700 flex items-center justify-center border-r border-neutral-300">
+                <div className="tf-grid-head">
+                  <div className="tf-grid-cell p-2 flex items-center justify-center list-meta font-semibold">
                     WIB
                   </div>
                   {weekDates.map((wd) => {
@@ -582,18 +619,12 @@ export default function TimeFrameCalendar({
                         key={wd.dateStr}
                         type="button"
                         onClick={() => selectDayAndSyncMonth(wd.dateStr)}
-                        className="py-2.5 px-1 text-center hover:bg-primary-50 transition cursor-pointer border-r last:border-r-0 border-neutral-300"
+                        className="tf-day-btn"
                       >
-                        <p
-                          className={`mx-auto w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold ${
-                            isSelected ? 'bg-primary-500 text-neutral-50' : 'text-neutral-1000'
-                          }`}
-                        >
+                        <p className={`tf-day-num ${isSelected ? 'is-selected' : ''}`}>
                           {wd.dayNum}
                         </p>
-                        <p className="text-[10px] font-semibold text-neutral-700 mt-0.5">
-                          {wd.weekdayLabel}
-                        </p>
+                        <p className="list-meta mt-0.5">{wd.weekdayLabel}</p>
                       </button>
                     );
                   })}
@@ -601,22 +632,24 @@ export default function TimeFrameCalendar({
 
                 {/* All-Day / Multi-Day Row */}
                 {hasWeeklyAllDay && (
-                  <div className="grid grid-cols-8 border-b border-neutral-300 bg-primary-50">
-                    <div className="p-2 text-[10px] font-semibold text-primary-800 flex items-center justify-center border-r border-neutral-300">
+                  <div className="tf-allday-row">
+                    <div className="tf-grid-cell p-2 flex items-center justify-center list-meta font-semibold">
                       Harian
                     </div>
                     {weekDates.map((wd) => (
-                      <div key={wd.dateStr} className="p-1 space-y-1 border-r last:border-r-0 border-neutral-300">
+                      <div key={wd.dateStr} className="tf-grid-cell p-1 space-y-1">
                         {(weeklyAllDayMap[wd.dateStr] || []).map((ev) => {
-                          const style = getToneStyle(ev.category);
+                          const toneCfg = getToneStyle(ev.category);
+                          const catLabel = catMetaMap[String(ev.category || '').toUpperCase()]?.label || ev.category;
                           return (
                             <button
                               key={`${wd.dateStr}-${ev.id}`}
                               type="button"
                               onClick={() => onSelectEvent && onSelectEvent(ev)}
-                              className={`w-full text-left rounded-md px-2 py-1 text-[10px] font-semibold transition cursor-pointer ${style.block}`}
+                              title={getEventTooltip(ev, catLabel)}
+                              className={`tf-event ${toneCfg.toneClass}`}
                             >
-                              <p className="truncate">{ev.title}</p>
+                              <p className="tf-event__title m-0">{ev.title}</p>
                             </button>
                           );
                         })}
@@ -625,57 +658,78 @@ export default function TimeFrameCalendar({
                   </div>
                 )}
 
-                {/* Hourly Rows */}
-                {HOUR_SLOTS.map((hour) => (
-                  <div key={hour} className="grid grid-cols-8 border-b last:border-b-0 border-neutral-300 min-h-[68px]">
-                    <div className="p-2 text-[10px] font-semibold text-neutral-700 flex items-start justify-center border-r border-neutral-300">
-                      {hour}
-                    </div>
-                    {weekDates.map((wd) => {
-                      const slotEvents = filteredEvents.filter(
-                        (ev) =>
-                          eventOverlapsDate(ev, wd.dateStr) &&
-                          !ev.isAllDay &&
-                          parseHourBucket(ev.startTime) === hour
-                      );
-                      return (
-                        <div
-                          key={`${hour}-${wd.dateStr}`}
-                          className="p-1 space-y-1 border-r last:border-r-0 border-neutral-300 bg-neutral-50"
-                        >
-                          {slotEvents.map((ev) => {
-                            const style = getToneStyle(ev.category);
-                            return (
-                              <button
-                                key={`${wd.dateStr}-${ev.id}`}
-                                type="button"
-                                onClick={() => onSelectEvent && onSelectEvent(ev)}
-                                className={`w-full text-left rounded-lg p-2 shadow-sm transition cursor-pointer space-y-0.5 ${style.block}`}
-                              >
-                                <p className="text-[11px] font-bold leading-snug line-clamp-2">
-                                  {ev.title}
-                                </p>
-                                <p className="text-[10px] opacity-85">
-                                  {ev.startTime}–{ev.endTime || 'Selesai'}
-                                </p>
-                                {(ev.badge || ev.location) && (
-                                  <p className="text-[9px] font-semibold opacity-90 truncate">
-                                    {ev.badge || ev.location}
-                                  </p>
-                                )}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      );
-                    })}
+                {/* Proportional Hourly Grid (07:00 - 17:00 WIB) */}
+                <div className="grid grid-cols-8">
+                  {/* Left Time Rail */}
+                  <div className="tf-grid-cell">
+                    {HOUR_SLOTS.map((hour) => (
+                      <div
+                        key={hour}
+                        className="tf-hour-slot px-2 pt-1.5 list-meta font-semibold flex items-start justify-center"
+                      >
+                        {hour}
+                      </div>
+                    ))}
                   </div>
-                ))}
+
+                  {/* 7 Weekday Columns with Absolutely Positioned Time Blocks */}
+                  {weekDates.map((wd) => {
+                    const timedDayEvents = filteredEvents.filter(
+                      (ev) =>
+                        eventOverlapsDate(ev, wd.dateStr) &&
+                        !ev.isAllDay &&
+                        Boolean(ev.startTime) &&
+                        parseHourBucket(ev.startTime) !== 'OTHER'
+                    );
+                    const positioned = computeTimedLayout(timedDayEvents);
+
+                    return (
+                      <div key={`col-${wd.dateStr}`} className="tf-day-col">
+                        {/* Background Hour Lines */}
+                        {HOUR_SLOTS.map((hour) => (
+                          <div key={`${wd.dateStr}-line-${hour}`} className="tf-hour-slot" />
+                        ))}
+
+                        {/* Positioned Event Blocks */}
+                        {positioned.map((item) => {
+                          const { ev, topPx, heightPx, col, totalCols } = item;
+                          const toneCfg = getToneStyle(ev.category);
+                          const catLabel = catMetaMap[String(ev.category || '').toUpperCase()]?.label || ev.category;
+                          const widthPct = 100 / totalCols;
+                          const leftPct = col * widthPct;
+                          return (
+                            <button
+                              key={`${wd.dateStr}-${ev.id}`}
+                              type="button"
+                              onClick={() => onSelectEvent && onSelectEvent(ev)}
+                              title={getEventTooltip(ev, catLabel)}
+                              style={{
+                                top: `${topPx + 2}px`,
+                                height: `${Math.max(44, heightPx - 4)}px`,
+                                left: `calc(${leftPct}% + 3px)`,
+                                width: `calc(${widthPct}% - 6px)`,
+                              }}
+                              className={`tf-event tf-event-timed ${toneCfg.toneClass}`}
+                            >
+                              <p className="tf-event__title m-0">{ev.title}</p>
+                              <p className="tf-event__meta whitespace-nowrap m-0">
+                                {ev.startTime}–{ev.endTime || 'Selesai'}
+                              </p>
+                              {(ev.badge || ev.location) && heightPx >= 72 && (
+                                <p className="tf-event__meta truncate m-0">{ev.badge || ev.location}</p>
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    );
+                  })}
+                </div>
 
                 {/* Overflow Row for Times Outside 07:00-16:00 */}
                 {hasOtherHourEvents && (
-                  <div className="grid grid-cols-8 border-t border-neutral-300 bg-neutral-100 min-h-[60px]">
-                    <div className="p-2 text-[10px] font-semibold text-neutral-700 flex items-center justify-center border-r border-neutral-300">
+                  <div className="tf-overflow-row">
+                    <div className="tf-grid-cell p-2 flex items-center justify-center list-meta font-semibold">
                       Lainnya
                     </div>
                     {weekDates.map((wd) => {
@@ -686,18 +740,20 @@ export default function TimeFrameCalendar({
                           parseHourBucket(ev.startTime) === 'OTHER'
                       );
                       return (
-                        <div key={`other-${wd.dateStr}`} className="p-1 space-y-1 border-r last:border-r-0 border-neutral-300">
+                        <div key={`other-${wd.dateStr}`} className="tf-grid-cell p-1 space-y-1">
                           {slotEvents.map((ev) => {
-                            const style = getToneStyle(ev.category);
+                            const toneCfg = getToneStyle(ev.category);
+                            const catLabel = catMetaMap[String(ev.category || '').toUpperCase()]?.label || ev.category;
                             return (
                               <button
                                 key={`${wd.dateStr}-${ev.id}`}
                                 type="button"
                                 onClick={() => onSelectEvent && onSelectEvent(ev)}
-                                className={`w-full text-left rounded-md p-1.5 text-[10px] font-semibold cursor-pointer ${style.block}`}
+                                title={getEventTooltip(ev, catLabel)}
+                                className={`tf-event ${toneCfg.toneClass}`}
                               >
-                                <p className="truncate">{ev.title}</p>
-                                <p className="text-[9px] opacity-85">{ev.startTime}</p>
+                                <p className="tf-event__title m-0">{ev.title}</p>
+                                <p className="tf-event__meta m-0">{ev.startTime}</p>
                               </button>
                             );
                           })}
@@ -710,9 +766,9 @@ export default function TimeFrameCalendar({
             </div>
           ) : view === 'monthly' ? (
             <div className="p-3 sm:p-4">
-              <div className="grid grid-cols-7 text-center text-xs font-bold text-neutral-700 border-b border-neutral-300 pb-2 mb-2">
+              <div className="grid grid-cols-7 text-center pb-2 mb-2">
                 {WEEKDAY_SHORT.map((d) => (
-                  <span key={d}>{d}</span>
+                  <span key={d} className="tf-mini-weekday">{d}</span>
                 ))}
               </div>
               <div className="grid grid-cols-7 gap-1.5">
@@ -723,26 +779,19 @@ export default function TimeFrameCalendar({
                     <div
                       key={cell.dateStr}
                       onClick={() => selectDayAndSyncMonth(cell.dateStr)}
-                      className={`min-h-[92px] rounded-md border p-1.5 space-y-1 cursor-pointer transition ${
-                        isSelected
-                          ? 'border-primary-500 bg-primary-50'
-                          : cell.inMonth
-                          ? 'border-neutral-300 bg-neutral-50 hover:border-primary-300'
-                          : 'border-neutral-300 bg-neutral-100 opacity-60'
+                      className={`tf-month-cell space-y-1 ${
+                        isSelected ? 'is-selected' : !cell.inMonth ? 'is-outside' : ''
                       }`}
                     >
                       <div className="flex items-center justify-between">
-                        <span
-                          className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-bold ${
-                            isSelected ? 'bg-primary-500 text-neutral-50' : 'text-neutral-1000'
-                          }`}
-                        >
+                        <span className={`tf-day-num ${isSelected ? 'is-selected' : ''}`}>
                           {cell.dayNum}
                         </span>
                       </div>
                       <div className="space-y-1">
                         {dayEvents.slice(0, 3).map((ev) => {
-                          const style = getToneStyle(ev.category);
+                          const toneCfg = getToneStyle(ev.category);
+                          const catLabel = catMetaMap[String(ev.category || '').toUpperCase()]?.label || ev.category;
                           return (
                             <button
                               key={`${cell.dateStr}-${ev.id}`}
@@ -751,9 +800,10 @@ export default function TimeFrameCalendar({
                                 e.stopPropagation();
                                 onSelectEvent && onSelectEvent(ev);
                               }}
-                              className={`w-full text-left rounded px-1.5 py-0.5 text-[10px] font-semibold truncate cursor-pointer ${style.block}`}
+                              title={getEventTooltip(ev, catLabel)}
+                              className={`tf-event ${toneCfg.toneClass}`}
                             >
-                              {ev.title}
+                              <span className="tf-event__title">{ev.title}</span>
                             </button>
                           );
                         })}
@@ -765,7 +815,7 @@ export default function TimeFrameCalendar({
                               selectDayAndSyncMonth(cell.dateStr);
                               setView('daily');
                             }}
-                            className="text-[10px] font-bold text-primary-500 hover:underline px-1 cursor-pointer"
+                            className="btn btn-ghost btn-sm"
                           >
                             +{dayEvents.length - 3} lainnya
                           </button>
@@ -780,13 +830,13 @@ export default function TimeFrameCalendar({
             /* Daily View */
             <div className="p-5 space-y-3">
               {selectedDayEvents.length === 0 ? (
-                <div className="rounded-lg border border-dashed border-neutral-300 bg-neutral-100 p-8 text-center space-y-2">
-                  <p className="text-sm font-bold text-neutral-1000">Tidak Ada Agenda pada Tanggal Ini</p>
-                  <p className="text-xs text-neutral-700">{emptyMessage}</p>
+                <div className="empty space-y-2">
+                  <p className="list-title">Tidak Ada Agenda pada Tanggal Ini</p>
+                  <p className="list-meta">{emptyMessage}</p>
                 </div>
               ) : (
                 selectedDayEvents.map((ev) => {
-                  const style = getToneStyle(ev.category);
+                  const toneCfg = getToneStyle(ev.category);
                   const catLabel =
                     catMetaMap[String(ev.category || '').toUpperCase()]?.label || ev.category;
                   return (
@@ -794,35 +844,37 @@ export default function TimeFrameCalendar({
                       key={ev.id}
                       type="button"
                       onClick={() => onSelectEvent && onSelectEvent(ev)}
-                      className="w-full text-left rounded-lg border border-neutral-300 bg-neutral-50 hover:border-primary-500 p-4 shadow-sm transition cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                      title={getEventTooltip(ev, catLabel)}
+                      className={`tf-event p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${toneCfg.toneClass}`}
                     >
                       <div className="space-y-1.5 min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-semibold ${style.pill}`}>
+                          <span className={`badge ${toneCfg.badge}`}>
                             {catLabel}
                           </span>
                           {ev.badge && (
-                            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-neutral-100 text-neutral-800 border border-neutral-300">
-                              {ev.badge}
-                            </span>
+                            <span className="badge">{ev.badge}</span>
                           )}
-                          <span className="text-xs font-semibold text-neutral-700">
+                          <span className="list-meta font-semibold">
                             {ev.isAllDay
                               ? 'Sepanjang Hari'
                               : `${ev.startTime || '07:00'} – ${ev.endTime || 'Selesai'} WIB`}
                           </span>
                         </div>
-                        <h4 className="text-base font-bold text-neutral-1000">{ev.title}</h4>
+                        <h4 className="list-title m-0">{ev.title}</h4>
                         {ev.description && (
-                          <p className="text-xs text-neutral-700 line-clamp-2">{ev.description}</p>
+                          <p className="list-meta line-clamp-2 m-0">{ev.description}</p>
                         )}
                         {ev.location && (
-                          <p className="text-[11px] font-semibold text-primary-500">
+                          <p className="list-meta font-semibold m-0">
                             Lokasi / Kelas: {ev.location}
                           </p>
                         )}
                       </div>
-                      <span className="text-xs font-bold text-primary-500 shrink-0">Detail →</span>
+                      <span className="btn btn-ghost btn-sm shrink-0">
+                        <span>Detail</span>
+                        <ArrowRight size={14} weight="bold" aria-hidden="true" />
+                      </span>
                     </button>
                   );
                 })

@@ -61,7 +61,12 @@ func nowWIB() time.Time {
 func normalizeYear(v string) string {
 	v = strings.TrimSpace(v)
 	if v == "" {
-		return "2026/2027"
+		now := nowWIB()
+		y := now.Year()
+		if now.Month() >= time.July {
+			return fmt.Sprintf("%d/%d", y, y+1)
+		}
+		return fmt.Sprintf("%d/%d", y-1, y)
 	}
 	return v
 }
@@ -69,7 +74,10 @@ func normalizeYear(v string) string {
 func normalizeSemester(v string) string {
 	v = strings.ToUpper(strings.TrimSpace(v))
 	if v == "" {
-		return "GANJIL"
+		if nowWIB().Month() >= time.July {
+			return "GANJIL"
+		}
+		return "GENAP"
 	}
 	return v
 }

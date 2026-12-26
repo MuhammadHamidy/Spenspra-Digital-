@@ -1,15 +1,19 @@
 'use client';
 
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
-/**
- * Komponen Modal Responsive untuk seluruh sistem e-Learning Spenspra
- * - Mendukung semua ukuran layar (Mobile 320px+ hingga Desktop 4K)
- * - Anti-cut: Header dan Footer tetap terlihat, konten tengah (body) otomatis scroll jika melebihi tinggi layar (max-h 92dvh)
- * - Mendukung prop size ('sm', 'md', 'lg', 'xl', '2xl', 'full') dan subtitle
- */
+const SIZE_MAP = {
+  sm: 'modal-sm',
+  lg: 'modal-lg',
+  xl: 'modal-xl',
+  '2xl': 'modal-xl',
+  full: 'modal-xl',
+};
+
 export default function Modal({
   isOpen,
+  open,
   onClose,
   title,
   subtitle,
@@ -20,11 +24,15 @@ export default function Modal({
   noPadding = false,
 }) {
   const modalRef = useRef(null);
+  const [mounted, setMounted] = useState(false);
+  const visible = Boolean(isOpen ?? open);
 
-  // Keyboard trap & background scroll lock
   useEffect(() => {
-    if (!isOpen) return;
+    setMounted(true);
+  }, []);
 
+  useEffect(() => {
+    if (!visible || !mounted) return;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
 
@@ -33,26 +41,19 @@ export default function Modal({
         onClose?.();
         return;
       }
-
       if (e.key === 'Tab' && modalRef.current) {
-        const focusableElements = modalRef.current.querySelectorAll(
+        const focusable = modalRef.current.querySelectorAll(
           'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
         );
-        if (focusableElements.length === 0) return;
-
-        const firstElement = focusableElements[0];
-        const lastElement = focusableElements[focusableElements.length - 1];
-
-        if (e.shiftKey) {
-          if (document.activeElement === firstElement) {
-            lastElement.focus();
-            e.preventDefault();
-          }
-        } else {
-          if (document.activeElement === lastElement) {
-            firstElement.focus();
-            e.preventDefault();
-          }
+        if (!focusable.length) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          last.focus();
+          e.preventDefault();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          first.focus();
+          e.preventDefault();
         }
       }
     };
@@ -62,99 +63,51 @@ export default function Modal({
       document.body.style.overflow = prevOverflow;
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [isOpen, onClose]);
+  }, [visible, mounted, onClose]);
 
-  if (!isOpen) return null;
+  if (!visible || !mounted) return null;
 
-  // Resolve responsive width by size
-  let resolvedWidth = maxWidth;
-  if (!resolvedWidth) {
-    switch (size) {
-      case 'sm':
-        resolvedWidth = 'max-w-sm';
-        break;
-      case 'lg':
-        resolvedWidth = 'max-w-2xl';
-        break;
-      case 'xl':
-        resolvedWidth = 'max-w-4xl';
-        break;
-      case '2xl':
-        resolvedWidth = 'max-w-5xl';
-        break;
-      case 'full':
-        resolvedWidth = 'max-w-full m-2 sm:m-4';
-        break;
-      case 'md':
-      default:
-        resolvedWidth = 'max-w-lg';
-        break;
-    }
-  }
+  const sizeClass = SIZE_MAP[size] || '';
+  const panelClass = `modal ${sizeClass} ${maxWidth || ''}`.trim();
 
-  return (
-    <div
-      className="fixed inset-0 z-[9999] bg-neutral-950/65 overflow-y-auto overscroll-contain touch-manipulation animate-in fade-in duration-150"
-      style={{ WebkitOverflowScrolling: 'touch' }}
-      onClick={onClose}
-    >
-      <div className="min-h-full w-full flex items-start sm:items-center justify-center p-2.5 sm:p-4 md:p-6 py-4">
-        <div
-          ref={modalRef}
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="modal-title"
-          onClick={(e) => e.stopPropagation()}
-          className={`w-full ${resolvedWidth} sm:max-h-[88vh] flex flex-col bg-white border border-neutral-200 rounded-xl sm:rounded-2xl shadow-2xl sm:overflow-hidden my-auto transition-all`}
-        >
-        {/* Header - Tetap terlihat di bagian atas */}
+  return createPortal(
+    <div className="modal-overlay" onClick={onClose}>
+      <div
+        ref={modalRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="modal-title"
+        onClick={(e) => e.stopPropagation()}
+        className={panelClass}
+      >
         {(title || onClose) && (
-          <div className="flex items-center justify-between px-4 py-3 sm:px-6 sm:py-4 border-b border-neutral-200 shrink-0 bg-white">
-            <div className="min-w-0 pr-2">
+          <div className="modal-head">
+            <div className="min-w-0">
               {title && (
-                <h3
-                  id="modal-title"
-                  className="text-base sm:text-lg font-bold text-neutral-900 truncate leading-snug"
-                >
+                <div id="modal-title" className="truncate">
                   {title}
-                </h3>
+                </div>
               )}
-              {subtitle && (
-                <p className="text-xs text-neutral-500 truncate mt-0.5 font-normal">
-                  {subtitle}
-                </p>
-              )}
+              {subtitle && <p className="modal-subtitle truncate">{subtitle}</p>}
             </div>
             {onClose && (
               <button
                 type="button"
                 onClick={onClose}
                 aria-label="Tutup"
-                className="w-8 h-8 shrink-0 flex items-center justify-center rounded-lg text-neutral-400 hover:text-neutral-700 hover:bg-neutral-100 transition-colors cursor-pointer text-lg font-semibold"
+                className="btn btn-ghost btn-sm btn-icon"
               >
                 ✕
               </button>
             )}
           </div>
         )}
-
-        {/* Body - Scrollable di dalam tanpa terpotong */}
-        <div
-          className={`flex-1 overflow-y-auto overscroll-contain min-h-0 text-neutral-800 ${
-            noPadding ? '' : 'p-3.5 sm:p-6'
-          }`}
-        >
+        <div className={noPadding ? 'flex-1 overflow-y-auto min-h-0' : 'modal-body'}>
           {children}
         </div>
-
-        {/* Footer Actions (Jika ada) */}
-        {footerActions && (
-          <div className="px-4 py-3 sm:px-6 sm:py-3.5 bg-neutral-50 border-t border-neutral-200 flex flex-col-reverse sm:flex-row items-center justify-end gap-2 shrink-0">
-            {footerActions}
-          </div>
-        )}
-        </div>
+        {footerActions && <div className="modal-foot">{footerActions}</div>}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

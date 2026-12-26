@@ -2,14 +2,31 @@
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import {
+  BookOpen,
+  BookmarkSimple,
+  Books,
+  CaretDown,
+  CaretLeft,
+  CaretRight,
+  MagnifyingGlass,
+  WarningCircle,
+} from '@phosphor-icons/react';
 import Navbar from '@/components/perpus/home/Navbar';
 import PerpusFooterMain from '@/components/perpus/home/PerpusFooterMain';
 import BookCard from '@/components/perpus/BookCard';
+import { Badge, Button, PageHeader, Panel, StatCard, Tile } from '@/components/ui';
+import { PageBackgroundDecor, useRevealOnScroll } from '@/components/MotionPrimitives';
 import { booksApi } from '@/lib/features/library/api/booksApi';
 import { berandaApi } from '@/lib/features/beranda/berandaApi';
 import { tokenStorage } from '@/lib/common/tokenStorage';
 
 const PAGE_SIZE = 15;
+const GENRE_OPTIONS = [
+  { value: '', label: 'Semua Genre' },
+  { value: 'Fiksi', label: 'Fiksi' },
+  { value: 'Non-Fiksi', label: 'Non-Fiksi' },
+];
 
 export default function BibliografiPage() {
   const router = useRouter();
@@ -19,13 +36,11 @@ export default function BibliografiPage() {
   const urlGenre = searchParams.get('genre') || '';
   const urlPage = parseInt(searchParams.get('page') || '1', 10);
 
-  // Filter & Search Input State
   const [searchInput, setSearchInput] = useState(urlQ);
   const [selectedGenre, setSelectedGenre] = useState(urlGenre);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const dropdownRef = useRef(null);
 
-  // Data & Pagination State
   const [books, setBooks] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -33,25 +48,26 @@ export default function BibliografiPage() {
   const [currentPage, setCurrentPage] = useState(urlPage > 0 ? urlPage : 1);
   const [user, setUser] = useState(null);
 
-  // Sync user profile for Navbar
+  const { ref: gridRef, visible: gridVisible } = useRevealOnScroll(0);
+
   useEffect(() => {
-    const local = tokenStorage.getUser();
+    const local = tokenStorage.getToken() ? tokenStorage.getUser() : null;
     if (local) {
       setUser({
         id: local.id || 'siswa-1',
         nama: local.nama || local.fullName || local.full_name || local.username || 'Siswa Spenspra',
         peran: local.peran || local.roleName || 'SISWA',
-        kelas_atau_jabatan: local.kelas_atau_jabatan || local.className || local.kelas || 'Peserta Didik',
+        kelas_atau_jabatan:
+          local.kelas_atau_jabatan || local.className || local.kelas || 'Peserta Didik',
         foto: local.photoUrl || local.foto || null,
       });
+
+      try {
+        const stored = localStorage.getItem('spenspra_lib_bookmarks');
+        if (stored) setBookmarks(JSON.parse(stored));
+      } catch {}
     }
 
-    try {
-      const stored = localStorage.getItem('spenspra_lib_bookmarks');
-      if (stored) setBookmarks(JSON.parse(stored));
-    } catch (e) {}
-
-    // Close dropdown on click outside
     function handleClickOutside(e) {
       if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
         setIsDropdownOpen(false);
@@ -61,15 +77,12 @@ export default function BibliografiPage() {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  // Fetch books from backend
   const fetchBooks = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      // Prioritaskan booksApi (dengan filter category & search)
       let list = await booksApi.getBooks(urlQ, urlGenre);
-      
-      // Fallback jika booksApi kosong
+
       if (!list || list.length === 0) {
         list = await berandaApi.getBuku(urlQ, 50, 0);
         if (urlGenre && Array.isArray(list)) {
@@ -92,10 +105,8 @@ export default function BibliografiPage() {
     fetchBooks();
   }, [fetchBooks]);
 
-  // Tombol Cari aktif jika input terisi atau genre dipilih (State 1 vs State 2)
   const isCariEnabled = Boolean(searchInput.trim() || selectedGenre);
 
-  // Handle Search Execution
   const handleSearchSubmit = (e) => {
     if (e) e.preventDefault();
     if (!isCariEnabled) return;
@@ -114,7 +125,13 @@ export default function BibliografiPage() {
     setIsDropdownOpen(false);
   };
 
-  // Toggle Bookmark
+  const handleResetFilter = () => {
+    setSearchInput('');
+    setSelectedGenre('');
+    setCurrentPage(1);
+    router.push('/bibliografi');
+  };
+
   const toggleBookmark = (e, book) => {
     if (e && e.stopPropagation) e.stopPropagation();
     const next = { ...bookmarks };
@@ -132,11 +149,21 @@ export default function BibliografiPage() {
     setBookmarks(next);
     try {
       localStorage.setItem('spenspra_lib_bookmarks', JSON.stringify(next));
-    } catch (err) {}
+    } catch {}
   };
 
-  // Pagination calculation
   const totalBooks = books.length;
+  const availableCount = books.filter((b) =>
+    b.tersedia !== undefined
+      ? Boolean(b.tersedia)
+      : b.is_available !== undefined
+        ? Boolean(b.is_available)
+        : b.stok !== undefined
+          ? Number(b.stok) > 0
+          : true
+  ).length;
+  const bookmarkCount = Object.keys(bookmarks).length;
+
   const totalPages = Math.ceil(totalBooks / PAGE_SIZE);
   const startIndex = (currentPage - 1) * PAGE_SIZE;
   const currentBooks = books.slice(startIndex, startIndex + PAGE_SIZE);
@@ -150,200 +177,273 @@ export default function BibliografiPage() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const hasActiveFilter = Boolean(urlQ || urlGenre);
+
   return (
-    <div className="min-h-screen bg-white flex flex-col justify-between font-sans selection:bg-[#1E2538] selection:text-white">
-      <div>
-        <Navbar user={user} />
+    <div className="page-hero-shell flex flex-col justify-between">
+      <PageBackgroundDecor />
+      <Navbar user={user} />
 
-        <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
-          {/* Header Bibliografi */}
-          <div className="mb-6">
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight font-sans">
-              Bibliografi
-            </h1>
-            <p className="text-sm text-slate-600 mt-1.5 font-medium">
-              Pilih buku yang ingin Anda baca!
-            </p>
-          </div>
-
-          {/* Filter Bar: Input Cari, Dropdown Genre, Tombol Cari (Frame-1 s/d Frame-5) */}
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 mb-10">
-            {/* 1. Input Pencarian */}
-            <div className="relative flex-1">
-              <input
-                type="text"
-                value={searchInput}
-                onChange={(e) => setSearchInput(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && handleSearchSubmit(e)}
-                placeholder="Cari buku disini!"
-                className="w-full pl-4 pr-10 py-2.5 bg-white text-xs sm:text-sm text-slate-900 placeholder-slate-400 border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-[#1E2538] focus:border-[#1E2538] shadow-2xs"
-              />
-              <span className="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none text-slate-400">
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                </svg>
-              </span>
-            </div>
-
-            {/* 2. Dropdown Genre Buku (State 3, 4, 5) */}
-            <div className="relative sm:w-48" ref={dropdownRef}>
-              <button
-                type="button"
-                onClick={() => setIsDropdownOpen(!isDropdownOpen)}
-                className="w-full flex items-center justify-between px-3.5 py-2.5 bg-white border border-slate-300 rounded-lg text-xs sm:text-sm text-slate-700 hover:border-slate-400 focus:outline-none transition-colors shadow-2xs cursor-pointer"
+      <main className="page flex-1">
+        <PageHeader
+          category="perpus"
+          badge="Katalog Perpustakaan"
+          title="Bibliografi"
+          keyword="Bibliografi"
+          subtitle="Pilih buku yang ingin Anda baca!"
+          metaBadges={
+            hasActiveFilter
+              ? [
+                  ...(urlQ ? [{ label: `Kata kunci: ${urlQ}`, tone: 'info' }] : []),
+                  ...(urlGenre ? [{ label: `Genre: ${urlGenre}`, tone: 'success' }] : []),
+                ]
+              : []
+          }
+          actions={
+            user ? (
+              <Button
+                variant="secondary"
+                href="/bookmark"
+                startIcon={<BookmarkSimple size={16} weight="duotone" aria-hidden="true" />}
               >
-                <span className={selectedGenre ? 'font-semibold text-slate-900' : 'text-slate-500'}>
-                  {selectedGenre || 'Pilih Genre Buku'}
-                </span>
-                <svg
-                  className={`w-4 h-4 text-slate-400 transition-transform ${isDropdownOpen ? 'rotate-180' : ''}`}
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" />
-                </svg>
-              </button>
+                Bookmark ({bookmarkCount})
+              </Button>
+            ) : null
+          }
+        />
 
-              {/* Dropdown Options */}
-              {isDropdownOpen && (
-                <div className="absolute left-0 right-0 top-full mt-1 bg-white border border-slate-200 rounded-lg shadow-lg py-1 z-30 animate-in fade-in slide-in-from-top-1 duration-100">
-                  <button
-                    type="button"
-                    onClick={() => handleSelectGenre('')}
-                    className="w-full text-left px-3.5 py-2 text-xs sm:text-sm text-slate-700 hover:bg-[#1E2538] hover:text-white transition-colors cursor-pointer"
-                  >
-                    Semua Genre
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleSelectGenre('Fiksi')}
-                    className="w-full text-left px-3.5 py-2 text-xs sm:text-sm text-slate-700 hover:bg-[#1E2538] hover:text-white transition-colors cursor-pointer"
-                  >
-                    Fiksi
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleSelectGenre('Non-Fiksi')}
-                    className="w-full text-left px-3.5 py-2 text-xs sm:text-sm text-slate-700 hover:bg-[#1E2538] hover:text-white transition-colors cursor-pointer"
-                  >
-                    Non-Fiksi
-                  </button>
-                </div>
-              )}
-            </div>
+        <section className="stats-grid" aria-label="Ringkasan katalog buku">
+          <StatCard
+            label="Total Koleksi"
+            value={totalBooks}
+            loading={loading}
+            category="perpus"
+            hint={urlGenre ? `Filter genre ${urlGenre}` : 'Semua genre tersedia'}
+            icon={<Books size={24} weight="duotone" aria-hidden="true" />}
+          />
+          <StatCard
+            label="Buku Tersedia"
+            value={availableCount}
+            loading={loading}
+            category="perpus"
+            hint="Siap dipinjam atau dibaca"
+            icon={<BookOpen size={24} weight="duotone" aria-hidden="true" />}
+          />
+          {user && (
+            <StatCard
+              label="Tersimpan di Bookmark"
+              value={bookmarkCount}
+              category="akademik"
+              hint="Koleksi favoritmu"
+              icon={<BookmarkSimple size={24} weight="duotone" aria-hidden="true" />}
+            />
+          )}
+        </section>
 
-            {/* 3. Tombol Cari (State 1: Disabled abu-abu, State 2: Enabled gelap) */}
-            <button
-              type="button"
-              disabled={!isCariEnabled}
-              onClick={handleSearchSubmit}
-              className={`px-7 py-2.5 rounded-lg text-xs sm:text-sm font-semibold transition-all shadow-2xs ${
-                isCariEnabled
-                  ? 'bg-[#1E2538] hover:bg-[#141B2B] text-white cursor-pointer active:scale-95'
-                  : 'bg-[#8C95A6] text-white opacity-80 cursor-not-allowed'
-              }`}
-            >
-              Cari
-            </button>
-          </div>
-
-          {/* 3 State Data Wajib: Error, Loading, Empty, atau Data Grid */}
-          {error ? (
-            <div className="p-12 text-center text-sm text-slate-600 bg-white rounded-3xl border border-red-100 shadow-xs my-8">
-              <p className="text-red-600 font-semibold mb-3">{error}</p>
-              <button
-                type="button"
-                onClick={fetchBooks}
-                className="px-5 py-2 rounded-xl bg-[#1E2538] hover:bg-[#141B2B] text-white text-xs font-semibold transition-colors cursor-pointer"
-              >
-                Coba Lagi
-              </button>
-            </div>
-          ) : loading ? (
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-5 sm:gap-6">
-              {[...Array(10)].map((_, i) => (
-                <div key={i} className="animate-pulse bg-white p-3.5 rounded-2xl border border-slate-100 shadow-xs">
-                  <div className="w-full aspect-[3/4] bg-slate-200 rounded-xl mb-3" />
-                  <div className="h-4 bg-slate-200 rounded-sm mb-2 w-3/4" />
-                  <div className="h-3 bg-slate-100 rounded-sm w-1/2" />
-                </div>
-              ))}
-            </div>
-          ) : currentBooks.length === 0 ? (
-            <div className="p-16 text-center bg-slate-50 rounded-3xl border border-slate-200/80 my-8">
-              <div className="w-12 h-12 rounded-full bg-slate-200 text-slate-500 flex items-center justify-center mx-auto mb-3">
-                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
-                </svg>
-              </div>
-              <h3 className="text-base font-bold text-slate-800">Buku Tidak Ditemukan</h3>
-              <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
-                Tidak ada koleksi buku yang sesuai dengan kriteria pencarian Anda. Silakan coba kata kunci atau genre lainnya.
-              </p>
-            </div>
-          ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-5 sm:gap-6">
-              {currentBooks.map((buku) => (
-                <BookCard
-                  key={buku.id}
-                  book={buku}
-                  isBookmarked={Boolean(bookmarks[buku.id])}
-                  onToggleBookmark={(e, b) => toggleBookmark(e, b)}
-                  onClick={(b) => router.push(`/bibliografi/${b.id}`)}
+        <Panel
+          title="Pencarian & Filter Koleksi"
+          subtitle="Cari judul buku, nama penulis, atau pilih genre bacaan."
+          icon={<MagnifyingGlass size={20} weight="duotone" aria-hidden="true" />}
+          action={
+            hasActiveFilter ? (
+              <Button variant="ghost" size="sm" onClick={handleResetFilter}>
+                Reset Filter
+              </Button>
+            ) : null
+          }
+        >
+          <form onSubmit={handleSearchSubmit} className="kv-panel">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+              <div className="relative flex-1">
+                <label htmlFor="bibliografi-search" className="sr-only">
+                  Cari buku
+                </label>
+                <input
+                  id="bibliografi-search"
+                  type="text"
+                  value={searchInput}
+                  onChange={(e) => setSearchInput(e.target.value)}
+                  placeholder="Cari buku disini!"
+                  className="input pr-10"
                 />
+                <span
+                  className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-[var(--text-muted)]"
+                  aria-hidden="true"
+                >
+                  <MagnifyingGlass size={16} weight="duotone" />
+                </span>
+              </div>
+
+              <div className="relative sm:w-52" ref={dropdownRef}>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => setIsDropdownOpen((prev) => !prev)}
+                  className="w-full justify-between"
+                  aria-expanded={isDropdownOpen}
+                  aria-haspopup="listbox"
+                  endIcon={
+                    <CaretDown
+                      size={16}
+                      weight="duotone"
+                      className={`transition-transform ${isDropdownOpen ? 'rotate-180' : ''}`}
+                      aria-hidden="true"
+                    />
+                  }
+                >
+                  <span>{selectedGenre || 'Pilih Genre Buku'}</span>
+                </Button>
+
+                {isDropdownOpen && (
+                  <div className="shell-dropdown w-full" role="listbox" aria-label="Pilih genre buku">
+                    {GENRE_OPTIONS.map((option) => (
+                      <button
+                        key={option.label}
+                        type="button"
+                        role="option"
+                        aria-selected={selectedGenre === option.value}
+                        onClick={() => handleSelectGenre(option.value)}
+                        className="shell-dropdown-item"
+                      >
+                        {option.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <Button
+                type="submit"
+                variant="primary"
+                disabled={!isCariEnabled}
+                startIcon={<MagnifyingGlass size={16} weight="duotone" aria-hidden="true" />}
+              >
+                Cari
+              </Button>
+            </div>
+          </form>
+        </Panel>
+
+        {error ? (
+          <Panel
+            title="Gagal Memuat Katalog"
+            icon={<WarningCircle size={20} weight="duotone" aria-hidden="true" />}
+          >
+            <div className="alert alert-danger" role="alert">
+              <WarningCircle size={20} weight="duotone" className="shrink-0" aria-hidden="true" />
+              <span>{error}</span>
+            </div>
+            <div className="actions">
+              <Button variant="primary" onClick={fetchBooks}>
+                Coba Lagi
+              </Button>
+            </div>
+          </Panel>
+        ) : loading ? (
+          <section
+            aria-label="Memuat koleksi buku"
+            className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4"
+          >
+            {Array.from({ length: 10 }, (_, i) => (
+              <div key={i} className="card space-y-3 p-4">
+                <div className="skeleton aspect-[3/4] w-full" />
+                <div className="skeleton h-4 w-3/4" />
+                <div className="skeleton h-3 w-1/2" />
+              </div>
+            ))}
+          </section>
+        ) : currentBooks.length === 0 ? (
+          <Panel>
+            <Tile category="perpus" className="flex flex-col items-center text-center py-10 space-y-3">
+              <span className="tile__icon" aria-hidden="true">
+                <BookOpen size={24} weight="duotone" />
+              </span>
+              <div className="space-y-1 max-w-md">
+                <h2 className="card-title m-0">Buku Tidak Ditemukan</h2>
+                <p className="card-subtitle m-0">
+                  Tidak ada koleksi buku yang sesuai dengan kriteria pencarian Anda. Silakan coba kata
+                  kunci atau genre lainnya.
+                </p>
+              </div>
+              {hasActiveFilter && (
+                <Button variant="primary" onClick={handleResetFilter}>
+                  Tampilkan Semua Buku
+                </Button>
+              )}
+            </Tile>
+          </Panel>
+        ) : (
+          <section ref={gridRef} className="space-y-6" aria-label="Daftar koleksi bibliografi">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="space-y-1">
+                <h2 className="section-title">Daftar Koleksi</h2>
+                <span className="section-accent" aria-hidden="true" />
+              </div>
+              <Badge tone="success">
+                Menampilkan {startIndex + 1}-{Math.min(startIndex + PAGE_SIZE, totalBooks)} dari{' '}
+                {totalBooks} buku
+              </Badge>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4">
+              {currentBooks.map((buku, idx) => (
+                <div
+                  key={buku.id}
+                  className={`reveal reveal-d${Math.min(idx, 11)} ${gridVisible ? 'is-visible' : ''}`}
+                >
+                  <BookCard
+                    book={buku}
+                    isBookmarked={Boolean(user && bookmarks[buku.id])}
+                    onToggleBookmark={user ? (e, b) => toggleBookmark(e, b) : undefined}
+                    onClick={(b) => router.push(`/bibliografi/${b.id}`)}
+                  />
+                </div>
               ))}
             </div>
-          )}
+          </section>
+        )}
 
-          {/* Pagination: Disembunyikan jika hasil pencarian sedikit / hanya 1 halaman (State 6) */}
-          {!loading && !error && totalPages > 1 && (
-            <div className="flex items-center justify-center gap-3 mt-12 mb-6">
-              <button
-                type="button"
-                onClick={() => goToPage(currentPage - 1)}
-                disabled={currentPage === 1}
-                className="w-8 h-8 rounded-md flex items-center justify-center text-slate-600 hover:bg-slate-100 disabled:opacity-30 disabled:pointer-events-none transition-colors cursor-pointer"
-                aria-label="Halaman sebelumnya"
-              >
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 19l-7-7 7-7" />
-                </svg>
-              </button>
+        {!loading && !error && totalPages > 1 && (
+          <nav className="pagination" aria-label="Paginasi bibliografi">
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => goToPage(currentPage - 1)}
+              disabled={currentPage === 1}
+              aria-label="Halaman sebelumnya"
+              className="btn-icon"
+            >
+              <CaretLeft size={16} weight="duotone" aria-hidden="true" />
+            </Button>
 
-              {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => {
-                const isActive = p === currentPage;
-                return (
-                  <button
-                    key={p}
-                    type="button"
-                    onClick={() => goToPage(p)}
-                    className={`w-8 h-8 rounded-md text-xs font-semibold transition-all cursor-pointer ${
-                      isActive
-                        ? 'text-slate-900 font-bold border-b-2 border-slate-900 rounded-none'
-                        : 'text-slate-500 hover:text-slate-900'
-                    }`}
-                  >
-                    {p}
-                  </button>
-                );
-              })}
+            {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => {
+              const isActive = p === currentPage;
+              return (
+                <Button
+                  key={p}
+                  variant={isActive ? 'primary' : 'secondary'}
+                  size="sm"
+                  onClick={() => goToPage(p)}
+                  aria-current={isActive ? 'page' : undefined}
+                >
+                  {p}
+                </Button>
+              );
+            })}
 
-              <button
-                type="button"
-                onClick={() => goToPage(currentPage + 1)}
-                disabled={currentPage === totalPages}
-                className="w-8 h-8 rounded-md flex items-center justify-center text-slate-600 hover:bg-slate-100 disabled:opacity-30 disabled:pointer-events-none transition-colors cursor-pointer"
-                aria-label="Halaman berikutnya"
-              >
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5l7 7-7 7" />
-                </svg>
-              </button>
-            </div>
-          )}
-        </main>
-      </div>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => goToPage(currentPage + 1)}
+              disabled={currentPage === totalPages}
+              aria-label="Halaman berikutnya"
+              className="btn-icon"
+            >
+              <CaretRight size={16} weight="duotone" aria-hidden="true" />
+            </Button>
+          </nav>
+        )}
+      </main>
 
       <PerpusFooterMain />
     </div>

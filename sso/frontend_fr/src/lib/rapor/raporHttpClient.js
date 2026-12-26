@@ -23,7 +23,10 @@ export async function raporHttpRequest(endpoint, options = {}) {
   const base = getRaporApiBase();
   const url = `${base}${endpoint.startsWith('/') ? endpoint : `/${endpoint}`}`;
   const token = tokenStorage.getToken();
-  const institutionId = tokenStorage.getInstitutionId();
+  const institutionId =
+    typeof tokenStorage.getInstitutionId === 'function'
+      ? tokenStorage.getInstitutionId()
+      : 'smpn1prambon';
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), options.timeout ?? 15000);
 
@@ -38,6 +41,7 @@ export async function raporHttpRequest(endpoint, options = {}) {
     const { timeout, signal, ...fetchOptions } = options;
     const response = await fetch(url, {
       ...fetchOptions,
+      credentials: fetchOptions.credentials || 'include',
       signal: signal || controller.signal,
       headers,
     });

@@ -6,6 +6,9 @@ export const LITERARY_CATEGORIES = [
   { code: 'ARTIKEL', label: 'Artikel' },
   { code: 'RESENSI', label: 'Resensi Buku' },
   { code: 'KARYA_ILMIAH', label: 'Karya Ilmiah' },
+  { code: 'POSTER', label: 'Poster' },
+  { code: 'BUKU', label: 'Buku' },
+  { code: 'KARYA_LAIN', label: 'Karya Lainnya' },
 ];
 
 export const CURATION_STATUS_META = {

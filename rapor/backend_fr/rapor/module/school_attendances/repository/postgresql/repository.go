@@ -3,6 +3,7 @@ package postgresql
 import (
 	"context"
 	"errors"
+	"fmt"
 	"sort"
 	"strings"
 	"time"
@@ -17,6 +18,7 @@ type repository struct {
 }
 
 func NewRepository(db *gorm.DB) domain.Repository {
+	_ = db.Exec(`ALTER TABLE courses ADD COLUMN IF NOT EXISTS jp_per_grade JSONB NOT NULL DEFAULT '{}'::jsonb`).Error
 	return &repository{db: db}
 }
 
@@ -317,11 +319,16 @@ func (r *repository) CreateCourse(ctx context.Context, course *domain.Course) er
 }
 
 func (r *repository) UpdateCourse(ctx context.Context, course *domain.Course) error {
+	jpMap := course.JPPerGrade
+	if jpMap == nil {
+		jpMap = domain.GradeJPMap{}
+	}
 	return r.db.WithContext(ctx).Table("courses").Where("id = ?", course.ID).Updates(map[string]interface{}{
-		"code":        course.Code,
-		"name":        course.Name,
-		"sks":         course.SKS,
-		"description": course.Description,
+		"code":         course.Code,
+		"name":         course.Name,
+		"sks":          course.SKS,
+		"jp_per_grade": jpMap,
+		"description":  course.Description,
 	}).Error
 }
 
@@ -345,7 +352,13 @@ func (r *repository) CreateClass(ctx context.Context, class *domain.Class) error
 		class.ID = uuid.New().String()
 	}
 	if class.AcademicYear == "" {
-		class.AcademicYear = "2025/2026"
+		now := time.Now()
+		y := now.Year()
+		if now.Month() >= time.July {
+			class.AcademicYear = fmt.Sprintf("%d/%d", y, y+1)
+		} else {
+			class.AcademicYear = fmt.Sprintf("%d/%d", y-1, y)
+		}
 	}
 	data := map[string]interface{}{
 		"id":                  class.ID,

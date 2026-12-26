@@ -2,12 +2,64 @@ package postgresql
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"strings"
+	"time"
 
 	"github.com/spenspra/kesiswaan-be/internal/kurikulum/domain"
+	"github.com/spenspra/kesiswaan-be/internal/kurikulum/exporter"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
+
+// SeedDefaultSchoolTemplates menyimpan 10 template resmi bersih berpenanda secara idempotent.
+// Tidak menimpa template yang sudah diganti/diedit admin (ON CONFLICT DO NOTHING).
+func SeedDefaultSchoolTemplates(db *gorm.DB) {
+	specs, err := exporter.BuildOfficialSchoolTemplates()
+	if err != nil {
+		return
+	}
+	now := time.Now()
+	for _, spec := range specs {
+		var parsed *exporter.ParsedDocxTemplate
+		var pErr error
+		if spec.FileFormat == domain.TemplateFormatXlsx {
+			parsed, pErr = exporter.ParseXlsxTemplate(spec.Bytes, spec.DocType)
+		} else {
+			parsed, pErr = exporter.ParseDocxTemplate(spec.Bytes, spec.DocType)
+		}
+		if pErr != nil || parsed == nil {
+			continue
+		}
+		schemaRaw, _ := json.Marshal(parsed.Schema)
+		sum := sha256.Sum256(spec.Bytes)
+		tpl := domain.DocumentTemplate{
+			ID:              spec.ID,
+			Name:            spec.Name,
+			DocType:         spec.DocType,
+			Description:     spec.Description,
+			TemplateMode:    domain.TemplateModePlaceholder,
+			FileFormat:      spec.FileFormat,
+			SubjectCode:     "",
+			SourceFileName:  spec.FileName,
+			SourceSizeBytes: int64(len(spec.Bytes)),
+			SourceSHA256:    hex.EncodeToString(sum[:]),
+			SourceDocxBytes: spec.Bytes,
+			SchemaJSON:      schemaRaw,
+			Status:          domain.TemplateStatusPublished,
+			Version:         1,
+			IsDefault:       true,
+			CreatedBy:       "system",
+			UpdatedBy:       "system",
+			CreatedAt:       now,
+			UpdatedAt:       now,
+		}
+		_ = db.Clauses(clause.OnConflict{DoNothing: true}).Create(&tpl).Error
+	}
+}
 
 func (r *repository) ListTemplates(ctx context.Context, f domain.TemplateFilter) ([]domain.DocumentTemplate, error) {
 	var list []domain.DocumentTemplate
@@ -15,6 +67,12 @@ func (r *repository) ListTemplates(ctx context.Context, f domain.TemplateFilter)
 
 	if strings.TrimSpace(f.DocType) != "" {
 		q = q.Where("UPPER(doc_type) = UPPER(?)", strings.TrimSpace(f.DocType))
+	}
+	if strings.TrimSpace(f.SubjectCode) != "" {
+		cands := domain.CPSubjectCodeCandidates(f.SubjectCode)
+		if len(cands) > 0 {
+			q = q.Where("UPPER(subject_code) IN ?", cands)
+		}
 	}
 	if strings.TrimSpace(f.Status) != "" {
 		q = q.Where("UPPER(status) = UPPER(?)", strings.TrimSpace(f.Status))
@@ -50,7 +108,7 @@ func (r *repository) UpdateTemplate(ctx context.Context, tpl *domain.DocumentTem
 
 func (r *repository) ClearDefaultTemplateForDocType(ctx context.Context, docType, exceptID string) error {
 	q := r.db.WithContext(ctx).Model(&domain.DocumentTemplate{}).
-		Where("UPPER(doc_type) = UPPER(?) AND is_default = true", strings.TrimSpace(docType))
+		Where("UPPER(doc_type) = UPPER(?) AND COALESCE(subject_code, '') = '' AND is_default = true", strings.TrimSpace(docType))
 	if strings.TrimSpace(exceptID) != "" {
 		q = q.Where("id <> ?", strings.TrimSpace(exceptID))
 	}

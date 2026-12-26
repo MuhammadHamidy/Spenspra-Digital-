@@ -40,6 +40,25 @@ type ssoResponse struct {
 	Message string  `json:"message"`
 }
 
+type authHeaderCtxKey struct{}
+
+// WithAuthHeader menyimpan header Authorization (Bearer JWT) ke dalam context
+// agar diteruskan oleh ssoclient saat memanggil endpoint SSO yang terproteksi.
+func WithAuthHeader(ctx context.Context, authHeader string) context.Context {
+	if authHeader == "" {
+		return ctx
+	}
+	return context.WithValue(ctx, authHeaderCtxKey{}, authHeader)
+}
+
+func authHeaderFromContext(ctx context.Context) string {
+	if ctx == nil {
+		return ""
+	}
+	v, _ := ctx.Value(authHeaderCtxKey{}).(string)
+	return v
+}
+
 // Client adalah SSO HTTP client.
 type Client struct {
 	baseURL    string
@@ -98,6 +117,9 @@ func (c *Client) ResolveBarcode(ctx context.Context, barcodeToken string) (*Pers
 	if c.apiKey != "" {
 		req.Header.Set("X-Service-Key", c.apiKey)
 	}
+	if authHeader := authHeaderFromContext(ctx); authHeader != "" {
+		req.Header.Set("Authorization", authHeader)
+	}
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
@@ -148,6 +170,9 @@ func (c *Client) FetchAllPeople(ctx context.Context, personType string) ([]*Pers
 	if c.apiKey != "" {
 		req.Header.Set("X-Service-Key", c.apiKey)
 	}
+	if authHeader := authHeaderFromContext(ctx); authHeader != "" {
+		req.Header.Set("Authorization", authHeader)
+	}
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
@@ -188,6 +213,9 @@ func (c *Client) FetchAllClasses(ctx context.Context) ([]*SSOClass, error) {
 	}
 	if c.apiKey != "" {
 		req.Header.Set("X-Service-Key", c.apiKey)
+	}
+	if authHeader := authHeaderFromContext(ctx); authHeader != "" {
+		req.Header.Set("Authorization", authHeader)
 	}
 
 	resp, err := c.httpClient.Do(req)

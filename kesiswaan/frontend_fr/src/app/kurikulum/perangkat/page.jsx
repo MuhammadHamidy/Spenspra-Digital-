@@ -1,51 +1,89 @@
 'use client';
 
 import React, { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
-import Link from 'next/link';
+import {
+  ArrowLeft,
+  BellRinging,
+  BookOpen,
+  CheckCircle,
+  Copy,
+  DownloadSimple,
+  FileText,
+  FolderOpen,
+  Folders,
+  ListChecks,
+  MagnifyingGlass,
+  PencilSimple,
+  Plus,
+  Sliders,
+  Sparkle,
+  Trash,
+  UploadSimple,
+} from '@phosphor-icons/react';
 import AppShell from '@/components/AppShell';
 import ConfirmModal from '@/components/ConfirmModal';
-import AiFirstWorkspace from '@/components/kurikulum/AiFirstWorkspace';
+import LoadingSkeleton from '@/components/LoadingSkeleton';
+import Modal from '@/components/Modal';
+import { useRevealOnScroll } from '@/components/MotionPrimitives';
+import Toast from '@/components/Toast';
+import { Badge, Button, PageHeader, Panel, Tile } from '@/components/ui';
+import PerangkatTwoPaneWorkspace from '@/components/kurikulum/PerangkatTwoPaneWorkspace';
+import PrincipalApprovalPanel from '@/components/kurikulum/PrincipalApprovalPanel';
+import TeacherFoldersExplorer from '@/components/kurikulum/TeacherFoldersExplorer';
 import TemplateManagerPanel from '@/components/kurikulum/TemplateManagerPanel';
 import { kesiswaanApi } from '@/lib/kesiswaanApi';
-import { getSsoPortalBaseUrl, tokenStorage } from '@/lib/tokenStorage';
+import { tokenStorage } from '@/lib/tokenStorage';
 import {
-  DOC_TYPES,
-  EMPTY_TEACHING_CONTENT,
   buildSmartDocTitle,
   formatDocStatusLabel,
   formatDocTypeLabel,
   kurikulumApi,
-  parseDocumentContent,
-  parseTemplateValues,
 } from '@/lib/kurikulumApi';
 
-const DOC_TYPE_BAND_CLASSES = {
-  RPP: 'bg-primary-100',
-  MODUL_AJAR: 'bg-secondary-100',
-  BEDAH_CP: 'bg-primary-100',
-  LKPD: 'bg-secondary-100',
-  RPE: 'bg-accent-100',
-  PROTA: 'bg-accent-100',
-  PROMES: 'bg-accent-100',
-  CP: 'bg-success-300/35',
-  TP: 'bg-success-300/35',
-  ATP: 'bg-success-300/35',
+const AI_DOC_GENERATOR_ENABLED = false;
+
+const DOC_TYPE_TONES = {
+  RPP: 'primary',
+  MODUL_AJAR: 'info',
+  COVER: 'primary',
+  BEDAH_CP: 'primary',
+  ANALISIS_KOMPETENSI: 'info',
+  ANALISIS_SKL: 'info',
+  JURNAL_MENGAJAR: 'warning',
+  KKTP: 'success',
+  PEMETAAN_PENILAIAN: 'info',
+  IPK: 'success',
+  LKPD: 'info',
+  RPE: 'warning',
+  PROTA: 'warning',
+  PROMES: 'warning',
+  CP: 'success',
+  TP: 'success',
+  ATP: 'success',
 };
 
-function resolveSsoBase() {
-  return getSsoPortalBaseUrl();
+function RevealBlock({ index = 0, className = '', children }) {
+  const { ref, visible } = useRevealOnScroll(0.05);
+  const delayClass = `reveal-d${Math.min(index, 11)}`;
+  return (
+    <div ref={ref} className={`reveal ${visible ? 'is-visible' : ''} ${delayClass} ${className}`.trim()}>
+      {children}
+    </div>
+  );
 }
 
-function PerangkatAjarContent() {
+function PerangkatAjarContent({ onEditorModeChange }) {
   const [currentUser, setCurrentUser] = useState(null);
-  const [ssoBase, setSsoBase] = useState('http://sso.localhost');
-  const initialPeriod = tokenStorage.getActivePeriod();
-  const [academicYear, setAcademicYear] = useState(initialPeriod.academicYear || '2026/2027');
-  const [semester, setSemester] = useState(initialPeriod.semester || 'GANJIL');
+  const [kurikulumMeta, setKurikulumMeta] = useState(null);
+  const [metaLoaded, setMetaLoaded] = useState(false);
+  const [academicYear, setAcademicYear] = useState('');
+  const [semester, setSemester] = useState('');
 
   const [subjects, setSubjects] = useState([]);
   const [classes, setClasses] = useState([]);
   const [folders, setFolders] = useState([]);
+  const [teacherFoldersData, setTeacherFoldersData] = useState(null);
+  const [loadingTeacherFolders, setLoadingTeacherFolders] = useState(false);
   const [documents, setDocuments] = useState([]);
   const [myTasks, setMyTasks] = useState({ assignments: [], reminders: [], unread_count: 0 });
   const [teachingContext, setTeachingContext] = useState(null);
@@ -54,6 +92,14 @@ function PerangkatAjarContent() {
 
   // View mode & filter states
   const [viewMode, setViewMode] = useState('list'); // 'list' | 'editor' | 'templates'
+
+  useEffect(() => {
+    onEditorModeChange?.(viewMode === 'editor');
+  }, [viewMode, onEditorModeChange]);
+  const [listSubView, setListSubView] = useState('teacher_folders'); // 'teacher_folders' | 'all_docs' | 'school_templates'
+  const [folderCategoryFilter, setFolderCategoryFilter] = useState('');
+  const [templateDocFilter, setTemplateDocFilter] = useState('');
+  const [templateSearch, setTemplateSearch] = useState('');
   const [scopeFilter, setScopeFilter] = useState('all'); // 'all' | 'mine' | 'shared'
   const [subjectFilter, setSubjectFilter] = useState('');
   const [gradeFilter, setGradeFilter] = useState('');
@@ -63,10 +109,10 @@ function PerangkatAjarContent() {
   // Editor state
   const [editingId, setEditingId] = useState('');
   const [docForm, setDocForm] = useState({
-    doc_type: 'MODUL_AJAR',
+    doc_type: '',
     subject_code: '',
     subject_name: '',
-    grade_level: '7',
+    grade_level: '',
     class_targets: '',
     title: '',
     status: 'DRAFT',
@@ -74,27 +120,24 @@ function PerangkatAjarContent() {
     exported_file_path: '',
     template_id: '',
   });
-  const [content, setContent] = useState(EMPTY_TEACHING_CONTENT);
-  const [templateValues, setTemplateValues] = useState({});
-
-  const [saving, setSaving] = useState(false);
-  const [syncingWeights, setSyncingWeights] = useState(false);
   const [banner, setBanner] = useState(null);
 
   // Modals
   const [cloneModalOpen, setCloneModalOpen] = useState(false);
-  const [cloneTargetGrade, setCloneTargetGrade] = useState('7');
+  const [cloneTargetGrade, setCloneTargetGrade] = useState('');
   const [cloneTargetClasses, setCloneTargetClasses] = useState('');
   const [cloneTitle, setCloneTitle] = useState('');
 
+  const [uploadResetKey, setUploadResetKey] = useState(0);
   const [uploadModalOpen, setUploadModalOpen] = useState(false);
   const [uploadingDoc, setUploadingDoc] = useState(false);
   const [uploadFile, setUploadFile] = useState(null);
   const [uploadForm, setUploadForm] = useState({
-    doc_type: 'MODUL_AJAR',
-    subject_code: 'MAT',
-    subject_name: 'Matematika',
-    grade_level: '7',
+    doc_type: '',
+    subject_code: '',
+    subject_name: '',
+    grade_level: '',
+    class_targets: '',
     title: '',
     status: 'PUBLISHED',
     notes: '',
@@ -138,40 +181,65 @@ function PerangkatAjarContent() {
     }
   }, []);
 
+  const docTypes = useMemo(() => kurikulumMeta?.doc_types || [], [kurikulumMeta]);
+  const docStatuses = useMemo(() => kurikulumMeta?.doc_statuses || [], [kurikulumMeta]);
+  const gradeLevels = useMemo(() => kurikulumMeta?.grade_levels || [], [kurikulumMeta]);
+  const semesters = useMemo(() => kurikulumMeta?.semesters || [], [kurikulumMeta]);
+  const academicYears = useMemo(() => {
+    const list = Array.isArray(kurikulumMeta?.academic_years) ? kurikulumMeta.academic_years : [];
+    return academicYear && !list.includes(academicYear) ? [academicYear, ...list] : list;
+  }, [kurikulumMeta, academicYear]);
+
   useEffect(() => {
-    setSsoBase(resolveSsoBase());
     const user = tokenStorage.getUser();
     setCurrentUser(user);
-    const period = tokenStorage.getActivePeriod();
-    if (period?.academicYear) setAcademicYear(period.academicYear);
-    if (period?.semester) setSemester(period.semester);
 
     Promise.all([
+      kurikulumApi.getMeta(),
       kesiswaanApi.listCourses(),
       kesiswaanApi.listClasses(),
-      kurikulumApi.getTeachingContext({
-        academicYear: period?.academicYear || '',
-        semester: period?.semester || '',
-      }),
+      kurikulumApi.getTeachingContext(),
       kurikulumApi.listTemplates(),
-      kurikulumApi.getAIQuota(),
+      AI_DOC_GENERATOR_ENABLED ? kurikulumApi.getAIQuota() : Promise.resolve(null),
     ])
-      .then(([crsRes, clsRes, tcRes, tplRes, qRes]) => {
-        if (crsRes?.success && Array.isArray(crsRes.data)) {
-          const list = crsRes.data.map((c) => ({ code: c.code, name: c.name }));
-          setSubjects(list);
-          if (list.length > 0) {
-            setDocForm((prev) => ({
-              ...prev,
-              subject_code: prev.subject_code || list[0].code,
-              subject_name: prev.subject_name || list[0].name,
-            }));
-          }
+      .then(([metaRes, crsRes, clsRes, tcRes, tplRes, qRes]) => {
+        const meta = metaRes?.success ? metaRes.data : null;
+        if (meta) {
+          setKurikulumMeta(meta);
+        } else if (metaRes?.error?.message) {
+          setBanner({ type: 'error', message: metaRes.error.message });
         }
-        if (clsRes?.success && Array.isArray(clsRes.data)) {
-          const names = [...new Set(clsRes.data.map((c) => c.class_code || c.name || c.id).filter(Boolean))];
-          setClasses(names);
+
+        const resolvedAY =
+          meta?.active_period?.academic_year || tcRes?.data?.academic_year || '';
+        const resolvedSem =
+          meta?.active_period?.semester || tcRes?.data?.semester || '';
+        if (resolvedAY) setAcademicYear(resolvedAY);
+        if (resolvedSem) setSemester(resolvedSem);
+        if (resolvedAY && resolvedSem) {
+          tokenStorage.setSession({ academicYear: resolvedAY, semester: resolvedSem });
         }
+
+        const rawCourses =
+          crsRes?.success && Array.isArray(crsRes.data) && crsRes.data.length > 0
+            ? crsRes.data
+            : Array.isArray(tcRes?.data?.all_subjects)
+            ? tcRes.data.all_subjects
+            : [];
+        const courseList = rawCourses.map((c) => ({ code: c.code, name: c.name }));
+        setSubjects(courseList);
+
+        const rawClasses =
+          clsRes?.success && Array.isArray(clsRes.data) && clsRes.data.length > 0
+            ? clsRes.data
+            : Array.isArray(tcRes?.data?.all_classes)
+            ? tcRes.data.all_classes
+            : [];
+        const classNames = [
+          ...new Set(rawClasses.map((c) => c.class_code || c.name || c.id).filter(Boolean)),
+        ];
+        setClasses(classNames);
+
         if (tcRes?.success && tcRes.data) {
           setTeachingContext(tcRes.data);
         }
@@ -181,15 +249,38 @@ function PerangkatAjarContent() {
         if (qRes?.success && qRes.data) {
           setQuota(qRes.data);
         }
+
+        const firstSchedule = tcRes?.data?.my_teaching?.[0];
+        const defaultGrade =
+          firstSchedule?.grade_level || meta?.grade_levels?.[0]?.code || '';
+        const defaultDocType = meta?.doc_types?.find((d) => d.code === 'MODUL_AJAR')?.code ||
+          meta?.doc_types?.[0]?.code ||
+          '';
+        setDocForm((prev) => ({
+          ...prev,
+          doc_type: prev.doc_type || defaultDocType,
+          grade_level: prev.grade_level || defaultGrade,
+          subject_code: prev.subject_code || firstSchedule?.subject_code || courseList[0]?.code || '',
+          subject_name: prev.subject_name || firstSchedule?.subject_name || courseList[0]?.name || '',
+        }));
       })
-      .catch(() => {});
+      .catch(() => {
+        setBanner({ type: 'error', message: 'Gagal terhubung ke server backend Kurikulum.' });
+      })
+      .finally(() => {
+        setMetaLoaded(true);
+      });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const loadWorkspace = useCallback(async () => {
+    if (!metaLoaded) return;
     setLoading(true);
+    setLoadingTeacherFolders(true);
     try {
-      const [fldRes, docRes, taskRes] = await Promise.all([
+      const [fldRes, tfRes, docRes, taskRes] = await Promise.all([
         kurikulumApi.getFolders({ academicYear, semester }),
+        kurikulumApi.getTeacherFolders({ academicYear, semester }),
         kurikulumApi.listDocuments({
           academicYear,
           semester,
@@ -203,16 +294,22 @@ function PerangkatAjarContent() {
       if (fldRes?.success && Array.isArray(fldRes.data)) {
         setFolders(fldRes.data);
       }
+      if (tfRes?.success && tfRes.data) {
+        setTeacherFoldersData(tfRes.data);
+      }
       if (docRes?.success && Array.isArray(docRes.data)) {
         setDocuments(docRes.data);
+      } else if (docRes?.error?.message) {
+        setBanner({ type: 'error', message: docRes.error.message });
       }
       if (taskRes?.success && taskRes.data) {
         setMyTasks(taskRes.data);
       }
     } finally {
       setLoading(false);
+      setLoadingTeacherFolders(false);
     }
-  }, [academicYear, semester, subjectFilter, gradeFilter, scopeFilter]);
+  }, [metaLoaded, academicYear, semester, subjectFilter, gradeFilter, scopeFilter]);
 
   useEffect(() => {
     loadWorkspace();
@@ -230,29 +327,219 @@ function PerangkatAjarContent() {
     });
   }, [documents, searchQuery]);
 
-  const openUploadModal = (presetDocType = 'MODUL_AJAR') => {
+  const myTeacherFolder = useMemo(() => {
+    const foldersList = teacherFoldersData?.folders;
+    if (!Array.isArray(foldersList) || !currentUser) return null;
+    const uid = String(currentUser.id || '').trim().toLowerCase();
+    const uname = String(currentUser.username || '').trim().toLowerCase();
+    const fname = String(currentUser.fullName || currentUser.full_name || currentUser.name || '')
+      .trim()
+      .toLowerCase();
+    return (
+      foldersList.find((f) => {
+        const fid = String(f.teacher_sso_id || '').trim().toLowerCase();
+        if (fid && (fid === uid || fid === uname)) return true;
+        return Boolean(fname && String(f.teacher_name || '').trim().toLowerCase() === fname);
+      }) || null
+    );
+  }, [teacherFoldersData, currentUser]);
+
+  const publishedTemplates = useMemo(
+    () =>
+      templates.filter(
+        (t) => String(t.status || '').toUpperCase() === 'PUBLISHED'
+      ),
+    [templates]
+  );
+
+  const filteredSchoolTemplates = useMemo(() => {
+    const q = templateSearch.trim().toLowerCase();
+    return publishedTemplates.filter((t) => {
+      if (templateDocFilter && String(t.doc_type || '').toUpperCase() !== templateDocFilter.toUpperCase()) {
+        return false;
+      }
+      if (!q) return true;
+      const hay = [
+        t.name,
+        t.description,
+        t.subject_code,
+        formatDocTypeLabel(t.doc_type, docTypes),
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
+      return hay.includes(q);
+    });
+  }, [publishedTemplates, templateDocFilter, templateSearch, docTypes]);
+
+  const findMatchingTemplate = useCallback(
+    (docType, subjectCode = '') => {
+      const targetDT = String(docType || '').toUpperCase();
+      const targetSC = String(subjectCode || '').trim().toUpperCase();
+      const candidates = publishedTemplates.filter(
+        (t) => String(t.doc_type || '').toUpperCase() === targetDT
+      );
+      if (candidates.length === 0) return null;
+      const pickBest = (arr) =>
+        [...arr].sort((a, b) => {
+          if (Boolean(a.is_default) !== Boolean(b.is_default)) {
+            return a.is_default ? -1 : 1;
+          }
+          return (Number(b.version) || 0) - (Number(a.version) || 0);
+        })[0] || null;
+      if (targetSC && targetSC !== 'UMUM') {
+        const specific = candidates.filter(
+          (t) => String(t.subject_code || '').trim().toUpperCase() === targetSC
+        );
+        if (specific.length > 0) return pickBest(specific);
+      }
+      const general = candidates.filter((t) => !String(t.subject_code || '').trim());
+      return pickBest(general.length > 0 ? general : candidates);
+    },
+    [publishedTemplates]
+  );
+
+  const handleDownloadTemplate = async (tpl) => {
+    if (!tpl?.id) return;
+    try {
+      await kurikulumApi.downloadTemplateSource(tpl.id, tpl.source_file_name || tpl.name);
+      setBanner({
+        type: 'success',
+        message: `Template "${tpl.name}" berhasil diunduh. Lengkapi di Word/Excel lalu unggah hasilnya.`,
+      });
+    } catch (err) {
+      setBanner({
+        type: 'error',
+        message: err?.message || 'Gagal mengunduh template sekolah.',
+      });
+    }
+  };
+
+  const handleDownloadDoc = async (doc) => {
+    if (!doc?.id) return;
+    const hasUploadedFile =
+      doc.is_uploaded || String(doc.exported_file_path || '').startsWith('kurikulum/');
+    try {
+      if (hasUploadedFile) {
+        await kurikulumApi.downloadUploadedFile(doc.id, doc.title);
+      } else {
+        const fmt = ['KKTP', 'PROMES'].includes(String(doc.doc_type || '').toUpperCase())
+          ? 'xls'
+          : 'docx';
+        await kurikulumApi.downloadExport(doc.id, fmt, doc.title);
+      }
+    } catch (err) {
+      setBanner({
+        type: 'error',
+        message: err?.message || 'Gagal mengunduh berkas dokumen.',
+      });
+    }
+  };
+
+  const handleToggleDocStatus = async (doc) => {
+    if (!doc?.id || isReadOnlyRole) return;
+    const nextStatus = doc.status === 'PUBLISHED' ? 'DRAFT' : 'PUBLISHED';
+    try {
+      let existing = doc;
+      if (!doc.content_json) {
+        const fullRes = await kurikulumApi.getDocument(doc.id);
+        if (fullRes?.success && fullRes.data) {
+          existing = fullRes.data;
+        }
+      }
+      let parsedContent = {};
+      try {
+        parsedContent =
+          typeof existing.content_json === 'string'
+            ? JSON.parse(existing.content_json || '{}')
+            : existing.content_json || {};
+      } catch {
+        parsedContent = {};
+      }
+      let parsedTemplateValues = {};
+      try {
+        parsedTemplateValues =
+          typeof existing.template_values_json === 'string'
+            ? JSON.parse(existing.template_values_json || '{}')
+            : existing.template_values_json || {};
+      } catch {
+        parsedTemplateValues = {};
+      }
+      const res = await kurikulumApi.updateDocument(doc.id, {
+        academic_year: existing.academic_year || academicYear,
+        semester: existing.semester || semester,
+        subject_code: existing.subject_code || 'UMUM',
+        subject_name: existing.subject_name || 'Umum / Lintas Mapel',
+        grade_level: existing.grade_level || '',
+        class_targets: existing.class_targets || '',
+        doc_type: existing.doc_type,
+        title: existing.title,
+        status: nextStatus,
+        is_shared_reference: Boolean(existing.is_shared_reference),
+        content: parsedContent,
+        template_id: existing.template_id || null,
+        template_values: parsedTemplateValues,
+      });
+      if (res?.success) {
+        await loadWorkspace();
+        setBanner({
+          type: 'success',
+          message: `Status "${doc.title}" diubah menjadi ${formatDocStatusLabel(nextStatus, docStatuses)}.`,
+        });
+      } else {
+        setBanner({
+          type: 'error',
+          message: res?.error?.message || 'Gagal memperbarui status dokumen.',
+        });
+      }
+    } catch (err) {
+      setBanner({
+        type: 'error',
+        message: err?.message || 'Gagal memperbarui status dokumen.',
+      });
+    }
+  };
+
+  const openUploadModal = (presetDocType = '', presetSubjectCode = '') => {
     const firstSchedule = teachingContext?.my_teaching?.[0];
-    const firstSubj = subjects[0] || { code: 'MAT', name: 'Matematika' };
-    const code = subjectFilter || firstSchedule?.subject_code || docForm.subject_code || firstSubj.code;
+    const firstSubj = subjects[0] || { code: 'UMUM', name: 'Umum / Lintas Mapel' };
+    const code =
+      presetSubjectCode ||
+      subjectFilter ||
+      firstSchedule?.subject_code ||
+      docForm.subject_code ||
+      firstSubj.code;
     const matchedSubj = subjects.find((s) => s.code === code) || {
       code,
       name: firstSchedule?.subject_name || firstSubj.name,
     };
-    const grade = gradeFilter || firstSchedule?.grade_level || docForm.grade_level || '7';
+    const grade = gradeFilter || firstSchedule?.grade_level || docForm.grade_level || gradeLevels[0]?.code || '';
+    const classTargets = Array.isArray(firstSchedule?.class_names)
+      ? firstSchedule.class_names.join(', ')
+      : '';
+    const resolvedDocType =
+      presetDocType ||
+      myTeacherFolder?.missing_doc_types?.[0] ||
+      docTypes[0]?.code ||
+      docForm.doc_type ||
+      '';
     setUploadFile(null);
     setUploadForm({
-      doc_type: presetDocType || 'MODUL_AJAR',
+      doc_type: resolvedDocType,
       subject_code: code,
       subject_name: matchedSubj.name || code,
       grade_level: grade,
+      class_targets: classTargets,
       title: buildSmartDocTitle({
-        docType: presetDocType || 'MODUL_AJAR',
+        docType: resolvedDocType,
         subjectName: matchedSubj.name || code,
         gradeLevel: grade,
+        docTypes,
       }),
       status: 'PUBLISHED',
       notes: '',
     });
+    setViewMode('list');
     setUploadModalOpen(true);
   };
 
@@ -266,9 +553,10 @@ function PerangkatAjarContent() {
       fd.append('file', uploadFile);
       fd.append('academic_year', academicYear);
       fd.append('semester', semester);
-      fd.append('subject_code', uploadForm.subject_code);
-      fd.append('subject_name', uploadForm.subject_name);
+      fd.append('subject_code', uploadForm.subject_code || 'UMUM');
+      fd.append('subject_name', uploadForm.subject_name || 'Umum / Lintas Mapel');
       fd.append('grade_level', uploadForm.grade_level);
+      fd.append('class_targets', uploadForm.class_targets || '');
       fd.append('doc_type', uploadForm.doc_type);
       fd.append('title', uploadForm.title);
       fd.append('status', uploadForm.status);
@@ -278,16 +566,37 @@ function PerangkatAjarContent() {
       if (res?.success && res.data) {
         setUploadModalOpen(false);
         setUploadFile(null);
+        setUploadResetKey((k) => k + 1);
         await loadWorkspace();
         setBanner({
           type: 'success',
-          message: `Dokumen "${res.data.title}" berhasil diunggah dan otomatis terekam di monitoring progres guru.`,
+          message: `Dokumen "${res.data.title}" (Kategori: ${formatDocTypeLabel(
+            res.data.doc_type,
+            docTypes
+          )}) berhasil diunggah ke folder Anda dan terekam di pelacakan admin.`,
         });
       } else {
         setBanner({ type: 'error', message: res?.error?.message || 'Gagal mengunggah file perangkat ajar.' });
       }
     } finally {
       setUploadingDoc(false);
+    }
+  };
+
+  const handleOpenFolderDoc = async (docItem) => {
+    if (!docItem?.id) return;
+    if (!AI_DOC_GENERATOR_ENABLED) {
+      await handleDownloadDoc(docItem);
+      return;
+    }
+    const res = await kurikulumApi.getDocument(docItem.id);
+    if (res?.success && res.data) {
+      selectDocumentForEdit(res.data);
+    } else {
+      setBanner({
+        type: 'error',
+        message: res?.error?.message || 'Gagal membuka detail dokumen perangkat pembelajaran.',
+      });
     }
   };
 
@@ -306,11 +615,11 @@ function PerangkatAjarContent() {
 
   const startNewDocument = () => {
     const firstSchedule = teachingContext?.my_teaching?.[0];
-    const firstSubj = subjects[0] || { code: 'MAT', name: 'Matematika' };
+    const firstSubj = subjects[0] || { code: '', name: '' };
     const code = subjectFilter || firstSchedule?.subject_code || firstSubj.code;
     const subjName =
       subjects.find((s) => s.code === code)?.name || firstSchedule?.subject_name || firstSubj.name;
-    const grade = gradeFilter || firstSchedule?.grade_level || '7';
+    const grade = gradeFilter || firstSchedule?.grade_level || gradeLevels[0]?.code || '';
     const classTargets = Array.isArray(firstSchedule?.class_names)
       ? firstSchedule.class_names.join(', ')
       : '';
@@ -326,137 +635,39 @@ function PerangkatAjarContent() {
       subject_name: subjName,
       grade_level: grade,
       class_targets: classTargets,
-      title: buildSmartDocTitle({ docType, subjectName: subjName, gradeLevel: grade }),
+      title: buildSmartDocTitle({ docType, subjectName: subjName, gradeLevel: grade, docTypes }),
       status: 'DRAFT',
       is_shared_reference: true,
       exported_file_path: '',
       template_id: defaultTpl?.id || '',
     });
-    setContent({
-      ...EMPTY_TEACHING_CONTENT,
-      identitas: {
-        ...EMPTY_TEACHING_CONTENT.identitas,
-        alokasi_waktu: firstSchedule?.alokasi_waktu_label || EMPTY_TEACHING_CONTENT.identitas.alokasi_waktu,
-      },
-    });
-    setTemplateValues({});
     setBanner(null);
     setViewMode('editor');
   };
 
   const selectDocumentForEdit = (doc) => {
-    const parsed = parseDocumentContent(doc.content_json);
     setEditingId(doc.id);
     setDocForm({
-      doc_type: doc.doc_type || 'MODUL_AJAR',
+      doc_type: doc.doc_type || '',
       subject_code: doc.subject_code || '',
       subject_name: doc.subject_name || '',
-      grade_level: doc.grade_level || '7',
+      grade_level: doc.grade_level || '',
       class_targets: doc.class_targets || '',
-      title: doc.title || buildSmartDocTitle({ docType: doc.doc_type, subjectName: doc.subject_name, gradeLevel: doc.grade_level }),
+      title:
+        doc.title ||
+        buildSmartDocTitle({
+          docType: doc.doc_type,
+          subjectName: doc.subject_name,
+          gradeLevel: doc.grade_level,
+          docTypes,
+        }),
       status: doc.status || 'DRAFT',
       is_shared_reference: Boolean(doc.is_shared_reference),
       exported_file_path: doc.exported_file_path || '',
       template_id: doc.template_id || '',
     });
-    setContent(parsed);
-    setTemplateValues(parseTemplateValues(doc.template_values_json));
     setBanner(null);
     setViewMode('editor');
-  };
-
-  const totalWeight = useMemo(() => {
-    const sum = (content.bobot_penilaian || []).reduce(
-      (acc, w) => acc + (Number(w.weight_pct) || 0),
-      0
-    );
-    return Math.round(sum * 100) / 100;
-  }, [content.bobot_penilaian]);
-
-  const isWeightValid =
-    (content.bobot_penilaian || []).length === 0 || Math.abs(totalWeight - 100) <= 0.01;
-
-  const handleSaveDocument = async (publishStatus = null, fallbackTitle = '') => {
-    if (isReadOnlyRole) return;
-    const effectiveTitle = docForm.title.trim() || fallbackTitle.trim();
-    if (!effectiveTitle) {
-      setBanner({ type: 'error', message: 'Judul dokumen perangkat ajar wajib diisi.' });
-      return;
-    }
-    if (!isWeightValid) {
-      setBanner({
-        type: 'error',
-        message: `Total bobot penilaian harus 100% (saat ini ${totalWeight}%).`,
-      });
-      return;
-    }
-
-    setSaving(true);
-    setBanner(null);
-    try {
-      const payload = {
-        ...docForm,
-        title: effectiveTitle,
-        template_id: docForm.template_id || null,
-        template_values: templateValues,
-        academic_year: academicYear,
-        semester,
-        status: publishStatus || docForm.status,
-        content,
-      };
-      const res = editingId
-        ? await kurikulumApi.updateDocument(editingId, payload)
-        : await kurikulumApi.createDocument(payload);
-
-      if (res?.success && res.data) {
-        selectDocumentForEdit(res.data);
-        await loadWorkspace();
-        setBanner({
-          type: 'success',
-          message: `Perangkat ajar "${res.data.title}" (${formatDocStatusLabel(res.data.status)}) berhasil disimpan.`,
-        });
-      } else {
-        setBanner({
-          type: 'error',
-          message: res?.error?.message || 'Gagal menyimpan perangkat ajar.',
-        });
-      }
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const handleSyncWeights = async () => {
-    if (!editingId || isReadOnlyRole) return;
-    const targets = docForm.class_targets
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean);
-    if (targets.length === 0) {
-      setBanner({
-        type: 'error',
-        message: 'Pilih minimal satu Kelas / Rombel Target sebelum menyinkronkan bobot ke e-Rapor.',
-      });
-      return;
-    }
-    setSyncingWeights(true);
-    setBanner(null);
-    try {
-      const res = await kurikulumApi.syncWeightsToRapor(editingId, targets);
-      if (res?.success) {
-        setBanner({
-          type: 'success',
-          message: `Skema bobot 100% berhasil diterapkan ke e-Rapor untuk kelas: ${targets.join(', ')}.`,
-        });
-      } else {
-        setBanner({
-          type: 'error',
-          message: res?.error?.message || 'Gagal menyinkronkan bobot RPP ke e-Rapor.',
-        });
-      }
-    } finally {
-      setSyncingWeights(false);
-    }
   };
 
   const handleExecuteClone = async (e) => {
@@ -504,197 +715,171 @@ function PerangkatAjarContent() {
     }
   };
 
-  const isUploadedDoc = String(docForm.exported_file_path || '').startsWith('kurikulum/');
-
   return (
-    <div className="space-y-6 pb-12">
-      {/* Navigasi Atas */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        {viewMode !== 'list' ? (
-          <button
-            type="button"
-            onClick={() => setViewMode('list')}
-            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-md border border-neutral-300 bg-neutral-50 text-xs font-semibold text-neutral-800 hover:border-primary-300 hover:text-primary-700 transition cursor-pointer"
-          >
-            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 19l-7-7 7-7" />
-            </svg>
-            <span>Kembali ke Daftar Perangkat</span>
-          </button>
-        ) : (
-          !canViewMonitoring && (
-            <a
-              href={`${ssoBase}/guru`}
-              className="inline-flex items-center gap-2 px-3 py-1.5 rounded-md border border-neutral-300 bg-neutral-50 text-xs font-semibold text-neutral-800 hover:border-primary-300 hover:text-primary-700 transition"
+    <div className={viewMode === 'editor' ? 'w-full' : 'page'}>
+      <Toast banner={banner} onClose={setBanner} />
+
+      {/* Navigasi Kembali saat di Kelola Template (Editor dua panel punya header sendiri) */}
+      {viewMode === 'templates' && (
+        <Panel>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => setViewMode('list')}
+              startIcon={<ArrowLeft size={16} weight="duotone" aria-hidden="true" />}
             >
-              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 19l-7-7 7-7" />
-              </svg>
-              <span>Kembali ke Portal Guru</span>
-            </a>
-          )
-        )}
+              Kembali ke Daftar Perangkat
+            </Button>
 
-        <div className="flex flex-wrap items-center gap-2 ml-auto text-xs font-semibold text-neutral-700">
-          {quota && (
-            <span className="px-2.5 py-1 rounded-full bg-primary-50 text-primary-800 border border-primary-300">
-              Kuota AI: {quota.monthly?.remaining_points ?? quota.remaining ?? 0}/
-              {quota.monthly?.limit_points ?? quota.limit ?? 400} poin bulan ini
-            </span>
-          )}
-          <span className="px-2.5 py-1 rounded-full bg-neutral-50 border border-neutral-300">
-            TA {academicYear} · Semester {semester === 'GENAP' ? 'Genap' : 'Ganjil'}
-          </span>
-        </div>
-      </div>
-
-      {/* Feedback Banner */}
-      {banner && (
-        <div
-          className={`rounded-lg border px-4 py-3 text-xs font-semibold flex items-center justify-between gap-3 ${
-            banner.type === 'success'
-              ? 'border-success-300 bg-success-50 text-success-800'
-              : 'border-danger-300 bg-danger-50 text-danger-500'
-          }`}
-        >
-          <span>{banner.message}</span>
-          <button
-            type="button"
-            onClick={() => setBanner(null)}
-            className="underline text-[11px] font-bold cursor-pointer shrink-0"
-          >
-            Tutup
-          </button>
-        </div>
+            {AI_DOC_GENERATOR_ENABLED && quota && (
+              <Badge tone="primary">
+                <Sparkle size={14} weight="duotone" aria-hidden="true" />
+                <span>
+                  Kuota AI: {quota.monthly?.remaining_points ?? quota.remaining ?? 0}/
+                  {quota.monthly?.limit_points ?? quota.limit ?? kurikulumMeta?.quota_defaults?.monthly_points ?? 0} poin bulan ini
+                </span>
+              </Badge>
+            )}
+          </div>
+        </Panel>
       )}
 
       {/* MODE 1: DAFTAR & FOLDER PERANGKAT */}
       {viewMode === 'list' && (
         <>
-          <section className="rounded-2xl border border-primary-300/80 bg-primary-100/65 p-6 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-            <div className="space-y-1.5">
-              <span className="inline-flex items-center px-3 py-0.5 rounded-full text-[11px] font-bold bg-neutral-50 text-primary-700 border border-primary-300/80">
-                Kurikulum &amp; Administrasi Guru
-              </span>
-              <h1 className="text-xl sm:text-2xl font-bold text-neutral-1000">
-                Perangkat Pembelajaran Guru
-              </h1>
-              <p className="text-xs sm:text-sm text-neutral-700 max-w-2xl">
-                Diskusikan rencana ajar bersama AI, isi otomatis mengikuti template resmi sekolah dan jadwal mengajar Anda, lalu ekspor ke DOCX atau HTML.
-              </p>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-              {canViewMonitoring && (
-                <Link
-                  href="/kurikulum/monitoring"
-                  className="px-4 py-2 rounded-lg border border-secondary-300 bg-secondary-50 text-xs font-bold text-secondary-900 hover:bg-secondary-100 transition"
-                >
-                  Monitoring Kelengkapan
-                </Link>
-              )}
-              {canManageTemplates && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    refreshTemplates();
-                    setViewMode('templates');
-                  }}
-                  className="px-4 py-2 rounded-lg border border-primary-300 bg-neutral-50 text-xs font-bold text-primary-700 hover:bg-primary-50 transition cursor-pointer"
-                >
-                  Kelola Template &amp; Kuota AI
-                </button>
-              )}
-              {!isReadOnlyRole && (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => openUploadModal('MODUL_AJAR')}
-                    className="px-4 py-2 rounded-lg border border-primary-300 bg-primary-50 text-xs font-bold text-primary-700 hover:bg-primary-100 transition cursor-pointer"
+          {canViewMonitoring && (
+            <PrincipalApprovalPanel onApproved={loadWorkspace} onBanner={setBanner} />
+          )}
+          <PageHeader
+            badge="Kurikulum & Administrasi Guru"
+            category="kurikulum"
+            metaBadges={
+              AI_DOC_GENERATOR_ENABLED && quota
+                ? [
+                    {
+                      label: `Kuota AI: ${quota.monthly?.remaining_points ?? quota.remaining ?? 0}/${quota.monthly?.limit_points ?? quota.limit ?? kurikulumMeta?.quota_defaults?.monthly_points ?? 0} poin bulan ini`,
+                      tone: 'info',
+                    },
+                  ]
+                : []
+            }
+            title="Perangkat Pembelajaran Guru"
+            keyword="Perangkat Pembelajaran"
+            subtitle={
+              AI_DOC_GENERATOR_ENABLED
+                ? 'Diskusikan rencana ajar bersama AI, isi otomatis mengikuti template resmi sekolah dan jadwal mengajar Anda, lalu ekspor ke DOCX atau HTML.'
+                : 'Unduh template resmi sekolah, lengkapi di Word atau Excel, lalu unggah perangkat pembelajaran ke folder Anda agar tercatat otomatis di monitoring.'
+            }
+            actions={
+              <>
+                {canManageTemplates && (
+                  <Button
+                    variant="secondary"
+                    onClick={() => {
+                      refreshTemplates();
+                      setViewMode('templates');
+                    }}
+                    startIcon={<Sliders size={16} weight="duotone" aria-hidden="true" />}
                   >
-                    Unggah File (PDF/DOCX)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={startNewDocument}
-                    className="px-4 py-2 rounded-lg bg-primary-500 text-xs font-bold text-neutral-50 hover:bg-primary-700 transition cursor-pointer shadow-xs"
-                  >
-                    + Susun Perangkat Baru
-                  </button>
-                </>
-              )}
-            </div>
-          </section>
+                    {AI_DOC_GENERATOR_ENABLED
+                      ? 'Kelola Template, CP & Kuota AI'
+                      : 'Kelola Template Sekolah'}
+                  </Button>
+                )}
+                {!isReadOnlyRole && (
+                  <>
+                    <Button
+                      variant={AI_DOC_GENERATOR_ENABLED ? 'secondary' : 'primary'}
+                      onClick={() => openUploadModal()}
+                      startIcon={<UploadSimple size={16} weight="duotone" aria-hidden="true" />}
+                    >
+                      Unggah Perangkat (DOCX/XLSX/PDF)
+                    </Button>
+                    {AI_DOC_GENERATOR_ENABLED && (
+                      <Button
+                        variant="primary"
+                        onClick={startNewDocument}
+                        startIcon={<Plus size={16} weight="duotone" aria-hidden="true" />}
+                      >
+                        Susun Perangkat Baru
+                      </Button>
+                    )}
+                  </>
+                )}
+              </>
+            }
+          />
 
           {/* Panel Target Penugasan & Pengingat Guru */}
           {((myTasks?.reminders || []).some((r) => !r.read_at) || (myTasks?.assignments || []).length > 0) && (
-            <section className="rounded-xl border border-neutral-300 bg-neutral-50 p-5 shadow-xs space-y-4">
+            <Panel
+              title="Target Penugasan Perangkat Ajar Anda"
+              subtitle="Unggah PDF/DOCX atau terbitkan dokumen di editor untuk memperbarui progres."
+              icon={<ListChecks size={20} weight="duotone" aria-hidden="true" />}
+            >
               {(myTasks?.reminders || [])
                 .filter((r) => !r.read_at)
                 .slice(0, 3)
                 .map((rem) => (
                   <div
                     key={rem.id}
-                    className="rounded-lg border border-danger-300 bg-danger-50 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                    className="alert alert-danger flex-col sm:flex-row sm:items-center justify-between gap-3"
                   >
-                    <div className="space-y-1 text-xs">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-danger-500 text-neutral-50">
-                          Pengingat Wakakur / Kepala Sekolah
-                        </span>
-                        <span className="text-[11px] font-semibold text-neutral-700">
-                          Dari {rem.sent_by_name || 'Admin'} ·{' '}
-                          {(rem.missing_doc_types || []).length > 0
-                            ? `Belum lengkap: ${rem.missing_doc_types.join(', ')}`
-                            : 'Periksa kelengkapan'}
-                        </span>
+                    <div className="flex items-start gap-3">
+                      <BellRinging size={20} weight="duotone" className="shrink-0 mt-0.5" aria-hidden="true" />
+                      <div className="space-y-1">
+                        <div className="actions">
+                          <Badge tone="danger">Pengingat Wakakur / Kepala Sekolah</Badge>
+                          <span className="list-meta">
+                            Dari {rem.sent_by_name || 'Admin'} ·{' '}
+                            {(rem.missing_doc_types || []).length > 0
+                              ? `Belum lengkap: ${rem.missing_doc_types.join(', ')}`
+                              : 'Periksa kelengkapan'}
+                          </span>
+                        </div>
+                        <p className="list-title">{rem.message}</p>
                       </div>
-                      <p className="font-semibold text-neutral-1000">{rem.message}</p>
                     </div>
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="actions min-w-0 max-w-full">
                       {!isReadOnlyRole && (rem.missing_doc_types || [])[0] && (
-                        <button
-                          type="button"
+                        <Button
+                          variant="secondary"
+                          size="sm"
                           onClick={() => openUploadModal(rem.missing_doc_types[0])}
-                          className="px-3 py-1.5 rounded-md bg-primary-500 text-[11px] font-bold text-neutral-50 hover:bg-primary-700 cursor-pointer"
+                          startIcon={<UploadSimple size={14} weight="duotone" aria-hidden="true" />}
                         >
                           Unggah Sekarang
-                        </button>
+                        </Button>
                       )}
-                      <button
-                        type="button"
+                      <Button
+                        variant="ghost"
+                        size="sm"
                         onClick={() => handleMarkReminderRead(rem.id)}
-                        className="px-3 py-1.5 rounded-md border border-neutral-300 bg-neutral-50 text-[11px] font-bold text-neutral-1000 hover:bg-neutral-100 cursor-pointer"
                       >
                         Tandai Dibaca
-                      </button>
+                      </Button>
                     </div>
                   </div>
                 ))}
 
               {(myTasks?.assignments || []).length > 0 && (
-                <div className="space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h2 className="text-xs font-bold uppercase tracking-wide text-neutral-700">
-                      Target Penugasan Perangkat Ajar Anda
-                    </h2>
-                    <span className="text-[11px] text-neutral-700">
-                      Unggah PDF/DOCX atau terbitkan dokumen di editor untuk memperbarui progres.
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-                    {myTasks.assignments.map((item) => {
-                      const a = item.assignment;
-                      const pct = Math.round(item.progress_percent || 0);
-                      return (
-                        <div
-                          key={a.id}
-                          className="rounded-lg border border-neutral-300 p-3.5 space-y-2.5 bg-neutral-100"
-                        >
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                  {myTasks.assignments.map((item, idx) => {
+                    const a = item.assignment;
+                    const pct = Math.round(item.progress_percent || 0);
+                    const tileTone = item.is_complete
+                      ? 'success'
+                      : item.has_overdue
+                      ? 'danger'
+                      : 'primary';
+                    return (
+                      <RevealBlock key={a.id} index={idx}>
+                        <Tile tone={tileTone} className="space-y-2.5 h-full">
                           <div className="flex items-start justify-between gap-2">
                             <div>
-                              <p className="text-xs font-bold text-neutral-1000">{a.title}</p>
-                              <p className="text-[11px] text-neutral-700">
+                              <p className="list-title">{a.title}</p>
+                              <p className="list-meta">
                                 Tenggat:{' '}
                                 {a.due_date
                                   ? new Date(a.due_date).toLocaleDateString('id-ID', {
@@ -706,336 +891,760 @@ function PerangkatAjarContent() {
                                 · {a.require_published ? 'Wajib Diterbitkan' : 'Draf atau Terbit diterima'}
                               </p>
                             </div>
-                            <span
-                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
-                                item.is_complete
-                                  ? 'bg-success-50 text-success-800 border-success-300'
-                                  : item.has_overdue
-                                  ? 'bg-danger-50 text-danger-500 border-danger-300'
-                                  : 'bg-primary-50 text-primary-700 border-primary-300'
-                              }`}
-                            >
+                            <Badge tone={tileTone}>
                               {item.completed_count}/{item.required_count} ({pct}%)
-                            </span>
+                            </Badge>
                           </div>
 
-                          <div className="h-1.5 w-full rounded-full bg-neutral-50 border border-neutral-300 overflow-hidden">
-                            <div
-                              className={`h-full rounded-full ${
-                                item.is_complete
-                                  ? 'bg-success-500'
-                                  : item.has_overdue
-                                  ? 'bg-danger-500'
-                                  : 'bg-primary-500'
-                              }`}
-                              style={{ width: `${Math.min(100, pct)}%` }}
-                            />
-                          </div>
+                          <progress
+                            className={`progress ${item.is_complete ? 'progress-success' : ''}`}
+                            max={100}
+                            value={Math.min(100, pct)}
+                          />
 
-                          <div className="flex flex-wrap gap-1.5 pt-0.5">
+                          <div className="actions">
                             {Object.entries(item.cells || {}).map(([dt, cell]) => {
                               const done =
                                 cell.status === 'SUBMITTED_ON_TIME' || cell.status === 'SUBMITTED_LATE';
+                              const tplMatch = findMatchingTemplate(dt);
                               return done ? (
-                                <span
-                                  key={dt}
-                                  className="px-2 py-0.5 rounded-md bg-success-50 text-success-800 border border-success-300 text-[10px] font-bold"
-                                >
-                                  ✓ {formatDocTypeLabel(dt)}
-                                </span>
+                                <Badge key={dt} tone="success">
+                                  <CheckCircle size={14} weight="duotone" aria-hidden="true" />
+                                  <span>{formatDocTypeLabel(dt, docTypes)}</span>
+                                </Badge>
                               ) : (
-                                <button
-                                  key={dt}
-                                  type="button"
-                                  disabled={isReadOnlyRole}
-                                  onClick={() => openUploadModal(dt)}
-                                  className="px-2 py-0.5 rounded-md bg-neutral-50 text-danger-500 border border-danger-300 hover:bg-danger-50 text-[10px] font-bold cursor-pointer disabled:opacity-60"
-                                >
-                                  + Unggah {formatDocTypeLabel(dt)}
-                                </button>
+                                <span key={dt} className="inline-flex flex-wrap items-center gap-1.5">
+                                  {tplMatch && (
+                                    <Button
+                                      variant="secondary"
+                                      size="sm"
+                                      onClick={() => handleDownloadTemplate(tplMatch)}
+                                      startIcon={<DownloadSimple size={14} weight="duotone" aria-hidden="true" />}
+                                      title={`Unduh template ${tplMatch.name}`}
+                                    >
+                                      Template {formatDocTypeLabel(dt, docTypes)}
+                                    </Button>
+                                  )}
+                                  <Button
+                                    variant="tone"
+                                    tone="primary"
+                                    size="sm"
+                                    disabled={isReadOnlyRole}
+                                    onClick={() => openUploadModal(dt)}
+                                    startIcon={<Plus size={14} weight="duotone" aria-hidden="true" />}
+                                  >
+                                    Unggah {formatDocTypeLabel(dt, docTypes)}
+                                  </Button>
+                                </span>
                               );
                             })}
                           </div>
-                        </div>
-                      );
-                    })}
-                  </div>
+                        </Tile>
+                      </RevealBlock>
+                    );
+                  })}
                 </div>
               )}
-            </section>
+            </Panel>
           )}
 
-          {/* Folder Mapel Ringkas */}
-          {folders.length > 0 && (
-            <section className="space-y-2.5">
-              <div className="flex items-center justify-between">
-                <h2 className="text-xs font-bold uppercase tracking-wide text-neutral-700">
-                  Folder Mata Pelajaran &amp; Tingkat Kelas
-                </h2>
-                {(subjectFilter || gradeFilter) && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSubjectFilter('');
-                      setGradeFilter('');
-                    }}
-                    className="text-xs font-semibold text-primary-500 hover:underline cursor-pointer"
+          {/* Switcher Sub-Tampilan: Folder Per Guru vs Daftar Semua Dokumen */}
+          <Panel>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="tabs">
+                <button
+                  type="button"
+                  onClick={() => setListSubView('teacher_folders')}
+                  className={`tab ${listSubView === 'teacher_folders' ? 'is-active' : ''}`}
+                >
+                  <Folders size={16} weight="duotone" aria-hidden="true" />
+                  <span>
+                    {canViewMonitoring
+                      ? `Folder Perangkat Guru (${teacherFoldersData?.folders?.length ?? 0})`
+                      : 'Folder Perangkat Saya'}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setListSubView('all_docs')}
+                  className={`tab ${listSubView === 'all_docs' ? 'is-active' : ''}`}
+                >
+                  <BookOpen size={16} weight="duotone" aria-hidden="true" />
+                  <span>Semua Dokumen &amp; Mapel ({filteredDocuments.length})</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setListSubView('school_templates')}
+                  className={`tab ${listSubView === 'school_templates' ? 'is-active' : ''}`}
+                >
+                  <FileText size={16} weight="duotone" aria-hidden="true" />
+                  <span>Template Resmi Sekolah ({publishedTemplates.length})</span>
+                </button>
+              </div>
+
+              <div className="toolbar">
+                {academicYears.length > 0 && (
+                  <select
+                    value={academicYear}
+                    onChange={(e) => setAcademicYear(e.target.value)}
+                    aria-label="Pilih Tahun Ajaran"
+                    className="select"
                   >
-                    Tampilkan Semua Folder
-                  </button>
+                    {academicYears.map((yr) => (
+                      <option key={yr} value={yr}>
+                        TA {yr}
+                        {yr === kurikulumMeta?.active_period?.academic_year ? ' (Aktif)' : ' (Riwayat)'}
+                      </option>
+                    ))}
+                  </select>
                 )}
-              </div>
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-                {folders.map((fld) => {
-                  const active =
-                    subjectFilter === fld.subject_code && gradeFilter === fld.grade_level;
-                  return (
-                    <button
-                      key={`${fld.subject_code}-${fld.grade_level}`}
-                      type="button"
-                      onClick={() => {
-                        if (active) {
-                          setSubjectFilter('');
-                          setGradeFilter('');
-                        } else {
-                          setSubjectFilter(fld.subject_code);
-                          setGradeFilter(fld.grade_level);
-                        }
-                      }}
-                      className={`text-left rounded-xl border p-3.5 transition cursor-pointer ${
-                        active
-                          ? 'border-primary-500 bg-primary-50 shadow-xs'
-                          : 'border-neutral-300 bg-neutral-50 hover:border-primary-300'
-                      }`}
-                    >
-                      <span className="inline-block px-2 py-0.5 rounded-md text-[10px] font-bold bg-primary-100 text-primary-800">
-                        Kelas {fld.grade_level}
-                      </span>
-                      <p className="text-xs font-bold text-neutral-1000 mt-1.5 truncate">
-                        {fld.subject_name || fld.subject_code}
-                      </p>
-                      <p className="text-[11px] text-neutral-700 mt-0.5">
-                        {fld.total_docs} dokumen · {fld.published_docs} diterbitkan
-                      </p>
-                    </button>
-                  );
-                })}
-              </div>
-            </section>
-          )}
-
-          {/* Filter & Pencarian Dokumen (Lebar Cukup, Tidak Terpotong) */}
-          <section className="rounded-xl border border-neutral-300 bg-neutral-50 p-4 shadow-xs space-y-3">
-            <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
-              <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-                {[
-                  { key: 'all', label: 'Semua' },
-                  { key: 'mine', label: 'Dokumen Saya' },
-                  { key: 'shared', label: 'Referensi Mapel' },
-                ].map((sc) => (
-                  <button
-                    key={sc.key}
-                    type="button"
-                    onClick={() => setScopeFilter(sc.key)}
-                    className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition cursor-pointer ${
-                      scopeFilter === sc.key
-                        ? 'bg-primary-500 text-neutral-50'
-                        : 'bg-neutral-100 text-neutral-700 border border-neutral-300 hover:text-neutral-1000'
-                    }`}
-                  >
-                    {sc.label}
-                  </button>
-                ))}
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2.5 flex-1 justify-end">
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Cari judul, topik, atau guru..."
-                  className="min-w-[200px] flex-1 rounded-md border border-neutral-300 bg-neutral-50 px-3 py-2 text-xs text-neutral-1000 focus:outline-none focus:border-primary-500"
-                />
-                <select
-                  value={subjectFilter}
-                  onChange={(e) => setSubjectFilter(e.target.value)}
-                  className="min-w-[195px] rounded-md border border-neutral-300 bg-neutral-50 px-3 py-2 text-xs font-semibold text-neutral-1000 focus:outline-none focus:border-primary-500"
-                >
-                  <option value="">Semua Mata Pelajaran</option>
-                  {subjects.map((s) => (
-                    <option key={s.code} value={s.code}>
-                      {s.name} ({s.code})
-                    </option>
-                  ))}
-                </select>
-                <select
-                  value={gradeFilter}
-                  onChange={(e) => setGradeFilter(e.target.value)}
-                  className="min-w-[165px] rounded-md border border-neutral-300 bg-neutral-50 px-3 py-2 text-xs font-semibold text-neutral-1000 focus:outline-none focus:border-primary-500"
-                >
-                  <option value="">Semua Tingkat</option>
-                  <option value="7">Kelas 7 (VII)</option>
-                  <option value="8">Kelas 8 (VIII)</option>
-                  <option value="9">Kelas 9 (IX)</option>
-                </select>
                 <select
                   value={semester}
                   onChange={(e) => setSemester(e.target.value)}
-                  className="min-w-[165px] rounded-md border border-neutral-300 bg-neutral-50 px-3 py-2 text-xs font-semibold text-neutral-1000 focus:outline-none focus:border-primary-500"
+                  aria-label="Pilih Semester"
+                  className="select"
                 >
-                  <option value="GANJIL">Semester Ganjil</option>
-                  <option value="GENAP">Semester Genap</option>
+                  {semesters.map((sm) => (
+                    <option key={sm.code} value={sm.code}>
+                      {sm.label}
+                    </option>
+                  ))}
                 </select>
               </div>
             </div>
-          </section>
+          </Panel>
 
-          {/* Grid Kartu Dokumen */}
-          <section>
-            {loading ? (
-              <div className="rounded-xl border border-neutral-300 bg-neutral-50 p-10 text-center text-xs text-neutral-700">
-                Memuat daftar perangkat pembelajaran...
+          {listSubView === 'teacher_folders' ? (
+            <TeacherFoldersExplorer
+              teacherFoldersData={teacherFoldersData}
+              loading={loadingTeacherFolders}
+              currentUser={currentUser}
+              isReviewer={canViewMonitoring}
+              isReadOnlyRole={isReadOnlyRole}
+              kurikulumMeta={kurikulumMeta}
+              searchQuery={searchQuery}
+              onSearchChange={setSearchQuery}
+              categoryFilter={folderCategoryFilter}
+              onCategoryFilterChange={setFolderCategoryFilter}
+              onOpenUploadForCategory={(cat) => openUploadModal(cat)}
+              onOpenDocument={handleOpenFolderDoc}
+              onDeleteDocument={(docItem) => setDeleteTarget(docItem)}
+              onRefresh={loadWorkspace}
+              hideEditorAction={!AI_DOC_GENERATOR_ENABLED}
+              onToggleDocStatus={handleToggleDocStatus}
+            />
+          ) : listSubView === 'school_templates' ? (
+            <Panel
+              title="Template Resmi Sekolah (Siap Unduh & Isi)"
+              subtitle="Unduh berkas Word (.docx) atau Excel (.xlsx) resmi sekolah, lengkapi sesuai kebutuhan mengajar Anda, lalu unggah hasilnya ke folder perangkat."
+              icon={<FileText size={20} weight="duotone" aria-hidden="true" />}
+              badges={<Badge tone="primary">{filteredSchoolTemplates.length} template</Badge>}
+            >
+              <div className="toolbar">
+                <input
+                  type="text"
+                  value={templateSearch}
+                  onChange={(e) => setTemplateSearch(e.target.value)}
+                  placeholder="Cari nama template atau mapel..."
+                  aria-label="Cari template resmi sekolah"
+                  className="input flex-1 min-w-52"
+                />
+                <select
+                  value={templateDocFilter}
+                  onChange={(e) => setTemplateDocFilter(e.target.value)}
+                  aria-label="Filter kategori template"
+                  className="select min-w-44"
+                >
+                  <option value="">Semua Jenis Dokumen</option>
+                  {docTypes.map((dt) => (
+                    <option key={dt.code} value={dt.code}>
+                      {dt.label}
+                    </option>
+                  ))}
+                </select>
               </div>
-            ) : filteredDocuments.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-neutral-300 bg-neutral-50 p-10 text-center space-y-2">
-                <p className="text-sm font-bold text-neutral-1000">
-                  Belum Ada Perangkat Pembelajaran pada Filter Ini
-                </p>
-                <p className="text-xs text-neutral-700 max-w-md mx-auto">
-                  Gunakan tombol &ldquo;+ Susun Perangkat Baru&rdquo; atau &ldquo;Unggah File (PDF/DOCX)&rdquo; pada bagian atas halaman ini untuk mulai menambahkan perangkat ajar.
-                </p>
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {filteredDocuments.map((doc) => {
-                  const hasUploadedFile = String(doc.exported_file_path || '').startsWith('kurikulum/');
-                  const isOwner =
-                    !currentUser?.id ||
-                    !doc.teacher_sso_id ||
-                    String(doc.teacher_sso_id) === String(currentUser.id) ||
-                    canViewMonitoring;
-                  const bandClass = DOC_TYPE_BAND_CLASSES[doc.doc_type] || 'bg-primary-100';
-                  return (
-                    <article
-                      key={doc.id}
-                      className="rounded-2xl border border-neutral-300 bg-neutral-50 shadow-xs hover:border-primary-300 hover:shadow-md transition overflow-hidden flex flex-col justify-between"
-                    >
-                      <div className={`px-5 pt-3.5 pb-6 flex flex-wrap items-center justify-between gap-2 ${bandClass}`}>
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-neutral-50 text-primary-800 border border-primary-300/70">
-                            {formatDocTypeLabel(doc.doc_type)} · Kelas {doc.grade_level}
-                          </span>
-                          {hasUploadedFile && (
-                            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-neutral-50 text-secondary-900 border border-secondary-300">
-                              Lampiran File
-                            </span>
-                          )}
-                        </div>
-                        <span
-                          className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${
-                            doc.status === 'PUBLISHED'
-                              ? 'bg-neutral-50 text-success-800 border-success-300'
-                              : 'bg-neutral-50 text-accent-1000 border-accent-300'
-                          }`}
-                        >
-                          {formatDocStatusLabel(doc.status)}
-                        </span>
-                      </div>
 
-                      <div className="relative -mt-3 rounded-t-2xl bg-neutral-50 p-5 flex-1 flex flex-col justify-between gap-4">
+              {filteredSchoolTemplates.length === 0 ? (
+                <div className="empty">
+                  <p className="list-title m-0">Belum Ada Template Resmi yang Diterbitkan</p>
+                  <p className="hint mt-1">
+                    {canManageTemplates
+                      ? 'Klik tombol "Kelola Template Sekolah" di atas untuk mengunggah dan menerbitkan format dokumen sekolah.'
+                      : 'Admin/Wakakur belum menerbitkan template resmi untuk filter ini. Anda tetap dapat mengunggah berkas perangkat Anda langsung.'}
+                  </p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {filteredSchoolTemplates.map((tpl) => {
+                    const fmtLabel = String(
+                      tpl.file_format ||
+                        (String(tpl.source_file_name || '').toLowerCase().endsWith('.xlsx')
+                          ? 'xlsx'
+                          : 'docx')
+                    ).toUpperCase();
+                    const tplTone = DOC_TYPE_TONES[tpl.doc_type] || 'primary';
+                    return (
+                      <div
+                        key={tpl.id}
+                        className="p-4 rounded-xl bg-white border border-[var(--border)] flex flex-col justify-between gap-4"
+                      >
                         <div className="space-y-2">
-                          <h3 className="text-sm font-bold text-neutral-1000 line-clamp-2 leading-snug">
-                            {doc.title}
-                          </h3>
-
-                          <div className="text-[11px] text-neutral-700 space-y-0.5">
-                            <p className="font-semibold text-neutral-800">
-                              {doc.subject_name || doc.subject_code}
-                              {doc.class_targets ? ` · Target: ${doc.class_targets}` : ''}
-                            </p>
-                            <p>
-                              {doc.teacher_name || 'Guru Pengampu'} · Versi {doc.version || 1}
-                            </p>
-                          </div>
-                        </div>
-
-                        <div className="pt-3 border-t border-neutral-300 flex items-center justify-between gap-2">
-                          <button
-                            type="button"
-                            onClick={() => selectDocumentForEdit(doc)}
-                            className="px-3.5 py-1.5 rounded-full bg-primary-500 text-xs font-bold text-neutral-50 hover:bg-primary-700 transition cursor-pointer"
-                          >
-                            {isReadOnlyRole ? 'Lihat Detail' : 'Buka & Sunting'}
-                          </button>
-
-                          <div className="flex items-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() =>
-                                hasUploadedFile
-                                  ? kurikulumApi.downloadUploadedFile(doc.id, doc.title)
-                                  : kurikulumApi.downloadExport(doc.id, 'docx', doc.title)
-                              }
-                              className="px-3 py-1.5 rounded-full border border-neutral-300 bg-neutral-50 text-[11px] font-semibold text-neutral-800 hover:border-primary-300 hover:text-primary-700 transition cursor-pointer"
-                              title={hasUploadedFile ? 'Unduh file terunggah' : 'Unduh DOCX sesuai template sekolah'}
-                            >
-                              Unduh
-                            </button>
-                            {!isReadOnlyRole && isOwner && (
-                              <button
-                                type="button"
-                                onClick={() => setDeleteTarget(doc)}
-                                className="px-3 py-1.5 rounded-full border border-danger-300 bg-danger-50 text-[11px] font-semibold text-danger-500 hover:bg-danger-300/30 transition cursor-pointer"
-                                title="Hapus dokumen"
-                              >
-                                Hapus
-                              </button>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <Badge tone={tplTone}>
+                              {formatDocTypeLabel(tpl.doc_type, docTypes)}
+                            </Badge>
+                            <Badge tone="info">{fmtLabel}</Badge>
+                            {tpl.is_default && <Badge tone="success">Utama</Badge>}
+                            {tpl.subject_code && (
+                              <Badge tone="warning">Khusus: {tpl.subject_code}</Badge>
                             )}
                           </div>
+                          <div>
+                            <h3 className="list-title m-0">{tpl.name}</h3>
+                            <p className="list-meta m-0 mt-1">
+                              {tpl.description || 'Format resmi sekolah yang dapat diunduh dan diedit langsung.'}
+                            </p>
+                            <p className="hint m-0 mt-1">
+                              Berkas: {tpl.source_file_name || `Template.${fmtLabel.toLowerCase()}`} · v{tpl.version || 1}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Button
+                            variant="primary"
+                            size="sm"
+                            onClick={() => handleDownloadTemplate(tpl)}
+                            startIcon={<DownloadSimple size={14} weight="duotone" aria-hidden="true" />}
+                          >
+                            Unduh Template
+                          </Button>
+                          {!isReadOnlyRole && (
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              onClick={() => openUploadModal(tpl.doc_type, tpl.subject_code || '')}
+                              startIcon={<UploadSimple size={14} weight="duotone" aria-hidden="true" />}
+                            >
+                              Unggah Hasil
+                            </Button>
+                          )}
                         </div>
                       </div>
-                    </article>
-                  );
-                })}
-              </div>
-            )}
-          </section>
+                    );
+                  })}
+                </div>
+              )}
+            </Panel>
+          ) : (
+            <>
+              {/* Folder Mapel Ringkas */}
+              {folders.length > 0 && (
+                <Panel
+                  title="Folder Mata Pelajaran & Tingkat Kelas"
+                  icon={<FolderOpen size={20} weight="duotone" aria-hidden="true" />}
+                  action={
+                    (subjectFilter || gradeFilter) && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => {
+                          setSubjectFilter('');
+                          setGradeFilter('');
+                        }}
+                      >
+                        Tampilkan Semua Folder
+                      </Button>
+                    )
+                  }
+                >
+                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+                    {folders.map((fld, idx) => {
+                      const active =
+                        subjectFilter === fld.subject_code && gradeFilter === fld.grade_level;
+                      return (
+                        <RevealBlock key={`${fld.subject_code}-${fld.grade_level}`} index={idx}>
+                          <Tile
+                            tone={active ? 'primary' : 'info'}
+                            interactive
+                            onClick={() => {
+                              if (active) {
+                                setSubjectFilter('');
+                                setGradeFilter('');
+                              } else {
+                                setSubjectFilter(fld.subject_code);
+                                setGradeFilter(fld.grade_level);
+                              }
+                            }}
+                            className={`flex flex-col items-start gap-2 w-full h-full ${
+                              active ? 'border-[var(--primary)]' : ''
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-2 w-full">
+                              <Badge tone={active ? 'primary' : 'info'}>
+                                Kelas {fld.grade_level}
+                              </Badge>
+                              {active && <Badge tone="primary">Aktif</Badge>}
+                            </div>
+                            <p className="list-title truncate w-full">
+                              {fld.subject_name || fld.subject_code}
+                            </p>
+                            <p className="list-meta">
+                              {fld.total_docs} dokumen · {fld.published_docs} diterbitkan
+                            </p>
+                          </Tile>
+                        </RevealBlock>
+                      );
+                    })}
+                  </div>
+                </Panel>
+              )}
+
+              {/* Filter & Pencarian Dokumen */}
+              <Panel>
+                <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+                  <div className="tabs shrink-0">
+                    {[
+                      { key: 'all', label: 'Semua' },
+                      { key: 'mine', label: 'Dokumen Saya' },
+                      { key: 'shared', label: 'Referensi Mapel' },
+                    ].map((sc) => (
+                      <button
+                        key={sc.key}
+                        type="button"
+                        onClick={() => setScopeFilter(sc.key)}
+                        className={`tab ${scopeFilter === sc.key ? 'is-active' : ''}`}
+                      >
+                        {sc.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="toolbar flex-1 justify-end">
+                    <input
+                      type="text"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      placeholder="Cari judul, topik, atau guru..."
+                      aria-label="Cari dokumen perangkat"
+                      className="input flex-1"
+                    />
+                    <select
+                      value={subjectFilter}
+                      onChange={(e) => setSubjectFilter(e.target.value)}
+                      aria-label="Filter Mata Pelajaran"
+                      className="select"
+                    >
+                      <option value="">Semua Mata Pelajaran</option>
+                      {subjects.map((s) => (
+                        <option key={s.code} value={s.code}>
+                          {s.name} ({s.code})
+                        </option>
+                      ))}
+                    </select>
+                    <select
+                      value={gradeFilter}
+                      onChange={(e) => setGradeFilter(e.target.value)}
+                      aria-label="Filter Tingkat Kelas"
+                      className="select"
+                    >
+                      <option value="">Semua Tingkat</option>
+                      {gradeLevels.map((gl) => (
+                        <option key={gl.code} value={gl.code}>
+                          Kelas {gl.code} ({gl.roman})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+              </Panel>
+
+              {/* Grid Kartu Dokumen */}
+              {loading ? (
+                <LoadingSkeleton label="Memuat daftar perangkat pembelajaran..." />
+              ) : filteredDocuments.length === 0 ? (
+                <Panel>
+                  <Tile tone="primary" className="text-center py-8 space-y-3">
+                    <div className="flex justify-center">
+                      <span className="tile__icon" aria-hidden="true">
+                        <MagnifyingGlass size={24} weight="duotone" />
+                      </span>
+                    </div>
+                    <p className="list-title">Belum Ada Perangkat Pembelajaran pada Filter Ini</p>
+                    <p className="hint max-w-md mx-auto">
+                      Gunakan tombol &ldquo;Susun Perangkat Baru&rdquo; atau &ldquo;Unggah File (PDF/DOCX)&rdquo; pada bagian atas halaman ini untuk mulai menambahkan perangkat ajar.
+                    </p>
+                    {!isReadOnlyRole && (
+                      <div className="actions justify-center pt-1">
+                        <Button
+                          variant="primary"
+                          size="sm"
+                          onClick={startNewDocument}
+                          startIcon={<Plus size={14} weight="duotone" aria-hidden="true" />}
+                        >
+                          Susun Perangkat Baru
+                        </Button>
+                      </div>
+                    )}
+                  </Tile>
+                </Panel>
+              ) : (
+                <Panel
+                  title="Daftar Dokumen Perangkat Pembelajaran"
+                  icon={<FileText size={20} weight="duotone" aria-hidden="true" />}
+                  badges={<Badge tone="info">{filteredDocuments.length} dokumen</Badge>}
+                >
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    {filteredDocuments.map((doc, idx) => {
+                      const hasUploadedFile = String(doc.exported_file_path || '').startsWith('kurikulum/');
+                      const isOwner =
+                        !currentUser?.id ||
+                        !doc.teacher_sso_id ||
+                        String(doc.teacher_sso_id) === String(currentUser.id) ||
+                        canViewMonitoring;
+                      const docTone = DOC_TYPE_TONES[doc.doc_type] || 'primary';
+                      return (
+                        <RevealBlock key={doc.id} index={idx}>
+                          <Tile
+                            tone={docTone}
+                            className="flex flex-col justify-between gap-4 h-full"
+                          >
+                            <div className="space-y-3">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div className="actions">
+                                  <Badge tone={docTone}>
+                                    {formatDocTypeLabel(doc.doc_type, docTypes)} · Kelas {doc.grade_level}
+                                  </Badge>
+                                  {hasUploadedFile && <Badge tone="info">Lampiran File</Badge>}
+                                </div>
+                                <Badge tone={doc.status === 'PUBLISHED' ? 'success' : 'warning'}>
+                                  {formatDocStatusLabel(doc.status, docStatuses)}
+                                </Badge>
+                              </div>
+
+                              <div className="space-y-1">
+                                <h3 className="list-title line-clamp-2">{doc.title}</h3>
+                                <p className="list-meta">
+                                  {doc.subject_name || doc.subject_code}
+                                  {doc.class_targets ? ` · Target: ${doc.class_targets}` : ''}
+                                </p>
+                                <p className="hint">
+                                  {doc.teacher_name || 'Guru Pengampu'} · Versi {doc.version || 1}
+                                </p>
+                              </div>
+                            </div>
+
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              {AI_DOC_GENERATOR_ENABLED ? (
+                                <Button
+                                  variant="tone"
+                                  tone={docTone}
+                                  size="sm"
+                                  onClick={() => selectDocumentForEdit(doc)}
+                                  startIcon={<PencilSimple size={14} weight="duotone" aria-hidden="true" />}
+                                >
+                                  {isReadOnlyRole ? 'Lihat Detail' : 'Buka & Sunting'}
+                                </Button>
+                              ) : (
+                                <Button
+                                  variant="primary"
+                                  size="sm"
+                                  onClick={() => handleDownloadDoc(doc)}
+                                  startIcon={<DownloadSimple size={14} weight="duotone" aria-hidden="true" />}
+                                >
+                                  Unduh Berkas
+                                </Button>
+                              )}
+
+                              <div className="actions">
+                                {AI_DOC_GENERATOR_ENABLED && (
+                                  <Button
+                                    variant="secondary"
+                                    size="sm"
+                                    onClick={() => handleDownloadDoc(doc)}
+                                    startIcon={<DownloadSimple size={14} weight="duotone" aria-hidden="true" />}
+                                    title={
+                                      hasUploadedFile
+                                        ? 'Unduh file terunggah'
+                                        : ['KKTP', 'PROMES'].includes(String(doc.doc_type || '').toUpperCase())
+                                        ? 'Unduh Excel (.xls) sesuai template sekolah'
+                                        : 'Unduh DOCX sesuai template sekolah'
+                                    }
+                                  >
+                                    Unduh
+                                  </Button>
+                                )}
+                                {!AI_DOC_GENERATOR_ENABLED && !isReadOnlyRole && isOwner && (
+                                  <Button
+                                    variant="secondary"
+                                    size="sm"
+                                    onClick={() => handleToggleDocStatus(doc)}
+                                  >
+                                    {doc.status === 'PUBLISHED' ? 'Jadikan Draf' : 'Terbitkan'}
+                                  </Button>
+                                )}
+                                {!isReadOnlyRole && isOwner && (
+                                  <Button
+                                    variant="danger"
+                                    size="sm"
+                                    onClick={() => setDeleteTarget(doc)}
+                                    startIcon={<Trash size={14} weight="duotone" aria-hidden="true" />}
+                                    title="Hapus dokumen"
+                                  >
+                                    Hapus
+                                  </Button>
+                                )}
+                              </div>
+                            </div>
+                          </Tile>
+                        </RevealBlock>
+                      );
+                    })}
+                  </div>
+                </Panel>
+              )}
+            </>
+          )}
         </>
       )}
 
-      {/* MODE 2: WORKSPACE AI-FIRST */}
-      {viewMode === 'editor' && (
-        <AiFirstWorkspace
+      {/* Modal Unggah Dokumen Perangkat Ajar (PDF / DOCX) */}
+      <Modal
+        isOpen={uploadModalOpen && !isReadOnlyRole}
+        onClose={() => !uploadingDoc && setUploadModalOpen(false)}
+        title="Unggah Dokumen Perangkat Ajar"
+        subtitle="Unduh template resmi jika perlu, lalu unggah berkas perangkat (DOCX/XLSX/PDF) ke folder Anda."
+        size="lg"
+        footerActions={
+          <>
+            <Button
+              variant="secondary"
+              disabled={uploadingDoc}
+              onClick={() => setUploadModalOpen(false)}
+            >
+              Batal
+            </Button>
+            <Button
+              type="submit"
+              form="upload-perangkat-form"
+              variant="primary"
+              loading={uploadingDoc}
+              disabled={uploadingDoc || !uploadFile}
+              startIcon={<UploadSimple size={16} weight="duotone" aria-hidden="true" />}
+            >
+              {uploadingDoc ? 'Mengunggah...' : 'Unggah & Simpan'}
+            </Button>
+          </>
+        }
+      >
+        <form id="upload-perangkat-form" onSubmit={handleUploadSubmit} className="space-y-4">
+          {(() => {
+            const matchedTpl = findMatchingTemplate(uploadForm.doc_type, uploadForm.subject_code);
+            if (!matchedTpl) return null;
+            return (
+              <div className="alert alert-info flex-wrap items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="font-semibold m-0">Template resmi tersedia: {matchedTpl.name}</p>
+                  <p className="text-xs m-0 opacity-90">
+                    Unduh format ini terlebih dahulu jika Anda belum memilikinya, lalu unggah berkas yang sudah dilengkapi.
+                  </p>
+                </div>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => handleDownloadTemplate(matchedTpl)}
+                  startIcon={<DownloadSimple size={14} weight="duotone" aria-hidden="true" />}
+                >
+                  Unduh Template
+                </Button>
+              </div>
+            );
+          })()}
+          {(myTeacherFolder?.missing_doc_types || []).length > 0 && (
+            <Tile tone="warning" className="space-y-2">
+              <p className="list-title">Kategori Wajib yang Belum Ada di Folder Anda:</p>
+              <div className="actions">
+                {myTeacherFolder.missing_doc_types.map((dt) => {
+                  const activeCat = uploadForm.doc_type === dt;
+                  return (
+                    <Button
+                      key={dt}
+                      variant={activeCat ? 'primary' : 'tone'}
+                      tone="warning"
+                      size="sm"
+                      onClick={() =>
+                        setUploadForm((p) => ({
+                          ...p,
+                          doc_type: dt,
+                          title: buildSmartDocTitle({
+                            docType: dt,
+                            subjectName: p.subject_name || p.subject_code,
+                            gradeLevel: p.grade_level,
+                            docTypes,
+                          }),
+                        }))
+                      }
+                    >
+                      {formatDocTypeLabel(dt, docTypes)}
+                    </Button>
+                  );
+                })}
+              </div>
+            </Tile>
+          )}
+
+          <div className="form">
+            <div className="field">
+              <label className="label required">Kategori Perangkat Pembelajaran</label>
+              <select
+                required
+                value={uploadForm.doc_type}
+                onChange={(e) => {
+                  const nextCat = e.target.value;
+                  setUploadForm((p) => ({
+                    ...p,
+                    doc_type: nextCat,
+                    title: buildSmartDocTitle({
+                      docType: nextCat,
+                      subjectName: p.subject_name || p.subject_code,
+                      gradeLevel: p.grade_level,
+                      docTypes,
+                    }),
+                  }));
+                }}
+                className="select"
+              >
+                {docTypes.map((dt) => (
+                  <option key={dt.code} value={dt.code}>
+                    {dt.label}
+                  </option>
+                ))}
+              </select>
+              <p className="hint">Kategori ini digunakan untuk melacak kelengkapan folder Anda.</p>
+            </div>
+
+            <div className="field">
+              <label className="label">Tingkat Kelas</label>
+              <select
+                value={uploadForm.grade_level}
+                onChange={(e) =>
+                  setUploadForm((p) => ({ ...p, grade_level: e.target.value }))
+                }
+                className="select"
+              >
+                {gradeLevels.map((gl) => (
+                  <option key={gl.code} value={gl.code}>
+                    Kelas {gl.code} ({gl.roman})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="field">
+              <label className="label">Mata Pelajaran</label>
+              <select
+                value={uploadForm.subject_code}
+                onChange={(e) => {
+                  const code = e.target.value;
+                  const sObj = subjects.find((s) => s.code === code);
+                  setUploadForm((p) => ({
+                    ...p,
+                    subject_code: code,
+                    subject_name:
+                      sObj?.name || (code === 'UMUM' ? 'Umum / Lintas Mapel' : code),
+                  }));
+                }}
+                className="select"
+              >
+                <option value="UMUM">Umum / Lintas Mapel (UMUM)</option>
+                {subjects.map((s) => (
+                  <option key={s.code} value={s.code}>
+                    {s.name} ({s.code})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="field">
+              <label className="label">Rombel / Kelas Target (Opsional)</label>
+              <input
+                type="text"
+                value={uploadForm.class_targets}
+                onChange={(e) =>
+                  setUploadForm((p) => ({ ...p, class_targets: e.target.value }))
+                }
+                placeholder="Contoh: 7A, 7B, 7C"
+                className="input"
+              />
+            </div>
+
+            <div className="field">
+              <label className="label">Status Pengumpulan</label>
+              <select
+                value={uploadForm.status}
+                onChange={(e) => setUploadForm((p) => ({ ...p, status: e.target.value }))}
+                className="select"
+              >
+                <option value="PUBLISHED">Diterbitkan (Siap &amp; Tercatat Tuntas)</option>
+                <option value="DRAFT">Draf (Masih Konsep)</option>
+              </select>
+            </div>
+
+            <div className="field">
+              <label className="label required">File Dokumen (Maks 15 MB)</label>
+              <input
+                key={uploadResetKey}
+                type="file"
+                required
+                accept=".pdf,.docx,.doc,.xlsx,.pptx,.txt,.md"
+                onChange={(e) => setUploadFile(e.target.files?.[0] || null)}
+                className="input"
+              />
+            </div>
+
+            <div className="field field-full">
+              <label className="label required">Judul Dokumen</label>
+              <input
+                type="text"
+                required
+                placeholder="Contoh: Modul Ajar Matematika Kelas 7 Bab 1"
+                value={uploadForm.title}
+                onChange={(e) => setUploadForm((p) => ({ ...p, title: e.target.value }))}
+                className="input"
+              />
+            </div>
+
+            <div className="field field-full">
+              <label className="label">Catatan Guru (Opsional)</label>
+              <input
+                type="text"
+                value={uploadForm.notes}
+                onChange={(e) => setUploadForm((p) => ({ ...p, notes: e.target.value }))}
+                placeholder="Contoh: Modul Ajar Pertemuan 1-4"
+                className="input"
+              />
+            </div>
+          </div>
+        </form>
+      </Modal>
+
+      {/* MODE 2: WORKSPACE DUA PANEL (DITAHAN SEMENTARA) */}
+      {AI_DOC_GENERATOR_ENABLED && viewMode === 'editor' && (
+        <PerangkatTwoPaneWorkspace
           editingId={editingId}
-          docForm={docForm}
-          setDocForm={setDocForm}
-          content={content}
-          setContent={setContent}
-          templateValues={templateValues}
-          setTemplateValues={setTemplateValues}
+          currentUser={currentUser}
           teachingContext={teachingContext}
-          templates={templates}
           subjects={subjects}
           classes={classes}
           academicYear={academicYear}
           semester={semester}
           quota={quota}
+          docForm={docForm}
           onRefreshQuota={refreshQuota}
-          isReadOnlyRole={isReadOnlyRole}
-          saving={saving}
-          syncingWeights={syncingWeights}
-          isWeightValid={isWeightValid}
-          totalWeight={totalWeight}
-          isUploadedDoc={isUploadedDoc}
-          onSave={handleSaveDocument}
-          onSyncWeights={handleSyncWeights}
-          onOpenClone={() => {
-            setCloneTargetGrade(docForm.grade_level);
-            setCloneTargetClasses('');
-            setCloneTitle(`${docForm.title || docForm.subject_name} (Salinan)`);
-            setCloneModalOpen(true);
+          onBack={() => {
+            setViewMode('list');
+            loadWorkspace();
           }}
-          onBanner={setBanner}
         />
       )}
 
@@ -1043,6 +1652,7 @@ function PerangkatAjarContent() {
       {viewMode === 'templates' && canManageTemplates && (
         <TemplateManagerPanel
           templates={templates}
+          kurikulumMeta={kurikulumMeta}
           onTemplatesChanged={refreshTemplates}
           onBanner={setBanner}
           onBack={() => setViewMode('list')}
@@ -1050,226 +1660,65 @@ function PerangkatAjarContent() {
       )}
 
       {/* Modal Salin Lintas Kelas */}
-      {cloneModalOpen && (
-        <div className="fixed inset-0 z-50 bg-neutral-1000/45 flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
-          <div className="w-full max-w-md max-h-[90vh] flex flex-col overflow-hidden rounded-2xl border border-neutral-300 bg-neutral-50 shadow-xl my-auto">
-            <div className="shrink-0 px-5 py-4 border-b border-neutral-300 bg-primary-100/55 flex items-center justify-between">
-              <h3 className="text-base font-bold text-neutral-1000">
-                Salin Perangkat Ajar Lintas Kelas
-              </h3>
-              <button
-                type="button"
-                onClick={() => setCloneModalOpen(false)}
-                className="text-xs font-bold text-neutral-700 hover:text-neutral-1000 cursor-pointer p-1"
-              >
-                ✕
-              </button>
-            </div>
-            <form onSubmit={handleExecuteClone} className="flex flex-col flex-1 min-h-0 overflow-hidden">
-              <div className="flex-1 overflow-y-auto px-5 py-4 space-y-3">
-                <div>
-                  <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">
-                    Judul Salinan
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={cloneTitle}
-                    onChange={(e) => setCloneTitle(e.target.value)}
-                    className="w-full rounded-xl border border-neutral-300 bg-neutral-50 px-3 py-2 text-xs text-neutral-1000"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">
-                    Tingkat Target
-                  </label>
-                  <select
-                    value={cloneTargetGrade}
-                    onChange={(e) => setCloneTargetGrade(e.target.value)}
-                    className="w-full rounded-xl border border-neutral-300 bg-neutral-50 px-3 py-2 text-xs text-neutral-1000"
-                  >
-                    <option value="7">Kelas 7</option>
-                    <option value="8">Kelas 8</option>
-                    <option value="9">Kelas 9</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">
-                    Kelas Paralel Target
-                  </label>
-                  <input
-                    type="text"
-                    value={cloneTargetClasses}
-                    onChange={(e) => setCloneTargetClasses(e.target.value)}
-                    placeholder="Contoh: 7C, 7D, 7E"
-                    className="w-full rounded-xl border border-neutral-300 bg-neutral-50 px-3 py-2 text-xs text-neutral-1000"
-                  />
-                </div>
-              </div>
-              <div className="shrink-0 px-5 py-3.5 flex justify-end gap-2 border-t border-neutral-300 bg-neutral-100">
-                <button
-                  type="button"
-                  onClick={() => setCloneModalOpen(false)}
-                  className="px-4 py-2 rounded-full border border-neutral-300 bg-neutral-50 text-xs font-bold text-neutral-700 cursor-pointer"
-                >
-                  Batal
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 rounded-full bg-primary-500 text-xs font-bold text-neutral-50 hover:bg-primary-700 cursor-pointer"
-                >
-                  Buat Salinan
-                </button>
-              </div>
-            </form>
+      <Modal
+        isOpen={cloneModalOpen}
+        onClose={() => setCloneModalOpen(false)}
+        title="Salin Perangkat Ajar Lintas Kelas"
+        size="sm"
+        footerActions={
+          <>
+            <Button variant="secondary" onClick={() => setCloneModalOpen(false)}>
+              Batal
+            </Button>
+            <Button
+              type="submit"
+              form="clone-perangkat-form"
+              variant="primary"
+              startIcon={<Copy size={16} weight="duotone" aria-hidden="true" />}
+            >
+              Buat Salinan
+            </Button>
+          </>
+        }
+      >
+        <form id="clone-perangkat-form" onSubmit={handleExecuteClone} className="space-y-4">
+          <div className="field">
+            <label className="label required">Judul Salinan</label>
+            <input
+              type="text"
+              required
+              placeholder="Contoh: Modul Ajar Matematika Kelas 8 (Salinan)"
+              value={cloneTitle}
+              onChange={(e) => setCloneTitle(e.target.value)}
+              className="input"
+            />
           </div>
-        </div>
-      )}
-
-      {/* Modal Unggah Dokumen Jadi */}
-      {uploadModalOpen && (
-        <div className="fixed inset-0 z-50 bg-neutral-1000/45 flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
-          <div className="w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden rounded-2xl border border-neutral-300 bg-neutral-50 shadow-xl my-auto">
-            <div className="shrink-0 px-5 py-4 flex items-center justify-between border-b border-neutral-300 bg-primary-100/55">
-              <h3 className="text-base font-bold text-neutral-1000">
-                Unggah Dokumen Perangkat Ajar (PDF / DOCX)
-              </h3>
-              <button
-                type="button"
-                onClick={() => setUploadModalOpen(false)}
-                className="text-xs font-bold text-neutral-700 hover:text-neutral-1000 cursor-pointer p-1"
-              >
-                ✕
-              </button>
-            </div>
-
-            <form onSubmit={handleUploadSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
-              <div className="flex-1 overflow-y-auto px-5 py-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">
-                    Jenis Dokumen
-                  </label>
-                  <select
-                    value={uploadForm.doc_type}
-                    onChange={(e) => setUploadForm((p) => ({ ...p, doc_type: e.target.value }))}
-                    className="w-full rounded-xl border border-neutral-300 bg-neutral-50 px-3 py-2 text-xs font-semibold text-neutral-1000"
-                  >
-                    {DOC_TYPES.map((dt) => (
-                      <option key={dt.code} value={dt.code}>
-                        {dt.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">
-                    Tingkat Kelas
-                  </label>
-                  <select
-                    value={uploadForm.grade_level}
-                    onChange={(e) => setUploadForm((p) => ({ ...p, grade_level: e.target.value }))}
-                    className="w-full rounded-xl border border-neutral-300 bg-neutral-50 px-3 py-2 text-xs font-semibold text-neutral-1000"
-                  >
-                    <option value="7">Kelas 7</option>
-                    <option value="8">Kelas 8</option>
-                    <option value="9">Kelas 9</option>
-                  </select>
-                </div>
-                <div className="sm:col-span-2">
-                  <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">
-                    Mata Pelajaran
-                  </label>
-                  <select
-                    value={uploadForm.subject_code}
-                    onChange={(e) => {
-                      const code = e.target.value;
-                      const sObj = subjects.find((s) => s.code === code);
-                      setUploadForm((p) => ({
-                        ...p,
-                        subject_code: code,
-                        subject_name: sObj?.name || code,
-                      }));
-                    }}
-                    className="w-full rounded-xl border border-neutral-300 bg-neutral-50 px-3 py-2 text-xs font-semibold text-neutral-1000"
-                  >
-                    {subjects.map((s) => (
-                      <option key={s.code} value={s.code}>
-                        {s.name} ({s.code})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div className="sm:col-span-2">
-                  <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">
-                    Judul Dokumen
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={uploadForm.title}
-                    onChange={(e) => setUploadForm((p) => ({ ...p, title: e.target.value }))}
-                    className="w-full rounded-xl border border-neutral-300 bg-neutral-50 px-3 py-2 text-xs text-neutral-1000"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">
-                    Status Pengumpulan
-                  </label>
-                  <select
-                    value={uploadForm.status}
-                    onChange={(e) => setUploadForm((p) => ({ ...p, status: e.target.value }))}
-                    className="w-full rounded-xl border border-neutral-300 bg-neutral-50 px-3 py-2 text-xs font-semibold text-neutral-1000"
-                  >
-                    <option value="PUBLISHED">Diterbitkan (Siap &amp; Tercatat Tuntas)</option>
-                    <option value="DRAFT">Draf (Masih Konsep)</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">
-                    File Dokumen (Maks 15 MB)
-                  </label>
-                  <input
-                    type="file"
-                    required
-                    accept=".pdf,.docx,.doc,.xlsx,.pptx,.txt,.md"
-                    onChange={(e) => setUploadFile(e.target.files?.[0] || null)}
-                    className="w-full rounded-xl border border-neutral-300 bg-neutral-50 px-2.5 py-1.5 text-xs"
-                  />
-                </div>
-                <div className="sm:col-span-2">
-                  <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">
-                    Catatan Guru (Opsional)
-                  </label>
-                  <input
-                    type="text"
-                    value={uploadForm.notes}
-                    onChange={(e) => setUploadForm((p) => ({ ...p, notes: e.target.value }))}
-                    placeholder="Contoh: Modul Ajar Pertemuan 1-4"
-                    className="w-full rounded-xl border border-neutral-300 bg-neutral-50 px-3 py-2 text-xs text-neutral-1000"
-                  />
-                </div>
-              </div>
-
-              <div className="shrink-0 px-5 py-3.5 flex justify-end gap-2 border-t border-neutral-300 bg-neutral-100">
-                <button
-                  type="button"
-                  onClick={() => setUploadModalOpen(false)}
-                  className="px-4 py-2 rounded-full border border-neutral-300 bg-neutral-50 text-xs font-bold text-neutral-700 cursor-pointer"
-                >
-                  Batal
-                </button>
-                <button
-                  type="submit"
-                  disabled={uploadingDoc || !uploadFile}
-                  className="px-4 py-2 rounded-full bg-primary-500 text-xs font-bold text-neutral-50 hover:bg-primary-700 disabled:opacity-60 cursor-pointer"
-                >
-                  {uploadingDoc ? 'Mengunggah...' : 'Unggah & Simpan'}
-                </button>
-              </div>
-            </form>
+          <div className="field">
+            <label className="label">Tingkat Target</label>
+            <select
+              value={cloneTargetGrade}
+              onChange={(e) => setCloneTargetGrade(e.target.value)}
+              className="select"
+            >
+              {gradeLevels.map((gl) => (
+                <option key={gl.code} value={gl.code}>
+                  Kelas {gl.code} ({gl.roman})
+                </option>
+              ))}
+            </select>
           </div>
-        </div>
-      )}
+          <div className="field">
+            <label className="label">Kelas Paralel Target</label>
+            <input
+              type="text"
+              value={cloneTargetClasses}
+              onChange={(e) => setCloneTargetClasses(e.target.value)}
+              placeholder="Contoh: 7C, 7D, 7E"
+              className="input"
+            />
+          </div>
+        </form>
+      </Modal>
 
       {/* Modal Konfirmasi Hapus */}
       <ConfirmModal
@@ -1289,16 +1738,18 @@ function PerangkatAjarContent() {
 }
 
 export default function PerangkatAjarPage() {
+  const [isEditorMode, setIsEditorMode] = useState(false);
+
   return (
-    <AppShell>
+    <AppShell hideBackgroundDecor={isEditorMode}>
       <Suspense
         fallback={
-          <div className="rounded-xl border border-neutral-300 bg-neutral-50 p-8 text-center text-xs text-neutral-700">
-            Memuat modul perangkat pembelajaran...
+          <div className="page">
+            <LoadingSkeleton label="Memuat modul perangkat pembelajaran..." />
           </div>
         }
       >
-        <PerangkatAjarContent />
+        <PerangkatAjarContent onEditorModeChange={setIsEditorMode} />
       </Suspense>
     </AppShell>
   );

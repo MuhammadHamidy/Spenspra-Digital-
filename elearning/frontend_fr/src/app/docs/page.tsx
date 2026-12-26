@@ -1,22 +1,63 @@
 'use client';
 
-import { Text } from '@/components/Text';
+import { BookOpenText, CalendarBlank, House } from '@phosphor-icons/react';
+import { Badge, Button, PageHeader, Panel, Tile } from '@/components/ui';
+import { PageBackgroundDecor, useRevealOnScroll } from '@/components/MotionPrimitives';
 import NavLink from '@/components/navbar/NavLink';
 import Logo from '@/components/Logo';
-import Icon from '@/components/Icon';
 
 export default function DocsPage() {
+  const { ref, visible } = useRevealOnScroll(0);
+
   return (
-    <div className="font-sans grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20">
-      <Text variant={'heading'} level={'h1'}>
-        Ini Page Dokumentasi
-      </Text>
-      <NavLink href={'/'}>Kembali Ke Home</NavLink>
-      <div className="w-8 h-8 bg-amber-300">
-        <Icon name={'calendar'} />
+    <div className="page-hero-shell">
+      <PageBackgroundDecor />
+      <div className="page">
+        <PageHeader
+          badge="Dokumentasi"
+          category="akademik"
+          title="Ini Page Dokumentasi"
+          keyword="Dokumentasi"
+          actions={
+            <>
+              <Button
+                variant="secondary"
+                href="/"
+                startIcon={<House size={16} weight="duotone" aria-hidden="true" />}
+              >
+                Kembali Ke Home
+              </Button>
+              <Button
+                variant="primary"
+                href="/docs"
+                startIcon={<BookOpenText size={16} weight="duotone" aria-hidden="true" />}
+              >
+                Kembali Ke Docs
+              </Button>
+            </>
+          }
+        />
+
+        <div ref={ref} className={`reveal ${visible ? 'is-visible' : ''} reveal-d0`}>
+          <Panel
+            title="Dokumentasi Sistem"
+            icon={<BookOpenText size={20} weight="duotone" aria-hidden="true" />}
+            badges={<Badge tone="primary">Spenspra Belajar</Badge>}
+          >
+            <div className="tabs">
+              <NavLink href="/">Kembali Ke Home</NavLink>
+              <NavLink href="/docs">Kembali Ke Docs</NavLink>
+            </div>
+
+            <Tile tone="primary" className="flex flex-col items-center gap-4 text-center">
+              <span className="tile__icon" aria-hidden="true">
+                <CalendarBlank size={24} weight="duotone" />
+              </span>
+              <Logo />
+            </Tile>
+          </Panel>
+        </div>
       </div>
-      <NavLink href={'/docs'}>Kembali Ke Docs</NavLink>
-      <Logo />
     </div>
   );
 }

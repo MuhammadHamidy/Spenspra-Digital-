@@ -1,6 +1,19 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
+import {
+  ArrowDown,
+  ArrowsClockwise,
+  ArrowUp,
+  Books,
+  Eye,
+  FloppyDisk,
+  ListNumbers,
+  PencilSimple,
+  Plus,
+  Trash,
+} from '@phosphor-icons/react';
+import { Badge, Button, PageHeader, Panel } from '@/components/ui';
 import Modal from '@/components/Modal';
 import ConfirmModal from '@/components/ConfirmModal';
 import { courseApiAdapter } from '@/lib/rapor/courseApiAdapter';
@@ -36,6 +49,9 @@ export default function SubjectsManagementPage() {
   const [formCode, setFormCode] = useState('');
   const [formName, setFormName] = useState('');
   const [formSks, setFormSks] = useState(2);
+  const [formJp7, setFormJp7] = useState('');
+  const [formJp8, setFormJp8] = useState('');
+  const [formJp9, setFormJp9] = useState('');
   const [formDescription, setFormDescription] = useState('');
   const [formIsMulok, setFormIsMulok] = useState(false);
   const [formError, setFormError] = useState('');
@@ -191,6 +207,9 @@ export default function SubjectsManagementPage() {
     setFormCode('');
     setFormName('');
     setFormSks(2);
+    setFormJp7('');
+    setFormJp8('');
+    setFormJp9('');
     setFormDescription('Mata Pelajaran Kurikulum SMP Negeri 1 Prambon');
     setFormIsMulok(false);
     setFormError('');
@@ -202,6 +221,10 @@ export default function SubjectsManagementPage() {
     setFormCode(course.code || '');
     setFormName(course.name || '');
     setFormSks(course.sks || 2);
+    const jpg = course.jp_per_grade || {};
+    setFormJp7(jpg['7'] ? String(jpg['7']) : '');
+    setFormJp8(jpg['8'] ? String(jpg['8']) : '');
+    setFormJp9(jpg['9'] ? String(jpg['9']) : '');
     setFormDescription(course.description || '');
     setFormIsMulok(Boolean(course.isMulok));
     setFormError('');
@@ -215,6 +238,23 @@ export default function SubjectsManagementPage() {
       return;
     }
 
+    const jpPerGrade = {};
+    const gradeEntries = [
+      ['7', formJp7],
+      ['8', formJp8],
+      ['9', formJp9],
+    ];
+    for (const [gradeKey, rawVal] of gradeEntries) {
+      const trimmed = String(rawVal ?? '').trim();
+      if (!trimmed) continue;
+      const num = Number(trimmed);
+      if (!Number.isInteger(num) || num < 1 || num > 20) {
+        setFormError(`JP khusus Kelas ${gradeKey === '7' ? 'VII' : gradeKey === '8' ? 'VIII' : 'IX'} harus berupa angka 1 sampai 20.`);
+        return;
+      }
+      jpPerGrade[gradeKey] = num;
+    }
+
     setIsSubmitting(true);
     setFormError('');
 
@@ -223,6 +263,7 @@ export default function SubjectsManagementPage() {
         code: formCode.trim().toUpperCase(),
         name: formName.trim(),
         sks: Number(formSks) || 2,
+        jp_per_grade: jpPerGrade,
         description: formDescription.trim(),
       };
 
@@ -285,164 +326,119 @@ export default function SubjectsManagementPage() {
   };
 
   return (
-    <div className="max-w-7xl mx-auto space-y-6">
+    <div className="page space-y-6">
       {/* Header Halaman */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-slate-200">
-        <div>
-          <h1 className="text-xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
-            <span>Kelola & Urutan Mata Pelajaran e-Rapor</span>
-            <span className="px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 text-xs font-semibold border border-blue-200">
-              Format Cetak Resmi
-            </span>
-          </h1>
-          <p className="text-xs text-slate-500 mt-1">
-            Atur urutan cetak mata pelajaran kurikulum dan muatan lokal. Urutan di bawah ini akan otomatis muncul saat rapor siswa dicetak.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2.5">
-          <button
-            type="button"
+      <PageHeader
+        badge="Format Cetak Resmi"
+        category="erapor"
+        title="Kelola & Urutan Mata Pelajaran e-Rapor"
+        keyword="Mata Pelajaran"
+        subtitle="Atur urutan cetak mata pelajaran kurikulum dan muatan lokal. Urutan di bawah ini akan otomatis muncul saat rapor siswa dicetak."
+        actions={
+          <Button
+            variant="primary"
+            size="sm"
             onClick={openCreateModal}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#193D9B] hover:bg-[#153280] text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer"
+            startIcon={<Plus size={16} weight="duotone" />}
           >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4v16m8-8H4" />
-            </svg>
-            <span>Tambah Mapel Baru</span>
-          </button>
-        </div>
-      </div>
+            Tambah Mapel Baru
+          </Button>
+        }
+      />
 
       {/* Pesan Sukses / Error */}
       {successMsg && (
-        <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium flex items-center gap-2 animate-in fade-in">
-          <svg className="w-4 h-4 text-emerald-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 13l4 4L19 7" />
-          </svg>
+        <div className="alert alert-success">
           <span>{successMsg}</span>
         </div>
       )}
       {error && (
-        <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-medium flex items-center gap-2 animate-in fade-in">
-          <svg className="w-4 h-4 text-rose-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-          </svg>
+        <div className="alert alert-danger">
           <span>{error}</span>
         </div>
       )}
 
       {/* Toolbar Aksi Urutan Rapor */}
-      <div className="p-4 rounded-2xl bg-white border border-slate-200 shadow-xs flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-indigo-50 border border-indigo-100 text-indigo-700 flex items-center justify-center font-bold text-sm shrink-0">
-            ⇅
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h3 className="text-xs font-bold text-slate-900">
-                Pengaturan Susunan Urutan Cetak Rapor
-              </h3>
-              {hasUnsavedOrder && (
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300 animate-pulse">
-                  Urutan Belum Disimpan
-                </span>
-              )}
-            </div>
-            <p className="text-[11px] text-slate-500 mt-0.5">
-              Gunakan tombol naik (▲) atau turun (▼) pada tabel untuk memindahkan posisi mapel pada lembar cetak rapor.
-            </p>
-          </div>
-        </div>
+      <Panel
+        title="Pengaturan Susunan Urutan Cetak Rapor"
+        subtitle="Gunakan tombol naik (▲) atau turun (▼) pada tabel untuk memindahkan posisi mapel pada lembar cetak rapor."
+        icon={<ListNumbers size={20} weight="duotone" />}
+        badges={
+          hasUnsavedOrder ? (
+            <Badge category="menunggu">Urutan Belum Disimpan</Badge>
+          ) : null
+        }
+        action={
+          <>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setShowPrintPreview(!showPrintPreview)}
+              startIcon={<Eye size={16} weight="duotone" />}
+            >
+              {showPrintPreview ? 'Tutup Pratinjau' : 'Pratinjau Urutan Cetak'}
+            </Button>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setShowPrintPreview(!showPrintPreview)}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition cursor-pointer"
-          >
-            <span>{showPrintPreview ? 'Tutup Pratinjau' : '👁️ Pratinjau Urutan Cetak'}</span>
-          </button>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={handleResetOrder}
+              startIcon={<ArrowsClockwise size={16} weight="duotone" />}
+              title="Kembalikan urutan ke format standar bawaan"
+            >
+              Reset Urutan
+            </Button>
 
-          <button
-            type="button"
-            onClick={handleResetOrder}
-            className="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-rose-50 text-rose-600 hover:text-rose-700 text-xs font-semibold transition cursor-pointer"
-            title="Kembalikan urutan ke format standar bawaan"
-          >
-            <span>↺ Reset Urutan</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={handleSaveOrder}
-            className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold shadow-xs transition cursor-pointer ${
-              hasUnsavedOrder
-                ? 'bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white ring-2 ring-emerald-400/50'
-                : 'bg-indigo-600 hover:bg-indigo-700 text-white'
-            }`}
-          >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4" />
-            </svg>
-            <span>Simpan Urutan Rapor</span>
-          </button>
-        </div>
-      </div>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={handleSaveOrder}
+              startIcon={<FloppyDisk size={16} weight="duotone" />}
+            >
+              Simpan Urutan Rapor
+            </Button>
+          </>
+        }
+      />
 
       {/* Pratinjau Lembar Cetak Rapor (Expandable) */}
       {showPrintPreview && (
-        <div className="p-4 rounded-2xl bg-gradient-to-br from-indigo-50/70 to-slate-50 border border-indigo-200 shadow-xs space-y-3 animate-in fade-in">
-          <div className="flex items-center justify-between border-b border-indigo-200/80 pb-2">
-            <div className="flex items-center gap-2">
-              <span className="text-base">📄</span>
-              <h4 className="text-xs font-bold text-indigo-950">
-                Pratinjau Urutan Cetak pada Tabel Nilai Rapor Siswa
-              </h4>
-            </div>
-            <span className="text-[11px] text-indigo-700 font-semibold">
+        <Panel
+          title="Pratinjau Urutan Cetak pada Tabel Nilai Rapor Siswa"
+          icon={<Eye size={20} weight="duotone" />}
+          badges={
+            <Badge category="akademik">
               Total {printPreviewRows.length} Baris Cetak
-            </span>
-          </div>
-
-          <div className="bg-white rounded-xl border border-indigo-100 overflow-hidden">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-indigo-50/50 border-b border-indigo-100 text-indigo-900 font-bold">
+            </Badge>
+          }
+        >
+          <div className="table-wrap">
+            <table className="table">
+              <thead>
                 <tr>
-                  <th className="py-2 px-3 w-12 text-center">No</th>
-                  <th className="py-2 px-3 w-24">Kode</th>
-                  <th className="py-2 px-3">Mata Pelajaran di Lembar Rapor</th>
-                  <th className="py-2 px-3 w-32 text-center">Kategori</th>
+                  <th className="w-12 text-center">No</th>
+                  <th className="w-24">Kode</th>
+                  <th>Mata Pelajaran di Lembar Rapor</th>
+                  <th className="w-32 text-center">Kategori</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-indigo-50">
+              <tbody>
                 {printPreviewRows.map((item, idx) => (
-                  <tr
-                    key={item.code || idx}
-                    className={
-                      item.isMulokHeader
-                        ? 'bg-amber-50/60 font-bold text-amber-900'
-                        : item.isMulokItem
-                        ? 'bg-indigo-50/20'
-                        : 'hover:bg-slate-50'
-                    }
-                  >
-                    <td className="py-1.5 px-3 text-center font-bold text-slate-700">
+                  <tr key={item.code || idx}>
+                    <td className="text-center font-semibold">
                       {item.no || (item.sub ? `(${item.sub})` : '')}
                     </td>
-                    <td className="py-1.5 px-3 font-mono font-semibold text-indigo-700">
-                      {item.code}
-                    </td>
-                    <td className={`py-1.5 px-3 ${item.isMulokItem ? 'pl-6 text-slate-700' : 'text-slate-900 font-semibold'}`}>
+                    <td className="font-semibold">{item.code}</td>
+                    <td className={item.isMulokItem ? 'pl-6' : 'font-semibold'}>
                       {item.name}
                     </td>
-                    <td className="py-1.5 px-3 text-center">
+                    <td className="text-center">
                       {item.isMulokHeader ? (
-                        <span className="text-[10px] font-bold text-amber-700 uppercase">Header Mulok</span>
+                        <Badge category="menunggu">Header Mulok</Badge>
                       ) : item.isMulokItem ? (
-                        <span className="text-[10px] font-semibold text-purple-700">Muatan Lokal</span>
+                        <Badge category="rapor">Muatan Lokal</Badge>
                       ) : (
-                        <span className="text-[10px] font-semibold text-blue-700">Mapel Utama</span>
+                        <Badge category="akademik">Mapel Utama</Badge>
                       )}
                     </td>
                   </tr>
@@ -450,75 +446,65 @@ export default function SubjectsManagementPage() {
               </tbody>
             </table>
           </div>
-        </div>
+        </Panel>
       )}
 
       {/* Bar Pencarian & Filter */}
-      <div className="bg-white border border-slate-200 p-3.5 rounded-xl flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 shadow-xs">
-        <div className="flex items-center gap-2">
-          <span className="text-xs font-semibold text-slate-700">Total Mata Pelajaran:</span>
-          <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 font-semibold text-xs border border-slate-200">
-            {courses.length} Mapel
-          </span>
-          <span className="text-xs text-slate-400">|</span>
-          <span className="text-xs text-slate-500">
-            {courses.filter((c) => !c.isMulok).length} Mapel Utama • {courses.filter((c) => c.isMulok).length} Muatan Lokal
-          </span>
-        </div>
-
-        <div className="w-full sm:w-80">
-          <div className="relative">
-            <span className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-              </svg>
+      <Panel>
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="list-title">Total Mata Pelajaran:</span>
+            <Badge category="rapor">{courses.length} Mapel</Badge>
+            <span className="list-meta">
+              • {courses.filter((c) => !c.isMulok).length} Mapel Utama •{' '}
+              {courses.filter((c) => c.isMulok).length} Muatan Lokal
             </span>
-            <input
-              type="text"
-              placeholder="Cari kode atau nama mata pelajaran..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-[#193D9B]/15 focus:border-[#193D9B] transition-colors"
-            />
           </div>
+
+          <input
+            type="text"
+            placeholder="Cari kode atau nama mata pelajaran..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="input w-full sm:w-80"
+          />
         </div>
-      </div>
+      </Panel>
 
       {/* Tabel Mata Pelajaran dengan Pengaturan Urutan */}
-      <div className="bg-white border border-slate-200/90 rounded-2xl overflow-hidden shadow-xs">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50/80 border-b border-slate-200 text-slate-700">
+      <Panel
+        title="Daftar Mata Pelajaran e-Rapor"
+        icon={<Books size={20} weight="duotone" />}
+        badges={<Badge category="rapor">{filteredCourses.length} Mapel</Badge>}
+      >
+        <div className="table-wrap">
+          <table className="table">
+            <thead>
               <tr>
-                <th className="py-3 px-3 font-semibold w-28 text-center">Urutan Rapor</th>
-                <th className="py-3 px-3 font-semibold w-20">Kode</th>
-                <th className="py-3 px-4 font-semibold">Nama Mata Pelajaran</th>
-                <th className="py-3 px-3 font-semibold w-36 text-center">Kategori Rapor</th>
-                <th className="py-3 px-3 font-semibold w-24 text-center">Jam / SKS</th>
-                <th className="py-3 px-4 font-semibold">Keterangan</th>
-                <th className="py-3 px-3 font-semibold w-28 text-center">Status</th>
-                <th className="py-3 px-3 text-right font-semibold w-32">Aksi</th>
+                <th className="w-28 text-center">Urutan Rapor</th>
+                <th className="w-20">Kode</th>
+                <th>Nama Mata Pelajaran</th>
+                <th className="w-36 text-center">Kategori Rapor</th>
+                <th className="w-24 text-center">Jam / SKS</th>
+                <th>Keterangan</th>
+                <th className="w-28 text-center">Status</th>
+                <th className="text-right w-32">Aksi</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody>
               {isLoading ? (
                 <tr>
-                  <td colSpan="8" className="py-12 text-center text-slate-500">
-                    <div className="inline-flex items-center gap-2">
-                      <span className="w-4 h-4 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin" />
-                      <span>Memuat mata pelajaran...</span>
-                    </div>
+                  <td colSpan="8" className="text-center py-8">
+                    <span className="list-meta">Memuat mata pelajaran...</span>
                   </td>
                 </tr>
               ) : filteredCourses.length === 0 ? (
                 <tr>
-                  <td colSpan="8" className="py-12 text-center text-slate-500">
-                    <div className="max-w-xs mx-auto">
-                      <p className="font-semibold text-slate-700">Tidak ada mata pelajaran ditemukan</p>
-                      <p className="text-[11px] text-slate-400 mt-1">
-                        Coba kata kunci lain atau tambahkan mata pelajaran baru.
-                      </p>
-                    </div>
+                  <td colSpan="8" className="text-center py-8">
+                    <p className="list-title">Tidak ada mata pelajaran ditemukan</p>
+                    <p className="list-meta mt-1">
+                      Coba kata kunci lain atau tambahkan mata pelajaran baru.
+                    </p>
                   </td>
                 </tr>
               ) : (
@@ -528,103 +514,105 @@ export default function SubjectsManagementPage() {
                   const isLast = originalIndex === courses.length - 1;
 
                   return (
-                    <tr
-                      key={course.id || course.code || idx}
-                      className={`hover:bg-slate-50/80 transition-colors ${
-                        course.isMulok ? 'bg-purple-50/20' : ''
-                      }`}
-                    >
+                    <tr key={course.id || course.code || idx}>
                       {/* Kolom Pengatur Urutan Rapor */}
-                      <td className="py-2.5 px-3 text-center">
-                        <div className="inline-flex items-center gap-1 bg-slate-100/90 rounded-lg p-0.5 border border-slate-200">
-                          <button
-                            type="button"
+                      <td className="text-center whitespace-nowrap">
+                        <div className="inline-flex flex-nowrap items-center justify-center gap-1.5">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="btn-icon !w-8 !h-8 !min-h-0 !p-0 shrink-0"
                             disabled={isFirst}
                             onClick={() => moveCourseUp(originalIndex)}
-                            className="w-6 h-6 rounded flex items-center justify-center text-slate-700 hover:bg-white hover:text-indigo-700 disabled:opacity-30 disabled:hover:bg-transparent cursor-pointer font-bold text-xs transition"
                             title="Geser Naik (Mata pelajaran tampil lebih atas)"
+                            aria-label="Geser Naik"
                           >
-                            ▲
-                          </button>
-                          <span className="w-6 text-center font-bold text-xs text-slate-800">
+                            <ArrowUp size={15} weight="bold" />
+                          </Button>
+                          <span className="list-title inline-flex items-center justify-center w-6 text-center tabular-nums">
                             {originalIndex + 1}
                           </span>
-                          <button
-                            type="button"
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="btn-icon !w-8 !h-8 !min-h-0 !p-0 shrink-0"
                             disabled={isLast}
                             onClick={() => moveCourseDown(originalIndex)}
-                            className="w-6 h-6 rounded flex items-center justify-center text-slate-700 hover:bg-white hover:text-indigo-700 disabled:opacity-30 disabled:hover:bg-transparent cursor-pointer font-bold text-xs transition"
                             title="Geser Turun (Mata pelajaran tampil lebih bawah)"
+                            aria-label="Geser Turun"
                           >
-                            ▼
-                          </button>
+                            <ArrowDown size={15} weight="bold" />
+                          </Button>
                         </div>
                       </td>
 
-                      <td className="py-2.5 px-3">
-                        <span className="inline-flex items-center px-2 py-0.5 rounded font-mono font-bold text-xs bg-indigo-50 text-indigo-700 border border-indigo-200/80">
-                          {course.code}
-                        </span>
+                      <td>
+                        <Badge category="akademik">{course.code}</Badge>
                       </td>
 
-                      <td className="py-2.5 px-4">
-                        <span className="font-bold text-slate-900 block text-xs">{course.name}</span>
+                      <td>
+                        <span className="list-title block">{course.name}</span>
                         {course.id && (
-                          <span className="text-[10px] text-slate-400 font-mono">ID: {course.id}</span>
+                          <span className="list-meta">ID: {course.id}</span>
                         )}
                       </td>
 
                       {/* Kategori Rapor (Mapel Utama vs Muatan Lokal) */}
-                      <td className="py-2.5 px-3 text-center">
-                        <button
-                          type="button"
+                      <td className="text-center">
+                        <Button
+                          variant={course.isMulok ? 'secondary' : 'ghost'}
+                          size="sm"
                           onClick={() => toggleCourseMulok(originalIndex)}
-                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold border transition cursor-pointer ${
-                            course.isMulok
-                              ? 'bg-purple-50 text-purple-700 border-purple-200 hover:bg-purple-100'
-                              : 'bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100'
-                          }`}
                           title="Klik untuk mengubah kategori antara Mapel Utama dan Muatan Lokal"
                         >
-                          <span>{course.isMulok ? '🎨 Muatan Lokal' : '📘 Mapel Utama'}</span>
-                        </button>
+                          {course.isMulok ? 'Muatan Lokal' : 'Mapel Utama'}
+                        </Button>
                       </td>
 
-                      <td className="py-2.5 px-3 text-center tabular-nums font-semibold text-slate-700">
-                        {course.sks || 2} Jam
-                      </td>
-
-                      <td className="py-2.5 px-4 text-slate-600 text-[11px]">
-                        {course.description || (
-                          <span className="text-slate-400 italic">Mata Pelajaran Kurikulum SMPN 1 Prambon</span>
+                      <td className="text-center font-semibold">
+                        <div>{course.sks || 2} Jam</div>
+                        {course.jp_per_grade && Object.keys(course.jp_per_grade).length > 0 && (
+                          <div className="list-meta font-normal mt-0.5">
+                            {['7', '8', '9']
+                              .filter((g) => Number(course.jp_per_grade[g]) > 0)
+                              .map((g) => `${g === '7' ? 'VII' : g === '8' ? 'VIII' : 'IX'}: ${course.jp_per_grade[g]}`)
+                              .join(' · ')} JP
+                          </div>
                         )}
                       </td>
 
-                      <td className="py-2.5 px-3 text-center">
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold">
-                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                          Aktif Rapor
-                        </span>
+                      <td>
+                        {course.description ? (
+                          <span className="list-meta">{course.description}</span>
+                        ) : (
+                          <span className="list-meta">Mata Pelajaran Kurikulum SMPN 1 Prambon</span>
+                        )}
                       </td>
 
-                      <td className="py-2.5 px-3 text-right">
-                        <div className="flex justify-end gap-1">
-                          <button
-                            type="button"
+                      <td className="text-center">
+                        <Badge category="berhasil">Aktif Rapor</Badge>
+                      </td>
+
+                      <td className="text-right">
+                        <div className="actions justify-end">
+                          <Button
+                            variant="secondary"
+                            size="sm"
                             onClick={() => openEditModal(course)}
-                            className="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs cursor-pointer transition"
+                            startIcon={<PencilSimple size={16} weight="duotone" />}
                             title="Ubah nama atau kode mata pelajaran"
                           >
                             Edit
-                          </button>
-                          <button
-                            type="button"
+                          </Button>
+                          <Button
+                            variant="danger"
+                            size="sm"
                             onClick={() => handleDelete(course)}
-                            className="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-semibold text-xs cursor-pointer transition"
+                            startIcon={<Trash size={16} weight="duotone" />}
                             title="Hapus mata pelajaran dari rapor"
                           >
                             Hapus
-                          </button>
+                          </Button>
                         </div>
                       </td>
                     </tr>
@@ -634,7 +622,7 @@ export default function SubjectsManagementPage() {
             </tbody>
           </table>
         </div>
-      </div>
+      </Panel>
 
       {/* Modal Tambah / Edit Mata Pelajaran */}
       <Modal
@@ -642,115 +630,148 @@ export default function SubjectsManagementPage() {
         onClose={() => setIsModalOpen(false)}
         title={editingCourse ? `Edit Mata Pelajaran: ${editingCourse.name}` : 'Tambah Mata Pelajaran Baru'}
       >
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} className="form space-y-4">
           {formError && (
-            <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold">
-              {formError}
+            <div className="alert alert-danger">
+              <span>{formError}</span>
             </div>
           )}
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">
-                Kode Mapel <span className="text-red-500">*</span>
-              </label>
+            <div className="field">
+              <label className="label">Kode Mapel *</label>
               <input
                 type="text"
                 required
                 value={formCode}
                 onChange={(e) => setFormCode(e.target.value)}
                 placeholder="Misal: BJ, BTQ, INF"
-                className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-mono font-bold text-slate-900 focus:outline-none focus:bg-white focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 uppercase"
+                className="input uppercase font-semibold"
               />
             </div>
 
-            <div className="sm:col-span-2">
-              <label className="block text-xs font-bold text-slate-700 mb-1">
-                Nama Mata Pelajaran <span className="text-red-500">*</span>
-              </label>
+            <div className="field sm:col-span-2">
+              <label className="label">Nama Mata Pelajaran *</label>
               <input
                 type="text"
                 required
                 value={formName}
                 onChange={(e) => setFormName(e.target.value)}
                 placeholder="Misal: Bahasa Jawa, Baca Tulis Al-Qur'an (BTQ)"
-                className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs text-slate-900 focus:outline-none focus:bg-white focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600"
+                className="input"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">
-                Alokasi Jam Belajar / Minggu
-              </label>
+            <div className="field">
+              <label className="label">Alokasi Jam Belajar / Minggu</label>
               <input
                 type="number"
                 min="1"
                 max="10"
                 value={formSks}
                 onChange={(e) => setFormSks(e.target.value)}
-                className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold text-slate-900 focus:outline-none focus:bg-white focus:ring-2 focus:ring-[#193D9B]/15 focus:border-[#193D9B]"
+                className="input"
               />
             </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Keterangan / Kategori
-              </label>
+            <div className="field">
+              <label className="label">Keterangan / Kategori</label>
               <input
                 type="text"
                 value={formDescription}
                 onChange={(e) => setFormDescription(e.target.value)}
                 placeholder="Misal: Muatan Lokal Daerah, Wajib Kurikulum Merdeka"
-                className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs text-slate-900 focus:outline-none focus:bg-white focus:ring-2 focus:ring-[#193D9B]/15 focus:border-[#193D9B]"
+                className="input"
               />
+            </div>
+          </div>
+
+          <div className="kv-panel space-y-2">
+            <div>
+              <div className="list-title">JP per Tingkat (Opsional)</div>
+              <div className="list-meta mt-0.5">
+                Kosongkan jika sama dengan jam default di atas.
+              </div>
+            </div>
+            <div className="grid grid-cols-3 gap-3">
+              <div className="field">
+                <label className="label">Kelas VII</label>
+                <input
+                  type="number"
+                  min="1"
+                  max="20"
+                  value={formJp7}
+                  onChange={(e) => setFormJp7(e.target.value)}
+                  placeholder={`Sama (${formSks || 2} JP)`}
+                  className="input"
+                />
+              </div>
+              <div className="field">
+                <label className="label">Kelas VIII</label>
+                <input
+                  type="number"
+                  min="1"
+                  max="20"
+                  value={formJp8}
+                  onChange={(e) => setFormJp8(e.target.value)}
+                  placeholder={`Sama (${formSks || 2} JP)`}
+                  className="input"
+                />
+              </div>
+              <div className="field">
+                <label className="label">Kelas IX</label>
+                <input
+                  type="number"
+                  min="1"
+                  max="20"
+                  value={formJp9}
+                  onChange={(e) => setFormJp9(e.target.value)}
+                  placeholder={`Sama (${formSks || 2} JP)`}
+                  className="input"
+                />
+              </div>
             </div>
           </div>
 
           {/* Opsi Kategori Muatan Lokal */}
-          <div className="p-3 rounded-xl bg-purple-50/70 border border-purple-200 flex items-center justify-between gap-3">
+          <label className="kv-panel flex-row items-center justify-between gap-3 cursor-pointer">
             <div>
-              <div className="text-xs font-bold text-purple-900">Kelompokkan sebagai Muatan Lokal (Mulok)</div>
-              <div className="text-[11px] text-purple-700 mt-0.5">
+              <div className="list-title">Kelompokkan sebagai Muatan Lokal (Mulok)</div>
+              <div className="list-meta mt-0.5">
                 Jika diaktifkan, mata pelajaran ini otomatis tercetak pada sub-bagian Muatan Lokal (a, b, c...) di lembar rapor.
               </div>
             </div>
-            <label className="relative inline-flex items-center cursor-pointer">
-              <input
-                type="checkbox"
-                checked={formIsMulok}
-                onChange={(e) => setFormIsMulok(e.target.checked)}
-                className="sr-only peer"
-              />
-              <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-purple-600"></div>
-            </label>
-          </div>
+            <input
+              type="checkbox"
+              checked={formIsMulok}
+              onChange={(e) => setFormIsMulok(e.target.checked)}
+              className="w-4 h-4 shrink-0"
+            />
+          </label>
 
-          <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600 flex items-start gap-2">
-            <svg className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-            </svg>
-            <span className="leading-relaxed">
+          <div className="kv-panel">
+            <p className="list-meta m-0">
               Mata pelajaran yang disimpan akan langsung tersedia di menu <strong>Pengampu Mata Pelajaran per Kelas</strong> dan format cetak lembar rapor.
-            </span>
+            </p>
           </div>
 
-          <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
-            <button
-              type="button"
+          <div className="modal-foot">
+            <Button
+              variant="ghost"
               onClick={() => setIsModalOpen(false)}
-              className="px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium cursor-pointer transition-colors"
             >
               Batal
-            </button>
-            <button
+            </Button>
+            <Button
               type="submit"
+              variant="primary"
+              loading={isSubmitting}
               disabled={isSubmitting}
-              className="px-4 py-2 rounded-xl bg-[#193D9B] hover:bg-[#153280] text-white text-xs font-semibold transition-colors shadow-xs cursor-pointer disabled:opacity-50"
             >
               {isSubmitting ? 'Menyimpan...' : editingCourse ? 'Simpan Perubahan' : 'Tambahkan Mapel'}
-            </button>
+            </Button>
           </div>
         </form>
       </Modal>

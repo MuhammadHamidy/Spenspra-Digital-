@@ -32,18 +32,19 @@ export default function Pagination({
   }
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 bg-white border-t border-slate-200 text-xs text-slate-600 print:hidden select-none">
-      <div className="flex items-center gap-3">
-        <span>
-          Menampilkan <strong className="font-semibold text-slate-900">{startItem}–{endItem}</strong> dari <strong className="font-semibold text-slate-900">{totalItems}</strong> {itemLabel}
+    <div className="topbar pagination print:hidden select-none">
+      <div className="actions">
+        <span className="list-meta">
+          Menampilkan <strong>{startItem}–{endItem}</strong> dari <strong>{totalItems}</strong> {itemLabel}
         </span>
         {onPageSizeChange && (
-          <div className="flex items-center gap-1.5 ml-2">
-            <span className="text-slate-400">Tampilkan:</span>
+          <div className="flex items-center gap-2">
+            <span className="hint">Tampilkan:</span>
             <select
               value={pageSize}
+              aria-label="Pilih jumlah baris per halaman"
               onChange={(e) => onPageSizeChange(Number(e.target.value))}
-              className="rounded-md border border-slate-200 bg-white px-2 py-1 text-xs text-slate-800 outline-none focus:border-blue-500 cursor-pointer"
+              className="select w-auto"
             >
               {pageSizeOptions.map((opt) => (
                 <option key={opt} value={opt}>
@@ -55,19 +56,19 @@ export default function Pagination({
         )}
       </div>
 
-      <div className="flex items-center gap-1">
+      <div className="actions justify-center">
         <button
           type="button"
           onClick={() => onPageChange(Math.max(1, currentPage - 1))}
           disabled={currentPage <= 1}
-          className="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-medium hover:bg-slate-50 disabled:opacity-30 disabled:cursor-not-allowed transition cursor-pointer"
+          className="btn btn-secondary btn-sm"
         >
           Sebelumnya
         </button>
 
         {pages.map((p, idx) =>
           p === '...' ? (
-            <span key={`dots-${idx}`} className="px-2 py-1 text-slate-400">
+            <span key={`dots-${idx}`} className="hint px-2">
               …
             </span>
           ) : (
@@ -75,10 +76,8 @@ export default function Pagination({
               key={p}
               type="button"
               onClick={() => onPageChange(p)}
-              className={`min-w-8 h-8 rounded-lg text-xs font-semibold transition cursor-pointer ${
-                currentPage === p
-                  ? 'bg-blue-600 text-white shadow-xs'
-                  : 'border border-slate-200 text-slate-700 hover:bg-slate-50'
+              className={`btn btn-sm btn-icon ${
+                currentPage === p ? 'btn-primary' : 'btn-secondary'
               }`}
             >
               {p}
@@ -90,7 +89,7 @@ export default function Pagination({
           type="button"
           onClick={() => onPageChange(Math.min(totalPages, currentPage + 1))}
           disabled={currentPage >= totalPages}
-          className="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-medium hover:bg-slate-50 disabled:opacity-30 disabled:cursor-not-allowed transition cursor-pointer"
+          className="btn btn-secondary btn-sm"
         >
           Berikutnya
         </button>

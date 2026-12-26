@@ -1,21 +1,33 @@
 'use client';
 
 import React, { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
-import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
+import {
+  ChatsCircle,
+  CheckCircle,
+  ClipboardText,
+  ListBullets,
+  Plus,
+  ShieldWarning,
+  SignIn,
+  Siren,
+  SlidersHorizontal,
+  Trash,
+  Warning,
+  X,
+} from '@phosphor-icons/react';
 import AppShell, { useKesiswaanAuth } from '@/components/AppShell';
 import ConfirmModal from '@/components/ConfirmModal';
 import LoadingSkeleton from '@/components/LoadingSkeleton';
 import Toast from '@/components/Toast';
+import { Badge, Button, PageHeader, Panel, StatCard, Tile } from '@/components/ui';
 import {
-  ACHIEVEMENT_LEVELS,
   VIOLATION_LEVELS,
   kesiswaanApi,
 } from '@/lib/kesiswaanApi';
 import {
   buildSsoLoginUrl,
   canManageDiscipline,
-  canRecordAchievement,
   isStudentRole,
 } from '@/lib/tokenStorage';
 
@@ -27,9 +39,11 @@ function todayIso() {
   return `${y}-${m}-${d}`;
 }
 
-function levelBadge(level) {
-  const found = VIOLATION_LEVELS.find((l) => l.code === String(level || '').toUpperCase());
-  return found ? found.badgeClass : 'bg-[#F8F9FC] text-[#172033] border-[#E5E7EB]';
+function levelTone(level) {
+  const code = String(level || '').toUpperCase();
+  if (code === 'BERAT') return 'danger';
+  if (code === 'SEDANG') return 'info';
+  return 'warning';
 }
 
 function KetertibanContent() {
@@ -37,20 +51,22 @@ function KetertibanContent() {
   const { user, role, period, loading } = useKesiswaanAuth();
   const initialTab = String(searchParams?.get('tab') || 'pelanggaran').toLowerCase();
   const [activeTab, setActiveTab] = useState(
-    ['pelanggaran', 'katalog', 'prestasi'].includes(initialTab) ? initialTab : 'pelanggaran'
+    ['pelanggaran', 'katalog'].includes(initialTab) ? initialTab : 'pelanggaran'
   );
 
   const isSiswa = isStudentRole(role);
   const canManage = canManageDiscipline(role);
-  const canAchieve = canRecordAchievement(role);
 
   const [students, setStudents] = useState([]);
+  const [teachers, setTeachers] = useState([]);
   const [categories, setCategories] = useState([]);
   const [violations, setViolations] = useState([]);
-  const [achievements, setAchievements] = useState([]);
   const [summary, setSummary] = useState(null);
+  const [settings, setSettings] = useState({ red_threshold: 100, warning_threshold: 50, is_configured: false });
+  const [thresholdForm, setThresholdForm] = useState({ red_threshold: '100', warning_threshold: '50' });
+  const [savingThreshold, setSavingThreshold] = useState(false);
+  const [reporterTeacherId, setReporterTeacherId] = useState('');
   const [myViolations, setMyViolations] = useState({ total_points: 0, threshold_alert: null, violations: [] });
-  const [myAchievements, setMyAchievements] = useState([]);
 
   const [studentQuery, setStudentQuery] = useState('');
   const [selectedStudent, setSelectedStudent] = useState(null);
@@ -59,6 +75,8 @@ function KetertibanContent() {
   const [loadingData, setLoadingData] = useState(false);
   const [banner, setBanner] = useState(null);
   const [deleteRequest, setDeleteRequest] = useState(null);
+  const [isFormOpen, setIsFormOpen] = useState(false);
+  const [showManualStudent, setShowManualStudent] = useState(false);
 
   const [violForm, setViolForm] = useState({
     category_id: '',
@@ -76,22 +94,16 @@ function KetertibanContent() {
     description: '',
   });
 
-  const [achForm, setAchForm] = useState({
-    title: '',
-    level: 'KABUPATEN',
-    rank_or_predicate: '',
-    achieved_date: todayIso(),
-    organizer: '',
-    certificate_url: '',
-    notes: '',
-  });
-
   useEffect(() => {
     if (!user || isSiswa) return;
-    kesiswaanApi
-      .listSchoolPeople('SISWA')
-      .then((list) => {
-        setStudents(Array.isArray(list) ? list.filter((s) => s && s.is_active !== false) : []);
+    setReporterTeacherId((prev) => prev || user.id || '');
+    Promise.all([
+      kesiswaanApi.listSchoolPeople('SISWA'),
+      kesiswaanApi.listSchoolPeople('GURU'),
+    ])
+      .then(([sList, tList]) => {
+        setStudents(Array.isArray(sList) ? sList.filter((s) => s && s.is_active !== false) : []);
+        setTeachers(Array.isArray(tList) ? tList.filter((t) => t && t.is_active !== false) : []);
       })
       .catch(() => {});
   }, [user, isSiswa]);
@@ -101,22 +113,20 @@ function KetertibanContent() {
     setLoadingData(true);
     try {
       if (isSiswa) {
-        const [vRes, aRes, cRes] = await Promise.all([
+        const [vRes, cRes] = await Promise.all([
           kesiswaanApi.getMyViolations({ nisn: user.nisn || '' }),
-          kesiswaanApi.getMyAchievements({ nisn: user.nisn || '' }),
           kesiswaanApi.listCategories(true),
         ]);
         if (vRes?.success && vRes.data) setMyViolations(vRes.data);
-        if (aRes?.success && Array.isArray(aRes.data)) setMyAchievements(aRes.data);
         if (cRes?.success && Array.isArray(cRes.data)) setCategories(cRes.data);
         return;
       }
 
-      const [catRes, violRes, achRes, sumRes] = await Promise.all([
+      const [catRes, violRes, sumRes, setRes] = await Promise.all([
         kesiswaanApi.listCategories(false),
         kesiswaanApi.listViolations({ className: classFilter }),
-        kesiswaanApi.listAchievements({ className: classFilter }),
         kesiswaanApi.getDisciplineSummary(),
+        kesiswaanApi.getDisciplineSettings(),
       ]);
 
       if (catRes?.success && Array.isArray(catRes.data)) {
@@ -130,8 +140,14 @@ function KetertibanContent() {
         }
       }
       if (violRes?.success && Array.isArray(violRes.data)) setViolations(violRes.data);
-      if (achRes?.success && Array.isArray(achRes.data)) setAchievements(achRes.data);
       if (sumRes?.success && sumRes.data) setSummary(sumRes.data);
+      if (setRes?.success && setRes.data) {
+        setSettings(setRes.data);
+        setThresholdForm({
+          red_threshold: String(setRes.data.red_threshold || 100),
+          warning_threshold: String(setRes.data.warning_threshold || 50),
+        });
+      }
     } finally {
       setLoadingData(false);
     }
@@ -178,8 +194,9 @@ function KetertibanContent() {
 
   const handleRecordViolation = async (e) => {
     e.preventDefault();
-    if (!canManage || !effectiveStudent || !violForm.category_id) return;
+    if (isSiswa || !effectiveStudent || !violForm.category_id) return;
     setBanner(null);
+    const pickedTeacher = teachers.find((t) => t.id === reporterTeacherId);
     const res = await kesiswaanApi.recordViolation({
       academic_year: period.academicYear,
       semester: period.semester,
@@ -192,19 +209,51 @@ function KetertibanContent() {
       incident_date: violForm.incident_date,
       description: violForm.description,
       action_taken: violForm.action_taken,
+      reporter_teacher_sso_id: pickedTeacher?.id || user?.id || '',
+      reporter_teacher_name: pickedTeacher?.full_name || user?.name || user?.full_name || '',
     });
     if (res?.success && res.data) {
       const alert = res.data.threshold_alert;
       setBanner({
-        type: alert?.notify_walas ? 'warning' : 'success',
-        message: alert?.notify_walas
-          ? `Pelanggaran dicatat. PERINGATAN WALI KELAS: Total poin ${effectiveStudent.name} kini ${alert.total_points} (${alert.alert_title}).`
-          : `Pelanggaran untuk ${effectiveStudent.name} berhasil dicatat (Total poin: ${alert?.total_points || 0}).`,
+        type: alert?.is_red_status ? 'error' : alert?.notify_walas ? 'warning' : 'success',
+        message: alert?.is_red_status
+          ? `STATUS MERAH: Total poin ${effectiveStudent.name} mencapai ${alert.total_points} / ${alert.red_threshold} poin.`
+          : alert?.notify_walas
+            ? `Pelanggaran dicatat. PERINGATAN WALI KELAS: Total poin ${effectiveStudent.name} kini ${alert.total_points} (${alert.alert_title}).`
+            : `Pelanggaran untuk ${effectiveStudent.name} berhasil dicatat (Total poin: ${alert?.total_points || 0}).`,
       });
       setViolForm((p) => ({ ...p, description: '', action_taken: '' }));
+      setIsFormOpen(false);
       await loadData();
     } else {
       setBanner({ type: 'error', message: res?.error?.message || 'Gagal mencatat pelanggaran siswa.' });
+    }
+  };
+
+  const handleSaveThreshold = async (e) => {
+    e.preventDefault();
+    if (!canManage) return;
+    setSavingThreshold(true);
+    setBanner(null);
+    try {
+      const redVal = Number(thresholdForm.red_threshold || 100);
+      const warnVal = Number(thresholdForm.warning_threshold || Math.floor(redVal / 2));
+      const res = await kesiswaanApi.updateDisciplineSettings({
+        red_threshold: redVal,
+        warning_threshold: warnVal,
+      });
+      if (res?.success && res.data) {
+        setSettings(res.data);
+        setBanner({
+          type: 'success',
+          message: `Batas toleransi diperbarui: Status Merah >= ${res.data.red_threshold} poin, Peringatan >= ${res.data.warning_threshold} poin.`,
+        });
+        await loadData();
+      } else {
+        setBanner({ type: 'error', message: res?.error?.message || 'Gagal memperbarui batas toleransi.' });
+      }
+    } finally {
+      setSavingThreshold(false);
     }
   };
 
@@ -229,6 +278,7 @@ function KetertibanContent() {
     if (res?.success) {
       setBanner({ type: 'success', message: `Jenis pelanggaran "${catForm.category_name}" ditambahkan ke katalog.` });
       setCatForm({ code: '', category_name: '', level: 'RINGAN', default_points: 5, description: '' });
+      setIsFormOpen(false);
       await loadData();
     } else {
       setBanner({ type: 'error', message: res?.error?.message || 'Gagal menyimpan kategori.' });
@@ -245,46 +295,6 @@ function KetertibanContent() {
     }
   };
 
-  const handleRecordAchievement = async (e) => {
-    e.preventDefault();
-    if (!canAchieve || !effectiveStudent || !achForm.title.trim()) return;
-    setBanner(null);
-    const res = await kesiswaanApi.recordAchievement({
-      academic_year: period.academicYear,
-      semester: period.semester,
-      student_sso_id: effectiveStudent.id || `nisn:${effectiveStudent.nisn}`,
-      student_nisn: effectiveStudent.nisn || '',
-      student_name: effectiveStudent.name,
-      class_name: effectiveStudent.class_name || '',
-      ...achForm,
-    });
-    if (res?.success) {
-      setBanner({ type: 'success', message: `Prestasi "${achForm.title}" untuk ${effectiveStudent.name} berhasil disimpan.` });
-      setAchForm({
-        title: '',
-        level: 'KABUPATEN',
-        rank_or_predicate: '',
-        achieved_date: todayIso(),
-        organizer: '',
-        certificate_url: '',
-        notes: '',
-      });
-      await loadData();
-    } else {
-      setBanner({ type: 'error', message: res?.error?.message || 'Gagal menyimpan prestasi.' });
-    }
-  };
-
-  const handleDeleteAchievement = async (id) => {
-    const res = await kesiswaanApi.deleteAchievement(id);
-    if (res?.success) {
-      setBanner({ type: 'success', message: 'Catatan prestasi dihapus.' });
-      await loadData();
-    } else {
-      setBanner({ type: 'error', message: res?.error?.message || 'Gagal menghapus prestasi.' });
-    }
-  };
-
   const handleConfirmDelete = async () => {
     const request = deleteRequest;
     setDeleteRequest(null);
@@ -292,267 +302,553 @@ function KetertibanContent() {
 
     if (request.type === 'violation') await handleDeleteViolation(request.id);
     if (request.type === 'category') await handleDeleteCategory(request.id);
-    if (request.type === 'achievement') await handleDeleteAchievement(request.id);
   };
 
   if (loading) {
-    return <LoadingSkeleton label="Memuat modul Ketertiban &amp; Prestasi..." />;
+    return <LoadingSkeleton label="Memuat modul Ketertiban & Poin Pelanggaran..." />;
   }
 
   if (!user) {
     return (
-      <div className="kesiswaan-page max-w-lg mx-auto rounded-2xl border border-[#E5E7EB] bg-white p-6 text-center space-y-3">
-        <h2 className="text-base font-bold text-[#172033]">Autentikasi Diperlukan</h2>
-        <p className="text-xs text-[#667085]">Silakan masuk melalui SSO Spenspra untuk mengakses layanan Ketertiban &amp; Prestasi.</p>
-        <a
-          href={buildSsoLoginUrl('/ketertiban')}
-          className="inline-block px-4 py-2 rounded-lg bg-[#4B3B78] text-xs font-bold text-white"
+      <div className="page">
+        <PageHeader
+          badge="Ketertiban"
+          category="ketertiban"
+          title="Ketertiban & Poin Pelanggaran"
+          keyword="Ketertiban"
+          subtitle="Silakan masuk melalui SSO Spenspra untuk mengakses layanan Ketertiban."
+        />
+        <Panel
+          title="Autentikasi Diperlukan"
+          icon={<SignIn size={20} weight="duotone" />}
         >
-          Masuk dengan Akun SSO →
-        </a>
+          <Tile tone="warning" className="flex flex-wrap items-center justify-between gap-4">
+            <p className="list-meta m-0">Silakan masuk melalui SSO Spenspra untuk mengakses layanan Ketertiban.</p>
+            <Button
+              variant="primary"
+              href={buildSsoLoginUrl('/ketertiban')}
+              startIcon={<SignIn size={16} weight="duotone" />}
+            >
+              Masuk dengan Akun SSO
+            </Button>
+          </Tile>
+        </Panel>
       </div>
     );
   }
 
   if (isSiswa) {
     const alert = myViolations.threshold_alert;
+    const statusTone = alert?.is_red_status ? 'danger' : alert?.notify_walas ? 'warning' : 'success';
     return (
-      <div className="kesiswaan-page space-y-6">
-        <section className="rounded-2xl border border-[#E5E7EB] bg-white p-6 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <span className="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#EDEAF5] text-[#30264F] border border-[#B9B0D2] mb-1">
-                Portal Siswa · Ketertiban &amp; Prestasi
-              </span>
-              <h1 className="text-xl font-bold text-[#172033]">
-                Catatan Kedisiplinan &amp; Prestasi — {user.name || user.username}
-              </h1>
-              <p className="text-xs text-[#667085]">Kelas {user.class_name || '-'} · NISN {user.nisn || '-'}</p>
-            </div>
-            <Link
+      <div className="page">
+        <PageHeader
+          badge="Ketertiban"
+          category={alert?.is_red_status ? 'danger' : 'ketertiban'}
+          metaBadges={[
+            { label: `Kelas ${user.class_name || '-'}`, tone: 'info' },
+            { label: `NISN ${user.nisn || '-'}`, tone: 'primary' },
+          ]}
+          title={`Catatan Kedisiplinan — ${user.name || user.username}`}
+          keyword="Kedisiplinan"
+          subtitle={`Kelas ${user.class_name || '-'} · NISN ${user.nisn || '-'}`}
+          actions={
+            <Button
+              variant="secondary"
               href="/bk/konseling"
-              className="px-4 py-2 rounded-lg bg-[#4F8FBB] text-xs font-bold text-white hover:bg-[#3A759E]"
+              startIcon={<ChatsCircle size={16} weight="duotone" />}
             >
-              Butuh Bimbingan? Chat AI / Booking BK →
-            </Link>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
-            <div className="rounded-[10px] border border-[#E5E7EB] bg-[#F8F9FC] p-3.5">
-              <p className="text-[11px] text-[#667085]">Akumulasi Poin Pelanggaran</p>
-              <p className="text-2xl font-bold text-[#172033]">{myViolations.total_points || 0}</p>
-            </div>
-            <div className="rounded-[10px] border border-[#E5E7EB] bg-[#F8F9FC] p-3.5">
-              <p className="text-[11px] text-[#667085]">Status Ambang Batas</p>
-              <p className="text-sm font-bold text-[#4B3B78] mt-1">{alert?.alert_title || 'Aman / Tertib'}</p>
-            </div>
-            <div className="rounded-[10px] border border-[#E5E7EB] bg-[#F7FCF9] p-3.5">
-              <p className="text-[11px] text-[#2E7D5B]">Total Prestasi Tercatat</p>
-              <p className="text-2xl font-bold text-[#2E7D5B]">{myAchievements.length}</p>
-            </div>
-          </div>
-        </section>
+              Bimbingan Konseling
+            </Button>
+          }
+        />
 
-        <section className="rounded-[14px] border border-[#E5E7EB] bg-white p-5 space-y-3">
-          <h2 className="text-sm font-bold text-[#172033]">Riwayat Pelanggaran Saya</h2>
+        <div className="stats-grid">
+          <StatCard
+            label="Akumulasi poin pelanggaran"
+            value={Number(myViolations.total_points || 0)}
+            tone={alert?.is_red_status ? 'danger' : 'warning'}
+            loading={loadingData}
+            icon={<ShieldWarning size={24} weight="duotone" />}
+          />
+          <StatCard
+            label="Status ambang batas"
+            value={(myViolations.violations || []).length}
+            hint={alert?.alert_title || 'Aman / Tertib'}
+            tone={statusTone}
+            loading={loadingData}
+            icon={<CheckCircle size={24} weight="duotone" />}
+          />
+        </div>
+
+        <Panel
+          title="Riwayat Pelanggaran Saya"
+          icon={<ClipboardText size={20} weight="duotone" />}
+          badges={<Badge tone={statusTone}>{alert?.alert_title || 'Aman / Tertib'}</Badge>}
+        >
           {(myViolations.violations || []).length === 0 ? (
-            <p className="text-xs text-[#2E7D5B] bg-[#F7FCF9] border border-[#B8DEC9] rounded-lg p-3">
-              Belum ada catatan pelanggaran pada semester ini. Pertahankan sikap tertibmu!
-            </p>
+            <Tile tone="success">
+              <div className="flex items-center gap-3">
+                <CheckCircle size={20} weight="duotone" className="shrink-0" />
+                <span>Belum ada catatan pelanggaran pada semester ini. Pertahankan sikap tertibmu!</span>
+              </div>
+            </Tile>
           ) : (
-            <div className="space-y-2">
+            <div className="list">
               {(myViolations.violations || []).map((v) => (
-                <div key={v.id} className="rounded-[10px] border border-[#E5E7EB] p-3 flex flex-wrap justify-between gap-2">
-                  <div>
-                    <p className="text-xs font-bold text-[#172033]">{v.category_name}</p>
-                    <p className="text-[11px] text-[#667085]">{v.incident_date} · {v.description || '-'}</p>
+                <Tile
+                  key={v.id}
+                  tone={levelTone(v.level)}
+                  className="flex flex-wrap items-center justify-between gap-3"
+                >
+                  <div className="min-w-0">
+                    <div className="list-title">{v.category_name}</div>
+                    <div className="list-meta">{v.incident_date} · {v.description || '-'}</div>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${levelBadge(v.level)}`}>{v.level}</span>
-                    <span className="text-xs font-bold text-[#C0392B]">+{v.points} poin</span>
+                  <div className="actions">
+                    <Badge tone={levelTone(v.level)}>{v.level}</Badge>
+                    <Badge tone="danger">+{v.points} poin</Badge>
                   </div>
-                </div>
+                </Tile>
               ))}
             </div>
           )}
-        </section>
-
-        <section className="rounded-[14px] border border-[#E5E7EB] bg-white p-5 space-y-3">
-          <h2 className="text-sm font-bold text-[#172033]">Daftar Prestasi Saya</h2>
-          {myAchievements.length === 0 ? (
-            <p className="text-xs text-[#667085]">Belum ada catatan prestasi yang diterbitkan.</p>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              {myAchievements.map((a) => (
-                <div key={a.id} className="rounded-[10px] border border-[#B8DEC9] bg-[#F7FCF9] p-3.5 space-y-1">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white text-[#2E7D5B] border border-[#B8DEC9]">{a.level}</span>
-                    <span className="text-[11px] text-[#667085]">{a.achieved_date}</span>
-                  </div>
-                  <p className="text-xs font-bold text-[#172033]">{a.title}</p>
-                  <p className="text-[11px] text-[#667085]">{a.rank_or_predicate || '-'} · {a.organizer || '-'}</p>
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
+        </Panel>
       </div>
     );
   }
 
-  return (
-    <div className="kesiswaan-page space-y-6 pb-8">
-      <section className="rounded-2xl border border-[#E5E7EB] bg-white p-5 sm:p-6 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="space-y-1">
-          <h1 className="text-xl sm:text-2xl font-bold text-[#172033]">
-            Ketertiban, Katalog Poin, &amp; Prestasi Siswa
-          </h1>
-          <p className="text-xs text-[#667085]">
-            Periode Aktif: T.A {period.year || period.academicYear} ({period.semester}) · Hak kelola: {canManage ? 'Penuh (BK/Ketertiban/Kesiswaan/Admin)' : 'Baca & Input Prestasi'}
-          </p>
-        </div>
-        {summary && (
-          <div className="flex flex-wrap gap-2">
-            <div className="px-3 py-2 rounded-[10px] bg-[#FFF9F8] border border-[#E6B8B3] text-xs">
-              <span className="text-[#667085]">Total Kasus: </span>
-              <strong className="text-[#C0392B]">{summary.total_violations || 0}</strong>
-            </div>
-            <div className="px-3 py-2 rounded-[10px] bg-[#FFF6D6] border border-[#F9DD82] text-xs">
-              <span className="text-[#5C4305]">Siswa Poin &gt;= 25: </span>
-              <strong className="text-[#5C4305]">{summary.warning_students_count || 0}</strong>
-            </div>
-            <div className="px-3 py-2 rounded-[10px] bg-[#F7FCF9] border border-[#B8DEC9] text-xs">
-              <span className="text-[#2E7D5B]">Total Prestasi: </span>
-              <strong className="text-[#2E7D5B]">{summary.total_achievements || 0}</strong>
-            </div>
-          </div>
-        )}
-      </section>
+  const isToleranceReady = Boolean(settings?.is_configured);
+  const redLimit = summary?.red_threshold || settings.red_threshold || 100;
+  const showRecordButton = activeTab === 'pelanggaran' || (activeTab === 'katalog' && canManage);
+  const recordDisabled = activeTab === 'pelanggaran' && !isToleranceReady;
 
+  return (
+    <div className="page">
       <Toast banner={banner} onClose={setBanner} />
       <ConfirmModal
         open={deleteRequest !== null}
+        title={deleteRequest?.type === 'violation' ? 'Hapus Catatan Pelanggaran?' : 'Hapus Kategori Pelanggaran?'}
+        message="Data yang dihapus tidak dapat dikembalikan. Lanjutkan penghapusan?"
         onCancel={() => setDeleteRequest(null)}
         onConfirm={handleConfirmDelete}
       />
 
-      {/* Tabs & Filter Rombel */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-2">
-          {[
-            { id: 'pelanggaran', label: 'Catat & Riwayat Pelanggaran' },
-            { id: 'prestasi', label: 'Catatan Prestasi Siswa' },
-            { id: 'katalog', label: 'Katalog Jenis Pelanggaran' },
-          ].map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setActiveTab(tab.id)}
-              className={`px-4 py-2 rounded-lg text-xs font-bold transition-colors ${
-                activeTab === tab.id
-                  ? 'bg-[#4B3B78] text-white'
-                  : 'bg-white border border-[#E5E7EB] text-[#172033] hover:bg-[#EDEAF5]'
-              }`}
+      <PageHeader
+        badge="Ketertiban"
+        category="ketertiban"
+        metaBadges={[
+          { label: `T.A ${period.year || period.academicYear} (${period.semester})`, tone: 'info' },
+          { label: canManage ? 'Penuh' : 'Pantau & Catat', tone: 'primary' },
+        ]}
+        title="Ketertiban & Poin Pelanggaran"
+        keyword="Ketertiban"
+        subtitle={`T.A ${period.year || period.academicYear} (${period.semester}) · Hak kelola: ${canManage ? 'Penuh (BK/Ketertiban/Kesiswaan/Admin)' : 'Pantau & catat pelanggaran'}`}
+        actions={
+          showRecordButton ? (
+            <Button
+              variant="primary"
+              disabled={recordDisabled}
+              onClick={() => setIsFormOpen(true)}
+              title={recordDisabled ? 'Simpan Batas Toleransi terlebih dahulu' : undefined}
+              startIcon={<Plus size={16} weight="duotone" />}
             >
-              {tab.label}
-            </button>
-          ))}
+              {activeTab === 'pelanggaran' ? 'Catat Pelanggaran' : 'Tambah Kategori'}
+            </Button>
+          ) : null
+        }
+      />
+
+      {summary && (
+        <div className="stats-grid">
+          <StatCard
+            label="Total kasus"
+            value={Number(summary.total_violations || 0)}
+            tone="warning"
+            loading={loadingData}
+            icon={<ClipboardText size={24} weight="duotone" />}
+          />
+          <StatCard
+            label={`Status merah (≥ ${redLimit} pt)`}
+            value={Number(summary.red_alert_count || 0)}
+            hint="siswa"
+            tone="danger"
+            loading={loadingData}
+            icon={<Siren size={24} weight="duotone" />}
+          />
         </div>
-
-        <select
-          value={classFilter}
-          onChange={(e) => setClassFilter(e.target.value)}
-          className="px-3 py-2 rounded-lg border border-[#E5E7EB] bg-white text-xs text-[#172033]"
-        >
-          <option value="">Semua Kelas / Rombel</option>
-          {classOptions.map((c) => (
-            <option key={c} value={c}>{c}</option>
-          ))}
-        </select>
-      </div>
-
-      {/* Student Selector Card (for Pelanggaran & Prestasi forms) */}
-      {(activeTab === 'pelanggaran' || activeTab === 'prestasi') && (canManage || canAchieve) && (
-        <section className="rounded-[14px] border border-[#E5E7EB] bg-white p-5 space-y-3">
-          <h2 className="text-sm font-bold text-[#172033]">1. Pilih Siswa (Cari dari SSO atau Input Manual NISN)</h2>
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <label className="block text-[11px] font-semibold text-[#667085]">Cari Nama / NISN / Barcode / Kelas</label>
-              <input
-                type="text"
-                value={studentQuery}
-                onChange={(e) => {
-                  setStudentQuery(e.target.value);
-                  setSelectedStudent(null);
-                }}
-                placeholder="Ketik nama siswa atau NISN..."
-                className="w-full px-3 py-2 rounded-lg border border-[#E5E7EB] text-xs"
-              />
-              {matchedStudents.length > 0 && !selectedStudent && (
-                <div className="max-h-40 overflow-y-auto rounded-lg border border-[#E5E7EB] divide-y divide-[#E5E7EB]">
-                  {matchedStudents.map((st) => (
-                    <button
-                      key={st.id}
-                      type="button"
-                      onClick={() => handleSelectStudent(st)}
-                      className="w-full text-left px-3 py-2 text-xs hover:bg-[#EDEAF5] flex justify-between items-center"
-                    >
-                      <span className="font-semibold text-[#172033]">{st.full_name}</span>
-                      <span className="text-[11px] text-[#667085]">{st.class_name || '-'} · NISN {st.nisn || '-'}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            <div className="grid grid-cols-3 gap-2">
-              <div>
-                <label className="block text-[11px] font-semibold text-[#667085] mb-1">Nama Manual</label>
-                <input
-                  type="text"
-                  disabled={!!selectedStudent}
-                  value={selectedStudent ? selectedStudent.full_name : manualStudent.name}
-                  onChange={(e) => setManualStudent((p) => ({ ...p, name: e.target.value }))}
-                  placeholder="Nama siswa"
-                  className="w-full px-2.5 py-2 rounded-lg border border-[#E5E7EB] text-xs disabled:bg-[#F8F9FC]"
-                />
-              </div>
-              <div>
-                <label className="block text-[11px] font-semibold text-[#667085] mb-1">NISN</label>
-                <input
-                  type="text"
-                  disabled={!!selectedStudent}
-                  value={selectedStudent ? selectedStudent.nisn || '' : manualStudent.nisn}
-                  onChange={(e) => setManualStudent((p) => ({ ...p, nisn: e.target.value }))}
-                  placeholder="NISN"
-                  className="w-full px-2.5 py-2 rounded-lg border border-[#E5E7EB] text-xs disabled:bg-[#F8F9FC]"
-                />
-              </div>
-              <div>
-                <label className="block text-[11px] font-semibold text-[#667085] mb-1">Kelas</label>
-                <input
-                  type="text"
-                  disabled={!!selectedStudent}
-                  value={selectedStudent ? selectedStudent.class_name || '' : manualStudent.class_name}
-                  onChange={(e) => setManualStudent((p) => ({ ...p, class_name: e.target.value }))}
-                  placeholder="cth: 7A"
-                  className="w-full px-2.5 py-2 rounded-lg border border-[#E5E7EB] text-xs disabled:bg-[#F8F9FC]"
-                />
-              </div>
-            </div>
-          </div>
-        </section>
       )}
 
-      {/* TAB 1: PELANGGARAN */}
-      {activeTab === 'pelanggaran' && (
-        <div className="space-y-5">
-          {canManage && (
-            <form onSubmit={handleRecordViolation} className="rounded-[14px] border border-[#E5E7EB] bg-white p-5 space-y-4">
-              <h2 className="text-sm font-bold text-[#172033]">2. Catat Pelanggaran Siswa</h2>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
-                  <label className="block text-[11px] font-semibold text-[#667085] mb-1">Jenis Pelanggaran</label>
+      {canManage && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <Panel
+            as="form"
+            onSubmit={handleSaveThreshold}
+            title="Batas Toleransi Poin Pelanggaran"
+            icon={<SlidersHorizontal size={20} weight="duotone" />}
+            badges={
+              isToleranceReady ? (
+                <Badge tone="success">Aktif · Merah ≥ {settings.red_threshold || 100} poin</Badge>
+              ) : (
+                <Badge tone="warning">Wajib diatur dahulu</Badge>
+              )
+            }
+          >
+            {!isToleranceReady ? (
+              <Tile tone="warning">
+                <div className="flex items-start gap-3">
+                  <Warning size={20} weight="duotone" className="shrink-0 mt-0.5" />
+                  <span>Atur dan simpan batas toleransi terlebih dahulu sebelum mencatat poin pelanggaran siswa.</span>
+                </div>
+              </Tile>
+            ) : (
+              <p className="hint m-0">
+                Siswa yang total poinnya mencapai batas status merah otomatis ditandai merah di halaman Ketertiban dan Portal Siswa.
+              </p>
+            )}
+            <div className="form">
+              <div className="field">
+                <label className="label" htmlFor="kt-merah">Batas status merah</label>
+                <input
+                  id="kt-merah"
+                  type="number"
+                  min="10"
+                  max="10000"
+                  placeholder="Contoh: 100"
+                  value={thresholdForm.red_threshold}
+                  onChange={(e) => setThresholdForm((p) => ({ ...p, red_threshold: e.target.value }))}
+                  className="input"
+                />
+              </div>
+              <div className="field">
+                <label className="label" htmlFor="kt-warn">Batas peringatan wali kelas</label>
+                <input
+                  id="kt-warn"
+                  type="number"
+                  min="1"
+                  max="9999"
+                  placeholder="Contoh: 50"
+                  value={thresholdForm.warning_threshold}
+                  onChange={(e) => setThresholdForm((p) => ({ ...p, warning_threshold: e.target.value }))}
+                  className="input"
+                />
+              </div>
+            </div>
+            <div className="actions">
+              <Button
+                type="submit"
+                variant="primary"
+                loading={savingThreshold}
+                disabled={savingThreshold}
+              >
+                {savingThreshold ? 'Menyimpan...' : 'Simpan Batas Toleransi'}
+              </Button>
+            </div>
+          </Panel>
+
+          <Panel
+            title="Siswa Status Merah"
+            icon={<Siren size={20} weight="duotone" />}
+            badges={<Badge tone="danger">{summary?.red_students?.length || 0} siswa</Badge>}
+          >
+            {!summary?.red_students || summary.red_students.length === 0 ? (
+              <Tile tone="success" className="text-center py-8">
+                <p className="list-meta m-0">Belum ada siswa yang mencapai batas {settings.red_threshold || 100} poin.</p>
+              </Tile>
+            ) : (
+              <div className="list">
+                {summary.red_students.map((st) => (
+                  <Tile
+                    key={st.student_sso_id}
+                    tone="danger"
+                    className="flex flex-wrap items-center justify-between gap-3"
+                  >
+                    <div className="min-w-0">
+                      <div className="list-title">{st.student_name}</div>
+                      <div className="list-meta">Kelas {st.class_name || '-'} · {st.violation_count} pelanggaran</div>
+                    </div>
+                    <Badge tone="danger">{st.total_points} / {redLimit} pt</Badge>
+                  </Tile>
+                ))}
+              </div>
+            )}
+          </Panel>
+        </div>
+      )}
+
+      {!canManage && !isToleranceReady && (
+        <Panel>
+          <Tile tone="warning">
+            <div className="flex items-start gap-3">
+              <Warning size={20} weight="duotone" className="shrink-0 mt-0.5" />
+              <span>
+                Batas toleransi poin pelanggaran belum ditetapkan oleh Tim Ketertiban / Admin. Pencatatan pelanggaran menunggu pengaturan batas toleransi disimpan.
+              </span>
+            </div>
+          </Tile>
+        </Panel>
+      )}
+
+      <Panel
+        title={
+          activeTab === 'pelanggaran'
+            ? `Riwayat Pelanggaran Tercatat ${loadingData ? '(memuat...)' : ''}`
+            : 'Katalog Poin Pelanggaran Resmi'
+        }
+        icon={
+          activeTab === 'pelanggaran' ? (
+            <ClipboardText size={20} weight="duotone" />
+          ) : (
+            <ListBullets size={20} weight="duotone" />
+          )
+        }
+        action={
+          <div className="toolbar">
+            <div className="tabs">
+              {[
+                { id: 'pelanggaran', label: 'Riwayat Pelanggaran' },
+                { id: 'katalog', label: 'Katalog Poin' },
+              ].map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => {
+                    setActiveTab(tab.id);
+                    setIsFormOpen(false);
+                  }}
+                  className={`tab ${activeTab === tab.id ? 'is-active' : ''}`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+            <select
+              value={classFilter}
+              onChange={(e) => setClassFilter(e.target.value)}
+              className="select"
+              aria-label="Filter rombel"
+            >
+              <option value="">Semua Kelas / Rombel</option>
+              {classOptions.map((c) => (
+                <option key={c} value={c}>{c}</option>
+              ))}
+            </select>
+            <Button variant="ghost" size="sm" href="/prestasi">
+              Menu Prestasi
+            </Button>
+          </div>
+        }
+      >
+        {activeTab === 'pelanggaran' && (
+          violations.length === 0 ? (
+            <Tile tone="warning" className="text-center py-8">
+              <p className="list-meta m-0">Belum ada data pelanggaran sesuai filter saat ini.</p>
+            </Tile>
+          ) : (
+            <div className="overflow-x-auto rounded-[var(--radius-sm)] border border-[var(--border)]">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Tanggal</th>
+                    <th>Siswa &amp; Kelas</th>
+                    <th>Pelanggaran</th>
+                    <th>Catatan Hukuman</th>
+                    <th>Guru Pelapor</th>
+                    <th>Poin</th>
+                    {canManage && <th>Aksi</th>}
+                  </tr>
+                </thead>
+                <tbody>
+                  {violations.map((v) => (
+                    <tr key={v.id}>
+                      <td className="whitespace-nowrap">{v.incident_date}</td>
+                      <td>
+                        <div className="list-title">{v.student_name}</div>
+                        <div className="list-meta">{v.class_name || '-'} · {v.student_nisn || '-'}</div>
+                      </td>
+                      <td>
+                        <div className="actions">
+                          <Badge tone={levelTone(v.level)}>{v.level}</Badge>
+                          <span className="list-title">{v.category_name}</span>
+                        </div>
+                        {v.description && <p className="list-meta m-0">{v.description}</p>}
+                      </td>
+                      <td>{v.action_taken || '-'}</td>
+                      <td>{v.recorded_by_name || '-'}</td>
+                      <td><Badge tone="danger">+{v.points}</Badge></td>
+                      {canManage && (
+                        <td>
+                          <Button
+                            variant="danger"
+                            size="sm"
+                            startIcon={<Trash size={14} weight="duotone" />}
+                            onClick={() => setDeleteRequest({ type: 'violation', id: v.id })}
+                          >
+                            Hapus
+                          </Button>
+                        </td>
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )
+        )}
+
+        {activeTab === 'katalog' && (
+          categories.length === 0 ? (
+            <Tile tone="warning" className="text-center py-8">
+              <p className="list-meta m-0">Katalog belum berisi jenis pelanggaran.</p>
+            </Tile>
+          ) : (
+            <div className="list">
+              {categories.map((cat) => (
+                <Tile
+                  key={cat.id}
+                  tone={levelTone(cat.level)}
+                  className="flex flex-wrap items-center justify-between gap-3"
+                >
+                  <div className="min-w-0 space-y-1">
+                    <div className="actions">
+                      <Badge tone="primary">{cat.code}</Badge>
+                      <Badge tone={levelTone(cat.level)}>{cat.level}</Badge>
+                    </div>
+                    <div className="list-title">{cat.category_name}</div>
+                    {cat.description && <div className="list-meta">{cat.description}</div>}
+                  </div>
+                  <div className="actions">
+                    <Badge tone="danger">+{cat.default_points} pt</Badge>
+                    {canManage && (
+                      <Button
+                        variant="danger"
+                        size="sm"
+                        startIcon={<Trash size={14} weight="duotone" />}
+                        onClick={() => setDeleteRequest({ type: 'category', id: cat.id })}
+                      >
+                        Hapus
+                      </Button>
+                    )}
+                  </div>
+                </Tile>
+              ))}
+            </div>
+          )
+        )}
+      </Panel>
+
+      {isFormOpen && activeTab === 'pelanggaran' && !isSiswa && isToleranceReady && (
+        <div className="modal-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) setIsFormOpen(false); }}>
+          <form onSubmit={handleRecordViolation} className="modal modal-lg" role="dialog" aria-modal="true" aria-labelledby="kt-form-title">
+            <div className="modal-head" id="kt-form-title">
+              <span>Catat Pelanggaran</span>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="btn-icon"
+                aria-label="Tutup"
+                onClick={() => setIsFormOpen(false)}
+              >
+                <X size={16} weight="duotone" />
+              </Button>
+            </div>
+            <div className="modal-body">
+              <div className="field">
+                <div className="actions">
+                  <span className="label required">Siswa</span>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      setShowManualStudent((v) => !v);
+                      setSelectedStudent(null);
+                    }}
+                  >
+                    {showManualStudent ? 'Cari dari daftar siswa' : 'Input manual'}
+                  </Button>
+                </div>
+                {!showManualStudent ? (
+                  selectedStudent ? (
+                    <Tile tone="info" className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="list-title">{selectedStudent.full_name}</div>
+                        <div className="list-meta">Kelas {selectedStudent.class_name || '-'} · NISN {selectedStudent.nisn || '-'}</div>
+                      </div>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => {
+                          setSelectedStudent(null);
+                          setStudentQuery('');
+                        }}
+                      >
+                        Ganti
+                      </Button>
+                    </Tile>
+                  ) : (
+                    <>
+                      <input
+                        type="text"
+                        value={studentQuery}
+                        onChange={(e) => {
+                          setStudentQuery(e.target.value);
+                          setSelectedStudent(null);
+                        }}
+                        placeholder="Cari nama, NISN, barcode, atau kelas..."
+                        className="input"
+                        aria-label="Cari siswa"
+                      />
+                      {matchedStudents.length > 0 && (
+                        <div className="list max-h-48 overflow-y-auto">
+                          {matchedStudents.map((st) => (
+                            <Tile
+                              key={st.id}
+                              tone="info"
+                              onClick={() => handleSelectStudent(st)}
+                              className="flex items-center justify-between gap-3 w-full"
+                            >
+                              <span className="list-title">{st.full_name}</span>
+                              <span className="list-meta">{st.class_name || '-'} · NISN {st.nisn || '-'}</span>
+                            </Tile>
+                          ))}
+                        </div>
+                      )}
+                    </>
+                  )
+                ) : (
+                  <div className="form">
+                    <div className="field">
+                      <label className="label required" htmlFor="kt-m-nama">Nama siswa</label>
+                      <input id="kt-m-nama" placeholder="Nama lengkap siswa" value={manualStudent.name} onChange={(e) => setManualStudent((p) => ({ ...p, name: e.target.value }))} className="input" />
+                    </div>
+                    <div className="field">
+                      <label className="label" htmlFor="kt-m-nisn">NISN</label>
+                      <input id="kt-m-nisn" placeholder="Contoh: 0091234567" value={manualStudent.nisn} onChange={(e) => setManualStudent((p) => ({ ...p, nisn: e.target.value }))} className="input" />
+                    </div>
+                    <div className="field">
+                      <label className="label" htmlFor="kt-m-kelas">Kelas</label>
+                      <input id="kt-m-kelas" value={manualStudent.class_name} onChange={(e) => setManualStudent((p) => ({ ...p, class_name: e.target.value }))} placeholder="Contoh: 7A" className="input" />
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div className="form">
+                <div className="field">
+                  <label className="label" htmlFor="kt-guru">Guru pelapor</label>
+                  <select id="kt-guru" value={reporterTeacherId} onChange={(e) => setReporterTeacherId(e.target.value)} className="select">
+                    {user?.id && !teachers.some((t) => t.id === user.id) && (
+                      <option value={user.id}>{user.name || user.full_name || user.username}</option>
+                    )}
+                    {teachers.map((t) => (
+                      <option key={t.id} value={t.id}>{t.full_name}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="field">
+                  <label className="label required" htmlFor="kt-jenis">Jenis pelanggaran</label>
                   <select
+                    id="kt-jenis"
                     value={violForm.category_id}
                     onChange={(e) => {
                       const found = categories.find((c) => c.id === e.target.value);
@@ -562,290 +858,83 @@ function KetertibanContent() {
                         points: found ? String(found.default_points) : p.points,
                       }));
                     }}
-                    className="w-full px-3 py-2 rounded-lg border border-[#E5E7EB] text-xs"
+                    className="select"
                   >
                     {categories.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        [{c.level}] {c.category_name} ({c.default_points} pt)
-                      </option>
+                      <option key={c.id} value={c.id}>[{c.level}] {c.category_name} ({c.default_points} pt)</option>
                     ))}
                   </select>
                 </div>
-                <div>
-                  <label className="block text-[11px] font-semibold text-[#667085] mb-1">Bobot Poin</label>
-                  <input
-                    type="number"
-                    min="0"
-                    value={violForm.points}
-                    onChange={(e) => setViolForm((p) => ({ ...p, points: e.target.value }))}
-                    className="w-full px-3 py-2 rounded-lg border border-[#E5E7EB] text-xs"
-                  />
+                <div className="field">
+                  <label className="label" htmlFor="kt-poin">Bobot poin</label>
+                  <input id="kt-poin" type="number" min="0" placeholder="Contoh: 10" value={violForm.points} onChange={(e) => setViolForm((p) => ({ ...p, points: e.target.value }))} className="input" />
                 </div>
-                <div>
-                  <label className="block text-[11px] font-semibold text-[#667085] mb-1">Tanggal Kejadian</label>
-                  <input
-                    type="date"
-                    value={violForm.incident_date}
-                    onChange={(e) => setViolForm((p) => ({ ...p, incident_date: e.target.value }))}
-                    className="w-full px-3 py-2 rounded-lg border border-[#E5E7EB] text-xs"
-                  />
+                <div className="field">
+                  <label className="label" htmlFor="kt-tgl">Tanggal kejadian</label>
+                  <input id="kt-tgl" type="date" value={violForm.incident_date} onChange={(e) => setViolForm((p) => ({ ...p, incident_date: e.target.value }))} className="input" />
+                </div>
+                <div className="field field-full">
+                  <label className="label" htmlFor="kt-ket">Keterangan pelanggaran</label>
+                  <textarea id="kt-ket" value={violForm.description} onChange={(e) => setViolForm((p) => ({ ...p, description: e.target.value }))} placeholder="Kronologi atau keterangan pelanggaran..." className="textarea" />
+                </div>
+                <div className="field field-full">
+                  <label className="label" htmlFor="kt-sanksi">Catatan hukuman / sanksi</label>
+                  <textarea id="kt-sanksi" value={violForm.action_taken} onChange={(e) => setViolForm((p) => ({ ...p, action_taken: e.target.value }))} placeholder="Catatan hukuman atau pembinaan..." className="textarea" />
                 </div>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <input
-                  type="text"
-                  placeholder="Kronologi / Keterangan singkat..."
-                  value={violForm.description}
-                  onChange={(e) => setViolForm((p) => ({ ...p, description: e.target.value }))}
-                  className="w-full px-3 py-2 rounded-lg border border-[#E5E7EB] text-xs"
-                />
-                <input
-                  type="text"
-                  placeholder="Tindakan pembinaan awal..."
-                  value={violForm.action_taken}
-                  onChange={(e) => setViolForm((p) => ({ ...p, action_taken: e.target.value }))}
-                  className="w-full px-3 py-2 rounded-lg border border-[#E5E7EB] text-xs"
-                />
-              </div>
-              <button
-                type="submit"
-                disabled={!effectiveStudent || !violForm.category_id}
-                className="px-4 py-2 rounded-lg bg-[#4B3B78] text-xs font-bold text-white hover:bg-[#3D2E66] disabled:opacity-50"
-              >
-                Simpan Catatan Pelanggaran
-              </button>
-            </form>
-          )}
-
-          <section className="rounded-[14px] border border-[#E5E7EB] bg-white p-5 space-y-3">
-            <h2 className="text-sm font-bold text-[#172033]">Riwayat Pelanggaran Tercatat {loadingData && '(memuat...)'}</h2>
-            {violations.length === 0 ? (
-              <p className="text-xs text-[#667085]">Belum ada data pelanggaran sesuai filter saat ini.</p>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-xs text-left">
-                  <thead className="border-b border-[#E5E7EB] text-[#667085]">
-                    <tr>
-                      <th className="py-2 pr-3">Tanggal</th>
-                      <th className="py-2 pr-3">Siswa &amp; Kelas</th>
-                      <th className="py-2 pr-3">Jenis Pelanggaran</th>
-                      <th className="py-2 pr-3">Poin</th>
-                      <th className="py-2 pr-3">Pembinaan</th>
-                      {canManage && <th className="py-2">Aksi</th>}
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#E5E7EB]">
-                    {violations.map((v) => (
-                      <tr key={v.id}>
-                        <td className="py-2.5 pr-3 whitespace-nowrap">{v.incident_date}</td>
-                        <td className="py-2.5 pr-3">
-                          <div className="font-semibold text-[#172033]">{v.student_name}</div>
-                          <div className="text-[11px] text-[#667085]">{v.class_name || '-'} · {v.student_nisn || '-'}</div>
-                        </td>
-                        <td className="py-2.5 pr-3">
-                          <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold border mr-1.5 ${levelBadge(v.level)}`}>{v.level}</span>
-                          {v.category_name}
-                        </td>
-                        <td className="py-2.5 pr-3 font-bold text-[#C0392B]">+{v.points}</td>
-                        <td className="py-2.5 pr-3 text-[#667085]">{v.action_taken || v.description || '-'}</td>
-                        {canManage && (
-                          <td className="py-2.5">
-                            <button
-                              type="button"
-                              onClick={() => setDeleteRequest({ type: 'violation', id: v.id })}
-                              className="text-[11px] font-semibold text-[#C0392B] hover:underline"
-                            >
-                              Hapus
-                            </button>
-                          </td>
-                        )}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </section>
-        </div>
-      )}
-
-      {/* TAB 2: PRESTASI */}
-      {activeTab === 'prestasi' && (
-        <div className="space-y-5">
-          {canAchieve && (
-            <form onSubmit={handleRecordAchievement} className="rounded-[14px] border border-[#E5E7EB] bg-white p-5 space-y-4">
-              <h2 className="text-sm font-bold text-[#172033]">2. Catat Prestasi Siswa</h2>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <input
-                  type="text"
-                  required
-                  placeholder="Nama Lomba / Prestasi *"
-                  value={achForm.title}
-                  onChange={(e) => setAchForm((p) => ({ ...p, title: e.target.value }))}
-                  className="px-3 py-2 rounded-lg border border-[#E5E7EB] text-xs"
-                />
-                <select
-                  value={achForm.level}
-                  onChange={(e) => setAchForm((p) => ({ ...p, level: e.target.value }))}
-                  className="px-3 py-2 rounded-lg border border-[#E5E7EB] text-xs"
-                >
-                  {ACHIEVEMENT_LEVELS.map((lv) => (
-                    <option key={lv} value={lv}>{lv}</option>
-                  ))}
-                </select>
-                <input
-                  type="text"
-                  placeholder="Peringkat / Predikat (cth: Juara 1)"
-                  value={achForm.rank_or_predicate}
-                  onChange={(e) => setAchForm((p) => ({ ...p, rank_or_predicate: e.target.value }))}
-                  className="px-3 py-2 rounded-lg border border-[#E5E7EB] text-xs"
-                />
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <input
-                  type="date"
-                  value={achForm.achieved_date}
-                  onChange={(e) => setAchForm((p) => ({ ...p, achieved_date: e.target.value }))}
-                  className="px-3 py-2 rounded-lg border border-[#E5E7EB] text-xs"
-                />
-                <input
-                  type="text"
-                  placeholder="Penyelenggara (cth: Dinas Pendidikan)"
-                  value={achForm.organizer}
-                  onChange={(e) => setAchForm((p) => ({ ...p, organizer: e.target.value }))}
-                  className="px-3 py-2 rounded-lg border border-[#E5E7EB] text-xs"
-                />
-                <input
-                  type="text"
-                  placeholder="Catatan tambahan"
-                  value={achForm.notes}
-                  onChange={(e) => setAchForm((p) => ({ ...p, notes: e.target.value }))}
-                  className="px-3 py-2 rounded-lg border border-[#E5E7EB] text-xs"
-                />
-              </div>
-              <button
-                type="submit"
-                disabled={!effectiveStudent}
-                className="px-4 py-2 rounded-lg bg-[#2E7D5B] text-xs font-bold text-white hover:bg-[#236348] disabled:opacity-50"
-              >
-                Terbitkan Prestasi Siswa
-              </button>
-            </form>
-          )}
-
-          <section className="rounded-[14px] border border-[#E5E7EB] bg-white p-5 space-y-3">
-            <h2 className="text-sm font-bold text-[#172033]">Daftar Prestasi Siswa</h2>
-            {achievements.length === 0 ? (
-              <p className="text-xs text-[#667085]">Belum ada prestasi tercatat.</p>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                {achievements.map((a) => (
-                  <div key={a.id} className="rounded-[10px] border border-[#B8DEC9] bg-[#F7FCF9] p-4 flex justify-between gap-3">
-                    <div className="space-y-1">
-                      <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-white text-[#2E7D5B] border border-[#B8DEC9]">
-                        {a.level} · {a.rank_or_predicate || 'Peserta'}
-                      </span>
-                      <p className="text-xs font-bold text-[#172033]">{a.title}</p>
-                      <p className="text-[11px] text-[#667085]">
-                        {a.student_name} ({a.class_name || '-'}) · {a.achieved_date}
-                      </p>
-                    </div>
-                    {canManage && (
-                      <button
-                        type="button"
-                        onClick={() => setDeleteRequest({ type: 'achievement', id: a.id })}
-                        className="text-[11px] font-semibold text-[#C0392B] hover:underline self-start"
-                      >
-                        Hapus
-                      </button>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
-        </div>
-      )}
-
-      {/* TAB 3: KATALOG */}
-      {activeTab === 'katalog' && (
-        <div className="space-y-5">
-          {canManage && (
-            <form onSubmit={handleCreateCategory} className="rounded-[14px] border border-[#E5E7EB] bg-white p-5 space-y-3">
-              <h2 className="text-sm font-bold text-[#172033]">Tambah Jenis Pelanggaran ke Katalog</h2>
-              <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-                <input
-                  type="text"
-                  required
-                  placeholder="Kode (cth: TTB-09)"
-                  value={catForm.code}
-                  onChange={(e) => setCatForm((p) => ({ ...p, code: e.target.value }))}
-                  className="px-3 py-2 rounded-lg border border-[#E5E7EB] text-xs"
-                />
-                <input
-                  type="text"
-                  required
-                  placeholder="Nama Pelanggaran"
-                  value={catForm.category_name}
-                  onChange={(e) => setCatForm((p) => ({ ...p, category_name: e.target.value }))}
-                  className="px-3 py-2 rounded-lg border border-[#E5E7EB] text-xs"
-                />
-                <select
-                  value={catForm.level}
-                  onChange={(e) => setCatForm((p) => ({ ...p, level: e.target.value }))}
-                  className="px-3 py-2 rounded-lg border border-[#E5E7EB] text-xs"
-                >
-                  {VIOLATION_LEVELS.map((l) => (
-                    <option key={l.code} value={l.code}>{l.label}</option>
-                  ))}
-                </select>
-                <input
-                  type="number"
-                  min="1"
-                  required
-                  value={catForm.default_points}
-                  onChange={(e) => setCatForm((p) => ({ ...p, default_points: e.target.value }))}
-                  className="px-3 py-2 rounded-lg border border-[#E5E7EB] text-xs"
-                />
-              </div>
-              <button
-                type="submit"
-                className="px-4 py-2 rounded-lg bg-[#4B3B78] text-xs font-bold text-white hover:bg-[#3D2E66]"
-              >
-                Simpan Katalog Baru
-              </button>
-            </form>
-          )}
-
-          <section className="rounded-[14px] border border-[#E5E7EB] bg-white p-5 space-y-3">
-            <h2 className="text-sm font-bold text-[#172033]">Katalog Poin Pelanggaran Resmi</h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              {categories.map((cat) => (
-                <div key={cat.id} className="rounded-[10px] border border-[#E5E7EB] p-3.5 flex justify-between gap-3">
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-[11px] font-bold text-[#4B3B78]">{cat.code}</span>
-                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${levelBadge(cat.level)}`}>{cat.level}</span>
-                    </div>
-                    <p className="text-xs font-bold text-[#172033] mt-1">{cat.category_name}</p>
-                    {cat.description && <p className="text-[11px] text-[#667085]">{cat.description}</p>}
-                  </div>
-                  <div className="text-right shrink-0 space-y-1">
-                    <p className="text-sm font-bold text-[#C0392B]">+{cat.default_points} pt</p>
-                    {canManage && (
-                      <button
-                        type="button"
-                        onClick={() => setDeleteRequest({ type: 'category', id: cat.id })}
-                        className="text-[11px] text-[#C0392B] hover:underline"
-                      >
-                        Hapus
-                      </button>
-                    )}
-                  </div>
-                </div>
-              ))}
             </div>
-          </section>
+            <div className="modal-foot">
+              <Button variant="secondary" onClick={() => setIsFormOpen(false)}>Batal</Button>
+              <Button type="submit" variant="primary" disabled={!effectiveStudent || !violForm.category_id}>Simpan</Button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {isFormOpen && activeTab === 'katalog' && canManage && (
+        <div className="modal-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) setIsFormOpen(false); }}>
+          <form onSubmit={handleCreateCategory} className="modal" role="dialog" aria-modal="true" aria-labelledby="kt-kat-title">
+            <div className="modal-head" id="kt-kat-title">
+              <span>Tambah Jenis Pelanggaran</span>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="btn-icon"
+                aria-label="Tutup"
+                onClick={() => setIsFormOpen(false)}
+              >
+                <X size={16} weight="duotone" />
+              </Button>
+            </div>
+            <div className="modal-body">
+              <div className="form">
+                <div className="field">
+                  <label className="label required" htmlFor="kt-kode">Kode</label>
+                  <input id="kt-kode" required placeholder="Contoh: TTB-09" value={catForm.code} onChange={(e) => setCatForm((p) => ({ ...p, code: e.target.value }))} className="input" />
+                </div>
+                <div className="field">
+                  <label className="label required" htmlFor="kt-nama">Nama pelanggaran</label>
+                  <input id="kt-nama" required placeholder="Contoh: Terlambat masuk sekolah" value={catForm.category_name} onChange={(e) => setCatForm((p) => ({ ...p, category_name: e.target.value }))} className="input" />
+                </div>
+                <div className="field">
+                  <label className="label" htmlFor="kt-level">Tingkat</label>
+                  <select id="kt-level" value={catForm.level} onChange={(e) => setCatForm((p) => ({ ...p, level: e.target.value }))} className="select">
+                    {VIOLATION_LEVELS.map((l) => (
+                      <option key={l.code} value={l.code}>{l.label}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="field">
+                  <label className="label required" htmlFor="kt-bobot">Bobot poin</label>
+                  <input id="kt-bobot" type="number" min="1" required placeholder="Contoh: 10" value={catForm.default_points} onChange={(e) => setCatForm((p) => ({ ...p, default_points: e.target.value }))} className="input" />
+                </div>
+              </div>
+            </div>
+            <div className="modal-foot">
+              <Button variant="secondary" onClick={() => setIsFormOpen(false)}>Batal</Button>
+              <Button type="submit" variant="primary">Simpan</Button>
+            </div>
+          </form>
         </div>
       )}
     </div>
@@ -855,7 +944,7 @@ function KetertibanContent() {
 export default function KetertibanPage() {
   return (
     <AppShell>
-      <Suspense fallback={<div className="p-8 text-center text-xs text-[#667085]">Memuat Ketertiban...</div>}>
+      <Suspense fallback={<LoadingSkeleton label="Memuat Ketertiban..." />}>
         <KetertibanContent />
       </Suspense>
     </AppShell>

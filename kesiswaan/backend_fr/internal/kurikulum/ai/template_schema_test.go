@@ -67,3 +67,38 @@ func TestDetectTemplateSchema_WithMockGeminiAndFallback(t *testing.T) {
 		t.Fatalf("expected local fallback schema with 0 tokens, got fromAI=%v tokens=%d", fromAILocal, usageLocal.TotalTokens)
 	}
 }
+
+func TestDetectTemplateSchema_FallsBackOnHTTP404(t *testing.T) {
+	calls := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		if calls == 1 {
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = w.Write([]byte(`{"error":{"message":"model not found"}}`))
+			return
+		}
+		schemaPayload := `{"version":1,"mode":"placeholder","sections":[{"key":"identitas","title":"Identitas","fields":[{"key":"mapel","label":"Mata Pelajaran","type":"teks","required":true,"source":"master:mapel"}]}]}`
+		_ = json.NewEncoder(w).Encode(map[string]interface{}{
+			"candidates": []map[string]interface{}{
+				{"content": map[string]interface{}{"parts": []map[string]string{{"text": schemaPayload}}}},
+			},
+			"usageMetadata": map[string]int{"promptTokenCount": 40, "candidatesTokenCount": 30, "totalTokenCount": 70},
+		})
+	}))
+	defer srv.Close()
+
+	t.Setenv("AI_API_KEY", "test-dummy-key")
+	t.Setenv("AI_API_BASE_URL", srv.URL)
+	t.Setenv("AI_MODEL_DOC", "gemini-3-flash-preview")
+
+	prov := NewGeminiProvider()
+	got, usage, fromAI, _, err := prov.DetectTemplateSchema(context.Background(), domain.DetectTemplateSchemaRequest{
+		TemplateName: "Modul Ajar",
+		DocType:      domain.DocTypeModulAjar,
+		Mode:         domain.TemplateModePlaceholder,
+		BaseSchema:   &domain.TemplateSchema{Version: 1, Mode: domain.TemplateModePlaceholder},
+	})
+	if err != nil || !fromAI || calls != 2 || usage.TotalTokens != 70 || len(got.Sections) != 1 {
+		t.Fatalf("expected HTTP 404 fallback success on 2nd call, got err=%v fromAI=%v calls=%d tokens=%d", err, fromAI, calls, usage.TotalTokens)
+	}
+}

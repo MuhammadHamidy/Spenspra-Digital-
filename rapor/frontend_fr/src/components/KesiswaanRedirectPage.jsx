@@ -1,6 +1,9 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import { ArrowRight } from '@phosphor-icons/react';
+import { PageBackgroundDecor } from '@/components/MotionPrimitives';
+import { Badge, Button, Panel, Tile } from '@/components/ui';
 
 function resolveSsoPortalBase() {
   if (process.env.NEXT_PUBLIC_SSO_URL) {
@@ -68,32 +71,34 @@ export default function KesiswaanRedirectPage({
   const ssoHome = `${resolveSsoPortalBase()}/guru`;
 
   return (
-    <div className="min-h-[60vh] flex items-center justify-center p-6">
-      <div className="max-w-md w-full rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-4 text-center">
-        <div className="mx-auto w-10 h-10 rounded-full bg-indigo-50 text-indigo-700 flex items-center justify-center font-bold text-sm">
-          →
-        </div>
-        <div className="space-y-1">
-          <h1 className="text-base font-bold text-slate-900">{title}</h1>
-          <p className="text-xs text-slate-600 leading-relaxed">
-            Fitur Perangkat Pembelajaran, Presensi JP, Guru Piket, QR Kelas, dan Rekap WA Orang Tua kini berada di layanan terpisah <strong>Kesiswaan Spenspra</strong>. Anda sedang dialihkan otomatis...
-          </p>
-        </div>
-        <div className="flex flex-col sm:flex-row gap-2 justify-center pt-1">
-          <a
+    <div className="callback-page overflow-hidden">
+      <PageBackgroundDecor />
+      <Panel className="callback-card">
+        <Badge tone="primary">Portal Kesiswaan</Badge>
+        <Tile tone="primary" className="w-full flex flex-col items-center gap-3 text-center">
+          <span className="tile__icon" aria-hidden="true">
+            <ArrowRight size={20} weight="duotone" />
+          </span>
+          <div className="space-y-1">
+            <h1 className="card-title m-0">{title}</h1>
+            <p className="hint m-0">
+              Fitur Perangkat Pembelajaran, Presensi JP, Guru Piket, QR Kelas, dan Rekap WA Orang Tua kini berada di layanan terpisah <strong>Kesiswaan Spenspra</strong>. Anda sedang dialihkan otomatis...
+            </p>
+          </div>
+        </Tile>
+        <div className="actions justify-center">
+          <Button
             href={fallbackUrl}
-            className="inline-flex items-center justify-center px-4 py-2 rounded-lg bg-indigo-700 text-xs font-bold text-white hover:bg-indigo-800"
+            variant="primary"
+            endIcon={<ArrowRight size={16} weight="duotone" aria-hidden="true" />}
           >
-            Buka di Layanan Kesiswaan →
-          </a>
-          <a
-            href={ssoHome}
-            className="inline-flex items-center justify-center px-4 py-2 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-          >
+            Buka di Layanan Kesiswaan
+          </Button>
+          <Button href={ssoHome} variant="secondary">
             Kembali ke Portal Guru
-          </a>
+          </Button>
         </div>
-      </div>
+      </Panel>
     </div>
   );
 }

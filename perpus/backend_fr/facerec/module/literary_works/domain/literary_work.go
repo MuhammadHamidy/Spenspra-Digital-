@@ -18,6 +18,9 @@ const (
 	CatArtikel     = "ARTIKEL"
 	CatResensi     = "RESENSI"
 	CatKaryaIlmiah = "KARYA_ILMIAH"
+	CatPoster      = "POSTER"
+	CatBuku        = "BUKU"
+	CatKaryaLain   = "KARYA_LAIN"
 )
 
 type LiteraryWork struct {
@@ -61,8 +64,10 @@ type Filter struct {
 
 type CreateInput struct {
 	AuthorSsoID string `json:"-"`
-	AuthorName  string `json:"-"`
-	AuthorRole  string `json:"-"`
+	ActorName   string `json:"-"`
+	ActorRole   string `json:"-"`
+	AuthorName  string `json:"author_name"`
+	AuthorRole  string `json:"author_role"`
 	AuthorClass string `json:"author_class"`
 	Title       string `json:"title"`
 	Category    string `json:"category"`
@@ -70,6 +75,7 @@ type CreateInput struct {
 	FileURL     string `json:"file_url"`
 	ContentText string `json:"content_text"`
 	SaveAsDraft bool   `json:"save_as_draft"`
+	PublishNow  bool   `json:"publish_now"`
 }
 
 type UpdateInput struct {
@@ -125,6 +131,12 @@ func NormalizeCategory(v string) string {
 		return CatResensi
 	case CatKaryaIlmiah, "KARYA ILMIAH", "ILMIAH":
 		return CatKaryaIlmiah
+	case CatPoster:
+		return CatPoster
+	case CatBuku:
+		return CatBuku
+	case CatKaryaLain, "KARYA LAIN", "LAINNYA":
+		return CatKaryaLain
 	default:
 		return CatCerpen
 	}

@@ -71,12 +71,20 @@ function renderNodes(nodes, keyPrefix = 'm') {
       return (
         <span
           key={key}
-          className="inline-flex flex-col items-center align-middle mx-0.5 leading-tight text-[0.9em]"
+          className="inline-flex flex-col items-center align-middle px-1 leading-tight text-[0.9em]"
         >
-          <span className="border-b border-current px-1 pb-[1px] text-center">
+          <span className="px-1 pb-0.5 text-center">
             {renderNodes(node.num, `${key}-n`)}
           </span>
-          <span className="px-1 pt-[1px] text-center">
+          <svg
+            className="w-full h-px block"
+            viewBox="0 0 100 1"
+            preserveAspectRatio="none"
+            aria-hidden="true"
+          >
+            <line x1="0" y1="0.5" x2="100" y2="0.5" stroke="currentColor" strokeWidth="1" />
+          </svg>
+          <span className="px-1 pt-0.5 text-center">
             {renderNodes(node.den, `${key}-d`)}
           </span>
         </span>

@@ -2,6 +2,8 @@
 
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { ArrowsClockwise } from '@phosphor-icons/react';
+import { Badge, Panel } from '@/components/ui';
 
 export default function AdminRekapRedirectPage() {
   const router = useRouter();
@@ -10,11 +12,17 @@ export default function AdminRekapRedirectPage() {
   }, [router]);
 
   return (
-    <div className="min-h-[400px] flex items-center justify-center p-8 text-slate-500 text-sm">
-      <div className="inline-flex items-center gap-2">
-        <span className="w-4 h-4 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
-        <span>Mengalihkan ke Rekapitulasi Nilai & Rapor...</span>
-      </div>
+    <div className="callback-page">
+      <Panel className="callback-card">
+        <span className="panel-head__icon" aria-hidden="true">
+          <ArrowsClockwise size={20} weight="duotone" />
+        </span>
+        <Badge tone="info">Rekapitulasi Nilai</Badge>
+        <div className="flex items-center justify-center gap-2">
+          <span className="spinner" aria-hidden="true" />
+          <span className="list-meta">Mengalihkan ke Rekapitulasi Nilai &amp; Rapor...</span>
+        </div>
+      </Panel>
     </div>
   );
 }

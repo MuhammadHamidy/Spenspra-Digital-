@@ -9,8 +9,29 @@ import Pagination from '@/components/Pagination';
 import { exportToExcelXml } from '@/lib/excelExport';
 import Modal from '@/components/Modal';
 import ImportGradesModal from '@/components/ImportGradesModal';
-import { getSchoolAcademicPeriod } from '@/lib/academicPeriod';
+import { getAcademicYearOptions, getSchoolAcademicPeriod } from '@/lib/academicPeriod';
 import { elearningApi, normalizeClassCode, extractGradeLevelDigit } from '@/lib/elearningApi';
+import {
+  ArrowRight,
+  ArrowsClockwise,
+  Clock,
+  ClockCounterClockwise,
+  Crown,
+  DownloadSimple,
+  Exam,
+  FileArrowUp,
+  FileText,
+  FloppyDisk,
+  Funnel,
+  GearSix,
+  Lightning,
+  Lock,
+  LockOpen,
+  SlidersHorizontal,
+  Warning,
+} from '@phosphor-icons/react';
+import { Badge, Button, PageHeader, Panel, Tile } from '@/components/ui';
+import { useRevealOnScroll } from '@/components/MotionPrimitives';
 
 const PREDICATE_LABELS = {
   A: 'Sangat baik dalam',
@@ -63,14 +84,12 @@ export default function PenilaianPTSPage() {
   const [showLogsModal, setShowLogsModal] = useState(false);
   const [changeLogs, setChangeLogs] = useState([]);
   const [isLoadingLogs, setIsLoadingLogs] = useState(false);
-  const [revisiReason, setRevisiReason] = useState('');
 
   // Import Excel & Autosave Safeguard States
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [saveStatus, setSaveStatus] = useState('CLOUD_SAVED'); // 'CLOUD_SAVED' | 'LOCAL_DRAFT' | 'SAVING' | 'OFFLINE'
   const [lastSavedTime, setLastSavedTime] = useState(null);
   const [draftRecovery, setDraftRecovery] = useState(null);
-  const [autoCloudSave, setAutoCloudSave] = useState(true);
 
   // Pagination states
   const [currentPage, setCurrentPage] = useState(1);
@@ -80,6 +99,7 @@ export default function PenilaianPTSPage() {
   const roleStr = String(currentUser?.role || currentUser?.roleName || '').toUpperCase();
   const isTeacherRole = roleStr === 'GURU' || roleStr.includes('TEACHER');
   const isKepalaSekolah = roleStr.includes('KEPALA');
+  const { ref: tableRevealRef, visible: tableVisible } = useRevealOnScroll();
 
   // Load master courses & classes from backend filtered by logged-in teacher
   useEffect(() => {
@@ -413,7 +433,7 @@ export default function PenilaianPTSPage() {
       } else {
         setChangeLogs([]);
       }
-    } catch (err) {
+    } catch {
       setChangeLogs([]);
     } finally {
       setIsLoadingLogs(false);
@@ -538,7 +558,7 @@ export default function PenilaianPTSPage() {
                     studentScoreMap.set(sId, score);
                   }
                 }
-              } catch (_) {}
+              } catch {}
             }
           }
         }
@@ -671,7 +691,7 @@ export default function PenilaianPTSPage() {
         setSaveStatus('LOCAL_DRAFT');
         setSaveMessage(`Tersimpan lokal (${payload.grades.length} siswa). Server respons: ${res.error?.message || 'OK'}`);
       }
-    } catch (err) {
+    } catch {
       setSaveStatus('OFFLINE');
       setSaveMessage(`Tersimpan lokal (${payload.grades.length} siswa). Server offline.`);
     } finally {
@@ -681,51 +701,61 @@ export default function PenilaianPTSPage() {
   };
 
   return (
-    <div className="mx-auto max-w-7xl space-y-5">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Input Nilai USTS</h1>
-          <p className="mt-1 max-w-2xl text-xs leading-5 text-slate-500">
-            Input nilai Ujian Sumatif Tengah Semester (USTS) berdasarkan mata pelajaran yang diampu guru.
-            Predikat dan deskripsi capaian kompetensi dibuat otomatis dari perolehan nilai.
-          </p>
-        </div>
-      </div>
+    <div className="page">
+      <PageHeader
+        className="reveal-hero"
+        category="akademik"
+        badge="Penilaian e-Rapor"
+        metaBadges={[
+          { label: 'Ujian Sumatif Tengah Semester (USTS / PTS)', tone: 'primary' },
+          { label: `${academicYear} • ${semester}`, tone: 'info' },
+        ]}
+        title="Input Nilai USTS"
+        keyword="USTS"
+        subtitle="Input nilai Ujian Sumatif Tengah Semester (USTS) berdasarkan mata pelajaran yang diampu guru. Predikat dan deskripsi capaian kompetensi dibuat otomatis dari perolehan nilai."
+        actions={
+          <>
+            {saveStatus === 'LOCAL_DRAFT' && (
+              <Badge tone="warning">
+                Draf Lokal{lastSavedTime ? ` • ${lastSavedTime}` : ''}
+              </Badge>
+            )}
+            {saveStatus === 'OFFLINE' && (
+              <Badge tone="danger">Offline (Draf Lokal)</Badge>
+            )}
+            {saveStatus === 'CLOUD_SAVED' && lastSavedTime && (
+              <Badge tone="success">Tersimpan • {lastSavedTime}</Badge>
+            )}
+          </>
+        }
+      />
 
       {/* Banner Tenggat Pengisian Nilai PTS */}
       {ptsDeadline && (
         <div
-          className={`p-4 rounded-xl border transition-all flex flex-wrap items-center justify-between gap-3 shadow-xs ${
-            ptsDeadline.is_open
-              ? 'bg-white border-slate-200'
-              : 'bg-rose-50/70 border-rose-200'
-          }`}
+          className={`alert ${ptsDeadline.is_open ? 'alert-info tone-info' : 'alert-danger tone-danger'} justify-between items-center flex-wrap`}
         >
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-lg bg-blue-50 border border-blue-100 flex items-center justify-center text-[#193D9B] shrink-0">
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h4 className="text-xs font-bold text-slate-900">{ptsDeadline.title}</h4>
-                {!ptsDeadline.is_open && (
-                  <span className="text-[11px] font-semibold text-rose-600">
-                    (Ditutup)
-                  </span>
-                )}
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="tile__icon" aria-hidden="true">
+              <Clock size={20} weight="duotone" />
+            </span>
+            <div className="min-w-0">
+              <div className="actions">
+                <span className="list-title">{ptsDeadline.title}</span>
+                <Badge tone={ptsDeadline.is_open ? 'success' : 'danger'}>
+                  {ptsDeadline.is_open ? 'Terbuka' : 'Ditutup'}
+                </Badge>
               </div>
-              <p className="text-[11px] text-slate-600 mt-0.5">
+              <p className="list-meta m-0 mt-1">
                 Batas Pengisian:{' '}
-                <span className="font-semibold text-slate-800">
+                <strong>
                   {ptsDeadline.deadline_at
                     ? new Date(ptsDeadline.deadline_at).toLocaleString('id-ID', {
                         dateStyle: 'full',
                         timeStyle: 'short',
                       }) + ' WIB'
                     : 'Belum diatur'}
-                </span>
+                </strong>
                 {ptsDeadline.announcement && ` • ${ptsDeadline.announcement}`}
               </p>
             </div>
@@ -735,58 +765,46 @@ export default function PenilaianPTSPage() {
 
       {/* Banner Pemulihan Draf Tersimpan Lokal (Autosave Safeguard) */}
       {draftRecovery && (
-        <div className="p-4 rounded-xl border border-blue-200 bg-blue-50/80 flex flex-wrap items-center justify-between gap-3 shadow-xs">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-lg bg-blue-100 flex items-center justify-center text-blue-700 shrink-0">
-              💾
-            </div>
-            <div>
-              <h4 className="text-xs font-bold text-blue-900">
+        <div className="alert alert-info tone-info justify-between items-center flex-wrap">
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="tile__icon" aria-hidden="true">
+              <FloppyDisk size={20} weight="duotone" />
+            </span>
+            <div className="min-w-0">
+              <div className="list-title">
                 Ditemukan Draf Nilai Tersimpan Otomatis ({draftRecovery.time})
-              </h4>
-              <p className="text-[11px] text-blue-800 mt-0.5">
+              </div>
+              <p className="list-meta m-0 mt-1">
                 Terdapat <strong>{draftRecovery.count} nilai siswa</strong> yang belum tersinkronisasi ke server dari sesi sebelumnya. Ingin memulihkan data tersebut?
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={handleDiscardDraft}
-              className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold cursor-pointer"
-            >
+          <div className="actions">
+            <Button variant="ghost" size="sm" onClick={handleDiscardDraft}>
               Abaikan Draf
-            </button>
-            <button
-              type="button"
-              onClick={handleRestoreDraft}
-              className="px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-xs cursor-pointer flex items-center gap-1.5"
-            >
-              <span>Pulihkan Draf Sekarang</span>
-            </button>
+            </Button>
+            <Button variant="secondary" size="sm" onClick={handleRestoreDraft}>
+              Pulihkan Draf Sekarang
+            </Button>
           </div>
         </div>
       )}
 
       {/* Banner Status Penguncian Nilai & Mode Kepala Sekolah */}
       {isLocked ? (
-        <div className="p-4 rounded-xl border border-amber-200 bg-amber-50/80 text-amber-900 flex flex-wrap items-center justify-between gap-3 shadow-xs">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-lg bg-amber-100 border border-amber-300 flex items-center justify-center text-amber-800 shrink-0">
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-              </svg>
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-amber-200 text-amber-900">
-                  Nilai Terkunci / Final
-                </span>
-                <h4 className="text-xs font-bold text-slate-900">
+        <div className="alert alert-warning tone-warning justify-between items-center flex-wrap">
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="tile__icon" aria-hidden="true">
+              <Lock size={20} weight="duotone" />
+            </span>
+            <div className="min-w-0">
+              <div className="actions">
+                <Badge tone="warning">Nilai Terkunci / Final</Badge>
+                <span className="list-title">
                   Kelas {className} — {subject} ({academicYear} {semester})
-                </h4>
+                </span>
               </div>
-              <p className="text-[11px] text-amber-800 mt-0.5">
+              <p className="list-meta m-0 mt-1">
                 Nilai telah difinalisasi oleh <strong>{lockDetails?.locked_by_name || 'Guru'}</strong>
                 {lockDetails?.locked_at && ` pada ${new Date(lockDetails.locked_at).toLocaleString('id-ID')}`}.
                 Pengubahan nilai dinonaktifkan untuk menjaga integritas data.
@@ -794,63 +812,57 @@ export default function PenilaianPTSPage() {
             </div>
           </div>
           {!isKepalaSekolah && (
-            <button
-              type="button"
+            <Button
+              variant="secondary"
+              size="sm"
               onClick={() => setShowUnlockModal(true)}
-              className="px-3.5 py-1.5 rounded-lg bg-white border border-amber-300 hover:bg-amber-100 text-amber-900 text-xs font-bold transition shadow-xs cursor-pointer flex items-center gap-1.5"
+              startIcon={<LockOpen size={16} weight="duotone" aria-hidden="true" />}
             >
-              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 11V7a4 4 0 118 0m-4 8v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2z" />
-              </svg>
-              <span>Buka Kunci Nilai</span>
-            </button>
+              Buka Kunci Nilai
+            </Button>
           )}
         </div>
       ) : isKepalaSekolah ? (
-        <div className="p-3.5 rounded-xl border border-blue-200 bg-blue-50/80 text-blue-900 flex flex-wrap items-center justify-between gap-3 text-xs shadow-xs">
-          <div className="flex items-center gap-2.5">
-            <span className="w-8 h-8 rounded-lg bg-blue-100 text-blue-700 flex items-center justify-center font-bold text-base shrink-0">👑</span>
-            <div>
-              <p className="font-bold text-slate-900">Mode Supervisi & Pemantauan Kepala Sekolah (Hanya Lihat)</p>
-              <p className="text-[11px] text-blue-800 mt-0.5">
+        <div className="alert alert-info tone-info justify-between items-center flex-wrap">
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="tile__icon" aria-hidden="true">
+              <Crown size={20} weight="duotone" />
+            </span>
+            <div className="min-w-0">
+              <div className="list-title">Mode Supervisi &amp; Pemantauan Kepala Sekolah (Hanya Lihat)</div>
+              <p className="list-meta m-0 mt-1">
                 Kepala Sekolah memiliki wewenang untuk meninjau dan memonitor nilai siswa seluruh kelas. Penginputan nilai hanya dapat dilakukan oleh Guru Mata Pelajaran pengampu.
               </p>
             </div>
           </div>
-          <span className="px-3 py-1 rounded-lg bg-white border border-blue-200 text-blue-800 font-bold text-xs shadow-2xs">
-            Hak Akses: Read-Only
-          </span>
+          <Badge tone="info">Hak Akses: Read-Only</Badge>
         </div>
       ) : (
-        <div className="p-3 rounded-xl border border-emerald-200 bg-emerald-50/70 text-emerald-900 flex flex-wrap items-center justify-between gap-3 text-xs">
-          <div className="flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-            <span>Status Nilai: <strong>Mode Draft / Terbuka</strong>. Guru masih dapat menginput dan mengubah nilai siswa.</span>
+        <div className="alert alert-success tone-success justify-between items-center flex-wrap">
+          <div className="actions">
+            <Badge tone="success">Mode Draft / Terbuka</Badge>
+            <span>Guru masih dapat menginput dan mengubah nilai siswa.</span>
           </div>
-          <button
-            type="button"
+          <Button
+            variant="secondary"
+            size="sm"
             onClick={() => handleToggleLock(true)}
-            className="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold transition shadow-xs cursor-pointer flex items-center gap-1.5"
+            startIcon={<Lock size={16} weight="duotone" aria-hidden="true" />}
           >
-            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-            </svg>
-            <span>Finalisasi & Kunci Nilai</span>
-          </button>
+            Finalisasi &amp; Kunci Nilai
+          </Button>
         </div>
       )}
 
       {/* Banner Peringatan Guru Belum Ada Penugasan Mengajar */}
       {currentUser && (currentUser.role === 'GURU' || currentUser.roleName === 'GURU') && (classes.length === 0 || subjects.length === 0) && (
-        <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-amber-900 shadow-xs flex items-start gap-3">
-          <div className="w-9 h-9 rounded-lg bg-amber-100 border border-amber-300 flex items-center justify-center shrink-0 text-amber-800">
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-            </svg>
-          </div>
-          <div>
-            <h4 className="font-bold text-xs text-slate-900">Belum Ada Penugasan Mata Pelajaran & Kelas</h4>
-            <p className="text-[11px] text-amber-800 mt-0.5 leading-relaxed">
+        <div className="alert alert-warning tone-warning">
+          <span className="tile__icon" aria-hidden="true">
+            <Warning size={20} weight="duotone" />
+          </span>
+          <div className="min-w-0">
+            <div className="list-title">Belum Ada Penugasan Mata Pelajaran &amp; Kelas</div>
+            <p className="list-meta m-0 mt-1">
               Akun Anda belum memiliki mata pelajaran atau rombel yang diatur pada jadwal e-Rapor untuk Tahun Ajaran <strong>{academicYear} ({semester})</strong>.
               Sistem tidak akan memasukkan data kelas atau mapel secara sembarangan. Silakan hubungi Administrator e-Rapor sekolah untuk mengatur penugasan mengampu di menu <em>Pengampu Mata Pelajaran</em>.
             </p>
@@ -859,376 +871,411 @@ export default function PenilaianPTSPage() {
       )}
 
       {/* Toolbar Filter & Aksi Tambahan */}
-      <div className="grid gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm md:grid-cols-[0.9fr_0.9fr_1.2fr_0.8fr_1.2fr]">
-        <label className="text-xs font-semibold text-slate-700">
-          <div className="flex items-center justify-between">
-            <span>Tahun Ajaran</span>
-            {currentUser && (currentUser.role === 'GURU' || currentUser.roleName === 'GURU') && (
-              <span className="text-[10px] text-blue-600 font-normal">Terkunci Super Admin</span>
-            )}
-          </div>
-          <select
-            value={academicYear}
-            disabled={Boolean(currentUser && (currentUser.role === 'GURU' || currentUser.roleName === 'GURU'))}
-            onChange={(e) => setAcademicYear(e.target.value)}
-            className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-normal text-slate-800 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100 disabled:bg-slate-100 disabled:text-slate-600"
-          >
-            <option value="2024/2025">2024/2025 (Arsip)</option>
-            <option value="2025/2026">2025/2026 (Aktif)</option>
-            <option value="2026/2027">2026/2027</option>
-          </select>
-        </label>
-        <label className="text-xs font-semibold text-slate-700">
-          <div className="flex items-center justify-between">
-            <span>Semester</span>
-            {currentUser && (currentUser.role === 'GURU' || currentUser.roleName === 'GURU') && (
-              <span className="text-[10px] text-blue-600 font-normal">Terkunci Super Admin</span>
-            )}
-          </div>
-          <select
-            value={semester}
-            disabled={Boolean(currentUser && (currentUser.role === 'GURU' || currentUser.roleName === 'GURU'))}
-            onChange={(e) => setSemester(e.target.value)}
-            className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-normal text-slate-800 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100 disabled:bg-slate-100 disabled:text-slate-600"
-          >
-            <option value="GANJIL">Ganjil</option>
-            <option value="GENAP">Genap</option>
-          </select>
-        </label>
-        <label className="text-xs font-semibold text-slate-700">
-          Mata Pelajaran
-          <select value={subject} onChange={(event) => setSubject(event.target.value)} className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-normal text-slate-800 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100">
-            {subjects.length === 0 ? (
-              <option value="">— Belum Ada Mapel Diampu —</option>
-            ) : (
-              subjects.map((item) => <option key={item.code} value={item.code}>{item.code} — {item.name}</option>)
-            )}
-          </select>
-        </label>
-        <label className="text-xs font-semibold text-slate-700">
-          Rombel
-          <select value={className} onChange={(event) => setClassName(event.target.value)} className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-normal text-slate-800 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100">
-            {classes.length === 0 ? (
-              <option value="">— Belum Ada Kelas —</option>
-            ) : (
-              classes.map((item) => <option key={item} value={item}>Kelas {item}</option>)
-            )}
-          </select>
-        </label>
-        <label className="text-xs font-semibold text-slate-700">
-          Cari Siswa
-          <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Cari NISN atau nama..." className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs font-normal outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100" />
-        </label>
-      </div>
-
-      {/* Tombol Bar Tombol Cepat: Excel, Import, Log, Template */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <div className="flex flex-wrap items-center gap-2">
-          {!isKepalaSekolah && (
-            <button
-              type="button"
-              onClick={handleSyncFromCBT}
-              disabled={isSyncingCbt || isLocked || !className || !subject}
-              className="px-3.5 py-2 rounded-lg bg-linear-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-bold transition shadow-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-              title="Tarik nilai dari e-Ujian CBT untuk rombel ini"
+      <Panel
+        title="Filter & Alat Penilaian"
+        subtitle="Pilih tahun ajaran, semester, mata pelajaran, dan rombongan belajar."
+        icon={<Funnel size={20} weight="duotone" aria-hidden="true" />}
+      >
+        <div className="form">
+          <div className="field">
+            <div className="flex items-center justify-between gap-2">
+              <label className="label" htmlFor="pts-academic-year">Tahun Ajaran</label>
+              {currentUser && (currentUser.role === 'GURU' || currentUser.roleName === 'GURU') && (
+                <Badge tone="info">Terkunci Super Admin</Badge>
+              )}
+            </div>
+            <select
+              id="pts-academic-year"
+              value={academicYear}
+              disabled={Boolean(currentUser && (currentUser.role === 'GURU' || currentUser.roleName === 'GURU'))}
+              onChange={(e) => setAcademicYear(e.target.value)}
+              className="select"
             >
-              <svg className={`w-4 h-4 ${isSyncingCbt ? 'animate-spin' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-              </svg>
-              <span>{isSyncingCbt ? 'Menyinkronkan...' : '⚡ Tarik Nilai dari CBT'}</span>
-            </button>
-          )}
+              {getAcademicYearOptions(academicYear).map((yr) => (
+                <option key={yr} value={yr}>
+                  {yr}
+                </option>
+              ))}
+            </select>
+          </div>
 
-          <button
-            type="button"
-            onClick={handleDownloadTemplate}
-            className="px-3.5 py-2 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold transition shadow-xs flex items-center gap-1.5 cursor-pointer"
-            title="Unduh format spreadsheet untuk penilaian offline di rumah"
-          >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-            </svg>
-            <span>Unduh Template Penilaian (.xls)</span>
-          </button>
-
-          {!isKepalaSekolah && (
-            <button
-              type="button"
-              onClick={() => setIsImportModalOpen(true)}
-              className="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-xs flex items-center gap-1.5 cursor-pointer"
-              title="Impor nilai dari berkas Excel atau salin-tempel"
+          <div className="field">
+            <div className="flex items-center justify-between gap-2">
+              <label className="label" htmlFor="pts-semester">Semester</label>
+              {currentUser && (currentUser.role === 'GURU' || currentUser.roleName === 'GURU') && (
+                <Badge tone="info">Terkunci Super Admin</Badge>
+              )}
+            </div>
+            <select
+              id="pts-semester"
+              value={semester}
+              disabled={Boolean(currentUser && (currentUser.role === 'GURU' || currentUser.roleName === 'GURU'))}
+              onChange={(e) => setSemester(e.target.value)}
+              className="select"
             >
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 13h6m-3-3v6m5 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-              </svg>
-              <span>Impor Nilai Excel</span>
-            </button>
-          )}
+              <option value="GANJIL">Ganjil</option>
+              <option value="GENAP">Genap</option>
+            </select>
+          </div>
 
-          <button
-            type="button"
-            onClick={handleOpenLogs}
-            className="px-3.5 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 text-xs font-bold transition shadow-xs flex items-center gap-1.5 cursor-pointer"
-          >
-            <svg className="w-4 h-4 text-slate-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-            </svg>
-            <span>Log Perubahan Nilai</span>
-          </button>
+          <div className="field">
+            <label className="label" htmlFor="pts-subject">Mata Pelajaran</label>
+            <select
+              id="pts-subject"
+              value={subject}
+              onChange={(event) => setSubject(event.target.value)}
+              className="select"
+            >
+              {subjects.length === 0 ? (
+                <option value="">— Belum Ada Mapel Diampu —</option>
+              ) : (
+                subjects.map((item) => (
+                  <option key={item.code} value={item.code}>
+                    {item.code} — {item.name}
+                  </option>
+                ))
+              )}
+            </select>
+          </div>
+
+          <div className="field">
+            <label className="label" htmlFor="pts-class">Rombel</label>
+            <select
+              id="pts-class"
+              value={className}
+              onChange={(event) => setClassName(event.target.value)}
+              className="select"
+            >
+              {classes.length === 0 ? (
+                <option value="">— Belum Ada Kelas —</option>
+              ) : (
+                classes.map((item) => (
+                  <option key={item} value={item}>
+                    Kelas {item}
+                  </option>
+                ))
+              )}
+            </select>
+          </div>
+
+          <div className="field">
+            <label className="label" htmlFor="pts-search">Cari Siswa</label>
+            <input
+              id="pts-search"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Cari NISN atau nama..."
+              className="input"
+            />
+          </div>
         </div>
 
-        {!isKepalaSekolah && (
-          <button
-            type="button"
-            onClick={() => setShowTemplateConfig(!showTemplateConfig)}
-            className="px-3.5 py-2 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-semibold transition flex items-center justify-center gap-1.5 cursor-pointer"
-          >
-            <svg className="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-            </svg>
-            <span>{showTemplateConfig ? 'Tutup Pengaturan' : 'Template Deskripsi'}</span>
-          </button>
-        )}
-      </div>
+        {/* Bar Tombol Cepat: CBT, Excel, Import, Log, Template */}
+        <div className="toolbar justify-between pt-2 border-t border-[var(--border)]">
+          <div className="actions">
+            {!isKepalaSekolah && (
+              <Button
+                variant="secondary"
+                size="sm"
+                loading={isSyncingCbt}
+                onClick={handleSyncFromCBT}
+                disabled={isSyncingCbt || isLocked || !className || !subject}
+                title="Tarik nilai dari e-Ujian CBT untuk rombel ini"
+                startIcon={<Lightning size={16} weight="duotone" aria-hidden="true" />}
+              >
+                {isSyncingCbt ? 'Menyinkronkan...' : 'Tarik Nilai dari CBT'}
+              </Button>
+            )}
+
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={handleDownloadTemplate}
+              title="Unduh format spreadsheet untuk penilaian offline di rumah"
+              startIcon={<DownloadSimple size={16} weight="duotone" aria-hidden="true" />}
+            >
+              Unduh Template Penilaian (.xls)
+            </Button>
+
+            {!isKepalaSekolah && (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => setIsImportModalOpen(true)}
+                title="Impor nilai dari berkas Excel atau salin-tempel"
+                startIcon={<FileArrowUp size={16} weight="duotone" aria-hidden="true" />}
+              >
+                Impor Nilai Excel
+              </Button>
+            )}
+
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={handleOpenLogs}
+              startIcon={<ClockCounterClockwise size={16} weight="duotone" aria-hidden="true" />}
+            >
+              Log Perubahan Nilai
+            </Button>
+          </div>
+
+          {!isKepalaSekolah && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setShowTemplateConfig(!showTemplateConfig)}
+              startIcon={<GearSix size={16} weight="duotone" aria-hidden="true" />}
+            >
+              {showTemplateConfig ? 'Tutup Pengaturan' : 'Template Deskripsi'}
+            </Button>
+          )}
+        </div>
+      </Panel>
 
       {/* Panel Pengaturan Template Deskripsi Capaian */}
       {showTemplateConfig && (
-        <section className="rounded-xl border border-blue-200 bg-blue-50/50 p-4 shadow-sm space-y-4">
-          <div className="border-b border-blue-200 pb-2 flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h3 className="text-xs font-bold text-blue-900">
-                Pengaturan Default Deskripsi Capaian — Kelas {className} ({subjects.find((s) => s.code === subject)?.name || subject})
-              </h3>
-              <p className="text-[11px] text-blue-700 mt-0.5">
-                Format deskripsi rapor langsung berupa uraian capaian kompetensi siswa (tanpa label kode predikat seperti &quot;C:&quot;).
-              </p>
-            </div>
-          </div>
-
+        <Panel
+          title={`Pengaturan Default Deskripsi Capaian — Kelas ${className} (${subjects.find((s) => s.code === subject)?.name || subject})`}
+          subtitle='Format deskripsi rapor langsung berupa uraian capaian kompetensi siswa (tanpa label kode predikat seperti "C:").'
+          icon={<SlidersHorizontal size={20} weight="duotone" aria-hidden="true" />}
+        >
           {/* Quick Generator dari Materi Pokok / TP */}
-          <div className="rounded-lg bg-white p-3 border border-blue-200 flex flex-wrap items-center gap-2">
-            <span className="text-xs font-bold text-slate-700 shrink-0">Materi Pokok / TP:</span>
+          <Tile category="akademik" className="flex flex-wrap items-center gap-2">
+            <label className="label shrink-0" htmlFor="pts-quick-topic">Materi Pokok / TP:</label>
             <input
+              id="pts-quick-topic"
               type="text"
               value={quickTopic}
               onChange={(e) => setQuickTopic(e.target.value)}
               placeholder="Contoh: memahami makna ghibah, tabayun dan ruksah di kehidupan sehari-hari"
-              className="flex-1 min-w-[240px] border border-slate-300 rounded-lg px-3 py-1.5 text-xs text-slate-800 outline-none focus:border-blue-500"
+              className="input flex-1 min-w-[240px]"
             />
-            <button
-              type="button"
+            <Button
+              variant="tone"
+              tone="primary"
+              size="sm"
               onClick={handleApplyQuickTopic}
-              className="px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-[#193D9B] border border-blue-200 text-xs font-bold transition cursor-pointer"
             >
               Isi ke 4 Predikat
-            </button>
-          </div>
+            </Button>
+          </Tile>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-            <div className="rounded-lg bg-white p-3 border border-slate-200">
-              <label className="font-bold text-emerald-800 flex items-center gap-1.5 mb-1">
-                <span className="px-1.5 py-0.5 rounded bg-emerald-100 text-[10px]">Predikat A (86–100)</span>
-                Deskripsi Sangat Baik:
+          <div className="form">
+            <Tile tone="success" className="field">
+              <label className="label flex items-center gap-2" htmlFor="pts-tpl-a">
+                <Badge tone="success">Predikat A (86–100)</Badge>
+                <span>Deskripsi Sangat Baik:</span>
               </label>
               <textarea
+                id="pts-tpl-a"
                 rows={2}
                 value={predicateTemplates.A}
                 onChange={(e) => setPredicateTemplates((prev) => ({ ...prev, A: e.target.value }))}
-                className="w-full border border-slate-200 rounded p-2 text-xs text-slate-700 focus:ring-1 focus:ring-blue-500 outline-none"
+                className="textarea"
               />
-            </div>
+            </Tile>
 
-            <div className="rounded-lg bg-white p-3 border border-slate-200">
-              <label className="font-bold text-blue-800 flex items-center gap-1.5 mb-1">
-                <span className="px-1.5 py-0.5 rounded bg-blue-100 text-[10px]">Predikat B (76–85)</span>
-                Deskripsi Baik:
+            <Tile tone="info" className="field">
+              <label className="label flex items-center gap-2" htmlFor="pts-tpl-b">
+                <Badge tone="info">Predikat B (76–85)</Badge>
+                <span>Deskripsi Baik:</span>
               </label>
               <textarea
+                id="pts-tpl-b"
                 rows={2}
                 value={predicateTemplates.B}
                 onChange={(e) => setPredicateTemplates((prev) => ({ ...prev, B: e.target.value }))}
-                className="w-full border border-slate-200 rounded p-2 text-xs text-slate-700 focus:ring-1 focus:ring-blue-500 outline-none"
+                className="textarea"
               />
-            </div>
+            </Tile>
 
-            <div className="rounded-lg bg-white p-3 border border-slate-200">
-              <label className="font-bold text-amber-800 flex items-center gap-1.5 mb-1">
-                <span className="px-1.5 py-0.5 rounded bg-amber-100 text-[10px]">Predikat C (66–75)</span>
-                Deskripsi Cukup:
+            <Tile tone="warning" className="field">
+              <label className="label flex items-center gap-2" htmlFor="pts-tpl-c">
+                <Badge tone="warning">Predikat C (66–75)</Badge>
+                <span>Deskripsi Cukup:</span>
               </label>
               <textarea
+                id="pts-tpl-c"
                 rows={2}
                 value={predicateTemplates.C}
                 onChange={(e) => setPredicateTemplates((prev) => ({ ...prev, C: e.target.value }))}
-                className="w-full border border-slate-200 rounded p-2 text-xs text-slate-700 focus:ring-1 focus:ring-blue-500 outline-none"
+                className="textarea"
               />
-            </div>
+            </Tile>
 
-            <div className="rounded-lg bg-white p-3 border border-slate-200">
-              <label className="font-bold text-rose-800 flex items-center gap-1.5 mb-1">
-                <span className="px-1.5 py-0.5 rounded bg-rose-100 text-[10px]">Predikat D (0–65)</span>
-                Deskripsi Kurang:
+            <Tile tone="danger" className="field">
+              <label className="label flex items-center gap-2" htmlFor="pts-tpl-d">
+                <Badge tone="danger">Predikat D (0–65)</Badge>
+                <span>Deskripsi Kurang:</span>
               </label>
               <textarea
+                id="pts-tpl-d"
                 rows={2}
                 value={predicateTemplates.D}
                 onChange={(e) => setPredicateTemplates((prev) => ({ ...prev, D: e.target.value }))}
-                className="w-full border border-slate-200 rounded p-2 text-xs text-slate-700 focus:ring-1 focus:ring-blue-500 outline-none"
+                className="textarea"
               />
-            </div>
+            </Tile>
           </div>
 
-          <div className="flex justify-end pt-2 border-t border-blue-200">
-            <button
-              type="button"
+          <div className="actions justify-end">
+            <Button
+              variant="secondary"
+              size="sm"
               disabled={isLocked}
               onClick={applyTemplateToAllStudents}
-              className="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-bold transition shadow-xs cursor-pointer flex items-center gap-1.5"
+              startIcon={<ArrowsClockwise size={16} weight="duotone" aria-hidden="true" />}
             >
-              <span>🔄 Terapkan ke Semua Siswa Kelas {className}</span>
-            </button>
+              Terapkan ke Semua Siswa Kelas {className}
+            </Button>
           </div>
-        </section>
+        </Panel>
       )}
 
       {isTeacherRole && (classes.length === 0 || subjects.length === 0 || !className || !subject) ? (
-        <div className="rounded-2xl border border-amber-200 bg-amber-50/90 p-8 text-center space-y-3 shadow-xs">
-          <div className="w-12 h-12 mx-auto rounded-xl bg-amber-100 border border-amber-300 flex items-center justify-center text-xl">
-            ⚠️
-          </div>
-          <h3 className="text-sm font-bold text-slate-900">
-            Belum Ditentukan Mata Pelajaran & Kelas Pengampu
-          </h3>
-          <p className="text-xs text-amber-800 max-w-lg mx-auto leading-relaxed">
-            Akun Anda belum memiliki mata pelajaran atau rombongan belajar pengampu aktif pada Tahun Ajaran <strong>{academicYear} ({semester})</strong>.
-            Anda tidak dapat menginputkan nilai siswa sebelum Administrator e-Rapor menetapkan penugasan mata pelajaran pengampu Anda di menu <em>Pengampu Mata Pelajaran</em>.
-          </p>
-        </div>
+        <Panel className="text-center py-8">
+          <Tile tone="warning" className="max-w-lg mx-auto space-y-3 text-center">
+            <span className="tile__icon mx-auto" aria-hidden="true">
+              <Warning size={22} weight="duotone" />
+            </span>
+            <h3 className="card-title m-0">
+              Belum Ditentukan Mata Pelajaran &amp; Kelas Pengampu
+            </h3>
+            <p className="hint max-w-lg mx-auto m-0">
+              Akun Anda belum memiliki mata pelajaran atau rombongan belajar pengampu aktif pada Tahun Ajaran <strong>{academicYear} ({semester})</strong>.
+              Anda tidak dapat menginputkan nilai siswa sebelum Administrator e-Rapor menetapkan penugasan mata pelajaran pengampu Anda di menu <em>Pengampu Mata Pelajaran</em>.
+            </p>
+          </Tile>
+        </Panel>
       ) : (
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-slate-50/80 px-4 py-3">
-            <div>
-              <h2 className="text-sm font-bold text-slate-900">
-                Kelas {className} <span className="font-normal text-slate-500">• {subjects.find((item) => item.code === subject)?.name}</span>
-              </h2>
-              <p className="mt-0.5 text-[11px] text-slate-500">
-                {visibleRows.length} siswa terdata • Tahun {academicYear} Semester {semester}
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              {isKepalaSekolah ? (
-                <span className="rounded-lg bg-blue-100 border border-blue-200 px-3.5 py-2 text-xs font-bold text-blue-900 flex items-center gap-1.5 shadow-2xs">
-                  <span>👑</span>
+        <div ref={tableRevealRef} className={`reveal ${tableVisible ? 'is-visible' : ''}`.trim()}>
+          <Panel
+            title={`Kelas ${className} • ${subjects.find((item) => item.code === subject)?.name || subject}`}
+            subtitle={`${visibleRows.length} siswa terdata • Tahun ${academicYear} Semester ${semester}`}
+            icon={<Exam size={20} weight="duotone" aria-hidden="true" />}
+            action={
+              isKepalaSekolah ? (
+                <Badge tone="info">
+                  <Crown size={14} weight="duotone" aria-hidden="true" />
                   <span>Mode Pantau Kepala Sekolah</span>
-                </span>
+                </Badge>
               ) : (
-                <button
-                  type="button"
+                <Button
+                  variant="primary"
+                  loading={isSaving}
                   disabled={isSaving || isLocked}
                   onClick={handleSaveGrades}
-                  className={`rounded-lg px-4 py-2 text-xs font-bold text-white shadow-xs transition ${
-                    isLocked
-                      ? 'bg-slate-400 cursor-not-allowed'
-                      : 'bg-[#193D9B] hover:bg-[#153280] cursor-pointer disabled:opacity-50'
-                  }`}
+                  startIcon={
+                    isLocked ? (
+                      <Lock size={16} weight="duotone" aria-hidden="true" />
+                    ) : (
+                      <FloppyDisk size={16} weight="duotone" aria-hidden="true" />
+                    )
+                  }
                 >
-                  {isLocked ? '🔒 Nilai Terkunci (Final)' : isSaving ? 'Menyimpan...' : 'Simpan Nilai USTS'}
-                </button>
-              )}
-            </div>
-          </div>
-          {saved && (
-            <div className="border-b border-emerald-200 bg-emerald-50 px-4 py-2 text-xs font-semibold text-emerald-800">
-              {saveMessage || 'Nilai USTS berhasil disimpan.'}
-            </div>
-          )}
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[820px] border-collapse text-left">
-              <thead>
-                <tr className="border-b border-slate-200 bg-white text-[11px] font-bold uppercase tracking-wide text-slate-500">
-                  <th className="w-12 px-4 py-3 text-center">No</th>
-                  <th className="px-3 py-3">NISN</th>
-                  <th className="px-3 py-3">Nama lengkap</th>
-                  <th className="w-32 px-3 py-3">Nilai</th>
-                  <th className="w-36 px-3 py-3">Predikat</th>
-                  <th className="min-w-[340px] px-3 py-3">Deskripsi capaian</th>
-                </tr>
-              </thead>
-              <tbody>
-                {paginatedRows.map((row, index) => {
-                  const predicate = getPredicate(row.score);
-                  const itemNo = (currentPage - 1) * pageSize + index + 1;
-                  return (
-                    <tr key={row.id} className="border-b border-slate-100 align-top last:border-0 hover:bg-blue-50/30">
-                      <td className="px-4 py-3 text-center text-xs font-semibold text-slate-400">{itemNo}</td>
-                      <td className="px-3 py-3 text-xs font-medium text-slate-600 font-mono">{row.nisn}</td>
-                      <td className="px-3 py-3 text-xs font-semibold text-slate-900">{row.name}</td>
-                      <td className="px-3 py-3">
-                        <input
-                          type="number"
-                          min="0"
-                          max="100"
-                          disabled={isLocked || isKepalaSekolah}
-                          value={row.score}
-                          onChange={(event) => updateScore(row.id, event.target.value)}
-                          className={`w-20 rounded-lg border px-2.5 py-2 text-center text-sm font-bold outline-none ${
-                            isLocked || isKepalaSekolah
-                              ? 'bg-slate-100 border-slate-200 cursor-not-allowed text-slate-600'
-                              : 'border-slate-300 text-slate-900 focus:border-blue-600 focus:ring-2 focus:ring-blue-100'
-                          }`}
-                          aria-label={`Nilai ${row.name}`}
-                        />
-                      </td>
-                      <td className="px-3 py-3">
-                        <div className="flex flex-col items-start gap-1">
-                          <span className={`inline-flex min-w-8 justify-center rounded-md px-2 py-1 text-xs font-bold ${predicate === 'A' ? 'bg-emerald-100 text-emerald-800' : predicate === 'B' ? 'bg-blue-100 text-blue-800' : predicate === 'C' ? 'bg-amber-100 text-amber-800' : predicate === 'D' ? 'bg-rose-100 text-rose-800' : 'bg-slate-100 text-slate-500'}`}>{predicate}</span>
-                          {predicate !== '-' && (
-                            <span className="text-[10px] font-medium text-slate-500 leading-tight">
-                              {PREDICATE_LABELS[predicate]}
-                            </span>
-                          )}
-                        </div>
-                      </td>
-                      <td className="px-3 py-3">
-                        <textarea
-                          value={row.description}
-                          disabled={isLocked || isKepalaSekolah}
-                          onChange={(event) => updateDescription(row.id, event.target.value)}
-                          rows={2}
-                          placeholder="Deskripsi capaian kompetensi..."
-                          className={`w-full resize-y rounded-lg border px-3 py-2 text-xs leading-5 outline-none ${
-                            isLocked || isKepalaSekolah
-                              ? 'bg-slate-100 border-slate-200 cursor-not-allowed text-slate-600'
-                              : 'border-slate-300 text-slate-700 focus:border-blue-600 focus:ring-2 focus:ring-blue-100'
-                          }`}
-                          aria-label={`Deskripsi ${row.name}`}
-                        />
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-          {visibleRows.length === 0 && <p className="px-4 py-10 text-center text-xs text-slate-500">Siswa tidak ditemukan pada rombel ini.</p>}
+                  {isLocked ? 'Nilai Terkunci (Final)' : isSaving ? 'Menyimpan...' : 'Simpan Nilai USTS'}
+                </Button>
+              )
+            }
+          >
+            {saved && (
+              <div className="alert alert-success">
+                {saveMessage || 'Nilai USTS berhasil disimpan.'}
+              </div>
+            )}
 
-          {/* Paginasi Data Siswa */}
-          <Pagination
-            currentPage={currentPage}
-            totalItems={visibleRows.length}
-            pageSize={pageSize}
-            onPageChange={setCurrentPage}
-            onPageSizeChange={(newSize) => {
-              setPageSize(newSize);
-              setCurrentPage(1);
-            }}
-            pageSizeOptions={[10, 20, 32]}
-            itemLabel="siswa"
-          />
+            <div className="table-wrap">
+              <table className="table min-w-[820px]">
+                <thead>
+                  <tr>
+                    <th className="w-12 text-center">No</th>
+                    <th>NISN</th>
+                    <th>Nama lengkap</th>
+                    <th className="w-32">Nilai</th>
+                    <th className="w-36">Predikat</th>
+                    <th className="min-w-[340px]">Deskripsi capaian</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {paginatedRows.map((row, index) => {
+                    const predicate = getPredicate(row.score);
+                    const itemNo = (currentPage - 1) * pageSize + index + 1;
+                    const predicateTone =
+                      predicate === 'A'
+                        ? 'success'
+                        : predicate === 'B'
+                        ? 'info'
+                        : predicate === 'C'
+                        ? 'warning'
+                        : predicate === 'D'
+                        ? 'danger'
+                        : 'primary';
+
+                    return (
+                      <tr key={row.id} className="is-hover">
+                        <td className="text-center">{itemNo}</td>
+                        <td>{row.nisn}</td>
+                        <td><strong>{row.name}</strong></td>
+                        <td>
+                          <input
+                            type="number"
+                            min="0"
+                            max="100"
+                            disabled={isLocked || isKepalaSekolah}
+                            value={row.score}
+                            onChange={(event) => updateScore(row.id, event.target.value)}
+                            className="input w-20 text-center"
+                            aria-label={`Nilai ${row.name}`}
+                          />
+                        </td>
+                        <td>
+                          <div className="flex flex-col items-start gap-1">
+                            <Badge tone={predicateTone}>{predicate}</Badge>
+                            {predicate !== '-' && (
+                              <span className="hint">{PREDICATE_LABELS[predicate]}</span>
+                            )}
+                          </div>
+                        </td>
+                        <td>
+                          <textarea
+                            value={row.description}
+                            disabled={isLocked || isKepalaSekolah}
+                            onChange={(event) => updateDescription(row.id, event.target.value)}
+                            rows={2}
+                            placeholder="Deskripsi capaian kompetensi..."
+                            className="textarea"
+                            aria-label={`Deskripsi ${row.name}`}
+                          />
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            {visibleRows.length === 0 && (
+              <div className="empty">Siswa tidak ditemukan pada rombel ini.</div>
+            )}
+
+            {/* Paginasi Data Siswa */}
+            <Pagination
+              currentPage={currentPage}
+              totalItems={visibleRows.length}
+              pageSize={pageSize}
+              onPageChange={setCurrentPage}
+              onPageSizeChange={(newSize) => {
+                setPageSize(newSize);
+                setCurrentPage(1);
+              }}
+              pageSizeOptions={[10, 20, 32]}
+              itemLabel="siswa"
+            />
+          </Panel>
         </div>
       )}
-      <p className="text-[11px] text-slate-400">Rentang predikat: A (86–100), B (76–85), C (66–75), D (0–65).</p>
+
+      <p className="hint m-0">Rentang predikat: A (86–100), B (76–85), C (66–75), D (0–65).</p>
 
       {/* Modal Buka Kunci Nilai */}
       {showUnlockModal && (
@@ -1236,39 +1283,34 @@ export default function PenilaianPTSPage() {
           isOpen={showUnlockModal}
           onClose={() => setShowUnlockModal(false)}
           title="Buka Kunci Nilai untuk Revisi"
+          footerActions={
+            <>
+              <Button variant="secondary" onClick={() => setShowUnlockModal(false)}>
+                Batal
+              </Button>
+              <Button variant="primary" onClick={() => handleToggleLock(false, unlockReason)}>
+                Konfirmasi Buka Kunci
+              </Button>
+            </>
+          }
         >
-          <div className="space-y-4 text-xs">
-            <p className="text-slate-600">
+          <div className="space-y-4">
+            <p className="m-0">
               Anda akan membuka status penguncian nilai <strong>Kelas {className} — {subject} ({academicYear} {semester})</strong>.
               Setiap perubahan nilai yang dilakukan setelah pembukaan kunci akan tercatat otomatis di <strong>Audit Trail (Log Perubahan)</strong>.
             </p>
-            <div>
-              <label className="font-bold text-slate-800 block mb-1">
+            <div className="field">
+              <label className="label" htmlFor="pts-unlock-reason">
                 Alasan / Catatan Pembukaan Kunci:
               </label>
               <textarea
+                id="pts-unlock-reason"
                 rows={3}
                 value={unlockReason}
                 onChange={(e) => setUnlockReason(e.target.value)}
                 placeholder="Contoh: Koreksi nilai tugas siswa setelah remidi atau perbaikan teknis"
-                className="w-full border border-slate-300 rounded-lg p-2.5 text-xs text-slate-800 outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+                className="textarea"
               />
-            </div>
-            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
-              <button
-                type="button"
-                onClick={() => setShowUnlockModal(false)}
-                className="px-3.5 py-2 rounded-lg border border-slate-300 text-slate-700 font-semibold hover:bg-slate-50 cursor-pointer"
-              >
-                Batal
-              </button>
-              <button
-                type="button"
-                onClick={() => handleToggleLock(false, unlockReason)}
-                className="px-4 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold transition shadow-xs cursor-pointer"
-              >
-                Konfirmasi Buka Kunci
-              </button>
             </div>
           </div>
         </Modal>
@@ -1280,53 +1322,51 @@ export default function PenilaianPTSPage() {
           isOpen={showLogsModal}
           onClose={() => setShowLogsModal(false)}
           title={`Riwayat Log Perubahan Nilai • Kelas ${className} (${subject})`}
+          size="lg"
+          footerActions={
+            <Button variant="secondary" onClick={() => setShowLogsModal(false)}>
+              Tutup
+            </Button>
+          }
         >
-          <div className="space-y-3 text-xs max-h-[70vh] overflow-y-auto">
+          <div className="space-y-3">
             {isLoadingLogs ? (
-              <p className="text-center py-8 text-slate-500">Memuat log perubahan...</p>
-            ) : changeLogs.length === 0 ? (
-              <div className="text-center py-8 text-slate-500">
-                <svg className="w-10 h-10 mx-auto text-slate-300 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                </svg>
-                <p>Belum ada riwayat perubahan nilai yang tercatat untuk rombel dan mapel ini.</p>
+              <div className="kv-panel flex-row items-center justify-center gap-2 py-8">
+                <span className="spinner" aria-hidden="true" />
+                <span>Memuat log perubahan...</span>
               </div>
+            ) : changeLogs.length === 0 ? (
+              <Tile category="akademik" className="text-center space-y-2 py-6">
+                <span className="tile__icon mx-auto" aria-hidden="true">
+                  <FileText size={22} weight="duotone" />
+                </span>
+                <p className="m-0">Belum ada riwayat perubahan nilai yang tercatat untuk rombel dan mapel ini.</p>
+              </Tile>
             ) : (
-              <div className="divide-y divide-slate-100">
+              <div className="list">
                 {changeLogs.map((log) => (
-                  <div key={log.id} className="py-2.5 space-y-1">
-                    <div className="flex items-center justify-between text-[11px] text-slate-500">
-                      <span className="font-semibold text-slate-800">{log.student_name}</span>
-                      <span>{new Date(log.created_at).toLocaleString('id-ID')}</span>
+                  <Tile key={log.id} category="data" className="space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="list-title">{log.student_name}</span>
+                      <span className="list-meta">{new Date(log.created_at).toLocaleString('id-ID')}</span>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-bold font-mono">
-                        {log.old_score !== null ? log.old_score : '-'}
+                    <div className="actions">
+                      <Badge tone="primary">{log.old_score !== null ? log.old_score : '-'}</Badge>
+                      <ArrowRight size={14} weight="bold" aria-hidden="true" />
+                      <Badge tone="info">{log.new_score !== null ? log.new_score : '-'}</Badge>
+                      <span className="list-meta">
+                        Diubah oleh: <strong>{log.changed_by_name || 'Guru'}</strong>
                       </span>
-                      <span className="text-slate-400">➔</span>
-                      <span className="px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 font-bold font-mono">
-                        {log.new_score !== null ? log.new_score : '-'}
-                      </span>
-                      <span className="text-slate-600 ml-2">Diubah oleh: <strong>{log.changed_by_name || 'Guru'}</strong></span>
                     </div>
                     {log.reason && (
-                      <p className="text-[11px] text-slate-600 italic bg-slate-50 p-1.5 rounded border border-slate-100">
-                        &quot;{log.reason}&quot;
-                      </p>
+                      <div className="kv-panel">
+                        <span className="hint">&quot;{log.reason}&quot;</span>
+                      </div>
                     )}
-                  </div>
+                  </Tile>
                 ))}
               </div>
             )}
-            <div className="flex justify-end pt-2 border-t border-slate-100">
-              <button
-                type="button"
-                onClick={() => setShowLogsModal(false)}
-                className="px-4 py-1.5 rounded-lg bg-slate-800 text-white font-semibold hover:bg-slate-900 cursor-pointer"
-              >
-                Tutup
-              </button>
-            </div>
           </div>
         </Modal>
       )}

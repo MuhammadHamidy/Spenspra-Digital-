@@ -84,11 +84,12 @@ export const tokenStorage = {
   },
 
   getActivePeriod: () => {
+    const def = computeDefaultAcademicPeriod();
     if (typeof window === 'undefined') {
-      return { academicYear: '2026/2027', semester: 'GANJIL' };
+      return def;
     }
-    const academicYear = localStorage.getItem(YEAR_KEY) || readCookie('academic_year') || '2026/2027';
-    const semester = (localStorage.getItem(SEM_KEY) || readCookie('semester') || 'GANJIL').toUpperCase();
+    const academicYear = localStorage.getItem(YEAR_KEY) || readCookie('academic_year') || def.academicYear;
+    const semester = (localStorage.getItem(SEM_KEY) || readCookie('semester') || def.semester).toUpperCase();
     return { academicYear, semester };
   },
 
@@ -102,6 +103,15 @@ export const tokenStorage = {
     writeCookie('spenspra_token', '', -1);
   },
 };
+
+export function computeDefaultAcademicPeriod(date = new Date()) {
+  const y = date.getFullYear();
+  const m = date.getMonth() + 1;
+  if (m >= 7) {
+    return { academicYear: `${y}/${y + 1}`, semester: 'GANJIL' };
+  }
+  return { academicYear: `${y - 1}/${y}`, semester: 'GENAP' };
+}
 
 export function getUserRole(user) {
   return String(user?.role || user?.role_code || user?.jabatan || '')
@@ -131,7 +141,21 @@ export function canManagePlotting(role) {
 
 export function canManageDiscipline(role) {
   const r = String(role || '').toUpperCase();
-  return ['GURU_BK', 'BK', 'KONSELOR', 'KESISWAAN', 'TATIB', 'SUPER_ADMIN', 'ADMIN'].includes(r);
+  return [
+    'GURU_BK',
+    'BK',
+    'KONSELOR',
+    'KESISWAAN',
+    'WAKA_KESISWAAN',
+    'TATIB',
+    'GURU_TATIB',
+    'TIM_TATIB',
+    'TIM_KETERTIBAN',
+    'KETERTIBAN',
+    'GURU_KETERTIBAN',
+    'SUPER_ADMIN',
+    'ADMIN',
+  ].includes(r);
 }
 
 export function canRecordAchievement(role) {

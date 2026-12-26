@@ -31,6 +31,11 @@ func (h *SchoolAttendanceHandler) invalidateClassesCache() {
 	h.classesCacheMu.Unlock()
 }
 
+// InvalidateClassesCache clears the cached class list when classes are created or modified outside this handler.
+func (h *SchoolAttendanceHandler) InvalidateClassesCache() {
+	h.invalidateClassesCache()
+}
+
 func NewSchoolAttendanceHandler(useCase domain.UseCase) *SchoolAttendanceHandler {
 	return &SchoolAttendanceHandler{useCase: useCase}
 }
@@ -235,7 +240,7 @@ func (h *SchoolAttendanceHandler) GetClasses(c *fiber.Ctx) error {
 		payload := h.classesCachePayload
 		h.classesCacheMu.RUnlock()
 		c.Set("Content-Type", "application/json; charset=utf-8")
-		c.Set("Cache-Control", "public, max-age=60, s-maxage=60, stale-while-revalidate=300")
+		c.Set("Cache-Control", "no-cache")
 		c.Set("X-Classes-Cache", "HIT")
 		return c.Status(http.StatusOK).Send(payload)
 	}
@@ -249,7 +254,7 @@ func (h *SchoolAttendanceHandler) GetClasses(c *fiber.Ctx) error {
 		payload := h.classesCachePayload
 		h.classesCacheMu.RUnlock()
 		c.Set("Content-Type", "application/json; charset=utf-8")
-		c.Set("Cache-Control", "public, max-age=60, s-maxage=60, stale-while-revalidate=300")
+		c.Set("Cache-Control", "no-cache")
 		c.Set("X-Classes-Cache", "HIT")
 		return c.Status(http.StatusOK).Send(payload)
 	}
@@ -271,7 +276,7 @@ func (h *SchoolAttendanceHandler) GetClasses(c *fiber.Ctx) error {
 	h.classesCacheMu.Unlock()
 
 	c.Set("Content-Type", "application/json; charset=utf-8")
-	c.Set("Cache-Control", "public, max-age=60, s-maxage=60, stale-while-revalidate=300")
+	c.Set("Cache-Control", "no-cache")
 	c.Set("X-Classes-Cache", "MISS")
 	return c.Status(http.StatusOK).Send(payload)
 }

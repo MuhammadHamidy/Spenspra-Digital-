@@ -8,6 +8,18 @@ import (
 	"github.com/spenspra/kesiswaan-be/internal/kurikulum/domain"
 )
 
+func (h *KurikulumHandler) GetKurikulumMeta(c *fiber.Ctx) error {
+	meta, err := h.useCase.GetKurikulumMeta(
+		ctxWithAuth(c),
+		actorID(c),
+		actorName(c),
+	)
+	if err != nil {
+		return c.Status(http.StatusInternalServerError).JSON(failResp("META_ERROR", err.Error()))
+	}
+	return c.Status(http.StatusOK).JSON(okResp(meta, "Metadata kurikulum berhasil dimuat"))
+}
+
 func (h *KurikulumHandler) GetTeachingContext(c *fiber.Ctx) error {
 	ctxData, err := h.useCase.GetTeachingContext(
 		ctxWithAuth(c),

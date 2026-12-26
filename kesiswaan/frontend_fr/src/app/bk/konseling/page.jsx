@@ -1,26 +1,132 @@
 'use client';
 
-import Link from 'next/link';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import {
+  ArrowRight,
+  BookOpen,
+  CalendarCheck,
+  ChatsCircle,
+  FileText,
+  Heart,
+  Lightbulb,
+  Lock,
+  PaperPlaneTilt,
+  Plus,
+  ShieldWarning,
+  Sparkle,
+  UsersThree,
+  WarningCircle,
+  X,
+} from '@phosphor-icons/react';
 import AppShell, { useKesiswaanAuth } from '@/components/AppShell';
 import LoadingSkeleton from '@/components/LoadingSkeleton';
 import Toast from '@/components/Toast';
+import { Badge, Button, PageHeader, Panel, StatCard, Tile } from '@/components/ui';
 import { kesiswaanApi } from '@/lib/kesiswaanApi';
 import { buildSsoLoginUrl, isBKRole, isPrincipalRole, isStudentRole } from '@/lib/tokenStorage';
+
+const BK_HALODOC_SERVICES = [
+  {
+    id: 'akademik',
+    title: 'Konsultasi Akademik & Belajar',
+    desc: 'Kesulitan memahami materi, manajemen waktu belajar, nilai menurun, atau persiapan ujian.',
+    badge: 'Belajar',
+    tone: 'primary',
+    starterPrompts: [
+      'Saya kesulitan mengatur waktu belajar dan sering menunda tugas.',
+      'Bagaimana cara fokus belajar agar nilai saya meningkat semester ini?',
+      'Saya merasa gugup dan kurang percaya diri menghadapi ujian.',
+    ],
+  },
+  {
+    id: 'bullying',
+    title: 'Perundungan / Bullying',
+    desc: 'Mengalami atau melihat ejekan, pengucilan, ancaman, atau perundungan di sekolah maupun media sosial.',
+    badge: 'Prioritas & Rahasia',
+    tone: 'danger',
+    priority: true,
+    starterPrompts: [
+      'Saya merasa sering diejek atau dikucilkan teman dan bingung harus berbuat apa.',
+      'Teman saya mengalami perundungan, bagaimana cara aman menolongnya?',
+      'Saya ingin bercerita secara rahasia sebelum berani melapor ke Guru BK.',
+    ],
+  },
+  {
+    id: 'keluarga',
+    title: 'Keluarga & Pertemanan',
+    desc: 'Konflik dengan sahabat, penyesuaian diri di kelas, atau komunikasi dengan orang tua di rumah.',
+    badge: 'Sosial & Keluarga',
+    tone: 'info',
+    starterPrompts: [
+      'Saya sedang bertengkar dengan teman dekat dan canggung di kelas.',
+      'Saya sulit menceritakan masalah sekolah ke orang tua di rumah.',
+      'Bagaimana cara beradaptasi dengan teman sekelas yang berbeda karakter?',
+    ],
+  },
+  {
+    id: 'stres',
+    title: 'Manajemen Stres & Emosi',
+    desc: 'Merasa cemas berlebihan, mudah marah, lelah mental, atau butuh ruang aman untuk menenangkan diri.',
+    badge: 'Kesehatan Mental',
+    tone: 'success',
+    starterPrompts: [
+      'Saya merasa tertekan dan cemas akhir-akhir ini, bagaimana cara menenangkan diri?',
+      'Saya sering merasa lelah emosional karena banyak tuntutan sekaligus.',
+      'Bisakah beri latihan pernapasan atau langkah sederhana mengurangi stres belajar?',
+    ],
+  },
+  {
+    id: 'karir',
+    title: 'Minat Bakat & Masa Depan',
+    desc: 'Menentukan ekstrakurikuler yang cocok, mengenali potensi diri, serta rencana jurusan SMA/SMK.',
+    badge: 'Masa Depan',
+    tone: 'warning',
+    starterPrompts: [
+      'Saya masih bingung mengenali minat dan bakat saya sendiri.',
+      'Bagaimana mempertimbangkan pilihan SMA atau SMK sesuai kemampuan saya?',
+      'Ekstrakurikuler apa yang sebaiknya saya pilih untuk melatih kepercayaan diri?',
+    ],
+  },
+];
+
+function ServiceIcon({ id }) {
+  if (id === 'akademik') {
+    return <BookOpen size={24} weight="duotone" aria-hidden="true" />;
+  }
+  if (id === 'bullying') {
+    return <ShieldWarning size={24} weight="duotone" aria-hidden="true" />;
+  }
+  if (id === 'keluarga') {
+    return <UsersThree size={24} weight="duotone" aria-hidden="true" />;
+  }
+  if (id === 'stres') {
+    return <Heart size={24} weight="duotone" aria-hidden="true" />;
+  }
+  return <Lightbulb size={24} weight="duotone" aria-hidden="true" />;
+}
 
 function todayIso() {
   const now = new Date();
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 }
 
-export default function StudentKonselingPage() {
+function StudentKonselingContent() {
+  const searchParams = useSearchParams();
   const { user, role, period, loading } = useKesiswaanAuth();
   const isKepsek = isPrincipalRole(role);
   const isSiswa = isStudentRole(role);
   const isCounselor = isBKRole(role);
 
+  const queryMode = String(searchParams?.get('mode') || '').toLowerCase();
+  const queryTopic = String(searchParams?.get('topic') || '').toLowerCase();
+
   const [bkConfig, setBkConfig] = useState(null);
-  const [activeTab, setActiveTab] = useState('ai'); // ai | booking | resume
+  const [activeTab, setActiveTab] = useState(
+    ['layanan', 'ai', 'booking', 'resume'].includes(queryMode) ? queryMode : 'layanan'
+  );
+  const [selectedServiceId, setSelectedServiceId] = useState(queryTopic || '');
+  const [showTopicPrompts, setShowTopicPrompts] = useState(true);
   const [myPlot, setMyPlot] = useState(null);
   const [sessions, setSessions] = useState([]);
   const [activeSessionId, setActiveSessionId] = useState('');
@@ -33,6 +139,7 @@ export default function StudentKonselingPage() {
   const [sendingChat, setSendingChat] = useState(false);
 
   const [appointments, setAppointments] = useState([]);
+  const [autoBookedAppt, setAutoBookedAppt] = useState(null);
   const [records, setRecords] = useState([]);
   const [banner, setBanner] = useState(null);
 
@@ -45,6 +152,40 @@ export default function StudentKonselingPage() {
   });
 
   const className = user?.class_name || '';
+  const selectedService = BK_HALODOC_SERVICES.find((s) => s.id === selectedServiceId) || null;
+
+  useEffect(() => {
+    if (queryTopic) {
+      const matched = BK_HALODOC_SERVICES.find((s) => s.id === queryTopic);
+      if (matched) {
+        setSelectedServiceId(matched.id);
+        setBookingForm((p) => ({
+          ...p,
+          topic: p.topic || matched.title,
+          urgency: matched.priority ? 'URGENT' : p.urgency,
+        }));
+      }
+    }
+    if (['layanan', 'ai', 'booking', 'resume'].includes(queryMode)) {
+      setActiveTab(queryMode);
+    }
+  }, [queryMode, queryTopic]);
+
+  const openServiceWithAI = (svc) => {
+    setSelectedServiceId(svc.id);
+    setShowTopicPrompts(true);
+    setActiveTab('ai');
+  };
+
+  const openServiceWithBooking = (svc) => {
+    setSelectedServiceId(svc.id);
+    setBookingForm((p) => ({
+      ...p,
+      topic: svc.title,
+      urgency: svc.priority ? (bkConfig?.urgencies?.find((u) => String(u.value).includes('URGENT') || String(u.value).includes('HIGH'))?.value || p.urgency) : p.urgency,
+    }));
+    setActiveTab('booking');
+  };
 
   useEffect(() => {
     if (!user) return;
@@ -147,8 +288,9 @@ export default function StudentKonselingPage() {
       setBanner({ type: 'error', message: 'Silakan setujui pemberitahuan privasi terlebih dahulu sebelum mengirim pesan.' });
       return;
     }
-    setSendingChat(true);
+      setSendingChat(true);
     setBanner(null);
+    setShowTopicPrompts(false);
     try {
       let sid = activeSessionId;
       if (!sid) {
@@ -169,6 +311,13 @@ export default function StudentKonselingPage() {
           if (created.data.session.crisis_flag) {
             setCrisisAlert({ keyword: created.data.session.crisis_keyword });
           }
+          if (created.data.auto_appointment) {
+            setAutoBookedAppt(created.data.auto_appointment);
+            setBanner({
+              type: 'success',
+              message: `Jadwal konseling otomatis berhasil dibuat untuk ${created.data.auto_appointment.scheduled_date} pukul ${created.data.auto_appointment.scheduled_time || '-'} WIB.`,
+            });
+          }
           setChatInput('');
           await loadAll();
         } else {
@@ -185,6 +334,13 @@ export default function StudentKonselingPage() {
           setWarningAlert(false);
         } else if (sent.data.warning_detected) {
           setWarningAlert(true);
+        }
+        if (sent.data.auto_appointment) {
+          setAutoBookedAppt(sent.data.auto_appointment);
+          setBanner({
+            type: 'success',
+            message: `Jadwal konseling otomatis berhasil dibuat untuk ${sent.data.auto_appointment.scheduled_date} pukul ${sent.data.auto_appointment.scheduled_time || '-'} WIB.`,
+          });
         }
         setChatInput('');
         await loadAll();
@@ -257,12 +413,23 @@ export default function StudentKonselingPage() {
   if (!user) {
     return (
       <AppShell>
-        <div className="kesiswaan-page max-w-lg mx-auto rounded-2xl border border-[#E5E7EB] bg-white p-6 text-center space-y-3">
-          <h2 className="text-base font-bold text-[#172033]">Masuk untuk Memulai Konseling BK</h2>
-          <p className="text-xs text-[#667085]">Percakapanmu bersama Bot AI BK dan Guru BK pembina kelas terlindungi privasi SSO.</p>
-          <a href={buildSsoLoginUrl('/bk/konseling')} className="inline-block px-4 py-2 rounded-lg bg-[#4B3B78] text-xs font-bold text-white">
-            Masuk dengan Akun SSO →
-          </a>
+        <div className="kesiswaan-page page">
+          <Panel
+            title="Masuk untuk Memulai Konseling BK"
+            subtitle="Percakapanmu bersama Bot AI BK dan Guru BK pembina kelas terlindungi privasi SSO."
+            icon={<Lock size={20} weight="duotone" aria-hidden="true" />}
+            className="max-w-lg mx-auto w-full text-center"
+          >
+            <div className="flex justify-center">
+              <Button
+                href={buildSsoLoginUrl('/bk/konseling')}
+                variant="primary"
+                endIcon={<ArrowRight size={16} weight="bold" aria-hidden="true" />}
+              >
+                Masuk dengan Akun SSO
+              </Button>
+            </div>
+          </Panel>
         </div>
       </AppShell>
     );
@@ -271,12 +438,17 @@ export default function StudentKonselingPage() {
   if (isKepsek) {
     return (
       <AppShell>
-        <div className="kesiswaan-page max-w-xl mx-auto rounded-2xl border border-[#E6B8B3] bg-[#FFF9F8] p-6 space-y-2 text-[#C0392B]">
-          <h2 className="text-base font-bold">403 — Akses Privasi Bimbingan Konseling Dibatasi</h2>
-          <p className="text-xs leading-relaxed">
-            {bkConfig?.principal_denied_notice ||
-              'Sesuai kode etik kerahasiaan konseling siswa, akun Kepala Sekolah tidak diperkenankan membuka isi percakapan Bot AI BK, booking pribadi, maupun catatan privat konseling individu.'}
-          </p>
+        <div className="kesiswaan-page page">
+          <div className="alert alert-danger max-w-xl mx-auto flex-col items-start">
+            <div className="flex items-center gap-2">
+              <ShieldWarning size={20} weight="duotone" aria-hidden="true" />
+              <h2 className="card-title m-0">403 — Akses Privasi Bimbingan Konseling Dibatasi</h2>
+            </div>
+            <p className="leading-relaxed m-0">
+              {bkConfig?.principal_denied_notice ||
+                'Sesuai kode etik kerahasiaan konseling siswa, akun Kepala Sekolah tidak diperkenankan membuka isi percakapan Bot AI BK, booking pribadi, maupun catatan privat konseling individu.'}
+            </p>
+          </div>
         </div>
       </AppShell>
     );
@@ -285,21 +457,28 @@ export default function StudentKonselingPage() {
   if (!isSiswa) {
     return (
       <AppShell>
-        <div className="kesiswaan-page max-w-xl mx-auto rounded-2xl border border-[#E5E7EB] bg-white p-6 space-y-3">
-          <h2 className="text-base font-bold text-[#172033]">Ruang Konseling Khusus Akun Siswa</h2>
-          <p className="text-xs text-[#667085] leading-relaxed">
-            Fitur curhat AI BK dan pengajuan konseling pribadi hanya tersedia untuk akun Siswa. Guru BK mengelola antrian darurat, jadwal tatap muka, dan catatan konseling melalui Panel Guru BK.
-          </p>
-          <div className="flex flex-wrap gap-2">
-            {isCounselor && (
-              <Link href="/bk/panel" className="px-4 py-2 rounded-lg bg-[#4B3B78] text-xs font-bold text-white">
-                Buka Panel Guru BK →
-              </Link>
-            )}
-            <Link href="/" className="px-4 py-2 rounded-lg border border-[#E5E7EB] text-xs font-semibold text-[#172033]">
-              Kembali ke Beranda
-            </Link>
-          </div>
+        <div className="kesiswaan-page page">
+          <Panel
+            title="Ruang Konseling Khusus Akun Siswa"
+            subtitle="Fitur curhat AI BK dan pengajuan konseling pribadi hanya tersedia untuk akun Siswa. Guru BK mengelola antrian darurat, jadwal tatap muka, dan catatan konseling melalui Panel Guru BK."
+            icon={<UsersThree size={20} weight="duotone" aria-hidden="true" />}
+            className="max-w-xl mx-auto w-full"
+          >
+            <div className="actions">
+              {isCounselor && (
+                <Button
+                  href="/bk/panel"
+                  variant="primary"
+                  endIcon={<ArrowRight size={16} weight="bold" aria-hidden="true" />}
+                >
+                  Buka Panel Guru BK
+                </Button>
+              )}
+              <Button href="/" variant="secondary">
+                Kembali ke Beranda
+              </Button>
+            </div>
+          </Panel>
         </div>
       </AppShell>
     );
@@ -315,289 +494,497 @@ export default function StudentKonselingPage() {
 
   return (
     <AppShell>
-      <div className="kesiswaan-page space-y-6">
+      <div className="kesiswaan-page page">
       {/* Header & Rombel BK Info */}
-      <section className="rounded-2xl border border-[#E5E7EB] bg-white p-5 sm:p-6 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="space-y-1">
-          <span className="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#E4F1F8] text-[#183A4B] border border-[#A8CBDD]">
-            Bimbingan Konseling &amp; Asisten AI BK
-          </span>
-          <h1 className="text-xl font-bold text-[#172033]">
-            Halo, {user.name || user.username} {className ? `(Kelas ${className})` : ''}
-          </h1>
-          <p className="text-xs text-[#667085]">
-            Guru BK Pembina Kelasmu:{' '}
-            <strong className="text-[#4B3B78]">
-              {myPlot?.counselor_name ? `${myPlot.counselor_name}` : 'Belum diplotting per rombel (akan ditangani Tim BK)'}
-            </strong>
-          </p>
-        </div>
+      <PageHeader
+        badge="Bimbingan Konseling & Asisten AI BK"
+        category="konseling"
+        title={`Halo, ${user.name || user.username}${className ? ` (Kelas ${className})` : ''}`}
+        keyword={user.name || user.username}
+        subtitle={`Guru BK Pembina Kelasmu: ${myPlot?.counselor_name ? myPlot.counselor_name : 'Belum diplotting per rombel (akan ditangani Tim BK)'}`}
+      />
 
-        <div className="flex flex-wrap gap-2">
-          {[
-            { id: 'ai', label: '1. Chat Bot AI BK' },
-            { id: 'booking', label: '2. Booking Tatap Muka' },
-            { id: 'resume', label: `3. Resume Resmi BK (${records.length})` },
-          ].map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => setActiveTab(t.id)}
-              className={`px-3.5 py-2 rounded-lg text-xs font-bold ${
-                activeTab === t.id
-                  ? 'bg-[#4B3B78] text-white'
-                  : 'bg-[#F8F9FC] border border-[#E5E7EB] text-[#172033] hover:bg-[#EDEAF5]'
-              }`}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
-      </section>
+      <div className="stats-grid">
+        <StatCard
+          label="Sesi AI BK"
+          value={sessions.length}
+          hint="Riwayat konsultasi"
+          category="konseling"
+          icon={<ChatsCircle size={24} weight="duotone" aria-hidden="true" />}
+        />
+        <StatCard
+          label="Booking Tatap Muka"
+          value={appointments.length}
+          hint="Permintaan jadwal"
+          tone="primary"
+          icon={<CalendarCheck size={24} weight="duotone" aria-hidden="true" />}
+        />
+        <StatCard
+          label="Resume Resmi BK"
+          value={records.length}
+          hint="Catatan & tindak lanjut"
+          tone="success"
+          icon={<FileText size={24} weight="duotone" aria-hidden="true" />}
+        />
+        <StatCard
+          label="Sisa Kuota AI"
+          value={aiQuota?.remaining_today ?? 0}
+          hint={aiQuota ? `dari ${aiQuota.daily_limit} pesan hari ini` : 'Kuota pesan harian'}
+          tone="warning"
+          icon={<Sparkle size={24} weight="duotone" aria-hidden="true" />}
+        />
+      </div>
+
+      <div className="tabs">
+        {[
+          { id: 'layanan', label: 'Layanan BK' },
+          { id: 'ai', label: 'Tanya AI BK' },
+          { id: 'booking', label: 'Booking Tatap Muka' },
+          { id: 'resume', label: `Resume BK (${records.length})` },
+        ].map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            onClick={() => setActiveTab(t.id)}
+            className={`tab ${activeTab === t.id ? 'is-active' : ''}`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
 
       <Toast banner={banner} onClose={setBanner} />
 
       {crisisAlert && (
-        <section className="rounded-[14px] border-2 border-[#C0392B] bg-[#FFF9F8] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="space-y-1.5 text-[#C0392B]">
-            <p className="text-xs font-bold uppercase tracking-wide">Prioritas Keselamatan Siswa (0-Token Crisis Escalation)</p>
-            <p className="text-xs leading-relaxed">
-              Pesanmu terdeteksi membutuhkan dukungan manusia segera. Sesi ini dikunci dan otomatis diteruskan ke Guru BK pembina kelasmu.
-            </p>
-            {crisisHotlines.length > 0 && (
-              <ul className="text-[11px] list-disc pl-4 space-y-0.5">
-                {crisisHotlines.map((hl, idx) => (
-                  <li key={`${hl.contact || idx}`}>
-                    <strong>{hl.name}</strong>: {hl.contact}
-                  </li>
-                ))}
-              </ul>
-            )}
+        <section className="alert alert-danger flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <ShieldWarning size={20} weight="duotone" className="shrink-0 mt-0.5" aria-hidden="true" />
+            <div className="space-y-1.5">
+              <p className="font-bold uppercase tracking-wide m-0">Prioritas Keselamatan Siswa (0-Token Crisis Escalation)</p>
+              <p className="leading-relaxed m-0">
+                Pesanmu terdeteksi membutuhkan dukungan manusia segera. Sesi ini dikunci dan otomatis diteruskan ke Guru BK pembina kelasmu.
+              </p>
+              {crisisHotlines.length > 0 && (
+                <ul className="list-disc pl-4 space-y-0.5">
+                  {crisisHotlines.map((hl, idx) => (
+                    <li key={`${hl.contact || idx}`}>
+                      <strong>{hl.name}</strong>: {hl.contact}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
           </div>
-          <button
+          <Button
             type="button"
+            variant="danger"
+            size="sm"
             onClick={handleEmergencyEscalation}
-            className="px-4 py-2 rounded-lg bg-[#C0392B] text-xs font-bold text-white shrink-0 hover:bg-[#A32E22]"
+            className="shrink-0"
+            endIcon={<ArrowRight size={14} weight="bold" aria-hidden="true" />}
           >
-            Booking Darurat Sekarang →
-          </button>
+            Booking Darurat Sekarang
+          </Button>
         </section>
       )}
 
       {!crisisAlert && warningAlert && (
-        <section className="rounded-[14px] border border-[#F9DD82] bg-[#FFF6D6] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="space-y-1 text-[#5C4305]">
-            <p className="text-xs font-bold">Butuh Teman Bicara Secara Langsung?</p>
-            <p className="text-xs leading-relaxed">
-              Ceritamu terdengar cukup berat. Kamu tetap bisa melanjutkan obrolan ini, dan kapan pun siap kamu boleh menjadwalkan pertemuan tatap muka bersama Guru BK pembina kelasmu.
-            </p>
+        <section className="alert alert-warning flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <WarningCircle size={20} weight="duotone" className="shrink-0 mt-0.5" aria-hidden="true" />
+            <div className="space-y-1">
+              <p className="font-bold m-0">Butuh Teman Bicara Secara Langsung?</p>
+              <p className="leading-relaxed m-0">
+                Ceritamu terdengar cukup berat. Kamu tetap bisa melanjutkan obrolan ini, dan kapan pun siap kamu boleh menjadwalkan pertemuan tatap muka bersama Guru BK pembina kelasmu.
+              </p>
+            </div>
           </div>
-          <button
+          <Button
             type="button"
+            variant="secondary"
+            size="sm"
             onClick={() => setActiveTab('booking')}
-            className="px-3.5 py-2 rounded-lg bg-[#4B3B78] text-xs font-bold text-white shrink-0 hover:bg-[#3D2E66]"
+            className="shrink-0"
+            endIcon={<ArrowRight size={14} weight="bold" aria-hidden="true" />}
           >
-            Jadwalkan Konseling BK →
-          </button>
+            Jadwalkan Konseling BK
+          </Button>
         </section>
+      )}
+
+      {/* TAB 0: HUB LAYANAN BK KONSEP HALODOC */}
+      {activeTab === 'layanan' && (
+        <div className="space-y-5">
+          <Panel
+            title="Masih Ragu Bertemu Langsung? Tanya AI BK Terlebih Dahulu"
+            subtitle={`AI BK membantu memberi saran awal dan menenangkan pikiranmu secara privat sebelum memutuskan jadwal konseling tatap muka bersama ${myPlot?.counselor_name || 'Guru BK Sekolah'}.`}
+            icon={<Sparkle size={20} weight="duotone" aria-hidden="true" />}
+            badges={
+              <Badge tone="primary">
+                Pilih Topik Konsultasi — Konsultasi Cepat &amp; Aman
+              </Badge>
+            }
+            action={
+              <Button
+                type="button"
+                variant="primary"
+                onClick={() => setActiveTab('ai')}
+                endIcon={<ArrowRight size={16} weight="bold" aria-hidden="true" />}
+              >
+                Tanya AI BK Sekarang
+              </Button>
+            }
+          />
+
+          <Panel
+            title="Topik Layanan Konseling"
+            icon={<ChatsCircle size={20} weight="duotone" aria-hidden="true" />}
+          >
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {BK_HALODOC_SERVICES.map((svc) => (
+                <Tile
+                  key={svc.id}
+                  tone={svc.tone}
+                  className="flex flex-col justify-between gap-4"
+                >
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="tile__icon" aria-hidden="true">
+                        <ServiceIcon id={svc.id} />
+                      </span>
+                      <Badge tone={svc.tone} useToneVar>
+                        {svc.badge}
+                      </Badge>
+                    </div>
+                    <div>
+                      <h3 className="list-title m-0">{svc.title}</h3>
+                      <p className="card-subtitle leading-relaxed">{svc.desc}</p>
+                    </div>
+                  </div>
+
+                  <div className="actions pt-2">
+                    <Button
+                      type="button"
+                      variant="tone"
+                      tone={svc.tone}
+                      size="sm"
+                      onClick={() => openServiceWithAI(svc)}
+                      className="flex-1"
+                    >
+                      Tanya AI BK
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => openServiceWithBooking(svc)}
+                      className="flex-1"
+                    >
+                      Booking Guru BK
+                    </Button>
+                  </div>
+                </Tile>
+              ))}
+            </div>
+          </Panel>
+        </div>
       )}
 
       {/* TAB 1: BOT AI BK */}
       {activeTab === 'ai' && (
         <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
-          <aside className="rounded-[14px] border border-[#E5E7EB] bg-white p-4 space-y-3">
-            <button
+          <Panel
+            as="aside"
+            title="Riwayat Sesi"
+            icon={<ChatsCircle size={20} weight="duotone" aria-hidden="true" />}
+          >
+            <Button
               type="button"
+              variant="secondary"
+              size="sm"
               onClick={handleStartNewSession}
-              className="w-full px-3 py-2 rounded-lg bg-[#4B3B78] text-xs font-bold text-white hover:bg-[#3D2E66]"
+              className="w-full"
+              startIcon={<Plus size={14} weight="bold" aria-hidden="true" />}
             >
-              + Mulai Sesi Curhat Baru
-            </button>
-            <div className="space-y-1.5 max-h-96 overflow-y-auto">
+              Mulai Sesi Curhat Baru
+            </Button>
+            <div className="list max-h-96 overflow-y-auto">
               {sessions.length === 0 ? (
-                <p className="text-[11px] text-[#667085]">Belum ada sesi. Ketik ceritamu untuk mulai langsung.</p>
+                <Tile tone="info" className="text-center text-sm text-[var(--text-muted)]">
+                  Belum ada sesi. Ketik ceritamu untuk mulai langsung.
+                </Tile>
               ) : (
                 sessions.map((s) => (
-                  <button
+                  <Tile
                     key={s.id}
-                    type="button"
+                    tone={activeSessionId === s.id ? 'primary' : 'info'}
+                    interactive
                     onClick={() => setActiveSessionId(s.id)}
-                    className={`w-full text-left p-2.5 rounded-lg border text-xs ${
-                      activeSessionId === s.id
-                        ? 'bg-[#EDEAF5] border-[#B9B0D2] text-[#30264F] font-semibold'
-                        : 'bg-white border-[#E5E7EB] hover:bg-[#F8F9FC]'
+                    className={`w-full flex flex-col items-stretch gap-1.5 !p-3 ${
+                      activeSessionId === s.id ? 'ring-2 ring-[var(--primary)]' : ''
                     }`}
                   >
-                    <div className="truncate">{s.title}</div>
-                    <div className="text-[10px] text-[#667085] mt-0.5 flex items-center justify-between">
-                      <span>{s.status}</span>
-                      {s.crisis_flag && <span className="text-[#C0392B] font-bold">DARURAT</span>}
+                    <div className="list-title truncate">{s.title}</div>
+                    <div className="list-meta flex items-center justify-between gap-2">
+                      <Badge tone={activeSessionId === s.id ? 'primary' : 'info'}>
+                        {s.status}
+                      </Badge>
+                      {s.crisis_flag && <Badge tone="danger">DARURAT</Badge>}
                     </div>
-                  </button>
+                  </Tile>
                 ))
               )}
             </div>
-          </aside>
+          </Panel>
 
-          <section className="lg:col-span-3 rounded-[14px] border border-[#E5E7EB] bg-white flex flex-col min-h-115">
-            <div className="border-b border-[#E5E7EB] px-5 py-3 flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h2 className="text-sm font-bold text-[#172033]">Asisten Pendamping Awal Bot AI BK</h2>
-                <p className="text-[11px] text-[#667085]">
-                  {bkConfig?.ai_model_label || 'Model AI Konfigurasi Server'} · Dilindungi Filter Darurat 0-Token &amp; Eskalasi Guru BK
-                  {aiQuota && ` · Sisa kuota hari ini: ${aiQuota.remaining_today}/${aiQuota.daily_limit} pesan`}
-                </p>
-              </div>
-              <button
+          <Panel
+            title={`Asisten Konsultasi AI BK ${selectedService ? `· ${selectedService.title}` : ''}`}
+            subtitle={`${bkConfig?.ai_enabled === false ? 'Mode Cadangan Lokal' : 'Asisten AI BK Aktif'} · Dilindungi Filter Darurat Otomatis & Eskalasi Guru BK${aiQuota ? ` · Sisa kuota hari ini: ${aiQuota.remaining_today}/${aiQuota.daily_limit} pesan` : ''}`}
+            icon={<Sparkle size={20} weight="duotone" aria-hidden="true" />}
+            action={
+              <Button
                 type="button"
+                variant="secondary"
+                size="sm"
                 onClick={() => setActiveTab('booking')}
-                className="px-3 py-1.5 rounded-lg border border-[#A8CBDD] bg-[#E4F1F8] text-[11px] font-bold text-[#183A4B]"
+                endIcon={<ArrowRight size={14} weight="bold" aria-hidden="true" />}
               >
-                Lanjut Booking Tatap Muka
-              </button>
-            </div>
-
-            <div className="flex-1 p-5 space-y-3 overflow-y-auto max-h-105">
+                Lanjut Booking Guru BK
+              </Button>
+            }
+            className="lg:col-span-3 flex flex-col min-h-115"
+          >
+            <div className="flex-1 space-y-3 overflow-y-auto max-h-105">
               {!hasConsented && (
-                <div className="rounded-xl border border-[#B9B0D2] bg-[#EDEAF5] p-4 space-y-2.5 text-xs text-[#30264F]">
-                  <p className="font-bold">Pemberitahuan Privasi &amp; Persetujuan Konseling AI</p>
-                  <p className="leading-relaxed">
+                <div className="alert alert-info flex-col items-stretch gap-2">
+                  <p className="font-bold m-0">Pemberitahuan Privasi &amp; Persetujuan Konseling AI</p>
+                  <p className="leading-relaxed m-0">
                     {bkConfig?.consent_statement ||
                       'Memuat ketentuan privasi dan kebijakan retensi data layanan konseling...'}
                   </p>
-                  <label className="flex items-start gap-2 cursor-pointer font-semibold">
+                  <label className="check">
                     <input
                       type="checkbox"
                       checked={consentChecked}
                       onChange={(e) => setConsentChecked(e.target.checked)}
-                      className="mt-0.5"
                     />
                     <span>Saya telah membaca dan menyetujui ketentuan privasi layanan konseling ini.</span>
                   </label>
                 </div>
               )}
               {messages.length === 0 ? (
-                <div className="rounded-xl bg-[#F8F9FC] border border-[#E5E7EB] p-4 text-xs text-[#667085] leading-relaxed">
+                <Tile tone="info" className="text-left leading-relaxed">
                   {bkConfig?.privacy_notice ||
                     'Halo! Kamu bisa menceritakan hal seputar belajar, pertemanan, keluarga, atau rencana masa depan di sini dengan aman. Ceritamu terjaga kerahasiaannya.'}
-                </div>
+                </Tile>
               ) : (
                 messages.map((m) => {
                   const isUser = m.role === 'USER';
                   const isCrisis = m.role === 'SYSTEM_CRISIS';
                   return (
                     <div key={m.id} className={`flex ${isUser ? 'justify-end' : 'justify-start'}`}>
-                      <div
-                        className={`max-w-[85%] rounded-xl px-4 py-3 text-xs whitespace-pre-line leading-relaxed ${
-                          isUser
-                            ? 'bg-[#4B3B78] text-white'
-                            : isCrisis
-                              ? 'bg-[#FFF9F8] border-2 border-[#C0392B] text-[#C0392B]'
-                              : 'bg-[#F8F9FC] border border-[#E5E7EB] text-[#172033]'
-                        }`}
-                      >
-                        <p className="text-[10px] font-bold opacity-75 mb-1">
-                          {isUser ? 'Kamu' : isCrisis ? 'Peringatan Darurat BK' : 'Asisten Bot AI BK'}
-                        </p>
-                        {m.content}
-                      </div>
+                      {isUser ? (
+                        <div className="max-w-[85%] whitespace-pre-line leading-relaxed alert alert-info flex-col items-stretch gap-1">
+                          <div>
+                            <Badge tone="info">Kamu</Badge>
+                          </div>
+                          <div>{m.content}</div>
+                        </div>
+                      ) : isCrisis ? (
+                        <div className="max-w-[85%] whitespace-pre-line leading-relaxed alert alert-danger flex-col items-stretch gap-1">
+                          <div>
+                            <Badge tone="danger">Peringatan Darurat BK</Badge>
+                          </div>
+                          <div>{m.content}</div>
+                        </div>
+                      ) : (
+                        <Tile tone="primary" className="max-w-[85%] whitespace-pre-line leading-relaxed space-y-1.5">
+                          <div>
+                            <Badge tone="primary">Asisten Bot AI BK</Badge>
+                          </div>
+                          <div>{m.content}</div>
+                          {m.total_tokens > 0 ? (
+                            <p className="m-0 pt-1 text-[11px] text-[var(--text-muted)]">
+                              {m.total_tokens} token ({m.prompt_tokens || 0} masuk / {m.completion_tokens || 0} keluar)
+                            </p>
+                          ) : m.model_used === 'bk-local-fallback' ? (
+                            <p className="m-0 pt-1 text-[11px] text-[var(--text-muted)]">
+                              Mode cadangan lokal
+                            </p>
+                          ) : null}
+                        </Tile>
+                      )}
                     </div>
                   );
                 })
               )}
             </div>
 
+            {selectedService && (
+              <div className="kv-panel mt-3 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <Badge tone="primary">
+                    Topik Dipilih: {selectedService.title}
+                  </Badge>
+                  <div className="actions">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setShowTopicPrompts((prev) => !prev)}
+                      endIcon={showTopicPrompts ? <X size={14} weight="bold" aria-hidden="true" /> : null}
+                    >
+                      {showTopicPrompts ? 'Tutup Contoh' : 'Lihat Contoh Pertanyaan'}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setSelectedServiceId('')}
+                    >
+                      Ganti / Tutup Topik
+                    </Button>
+                  </div>
+                </div>
+                {showTopicPrompts && (
+                  <div className="flex flex-wrap gap-2">
+                    {selectedService.starterPrompts.map((prompt, idx) => (
+                      <Tile
+                        key={`${selectedService.id}-p-${idx}`}
+                        tone="primary"
+                        interactive
+                        onClick={() => setChatInput(prompt)}
+                        className="text-left !p-3 text-sm"
+                      >
+                        {prompt}
+                      </Tile>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {autoBookedAppt && (
+              <div className="alert alert-success mt-3 flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div className="space-y-0.5">
+                  <p className="font-bold m-0">Jadwal Konseling Otomatis Tercatat</p>
+                  <p className="m-0 text-sm">
+                    {autoBookedAppt.topic} · {autoBookedAppt.scheduled_date} ({autoBookedAppt.scheduled_time || '-'} WIB) · {autoBookedAppt.location || 'Ruang BK Sekolah'}
+                    {autoBookedAppt.counselor_name ? ` · ${autoBookedAppt.counselor_name}` : ''}
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setActiveTab('booking')}
+                  className="shrink-0"
+                >
+                  Lihat di Jadwal Booking
+                </Button>
+              </div>
+            )}
+
             {isSessionLocked ? (
-              <div className="border-t border-[#E6B8B3] bg-[#FFF9F8] p-4 text-xs text-[#C0392B] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="alert alert-danger mt-3 flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <span>
                   Sesi ini telah dikunci dari AI demi keselamatanmu dan dieskalasikan ke Guru BK. Untuk konsultasi baru, klik <strong>+ Mulai Sesi Curhat Baru</strong>.
                 </span>
-                <button
-                  type="button"
-                  onClick={handleEmergencyEscalation}
-                  className="px-3 py-1.5 rounded-lg bg-[#C0392B] text-white font-bold text-[11px] shrink-0 hover:bg-[#A32E22]"
-                >
-                  Booking Tatap Muka
-                </button>
+                {!crisisAlert && (
+                  <Button
+                    type="button"
+                    variant="danger"
+                    size="sm"
+                    onClick={handleEmergencyEscalation}
+                    className="shrink-0"
+                  >
+                    Booking Tatap Muka
+                  </Button>
+                )}
               </div>
             ) : (
-              <form onSubmit={handleSendChat} className="border-t border-[#E5E7EB] p-4 flex gap-2">
+              <form onSubmit={handleSendChat} className="mt-3 flex flex-col sm:flex-row gap-2">
                 <input
                   type="text"
                   value={chatInput}
                   disabled={!hasConsented}
                   onChange={(e) => setChatInput(e.target.value)}
                   placeholder={hasConsented ? 'Ceritakan apa yang sedang kamu pikirkan...' : 'Setujui pemberitahuan privasi di atas terlebih dahulu...'}
-                  className="flex-1 px-3.5 py-2.5 rounded-lg border border-[#E5E7EB] text-xs disabled:bg-[#F8F9FC]"
+                  className="input flex-1"
                 />
-                <button
+                <Button
                   type="submit"
+                  variant="primary"
                   disabled={!hasConsented || sendingChat || !chatInput.trim()}
-                  className="px-4 py-2.5 rounded-lg bg-[#4B3B78] text-xs font-bold text-white hover:bg-[#3D2E66] disabled:opacity-50"
+                  loading={sendingChat}
+                  className="shrink-0"
+                  endIcon={!sendingChat ? <PaperPlaneTilt size={16} weight="duotone" aria-hidden="true" /> : null}
                 >
                   {sendingChat ? 'Mengirim...' : 'Kirim'}
-                </button>
+                </Button>
               </form>
             )}
-          </section>
+          </Panel>
         </div>
       )}
 
       {/* TAB 2: BOOKING PERTEMUAN */}
       {activeTab === 'booking' && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          <form onSubmit={handleSubmitBooking} className="rounded-[14px] border border-[#E5E7EB] bg-white p-5 space-y-4">
-            <h2 className="text-sm font-bold text-[#172033]">Ajukan Jadwal Konseling Tatap Muka</h2>
-            <p className="text-[11px] text-[#667085]">
-              Tujuan otomatis:{' '}
-              <strong>{myPlot?.counselor_name ? `${myPlot.counselor_name} (Pembina ${myPlot.class_name})` : 'Tim Guru BK Sekolah'}</strong>
-            </p>
-            <div>
-              <label className="block text-[11px] font-semibold text-[#667085] mb-1">Topik Singkat *</label>
+          <Panel
+            as="form"
+            onSubmit={handleSubmitBooking}
+            title="Ajukan Jadwal Konseling Tatap Muka"
+            subtitle={`Tujuan otomatis: ${myPlot?.counselor_name ? `${myPlot.counselor_name} (Pembina ${myPlot.class_name})` : 'Tim Guru BK Sekolah'}`}
+            icon={<CalendarCheck size={20} weight="duotone" aria-hidden="true" />}
+          >
+            <div className="field">
+              <label className="label">Topik Singkat *</label>
               <input
                 type="text"
                 required
                 value={bookingForm.topic}
                 onChange={(e) => setBookingForm((p) => ({ ...p, topic: e.target.value }))}
                 placeholder="cth: Bingung mengatur waktu belajar / masalah teman"
-                className="w-full px-3 py-2 rounded-lg border border-[#E5E7EB] text-xs"
+                className="input"
               />
             </div>
-            <div>
-              <label className="block text-[11px] font-semibold text-[#667085] mb-1">Cerita Singkat (Opsional)</label>
+            <div className="field">
+              <label className="label">Cerita Singkat (Opsional)</label>
               <textarea
                 rows={3}
+                placeholder="Ceritakan secara singkat hal yang ingin didiskusikan..."
                 value={bookingForm.description}
                 onChange={(e) => setBookingForm((p) => ({ ...p, description: e.target.value }))}
-                className="w-full px-3 py-2 rounded-lg border border-[#E5E7EB] text-xs"
+                className="textarea"
               />
             </div>
-            <div className="grid grid-cols-3 gap-2">
-              <div>
-                <label className="block text-[11px] font-semibold text-[#667085] mb-1">Tanggal *</label>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="field">
+                <label className="label">Tanggal *</label>
                 <input
                   type="date"
                   required
                   value={bookingForm.preferred_date}
                   onChange={(e) => setBookingForm((p) => ({ ...p, preferred_date: e.target.value }))}
-                  className="w-full px-2.5 py-2 rounded-lg border border-[#E5E7EB] text-xs"
+                  className="input"
                 />
               </div>
-              <div>
-                <label className="block text-[11px] font-semibold text-[#667085] mb-1">Jam Preferensi</label>
+              <div className="field">
+                <label className="label">Jam Preferensi</label>
                 <input
                   type="time"
                   value={bookingForm.preferred_time}
                   onChange={(e) => setBookingForm((p) => ({ ...p, preferred_time: e.target.value }))}
-                  className="w-full px-2.5 py-2 rounded-lg border border-[#E5E7EB] text-xs"
+                  className="input"
                 />
               </div>
-              <div>
-                <label className="block text-[11px] font-semibold text-[#667085] mb-1">Prioritas</label>
+              <div className="field">
+                <label className="label">Prioritas</label>
                 <select
                   value={bookingForm.urgency}
                   onChange={(e) => setBookingForm((p) => ({ ...p, urgency: e.target.value }))}
-                  className="w-full px-2.5 py-2 rounded-lg border border-[#E5E7EB] text-xs"
+                  className="select"
                 >
                   {urgencies.length === 0 ? (
                     <option value="">Memuat prioritas...</option>
@@ -611,93 +998,120 @@ export default function StudentKonselingPage() {
                 </select>
               </div>
             </div>
-            <button type="submit" className="px-4 py-2 rounded-lg bg-[#4B3B78] text-xs font-bold text-white hover:bg-[#3D2E66]">
-              Kirim Permintaan Jadwal Konseling
-            </button>
-          </form>
+            <div className="actions">
+              <Button type="submit" variant="primary">
+                Kirim Permintaan Jadwal Konseling
+              </Button>
+            </div>
+          </Panel>
 
-          <section className="rounded-[14px] border border-[#E5E7EB] bg-white p-5 space-y-3">
-            <h2 className="text-sm font-bold text-[#172033]">Status Jadwal Konseling Saya</h2>
+          <Panel
+            title="Status Jadwal Konseling Saya"
+            icon={<FileText size={20} weight="duotone" aria-hidden="true" />}
+          >
             {appointments.length === 0 ? (
-              <p className="text-xs text-[#667085]">Belum ada pengajuan konseling tatap muka.</p>
+              <Tile tone="info" className="text-center text-sm text-[var(--text-muted)]">
+                Belum ada pengajuan konseling tatap muka.
+              </Tile>
             ) : (
-              <div className="space-y-2.5">
+              <div className="list">
                 {appointments.map((a) => (
-                  <div key={a.id} className="rounded-[10px] border border-[#E5E7EB] p-3.5 space-y-1.5">
+                  <Tile key={a.id} tone="info" className="flex flex-col items-stretch gap-2">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-bold text-[#172033]">{a.topic}</span>
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#EDEAF5] text-[#30264F]">
+                      <span className="list-title">{a.topic}</span>
+                      <Badge tone="primary">
                         {a.status}
-                      </span>
+                      </Badge>
                     </div>
-                    <p className="text-[11px] text-[#667085]">
+                    <p className="list-meta m-0">
                       Jadwal: {a.scheduled_date || a.preferred_date} pukul {a.scheduled_time || a.preferred_time || '-'} · {a.location}
                     </p>
-                    <p className="text-[11px] text-[#667085]">Guru BK: {a.counselor_name || 'Tim BK Sekolah'}</p>
+                    <p className="list-meta m-0">Guru BK: {a.counselor_name || 'Tim BK Sekolah'}</p>
                     {a.counselor_reply && (
-                      <div className="rounded-lg bg-[#E4F1F8] border border-[#A8CBDD] p-2 text-[11px] text-[#183A4B]">
+                      <div className="alert alert-info">
                         Pesan Guru BK: {a.counselor_reply}
                       </div>
                     )}
                     {a.status === 'PENDING' && (
-                      <button
-                        type="button"
-                        onClick={() => handleCancelBooking(a.id)}
-                        className="text-[11px] font-semibold text-[#C0392B] hover:underline"
-                      >
-                        Batalkan Permintaan
-                      </button>
+                      <div className="actions">
+                        <Button
+                          type="button"
+                          variant="danger"
+                          size="sm"
+                          onClick={() => handleCancelBooking(a.id)}
+                        >
+                          Batalkan Permintaan
+                        </Button>
+                      </div>
                     )}
-                  </div>
+                  </Tile>
                 ))}
               </div>
             )}
-          </section>
+          </Panel>
         </div>
       )}
 
       {/* TAB 3: RESUME & FEEDBACK */}
       {activeTab === 'resume' && (
-        <section className="rounded-[14px] border border-[#E5E7EB] bg-white p-5 space-y-3">
-          <h2 className="text-sm font-bold text-[#172033]">Resume &amp; Feedback Resmi Sesi Konseling</h2>
-          <p className="text-xs text-[#667085]">
-            Ringkasan hasil pembinaan dan langkah tindak lanjut dari Guru BK pembina kelasmu.
-          </p>
+        <Panel
+          title="Resume & Feedback Resmi Sesi Konseling"
+          subtitle="Ringkasan hasil pembinaan dan langkah tindak lanjut dari Guru BK pembina kelasmu."
+          icon={<FileText size={20} weight="duotone" aria-hidden="true" />}
+        >
           {records.length === 0 ? (
-            <p className="text-xs text-[#667085]">Belum ada resume sesi konseling yang diterbitkan.</p>
+            <Tile tone="info" className="text-center text-sm text-[var(--text-muted)]">
+              Belum ada resume sesi konseling yang diterbitkan.
+            </Tile>
           ) : (
-            <div className="space-y-3">
+            <div className="list">
               {records.map((r) => (
-                <div key={r.id} className="rounded-xl border border-[#B8DEC9] bg-[#F7FCF9] p-4 space-y-2">
-                  <div className="flex flex-wrap justify-between gap-2">
-                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-white text-[#2E7D5B] border border-[#B8DEC9]">
+                <Tile key={r.id} tone="success" className="space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <Badge tone="success">
                       Bidang {r.category}
-                    </span>
-                    <span className="text-[11px] text-[#667085]">{r.session_date} · Oleh {r.counselor_name}</span>
+                    </Badge>
+                    <span className="list-meta">{r.session_date} · Oleh {r.counselor_name}</span>
                   </div>
-                  <div>
-                    <p className="text-[11px] font-bold text-[#172033]">Resume Konseling:</p>
-                    <p className="text-xs text-[#172033] whitespace-pre-line">{r.student_resume || '-'}</p>
+                  <div className="kv-panel">
+                    <p className="list-title m-0">Resume Konseling:</p>
+                    <p className="whitespace-pre-line m-0">{r.student_resume || '-'}</p>
                   </div>
                   {r.student_feedback && (
-                    <div>
-                      <p className="text-[11px] font-bold text-[#2E7D5B]">Feedback Guru BK:</p>
-                      <p className="text-xs text-[#172033] whitespace-pre-line">{r.student_feedback}</p>
+                    <div className="alert alert-success flex-col items-start gap-1">
+                      <p className="list-title m-0">Feedback Guru BK:</p>
+                      <p className="whitespace-pre-line m-0">{r.student_feedback}</p>
                     </div>
                   )}
                   {r.follow_up_plan && (
-                    <div>
-                      <p className="text-[11px] font-bold text-[#4B3B78]">Rencana Tindak Lanjut:</p>
-                      <p className="text-xs text-[#172033] whitespace-pre-line">{r.follow_up_plan}</p>
+                    <div className="alert alert-info flex-col items-start gap-1">
+                      <p className="list-title m-0">Rencana Tindak Lanjut:</p>
+                      <p className="whitespace-pre-line m-0">{r.follow_up_plan}</p>
                     </div>
                   )}
-                </div>
+                </Tile>
               ))}
             </div>
           )}
-        </section>
+        </Panel>
       )}
     </div>
     </AppShell>
+  );
+}
+
+export default function StudentKonselingPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="page">
+          <Panel>
+            <p className="list-meta m-0 text-center">Memuat ruang layanan BK...</p>
+          </Panel>
+        </div>
+      }
+    >
+      <StudentKonselingContent />
+    </Suspense>
   );
 }

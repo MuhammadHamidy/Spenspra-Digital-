@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/rapor/rapor-be/rapor/libraries/ssoclient"
 	"github.com/rapor/rapor-be/rapor/module/school_attendances/domain"
 	"github.com/rapor/rapor-be/libraries/responses"
 	"github.com/gofiber/fiber/v2"
@@ -298,7 +299,8 @@ func (h *SchoolAttendanceHandler) DeleteClass(c *fiber.Ctx) error {
 }
 
 func (h *SchoolAttendanceHandler) GetTeachers(c *fiber.Ctx) error {
-	list, err := h.useCase.GetTeachers(c.Context())
+	ctx := ssoclient.WithAuthHeader(c.Context(), c.Get("Authorization"))
+	list, err := h.useCase.GetTeachers(ctx)
 	if err != nil {
 		return c.Status(http.StatusInternalServerError).JSON(responses.Fail("INTERNAL_ERROR", err.Error()))
 	}
@@ -337,7 +339,8 @@ func (h *SchoolAttendanceHandler) DeleteTeacher(c *fiber.Ctx) error {
 
 func (h *SchoolAttendanceHandler) GetStudents(c *fiber.Ctx) error {
 	className := c.Query("class_name", "")
-	students, err := h.useCase.GetStudents(c.Context(), className)
+	ctx := ssoclient.WithAuthHeader(c.Context(), c.Get("Authorization"))
+	students, err := h.useCase.GetStudents(ctx, className)
 	if err != nil {
 		return c.Status(http.StatusInternalServerError).JSON(responses.Fail("SERVER_ERROR", err.Error()))
 	}
@@ -345,7 +348,8 @@ func (h *SchoolAttendanceHandler) GetStudents(c *fiber.Ctx) error {
 }
 
 func (h *SchoolAttendanceHandler) GetRombel(c *fiber.Ctx) error {
-	list, err := h.useCase.GetRombel(c.Context())
+	ctx := ssoclient.WithAuthHeader(c.Context(), c.Get("Authorization"))
+	list, err := h.useCase.GetRombel(ctx)
 	if err != nil {
 		return c.Status(http.StatusInternalServerError).JSON(responses.Fail("SERVER_ERROR", err.Error()))
 	}
@@ -353,7 +357,8 @@ func (h *SchoolAttendanceHandler) GetRombel(c *fiber.Ctx) error {
 }
 
 func (h *SchoolAttendanceHandler) SyncFromSSO(c *fiber.Ctx) error {
-	stats, err := h.useCase.SyncFromSSO(c.Context())
+	ctx := ssoclient.WithAuthHeader(c.Context(), c.Get("Authorization"))
+	stats, err := h.useCase.SyncFromSSO(ctx)
 	if err != nil {
 		return c.Status(http.StatusInternalServerError).JSON(responses.Fail("SYNC_FAILED", err.Error()))
 	}

@@ -1,14 +1,38 @@
-  'use client';
+'use client';
 
 import React, { useState, useEffect, use, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
+import {
+  ArrowLeft,
+  ArrowRight,
+  BellRinging,
+  CaretDown,
+  CaretUp,
+  CheckCircle,
+  CheckSquare,
+  ClipboardText,
+  CornersOut,
+  FileText,
+  LinkSimple,
+  ListChecks,
+  LockKey,
+  LockKeyOpen,
+  SpeakerHigh,
+  Square,
+  Timer,
+  UserCheck,
+  Warning,
+  XCircle,
+} from '@phosphor-icons/react';
 import { elearningApi } from '@/lib/elearningApi';
 import { tokenStorage } from '@/lib/common/tokenStorage';
 import { useProctoring } from '@/hooks/useProctoring';
-import Button from '@/components/Button';
 import Modal from '@/components/Modal';
-import AppIcon from '@/components/AppIcon';
+import Input from '@/components/Input';
 import MathText from '@/components/MathText';
+import { Badge, Button, Panel, Tile } from '@/components/ui';
+import { CountUpNumber } from '@/components/MotionPrimitives';
 
 // Deterministic seeded shuffle (FNV-1a + Mulberry32) agar tiap siswa mendapat urutan acak unik
 // namun tetap konsisten apabila browser di-refresh di tengah ujian.
@@ -46,6 +70,11 @@ export default function CBTExamRunnerPage({ params }) {
   const examId = unwrappedParams.id;
 
   const [user, setUser] = useState(null);
+  const [isMounted, setIsMounted] = useState(false);
+
+  useEffect(() => {
+    setIsMounted(true);
+  }, []);
   const [exam, setExam] = useState(null);
   const [questions, setQuestions] = useState([]);
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -91,29 +120,29 @@ export default function CBTExamRunnerPage({ params }) {
 
   const fontClasses = {
     sm: {
-      stimulus: 'text-xs leading-relaxed',
-      question: 'text-xs sm:text-sm leading-relaxed',
-      option: 'text-xs leading-normal',
+      stimulus: 'text-xs',
+      question: 'text-xs sm:text-sm',
+      option: 'text-xs',
     },
     base: {
-      stimulus: 'text-xs sm:text-sm leading-relaxed',
-      question: 'text-sm sm:text-base leading-relaxed',
-      option: 'text-xs sm:text-sm leading-normal',
+      stimulus: 'text-xs sm:text-sm',
+      question: 'text-sm sm:text-base',
+      option: 'text-xs sm:text-sm',
     },
     lg: {
-      stimulus: 'text-sm sm:text-base leading-relaxed',
-      question: 'text-base sm:text-lg leading-relaxed',
-      option: 'text-sm sm:text-base leading-normal',
+      stimulus: 'text-sm sm:text-base',
+      question: 'text-base sm:text-lg',
+      option: 'text-sm sm:text-base',
     },
     xl: {
-      stimulus: 'text-base sm:text-lg leading-relaxed',
-      question: 'text-lg sm:text-xl leading-relaxed',
-      option: 'text-base sm:text-lg leading-normal',
+      stimulus: 'text-base sm:text-lg',
+      question: 'text-lg sm:text-xl',
+      option: 'text-base sm:text-lg',
     },
   }[fontSize] || {
-    stimulus: 'text-xs sm:text-sm leading-relaxed',
-    question: 'text-sm sm:text-base leading-relaxed',
-    option: 'text-xs sm:text-sm leading-normal',
+    stimulus: 'text-xs sm:text-sm',
+    question: 'text-sm sm:text-base',
+    option: 'text-xs sm:text-sm',
   };
 
   // Load Exam and Student Session
@@ -263,16 +292,11 @@ export default function CBTExamRunnerPage({ params }) {
   const {
     violationsCount,
     isLocked,
-    isFullscreen,
     showWarningModal,
     warningMessage,
     dismissWarning,
     requestFullscreen,
-    unlockSession,
     resetViolations,
-    wakeLockActive,
-    playAlarmSirene,
-    stopAlarmSirene,
     testAlarmAudio,
   } = useProctoring({
     examId,
@@ -728,13 +752,12 @@ export default function CBTExamRunnerPage({ params }) {
   // Loading state
   if (loading) {
     return (
-      <div className="min-h-screen bg-slate-900 flex items-center justify-center p-4">
-        <div className="text-center space-y-3">
-          <div className="w-12 h-12 border-4 border-[#4B3B78] border-t-transparent rounded-full animate-spin mx-auto" />
-          <p className="text-white text-sm font-semibold tracking-wide">
-            Menyiapkan Ruang Ujian & Sistem Anti-Cheat...
-          </p>
-        </div>
+      <div className="callback-page">
+        <Panel className="callback-card">
+          <span className="spinner" aria-hidden="true" />
+          <p className="card-title m-0">Menyiapkan Ruang Ujian &amp; Sistem Anti-Cheat...</p>
+          <p className="card-subtitle m-0">Mohon tunggu sebentar, sesi ujian Anda sedang dimuat.</p>
+        </Panel>
       </div>
     );
   }
@@ -745,146 +768,150 @@ export default function CBTExamRunnerPage({ params }) {
     const canReviewAnswers = Boolean(exam?.showAnswersToStudent);
 
     return (
-      <div className="min-h-screen bg-neutral-100 flex items-center justify-center p-4 select-none">
-        <div className={`w-full bg-white rounded-[16px] p-6 sm:p-8 shadow-xl text-center space-y-6 animate-in zoom-in-95 transition-all ${showReviewSheet ? 'max-w-2xl' : 'max-w-md'}`}>
-          <div className="w-16 h-16 rounded-full bg-success-100 text-success-600 mx-auto flex items-center justify-center">
-            <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M5 13l4 4L19 7" />
-            </svg>
-          </div>
-
-          <div className="space-y-1">
-            <h2 className="text-2xl font-bold text-neutral-900">Ujian Telah Selesai!</h2>
-            <p className="text-xs text-neutral-500">
+      <div className="page">
+        <Panel className={`mx-auto w-full flex flex-col gap-5 ${showReviewSheet ? 'max-w-2xl' : 'max-w-md'}`.trim()}>
+          <div className="flex flex-col items-center text-center gap-2">
+            <span className="tile__icon tone-success">
+              <CheckCircle size={24} weight="duotone" aria-hidden="true" />
+            </span>
+            <h1 className="page-title m-0">Ujian Telah Selesai!</h1>
+            <p className="page-subtitle m-0">
               Jawaban Anda telah tersimpan dan diverifikasi oleh server CBT Spenspra.
             </p>
           </div>
 
-          <div className="p-4 rounded-[12px] bg-neutral-50 border border-neutral-200/80 space-y-3">
-            <div className="flex items-center justify-between text-xs text-neutral-600">
-              <span>Peserta:</span>
-              <span className="font-bold text-neutral-900">{user?.fullName || user?.full_name}</span>
+          <div className="kv-panel flex flex-col gap-3">
+            <div className="kv-row">
+              <span className="list-meta">Peserta</span>
+              <span className="list-title">{user?.fullName || user?.full_name}</span>
             </div>
-            <div className="flex items-center justify-between text-xs text-neutral-600">
-              <span>Mata Pelajaran:</span>
-              <span className="font-bold text-primary-500">{exam?.subject}</span>
+            <div className="kv-row">
+              <span className="list-meta">Mata Pelajaran</span>
+              <Badge tone="primary">{exam?.subject}</Badge>
             </div>
 
             {/* Skenario 1: Guru Menyembunyikan Nilai Siswa */}
             {!isScoreVisible ? (
-              <div className="pt-2 border-t border-neutral-200 text-left">
-                <div className="p-3 rounded-lg bg-neutral-100/90 border border-neutral-200 text-neutral-600 space-y-1">
-                  <div className="flex items-center gap-1.5 font-bold text-xs text-neutral-800">
-                    <AppIcon name="lock" color="grey" size={14} />
-                    <span>Nilai Disembunyikan oleh Guru</span>
-                  </div>
-                  <p className="text-[11px] text-neutral-500 leading-relaxed">
-                    Skor dan hasil evaluasi ujian tidak dipublikasikan secara langsung ke siswa. Silakan hubungi guru pengampu untuk informasi nilai akhir.
-                  </p>
+              <div className="alert alert-info flex-col items-start">
+                <div className="flex items-center gap-2">
+                  <LockKey size={16} weight="duotone" aria-hidden="true" />
+                  <strong>Nilai Disembunyikan oleh Guru</strong>
                 </div>
+                <p className="m-0">
+                  Skor dan hasil evaluasi ujian tidak dipublikasikan secara langsung ke siswa. Silakan hubungi guru pengampu untuk informasi nilai akhir.
+                </p>
               </div>
             ) : finishResult.totalMcq === 0 ? (
               /* Skenario 2: Ujian Murni Esai */
-              <div className="pt-2 border-t border-neutral-200 space-y-2 text-left">
-                <div className="flex items-center justify-between text-xs text-neutral-600">
-                  <span>Tipe Ujian:</span>
-                  <span className="font-bold text-primary-700 bg-primary-100 px-2.5 py-0.5 rounded-full">
+              <div className="flex flex-col gap-3">
+                <div className="kv-row">
+                  <span className="list-meta">Tipe Ujian</span>
+                  <Badge tone="primary">
                     Uraian / Esai ({finishResult.totalEssay || questions.length} Soal)
-                  </span>
+                  </Badge>
                 </div>
-                <div className="p-2.5 rounded-lg bg-success-50 border border-success-200 text-success-900 space-y-1">
-                  <div className="flex items-center gap-1.5 text-xs font-bold text-success-800">
-                    <span>✓</span>
-                    <span>Jawaban Esai Berhasil Disimpan</span>
+                <div className="alert alert-success flex-col items-start">
+                  <div className="flex items-center gap-2">
+                    <CheckCircle size={16} weight="duotone" aria-hidden="true" />
+                    <strong>Jawaban Esai Berhasil Disimpan</strong>
                   </div>
-                  <p className="text-[11px] text-success-700 leading-relaxed">
+                  <p className="m-0">
                     Seluruh lembar jawaban esai Anda telah tersimpan di sistem. Skor akhir akan dinilai dan dipublikasikan oleh Guru Pengampu setelah proses koreksi.
                   </p>
                 </div>
               </div>
             ) : (
               /* Skenario 3: Ada Soal Objektif / PG & Nilai Ditampilkan */
-              <>
-                <div className="flex items-center justify-between text-xs text-neutral-600">
-                  <span>Jawaban Benar (Objektif):</span>
-                  <span className="font-bold text-success-600">
+              <div className="flex flex-col gap-3">
+                <div className="kv-row">
+                  <span className="list-meta">Jawaban Benar (Objektif)</span>
+                  <Badge tone="success">
                     {finishResult.correctCount} / {finishResult.totalMcq} Soal
-                  </span>
+                  </Badge>
                 </div>
 
                 {finishResult.totalEssay > 0 && (
-                  <div className="flex items-center justify-between text-xs text-neutral-600">
-                    <span>Soal Uraian / Esai:</span>
-                    <span className="font-bold text-primary-700 bg-primary-50 px-2 py-0.5 rounded border border-primary-200">
+                  <div className="kv-row">
+                    <span className="list-meta">Soal Uraian / Esai</span>
+                    <Badge tone="primary">
                       {finishResult.totalEssay} Soal (Koreksi Manual)
-                    </span>
+                    </Badge>
                   </div>
                 )}
 
-                <div className="pt-2 border-t border-neutral-200 flex items-center justify-between text-sm">
-                  <span className="font-bold text-neutral-800">
-                    {finishResult.totalEssay > 0 ? 'Skor Sementara (Objektif):' : 'Skor Akhir Ujian:'}
+                <Tile tone="primary" className="flex items-center justify-between gap-3">
+                  <span className="stat-label">
+                    {finishResult.totalEssay > 0 ? 'Skor Sementara (Objektif)' : 'Skor Akhir Ujian'}
                   </span>
-                  <span className="text-2xl font-black text-primary-500">{finishResult.score}</span>
-                </div>
-              </>
+                  <strong className="stat-value">
+                    <CountUpNumber value={Number(finishResult.score ?? 0)} />
+                  </strong>
+                </Tile>
+              </div>
             )}
 
             {/* Opsi Buka Lembar Jawaban & Pembahasan */}
             {canReviewAnswers && isScoreVisible && (
-              <div className="pt-2 border-t border-neutral-200 text-left">
-                <button
+              <div className="flex flex-col gap-3 pt-2">
+                <Button
                   type="button"
+                  variant="secondary"
+                  className="w-full justify-between"
                   onClick={() => setShowReviewSheet(!showReviewSheet)}
-                  className="w-full py-2.5 px-3.5 rounded-xl border border-primary-300 bg-primary-50 hover:bg-primary-100 text-primary-900 font-bold text-xs flex items-center justify-between transition-colors cursor-pointer"
+                  startIcon={<FileText size={16} weight="duotone" aria-hidden="true" />}
+                  endIcon={
+                    showReviewSheet ? (
+                      <CaretUp size={16} weight="duotone" aria-hidden="true" />
+                    ) : (
+                      <CaretDown size={16} weight="duotone" aria-hidden="true" />
+                    )
+                  }
                 >
-                  <span className="flex items-center gap-1.5">
-                    <AppIcon name="file" color="purple" size={15} />
-                    <span>{showReviewSheet ? 'Sembunyikan Lembar Jawaban' : 'Lihat Lembar Jawaban & Pembahasan'}</span>
-                  </span>
-                  <span className="text-xs font-bold text-primary-700">{showReviewSheet ? '▲ Tutup' : '▼ Buka'}</span>
-                </button>
+                  {showReviewSheet ? 'Sembunyikan Lembar Jawaban' : 'Lihat Lembar Jawaban & Pembahasan'}
+                </Button>
 
                 {showReviewSheet && (
-                  <div className="mt-3 max-h-80 overflow-y-auto space-y-3 pr-1 text-xs">
+                  <div className="list max-h-80 overflow-y-auto">
                     {(finishResult.reviewItems || []).length === 0 ? (
-                      <p className="text-center text-neutral-500 py-3">Tidak ada data pembahasan untuk ditampilkan.</p>
+                      <div className="kv-panel text-center">Tidak ada data pembahasan untuk ditampilkan.</div>
                     ) : (
                       finishResult.reviewItems.map((item, idx) => {
                         const isCorrect = item.isCorrect;
                         const isEssay = item.type === 'ESSAY';
-                        const badgeBg = isEssay
-                          ? 'bg-blue-50 text-blue-800 border-blue-200'
+                        const badgeTone = isEssay
+                          ? 'info'
                           : isCorrect
-                          ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                          : 'bg-rose-50 text-rose-800 border-rose-200';
+                          ? 'success'
+                          : 'danger';
                         const badgeText = isEssay ? 'Uraian / Esai' : isCorrect ? 'Benar (+10)' : 'Salah (0)';
 
                         return (
-                          <div key={item.questionId || idx} className="p-3.5 rounded-xl border border-neutral-200 bg-white space-y-2 shadow-2xs">
-                            <div className="flex items-center justify-between">
-                              <span className="font-bold text-neutral-800">Soal No. {item.questionNumber || (idx + 1)}</span>
-                              <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${badgeBg}`}>
-                                {badgeText}
-                              </span>
+                          <Tile
+                            key={item.questionId || idx}
+                            tone={badgeTone}
+                            className="flex flex-col gap-2"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="list-title">Soal No. {item.questionNumber || (idx + 1)}</span>
+                              <Badge tone={badgeTone}>{badgeText}</Badge>
                             </div>
-                            <p className="text-neutral-700 leading-relaxed font-medium">{item.questionText}</p>
+                            <p className="m-0">{item.questionText}</p>
 
-                            <div className="p-2.5 rounded-lg bg-neutral-50 border border-neutral-200 space-y-1.5 text-[11px]">
-                              <div className="flex items-start gap-1">
-                                <span className="text-neutral-500 font-semibold w-24 shrink-0">Jawaban Kamu:</span>
-                                <span className={`font-bold flex-1 whitespace-pre-line ${isCorrect ? 'text-emerald-700' : isEssay ? 'text-blue-700' : 'text-rose-600'}`}>
+                            <div className="kv-panel flex flex-col gap-2">
+                              <div className="flex items-start gap-2">
+                                <span className="list-meta w-24 shrink-0">Jawaban Kamu:</span>
+                                <span className="list-title flex-1 whitespace-pre-wrap">
                                   {item.studentAnswerDisplay || '-'}
                                 </span>
                               </div>
-                              <div className="flex items-start gap-1 pt-1.5 border-t border-neutral-200">
-                                <span className="text-neutral-500 font-semibold w-24 shrink-0">Kunci Jawaban:</span>
-                                <span className="font-bold text-neutral-900 flex-1 whitespace-pre-line">
+                              <div className="flex items-start gap-2">
+                                <span className="list-meta w-24 shrink-0">Kunci Jawaban:</span>
+                                <span className="list-title flex-1 whitespace-pre-wrap">
                                   {item.correctAnswerDisplay || '-'}
                                 </span>
                               </div>
                             </div>
-                          </div>
+                          </Tile>
                         );
                       })
                     )}
@@ -896,13 +923,12 @@ export default function CBTExamRunnerPage({ params }) {
 
           <Button
             variant="primary"
-            size="lg"
             className="w-full"
             onClick={() => router.push('/ujian')}
           >
             Kembali ke Portal Ujian
           </Button>
-        </div>
+        </Panel>
       </div>
     );
   }
@@ -953,153 +979,135 @@ export default function CBTExamRunnerPage({ params }) {
   const unansweredCount = Math.max(0, totalQuestions - answeredCount);
 
   return (
-    <div className="min-h-screen bg-neutral-100 flex flex-col select-none relative font-sans overscroll-none touch-pan-y">
+    <div className="min-h-screen flex flex-col relative">
 
-      {/* GERBANG MASUK MODE UJIAN (SCROLLABLE DI LAYAR LANDSCAPE / ROTATED & SEMUA BROWSER NON-CHROME) */}
-      {!hasStartedExam && !finishResult && (
-        <div
-          className="fixed inset-0 z-[9999] bg-neutral-950/95 overflow-y-auto overscroll-contain touch-manipulation"
-          style={{ WebkitOverflowScrolling: 'touch' }}
-        >
-          <div className="min-h-full w-full flex items-start sm:items-center justify-center p-3 sm:p-4 py-6">
-            <div className="max-w-md w-full bg-white rounded-2xl p-5 sm:p-7 text-center space-y-4 sm:space-y-5 shadow-2xl border border-neutral-200 my-auto">
-            <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-[#4B3B78] to-[#5B3E96] text-white mx-auto flex items-center justify-center text-2xl font-black shadow-md">
-              CBT
-            </div>
-
-            <div className="space-y-1.5">
-              <h2 className="text-xl font-black text-neutral-900 tracking-tight">
-                Ruang Ujian Online CBT Spenspra
-              </h2>
-              <p className="text-xs text-neutral-600 leading-relaxed">
-                {exam?.title} ({exam?.subject || 'Mata Pelajaran'})
-              </p>
-            </div>
-
-            <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-left text-xs space-y-2 text-amber-950">
-              <p className="font-bold flex items-center gap-1.5 text-amber-900">
-                <AppIcon name="lock" color="yellow" size={16} />
-                <span>Protokol Pengawasan Anti-Cheat Aktif:</span>
-              </p>
-              <ul className="list-disc pl-4 space-y-1 text-[11px] text-amber-800 leading-relaxed">
-                <li>Layar perangkat Anda akan dikunci ke <strong>Mode Layar Penuh (Fullscreen)</strong>.</li>
-                <li><strong>Sirene alarm darurat</strong> akan berbunyi otomatis dan lembar ujian terkunci jika menekan tombol <strong>Home</strong>, menarik status bar notifikasi, atau berpindah aplikasi.</li>
-                <li>Jika terkunci, hanya <strong>Pengawas Ruangan</strong> yang dapat membukanya kembali dengan PIN Pengawas.</li>
-              </ul>
-            </div>
-
-            <div className="p-3.5 rounded-xl bg-violet-50/80 border border-violet-200 text-left space-y-2 text-xs">
-              <div className="flex items-center gap-1.5 font-bold text-violet-950">
-                <AppIcon name="notification" color="purple" size={15} />
-                <span>Pengaturan Audio & Mode Hening:</span>
+      {/* GERBANG MASUK MODE UJIAN */}
+      {isMounted && !hasStartedExam && !finishResult && createPortal(
+        <div className="modal-overlay">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="exam-gate-title"
+            className="modal modal-sm"
+          >
+            <div className="modal-head">
+              <div className="flex items-center gap-3 min-w-0">
+                <span className="service-icon">
+                  <LockKey size={18} weight="duotone" aria-hidden="true" />
+                </span>
+                <div className="min-w-0">
+                  <div id="exam-gate-title">Ruang Ujian Online CBT Spenspra</div>
+                  <p className="modal-subtitle truncate">
+                    {exam?.title} ({exam?.subject || 'Mata Pelajaran'})
+                  </p>
+                </div>
               </div>
-              <p className="text-[11px] text-violet-900 leading-relaxed">
-                Pastikan HP Anda <strong>TIDAK dalam Mode Hening (Silent / Jangan Ganggu)</strong> dan <strong>Volume Media dinaikkan</strong> agar suara alarm darurat terdengar saat ada pelanggaran.
-              </p>
-              <button
-                type="button"
-                onClick={testAlarmAudio}
-                className="w-full py-2 px-3 rounded-lg bg-white border border-violet-300 hover:bg-violet-100 text-violet-900 font-bold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-2xs"
-              >
-                <AppIcon name="timer" color="purple" size={14} />
-                <span>Uji Coba Suara & Getaran Alarm</span>
-              </button>
+              <Badge tone="primary" className="shrink-0">CBT</Badge>
             </div>
 
-            <Button
-              variant="primary"
-              size="lg"
-              className="w-full font-bold shadow-md min-h-[48px] text-sm bg-gradient-to-r from-[#4B3B78] to-[#5B3E96] hover:brightness-110 text-white flex items-center justify-center gap-2 cursor-pointer"
-              onClick={() => {
-                requestFullscreen();
-                setHasStartedExam(true);
-              }}
-            >
-              <AppIcon name="lock" color="white" size={16} />
-              <span>Kunci Layar Penuh & Mulai Ujian</span>
-            </Button>
+            <div className="modal-body">
+              <div className="alert alert-warning flex-col items-start">
+                <div className="flex items-center gap-2">
+                  <LockKey size={16} weight="duotone" aria-hidden="true" />
+                  <strong>Protokol Pengawasan Anti-Cheat Aktif:</strong>
+                </div>
+                <ul className="pl-4 m-0 space-y-1">
+                  <li>Layar perangkat Anda akan dikunci ke <strong>Mode Layar Penuh (Fullscreen)</strong>.</li>
+                  <li><strong>Sirene alarm darurat</strong> akan berbunyi otomatis dan lembar ujian terkunci jika menekan tombol <strong>Home</strong>, menarik status bar notifikasi, atau berpindah aplikasi.</li>
+                  <li>Jika terkunci, hanya <strong>Pengawas Ruangan</strong> yang dapat membukanya kembali dengan PIN Pengawas.</li>
+                </ul>
+              </div>
 
-            <p className="text-[11px] text-neutral-400">
-              Durasi pengerjaan: {exam?.durationMinutes || 90} menit • Total {totalQuestions} soal
-            </p>
+              <div className="kv-panel flex flex-col gap-2">
+                <div className="flex items-center gap-2 list-title">
+                  <SpeakerHigh size={16} weight="duotone" aria-hidden="true" />
+                  <span>Pengaturan Audio &amp; Mode Hening:</span>
+                </div>
+                <p className="list-meta m-0">
+                  Pastikan HP Anda <strong>TIDAK dalam Mode Hening (Silent / Jangan Ganggu)</strong> dan <strong>Volume Media dinaikkan</strong> agar suara alarm darurat terdengar saat ada pelanggaran.
+                </p>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={testAlarmAudio}
+                  startIcon={<BellRinging size={15} weight="duotone" aria-hidden="true" />}
+                >
+                  Uji Coba Suara &amp; Getaran Alarm
+                </Button>
+              </div>
+
+              <p className="hint text-center m-0">
+                Durasi pengerjaan: {exam?.durationMinutes || 90} menit · Total {totalQuestions} soal
+              </p>
+            </div>
+
+            <div className="modal-foot">
+              <Button
+                variant="primary"
+                className="w-full"
+                startIcon={<LockKey size={16} weight="duotone" aria-hidden="true" />}
+                onClick={() => {
+                  requestFullscreen();
+                  setHasStartedExam(true);
+                }}
+              >
+                Kunci Layar Penuh &amp; Mulai Ujian
+              </Button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
-      {/* 1. ACCENT HEADER (Tema Brand Spenspra: Deep Violet / Indigo Gradient) */}
-      <header className="bg-gradient-to-r from-[#3B2C63] via-[#4B3B78] to-[#5B3E96] text-white px-4 sm:px-6 py-3.5 overflow-hidden sticky top-0 z-30 shadow-md">
-        {/* Dekoratif lingkaran */}
-        <div className="absolute right-4 top-[-20px] w-28 h-28 rounded-full bg-white/5 pointer-events-none" />
-        <div className="absolute right-16 top-[-10px] w-16 h-16 rounded-full bg-white/5 pointer-events-none" />
-        <div className="absolute right-0 bottom-[-30px] w-20 h-20 rounded-full bg-white/5 pointer-events-none" />
-
-        <div className="max-w-7xl mx-auto flex items-center gap-3">
+      {/* 1. PORTAL HEADER */}
+      <header className="portal-header px-4 py-3">
+        <div className="max-w-7xl mx-auto flex items-center justify-between gap-3">
           {/* Tombol Kembali */}
-          <button
+          <Button
             type="button"
+            variant="secondary"
+            size="sm"
             onClick={() => router.push('/ujian')}
-            className="w-8 h-8 flex items-center justify-center rounded-full bg-white/10 hover:bg-white/20 transition-colors shrink-0 text-white cursor-pointer"
+            className="shrink-0"
             title="Kembali ke Portal Ujian"
+            aria-label="Kembali ke Portal Ujian"
+            startIcon={<ArrowLeft size={16} weight="duotone" aria-hidden="true" />}
           >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M15 19l-7-7 7-7" />
-            </svg>
-          </button>
+            <span className="hidden sm:inline">Portal</span>
+          </Button>
 
           {/* Judul Ujian */}
           <div className="flex-1 min-w-0">
-            <h1 className="text-sm sm:text-base font-bold text-white truncate leading-tight">
-              {exam?.title}
-            </h1>
-            <div className="flex items-center gap-3 mt-0.5">
-              <span className="flex items-center gap-1 text-xs font-semibold text-white/80">
-                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
-                </svg>
-                {totalQuestions} Soal
-              </span>
-              <span className="flex items-center gap-1 text-xs font-semibold text-white/80">
-                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-                {exam?.durationMinutes || 90} menit
-              </span>
-            </div>
+            <div className="hero-title m-0 truncate">{exam?.title}</div>
+            <p className="hero-subtitle m-0 truncate">
+              {totalQuestions} Soal · {exam?.durationMinutes || 90} menit
+            </p>
           </div>
 
           {/* Timer + Anti-Cheat + Fullscreen */}
-          <div className="flex items-center gap-2 shrink-0">
-            <div className="hidden md:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/10 text-white text-xs font-semibold border border-white/15">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-              <span>Anti-Cheat</span>
-            </div>
+          <div className="actions shrink-0">
+            <Badge tone="primary" className="hidden md:inline-flex">Anti-Cheat</Badge>
             {violationsCount > 0 && (
-              <div className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-red-600 text-white text-xs font-bold animate-bounce shadow-xs">
-                <span>⚠️ {violationsCount}/{exam?.maxViolations || 3}</span>
-              </div>
+              <Badge tone="danger">
+                Pelanggaran {violationsCount}/{exam?.maxViolations || 3}
+              </Badge>
             )}
-            <div className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full font-mono text-sm font-bold border ${
-              secondsLeft < 300
-                ? 'bg-red-600 text-white border-red-400 animate-pulse'
-                : 'bg-white/15 text-white border-white/20'
-            }`}>
-              <svg className="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
+            <Badge tone={secondsLeft < 300 ? 'danger' : 'primary'}>
+              <Timer size={14} weight="duotone" aria-hidden="true" />
               <span>{formatTime(secondsLeft)}</span>
-            </div>
-            <button
+            </Badge>
+            <Button
               type="button"
+              variant="secondary"
+              size="sm"
               onClick={requestFullscreen}
-              className="hidden sm:flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-white/15 hover:bg-white/25 text-white text-xs font-semibold transition-colors border border-white/20 cursor-pointer"
+              className="hidden sm:inline-flex shrink-0"
               title="Layar Penuh"
+              startIcon={<CornersOut size={15} weight="duotone" aria-hidden="true" />}
             >
-              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />
-              </svg>
               Penuh
-            </button>
+            </Button>
           </div>
         </div>
       </header>
@@ -1108,232 +1116,214 @@ export default function CBTExamRunnerPage({ params }) {
       <div className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 flex flex-col lg:flex-row gap-5 items-start">
 
         {/* LEFT SIDEBAR: Nomor Soal */}
-        <aside className="w-full lg:w-64 shrink-0 bg-white rounded-[12px] border border-neutral-200 shadow-sm p-4 space-y-3 lg:sticky lg:top-[90px]">
-          <div className="flex items-center gap-2">
-            <h3 className="text-xs font-bold uppercase tracking-widest text-neutral-700">
-              Nomor Soal
-            </h3>
-            <span className="w-5 h-5 rounded-full bg-neutral-800 text-white flex items-center justify-center text-[10px] font-bold shrink-0 cursor-default" title="Klik nomor untuk berpindah soal">
-              i
-            </span>
-          </div>
+        <Panel
+          as="aside"
+          title="Nomor Soal"
+          icon={<ListChecks size={20} weight="duotone" aria-hidden="true" />}
+          badges={
+            <Badge tone="primary" title="Klik nomor untuk berpindah soal">
+              {answeredCount}/{totalQuestions}
+            </Badge>
+          }
+          className="w-full lg:w-64 shrink-0 lg:sticky lg:top-20"
+        >
+          <progress
+            className="progress progress-success"
+            value={answeredCount}
+            max={Math.max(1, totalQuestions)}
+          />
 
-          {/* Grid Nomor Bulat */}
-          <div className="grid grid-cols-5 gap-2">
-            {questions.map((q, idx) => {
-              const isCurrent = idx === currentIndex;
-              const isAnswered = checkIsAnswered(q);
-              const isDoubtful = Boolean(doubtfuls[q.id]);
+          {/* Grid Nomor Soal */}
+          <div className="kv-panel">
+            <div className="grid grid-cols-5 gap-2">
+              {questions.map((q, idx) => {
+                const isCurrent = idx === currentIndex;
+                const isAnswered = checkIsAnswered(q);
+                const isDoubtful = Boolean(doubtfuls[q.id]);
 
-              let circleClass = 'border-2 border-neutral-300 text-neutral-600 bg-white hover:border-neutral-400';
-              if (isDoubtful) {
-                circleClass = 'border-2 border-amber-500 bg-amber-400 text-neutral-900 font-bold';
-              } else if (isAnswered) {
-                circleClass = 'border-2 border-success-600 bg-success-600 text-white font-bold';
-              }
-              if (isCurrent) {
-                circleClass = 'border-2 border-primary-600 bg-primary-50 text-primary-700 font-bold ring-2 ring-primary-300 ring-offset-1';
-              }
-
-              return (
-                <button
-                  key={q.id || idx}
-                  type="button"
-                  onClick={() => setCurrentIndex(idx)}
-                  className={`w-full aspect-square rounded-full text-xs font-bold transition-all flex items-center justify-center cursor-pointer ${circleClass}`}
-                  title={`Soal No. ${idx + 1}`}
-                >
-                  {idx + 1}
-                </button>
-              );
-            })}
+                return (
+                  <button
+                    key={q.id || idx}
+                    type="button"
+                    onClick={() => setCurrentIndex(idx)}
+                    className={`choice-card items-center justify-center py-2 px-1 ${
+                      isCurrent ? 'is-active' : !isDoubtful && isAnswered ? 'is-complete' : ''
+                    }`.trim()}
+                    title={`Soal No. ${idx + 1}`}
+                  >
+                    {isDoubtful && !isCurrent ? (
+                      <Badge tone="warning">{idx + 1}</Badge>
+                    ) : (
+                      <span className="list-title">{idx + 1}</span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           {/* Legenda */}
-          <div className="pt-3 border-t border-neutral-100 space-y-1.5 text-[11px] text-neutral-600 font-medium">
-            <div className="flex items-center gap-2">
-              <span className="w-3.5 h-3.5 rounded-full bg-success-600 border-2 border-success-600 shrink-0" />
-              <span>Dijawab ({answeredCount})</span>
+          <div className="kv-panel flex flex-col gap-2">
+            <div className="kv-row">
+              <Badge tone="success">Dijawab</Badge>
+              <span className="list-title">{answeredCount}</span>
             </div>
-            <div className="flex items-center gap-2">
-              <span className="w-3.5 h-3.5 rounded-full bg-amber-400 border-2 border-amber-500 shrink-0" />
-              <span>Ragu-Ragu ({doubtfulCount})</span>
+            <div className="kv-row">
+              <Badge tone="warning">Ragu-Ragu</Badge>
+              <span className="list-title">{doubtfulCount}</span>
             </div>
-            <div className="flex items-center gap-2">
-              <span className="w-3.5 h-3.5 rounded-full bg-white border-2 border-orange-500 shrink-0" />
-              <span>Soal Aktif</span>
+            <div className="kv-row">
+              <Badge tone="primary">Soal Aktif</Badge>
+              <span className="list-title">No. {currentIndex + 1}</span>
             </div>
-            <div className="flex items-center gap-2">
-              <span className="w-3.5 h-3.5 rounded-full bg-white border-2 border-neutral-300 shrink-0" />
-              <span>Belum Dijawab ({unansweredCount})</span>
+            <div className="kv-row">
+              <Badge tone="info">Belum Dijawab</Badge>
+              <span className="list-title">{unansweredCount}</span>
             </div>
           </div>
 
           <Button
-            variant="accent"
+            variant="secondary"
             size="sm"
-            className="w-full mt-1"
+            className="w-full"
             onClick={() => setShowConfirmFinish(true)}
           >
             Selesaikan Ujian
           </Button>
-        </aside>
+        </Panel>
 
         {/* RIGHT: Konten Soal */}
-        <div className="flex-1 min-w-0 space-y-4">
-          <div className="bg-white rounded-[12px] border border-neutral-200 shadow-sm p-5 sm:p-7 space-y-5">
-            {/* Heading Soal + Pengatur Ukuran Font + Ragu-ragu */}
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-neutral-100">
-              <h2 className="text-base sm:text-lg font-bold text-neutral-900">
-                Soal Nomor {currentIndex + 1}
-              </h2>
+        <Panel
+          title={`Soal Nomor ${currentIndex + 1}`}
+          icon={<ClipboardText size={20} weight="duotone" aria-hidden="true" />}
+          className="flex-1 min-w-0 w-full"
+          action={
+            <div className="actions">
+              {/* Pengatur Ukuran Font */}
+              <div
+                className="actions"
+                role="group"
+                aria-label="Ukuran Huruf Soal"
+              >
+                {[
+                  { key: 'sm', label: 'A-', title: 'Ukuran Huruf Kecil' },
+                  { key: 'base', label: 'A', title: 'Ukuran Huruf Normal' },
+                  { key: 'lg', label: 'A+', title: 'Ukuran Huruf Besar' },
+                  { key: 'xl', label: 'A++', title: 'Ukuran Huruf Sangat Besar' },
+                ].map((opt) => (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    onClick={() => handleChangeFontSize(opt.key)}
+                    title={opt.title}
+                    className={`tab ${fontSize === opt.key ? 'is-active' : ''}`.trim()}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
 
-              <div className="flex items-center gap-2 flex-wrap">
-                {/* Pengatur Ukuran Font */}
-                <div
-                  className="inline-flex items-center rounded-full border border-neutral-200 bg-neutral-50 p-0.5"
-                  role="group"
-                  aria-label="Ukuran Huruf Soal"
-                >
-                  {[
-                    { key: 'sm', label: 'A-', title: 'Ukuran Huruf Kecil' },
-                    { key: 'base', label: 'A', title: 'Ukuran Huruf Normal' },
-                    { key: 'lg', label: 'A+', title: 'Ukuran Huruf Besar' },
-                    { key: 'xl', label: 'A++', title: 'Ukuran Huruf Sangat Besar' },
-                  ].map((opt) => (
-                    <button
-                      key={opt.key}
-                      type="button"
-                      onClick={() => handleChangeFontSize(opt.key)}
-                      title={opt.title}
-                      className={`px-2.5 py-1 rounded-full text-[11px] font-bold transition-all cursor-pointer ${
-                        fontSize === opt.key
-                          ? 'bg-primary-600 text-white shadow-2xs'
-                          : 'text-neutral-600 hover:text-neutral-900 hover:bg-neutral-200/70'
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
-                </div>
-
-                {/* Ragu-ragu Toggle */}
-                <button
-                  type="button"
-                  onClick={handleToggleDoubtful}
-                  className={`flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer border ${
-                    doubtfuls[currentQ?.id]
-                      ? 'bg-amber-400 text-neutral-900 border-amber-500'
-                      : 'bg-neutral-50 text-neutral-600 border-neutral-300 hover:bg-neutral-100'
-                  }`}
-                >
+              {/* Ragu-ragu Toggle */}
+              <Button
+                type="button"
+                size="sm"
+                variant={doubtfuls[currentQ?.id] ? 'tone' : 'secondary'}
+                tone={doubtfuls[currentQ?.id] ? 'warning' : 'primary'}
+                onClick={handleToggleDoubtful}
+              >
+                <span className="flex items-center gap-2">
                   <input
                     type="checkbox"
                     checked={Boolean(doubtfuls[currentQ?.id])}
                     onChange={() => {}}
-                    className="rounded text-amber-500 focus:ring-0"
+                    tabIndex={-1}
                   />
                   <span>Ragu-Ragu</span>
-                </button>
+                </span>
+              </Button>
+            </div>
+          }
+        >
+          {/* Question Content */}
+          <div className="flex flex-col gap-4">
+            {/* 1. Stimulus Kasus / Wacana / Teks Bacaan (Jika ada) */}
+            {currentQ?.stimulusText && (
+              <div className="kv-panel flex flex-col gap-2">
+                <div className="doc-section-title flex items-center gap-2">
+                  <FileText size={16} weight="duotone" aria-hidden="true" />
+                  <span>Wacana / Stimulus Kasus</span>
+                </div>
+                <div className={`${fontClasses.stimulus} whitespace-pre-wrap`}>
+                  <MathText text={currentQ.stimulusText} />
+                </div>
               </div>
+            )}
+
+            {/* 2. Gambar / Diagram / Flowchart Soal (Jika ada) */}
+            {currentQ?.imageUrl && (
+              <div className="kv-panel flex flex-col items-center justify-center gap-2">
+                <img
+                  src={currentQ.imageUrl}
+                  alt={`Gambar Soal No. ${currentIndex + 1}`}
+                  className="max-h-72 sm:max-h-96 w-auto max-w-full"
+                />
+                <span className="hint">Gambar Pendukung Soal No. {currentIndex + 1}</span>
+              </div>
+            )}
+
+            {/* 3. Teks Pertanyaan */}
+            <div className={`${fontClasses.question} whitespace-pre-wrap`}>
+              <MathText text={currentQ?.questionText} />
             </div>
 
-            {/* Question Content */}
-            <div className="space-y-4">
-              {/* 1. Stimulus Kasus / Wacana / Teks Bacaan (Jika ada) */}
-              {currentQ?.stimulusText && (
-                <div className="p-4 sm:p-5 rounded-xl bg-amber-50/70 border border-amber-200 text-amber-950 space-y-2">
-                  <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-900 border-b border-amber-200 pb-2">
-                    <AppIcon name="file" color="yellow" size={15} />
-                    <span>Wacana / Stimulus Kasus</span>
-                  </div>
-                  <div className={`${fontClasses.stimulus} font-sans whitespace-pre-wrap text-amber-950`}>
-                    <MathText text={currentQ.stimulusText} />
-                  </div>
-                </div>
-              )}
-
-              {/* 2. Gambar / Diagram / Flowchart Soal (Jika ada) */}
-              {currentQ?.imageUrl && (
-                <div className="p-3 sm:p-4 rounded-xl bg-neutral-50 border border-neutral-200 flex flex-col items-center justify-center">
-                  <img
-                    src={currentQ.imageUrl}
-                    alt={`Gambar Soal No. ${currentIndex + 1}`}
-                    className="max-h-72 sm:max-h-96 w-auto max-w-full rounded-lg object-contain bg-white shadow-xs p-1.5"
-                  />
-                  <span className="text-[11px] text-neutral-400 mt-1 italic">
-                    Gambar Pendukung Soal No. {currentIndex + 1}
-                  </span>
-                </div>
-              )}
-
-              {/* 3. Teks Pertanyaan */}
-              <div className={`${fontClasses.question} text-neutral-900 whitespace-pre-wrap font-medium`}>
-                <MathText text={currentQ?.questionText} />
+            {/* Petunjuk Pengerjaan Berdasarkan Tipe Soal */}
+            {currentQ?.type === 'MCQ' && (
+              <div className="alert alert-info">
+                <span><strong>Pilihan Ganda (Tunggal):</strong> Silakan klik salah satu opsi jawaban yang paling tepat.</span>
               </div>
+            )}
 
-              {/* Petunjuk Pengerjaan Berdasarkan Tipe Soal */}
-              {currentQ?.type === 'MCQ' && (
-                <div className="flex items-start gap-2 p-3 rounded-lg bg-blue-50 border border-blue-200 text-blue-800 text-xs">
-                  <svg className="w-4 h-4 shrink-0 mt-0.5 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                  </svg>
-                  <span><strong>Pilihan Ganda (Tunggal):</strong> Silakan klik salah satu opsi jawaban yang paling tepat.</span>
-                </div>
-              )}
+            {currentQ?.type === 'COMPLEX_MCQ' && (
+              <div className="alert alert-info">
+                <span><strong>Pilihan Ganda Kompleks:</strong> Centang semua pilihan yang Anda anggap benar (bisa memilih lebih dari satu jawaban).</span>
+              </div>
+            )}
 
-              {currentQ?.type === 'COMPLEX_MCQ' && (
-                <div className="flex items-start gap-2 p-3 rounded-lg bg-primary-50 border border-primary-200 text-primary-900 text-xs">
-                  <svg className="w-4 h-4 shrink-0 mt-0.5 text-primary-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                  </svg>
-                  <span><strong>Pilihan Ganda Kompleks:</strong> Centang semua pilihan yang Anda anggap benar (bisa memilih lebih dari satu jawaban).</span>
-                </div>
-              )}
+            {currentQ?.type === 'TRUE_FALSE' && (
+              <div className="alert alert-info">
+                <CheckCircle size={16} weight="duotone" aria-hidden="true" className="shrink-0 mt-0.5" />
+                <span><strong>Benar / Salah:</strong> Tentukan apakah pernyataan di atas bernilai BENAR atau SALAH dengan menekan salah satu tombol pilihan di bawah.</span>
+              </div>
+            )}
 
-              {currentQ?.type === 'TRUE_FALSE' && (
-                <div className="flex items-start gap-2 p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-950 text-xs">
-                  <AppIcon name="survey" color="green" size={16} />
-                  <span><strong>Benar / Salah:</strong> Tentukan apakah pernyataan di atas bernilai BENAR atau SALAH dengan menekan salah satu tombol pilihan di bawah.</span>
-                </div>
-              )}
+            {currentQ?.type === 'MATCHING' && (
+              <div className="alert alert-info">
+                <LinkSimple size={16} weight="duotone" aria-hidden="true" className="shrink-0 mt-0.5" />
+                <span><strong>Pencocokan / Menjodohkan:</strong> Pasangkan setiap premis di kolom kiri dengan pilihan jawaban yang cocok pada kolom kanan.</span>
+              </div>
+            )}
 
-              {currentQ?.type === 'MATCHING' && (
-                <div className="flex items-start gap-2 p-3 rounded-lg bg-violet-50 border border-violet-200 text-violet-950 text-xs">
-                  <AppIcon name="link" color="purple" size={16} />
-                  <span><strong>Pencocokan / Menjodohkan:</strong> Pasangkan setiap premis di kolom kiri dengan pilihan jawaban yang cocok pada kolom kanan.</span>
-                </div>
-              )}
+            {/* 4A. Pilihan Ganda Tunggal (Radio Style) */}
+            {currentQ?.type === 'MCQ' && (
+              <div className="kv-panel flex flex-col gap-3">
+                {currentQ?.options?.map((opt, optIdx) => {
+                  const isSelected = answers[currentQ.id]?.selectedOption === opt.key;
+                  const displayLabel = exam?.shuffleOptions ? String.fromCharCode(65 + optIdx) : opt.key;
 
-              {/* 4A. Pilihan Ganda Tunggal (Radio Style) */}
-              {currentQ?.type === 'MCQ' && (
-                <div className="space-y-2.5 pt-1">
-                  {currentQ?.options?.map((opt, optIdx) => {
-                    const isSelected = answers[currentQ.id]?.selectedOption === opt.key;
-                    const displayLabel = exam?.shuffleOptions ? String.fromCharCode(65 + optIdx) : opt.key;
-
-                    return (
-                      <div
-                        key={opt.key}
-                        onClick={() => handleSelectOption(opt.key)}
-                        className={`flex items-center gap-3.5 p-3.5 sm:p-4 rounded-2xl border-2 transition-all cursor-pointer ${
-                          isSelected
-                            ? 'bg-primary-50 border-primary-500 shadow-xs ring-1 ring-primary-500/20'
-                            : 'bg-white border-neutral-200 hover:border-primary-300 hover:bg-neutral-50/50'
-                        }`}
-                      >
-                        <div
-                          className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-sm shrink-0 transition-colors ${
-                            isSelected
-                              ? 'bg-primary-500 text-white'
-                              : 'bg-neutral-100 text-neutral-700'
-                          }`}
-                        >
+                  return (
+                    <button
+                      key={opt.key}
+                      type="button"
+                      onClick={() => handleSelectOption(opt.key)}
+                      className={`choice-card ${isSelected ? 'is-active' : ''}`.trim()}
+                    >
+                      <div className="flex items-center gap-3 w-full">
+                        <Badge tone={isSelected ? 'info' : 'primary'} className="shrink-0">
                           {displayLabel}
-                        </div>
-                        <div className="flex-1 min-w-0 pt-0.5">
+                        </Badge>
+                        <div className="flex-1 min-w-0">
                           {opt.text && (
-                            <span className={`${fontClasses.option} text-neutral-800 block`}>
+                            <span className={`${fontClasses.option} block`}>
                               <MathText text={opt.text} />
                             </span>
                           )}
@@ -1341,54 +1331,51 @@ export default function CBTExamRunnerPage({ params }) {
                             <img
                               src={opt.imageUrl || opt.image_url}
                               alt={`Pilihan ${opt.key}`}
-                              className="max-h-44 max-w-full rounded border border-neutral-200 bg-white p-1 object-contain my-1"
+                              className="max-h-44 max-w-full mt-1"
                             />
                           )}
                         </div>
                       </div>
-                    );
-                  })}
-                </div>
-              )}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
 
-              {/* 4B. Pilihan Ganda Kompleks (Checkbox Multi-Select) */}
-              {currentQ?.type === 'COMPLEX_MCQ' && (
-                <div className="space-y-2.5 pt-1">
-                  {currentQ?.options?.map((opt, optIdx) => {
-                    const curAns = answers[currentQ.id] || {};
-                    const selectedList = Array.isArray(curAns.selectedOptions)
-                      ? curAns.selectedOptions
-                      : (typeof curAns.selectedOption === 'string' && curAns.selectedOption && !curAns.selectedOption.startsWith('{')
-                          ? curAns.selectedOption.split(',').map((s) => s.trim()).filter(Boolean)
-                          : []);
-                    const isSelected = selectedList.includes(opt.key);
-                    const displayLabel = exam?.shuffleOptions ? String.fromCharCode(65 + optIdx) : opt.key;
+            {/* 4B. Pilihan Ganda Kompleks (Checkbox Multi-Select) */}
+            {currentQ?.type === 'COMPLEX_MCQ' && (
+              <div className="kv-panel flex flex-col gap-3">
+                {currentQ?.options?.map((opt, optIdx) => {
+                  const curAns = answers[currentQ.id] || {};
+                  const selectedList = Array.isArray(curAns.selectedOptions)
+                    ? curAns.selectedOptions
+                    : (typeof curAns.selectedOption === 'string' && curAns.selectedOption && !curAns.selectedOption.startsWith('{')
+                        ? curAns.selectedOption.split(',').map((s) => s.trim()).filter(Boolean)
+                        : []);
+                  const isSelected = selectedList.includes(opt.key);
+                  const displayLabel = exam?.shuffleOptions ? String.fromCharCode(65 + optIdx) : opt.key;
 
-                    return (
-                      <div
-                        key={opt.key}
-                        onClick={() => handleToggleComplexOption(opt.key)}
-                        className={`flex items-center gap-3.5 p-3.5 sm:p-4 rounded-2xl border-2 transition-all cursor-pointer ${
-                          isSelected
-                            ? 'bg-primary-50 border-primary-500 shadow-xs ring-1 ring-primary-500/20'
-                            : 'bg-white border-neutral-200 hover:border-primary-300 hover:bg-neutral-50/50'
-                        }`}
-                      >
-                        <div
-                          className={`w-6 h-6 rounded-lg flex items-center justify-center text-xs font-black shrink-0 transition-colors border ${
-                            isSelected
-                              ? 'bg-primary-600 border-primary-600 text-white'
-                              : 'bg-white border-neutral-300 text-transparent'
-                          }`}
-                        >
-                          ✓
-                        </div>
-                        <span className="w-6 h-6 rounded-md bg-neutral-100 text-neutral-700 font-bold text-xs flex items-center justify-center shrink-0">
+                  return (
+                    <button
+                      key={opt.key}
+                      type="button"
+                      onClick={() => handleToggleComplexOption(opt.key)}
+                      className={`choice-card ${isSelected ? 'is-active' : ''}`.trim()}
+                    >
+                      <div className="flex items-center gap-3 w-full">
+                        <Badge tone={isSelected ? 'success' : 'primary'} className="shrink-0">
+                          {isSelected ? (
+                            <CheckSquare size={14} weight="duotone" aria-hidden="true" />
+                          ) : (
+                            <Square size={14} weight="duotone" aria-hidden="true" />
+                          )}
+                        </Badge>
+                        <Badge tone={isSelected ? 'info' : 'primary'} className="shrink-0">
                           {displayLabel}
-                        </span>
-                        <div className="flex-1 min-w-0 pt-0.5">
+                        </Badge>
+                        <div className="flex-1 min-w-0">
                           {opt.text && (
-                            <span className={`${fontClasses.option} text-neutral-800 block`}>
+                            <span className={`${fontClasses.option} block`}>
                               <MathText text={opt.text} />
                             </span>
                           )}
@@ -1396,264 +1383,247 @@ export default function CBTExamRunnerPage({ params }) {
                             <img
                               src={opt.imageUrl || opt.image_url}
                               alt={`Pilihan ${opt.key}`}
-                              className="max-h-44 max-w-full rounded border border-neutral-200 bg-white p-1 object-contain my-1"
+                              className="max-h-44 max-w-full mt-1"
                             />
                           )}
                         </div>
                       </div>
-                    );
-                  })}
-                </div>
-              )}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
 
-              {/* 4C. Benar / Salah (True / False Interactive Buttons) */}
-              {currentQ?.type === 'TRUE_FALSE' && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
-                  {(() => {
-                    const ansVal = answers[currentQ.id]?.selectedOption;
-                    const isTrue = ansVal === 'TRUE' || answers[currentQ.id]?.trueFalseAnswer === true;
-                    const isFalse = ansVal === 'FALSE' || answers[currentQ.id]?.trueFalseAnswer === false;
+            {/* 4C. Benar / Salah (True / False Interactive Buttons) */}
+            {currentQ?.type === 'TRUE_FALSE' && (
+              <div className="kv-panel grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {(() => {
+                  const ansVal = answers[currentQ.id]?.selectedOption;
+                  const isTrue = ansVal === 'TRUE' || answers[currentQ.id]?.trueFalseAnswer === true;
+                  const isFalse = ansVal === 'FALSE' || answers[currentQ.id]?.trueFalseAnswer === false;
 
-                    return (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => handleSelectTrueFalse('TRUE')}
-                          className={`p-5 rounded-2xl border-2 text-center transition-all cursor-pointer flex items-center justify-center gap-3 ${
-                            isTrue
-                              ? 'bg-emerald-600 border-emerald-700 text-white shadow-md ring-2 ring-emerald-500/30'
-                              : 'bg-white border-neutral-200 hover:border-emerald-400 hover:bg-emerald-50/30 text-neutral-800'
-                          }`}
-                        >
-                          <div className={`w-9 h-9 rounded-full flex items-center justify-center font-black text-base shrink-0 ${
-                            isTrue ? 'bg-white/20 text-white' : 'bg-emerald-100 text-emerald-700'
-                          }`}>
-                            ✓
+                  return (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => handleSelectTrueFalse('TRUE')}
+                        className={`choice-card ${isTrue ? 'is-active' : ''}`.trim()}
+                      >
+                        <div className="flex items-center gap-3 w-full">
+                          <Badge tone="success" className="shrink-0">
+                            <CheckCircle size={14} weight="duotone" aria-hidden="true" />
+                          </Badge>
+                          <div className="min-w-0">
+                            <div className="list-title">BENAR (TRUE)</div>
+                            <div className="list-meta">Pernyataan di atas bernilai benar</div>
                           </div>
-                          <div className="text-left">
-                            <p className="font-bold text-sm sm:text-base leading-tight">BENAR (TRUE)</p>
-                            <p className={`text-xs ${isTrue ? 'text-emerald-100' : 'text-neutral-500'}`}>Pernyataan di atas bernilai benar</p>
-                          </div>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => handleSelectTrueFalse('FALSE')}
-                          className={`p-5 rounded-2xl border-2 text-center transition-all cursor-pointer flex items-center justify-center gap-3 ${
-                            isFalse
-                              ? 'bg-rose-600 border-rose-700 text-white shadow-md ring-2 ring-rose-500/30'
-                              : 'bg-white border-neutral-200 hover:border-rose-400 hover:bg-rose-50/30 text-neutral-800'
-                          }`}
-                        >
-                          <div className={`w-9 h-9 rounded-full flex items-center justify-center font-black text-base shrink-0 ${
-                            isFalse ? 'bg-white/20 text-white' : 'bg-rose-100 text-rose-700'
-                          }`}>
-                            ✕
-                          </div>
-                          <div className="text-left">
-                            <p className="font-bold text-sm sm:text-base leading-tight">SALAH (FALSE)</p>
-                            <p className={`text-xs ${isFalse ? 'text-rose-100' : 'text-neutral-500'}`}>Pernyataan di atas bernilai salah</p>
-                          </div>
-                        </button>
-                      </>
-                    );
-                  })()}
-                </div>
-              )}
-
-              {/* 4D. Menjodohkan / Pencocokan (Tampilan 2 Kolom: Kolom A Premis di Kiri, Kolom B Jawaban di Kanan) */}
-              {currentQ?.type === 'MATCHING' && (
-                <div className="pt-2">
-                  {(() => {
-                    const pairs = Array.isArray(currentQ?.matchingPairs) ? currentQ.matchingPairs : [];
-                    const allRightOptions = Array.from(
-                      new Set([
-                        ...(Array.isArray(currentQ?.matchingRightOptions) ? currentQ.matchingRightOptions : []),
-                        ...pairs.flatMap((p) => (Array.isArray(p.rights) && p.rights.length > 0 ? p.rights : [p.right])),
-                      ].map((s) => String(s || '').trim()).filter(Boolean))
-                    );
-                    const isMultiMatching =
-                      pairs.some((p) => Array.isArray(p.rights) && p.rights.length > 1);
-
-                    if (pairs.length === 0) {
-                      return (
-                        <div className="p-4 rounded-xl border border-dashed border-neutral-300 text-center text-xs text-neutral-500">
-                          Belum ada item pencocokan untuk butir soal ini.
                         </div>
-                      );
-                    }
+                      </button>
 
-                    const curAns = answers[currentQ.id] || {};
-                    let mMap = curAns.matchingAnswers;
-                    if (!mMap && typeof curAns.selectedOption === 'string' && curAns.selectedOption.startsWith('{')) {
-                      try {
-                        mMap = JSON.parse(curAns.selectedOption);
-                      } catch (_) {}
-                    }
-                    mMap = mMap || {};
-
-                    return (
-                      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-                        {/* Kolom A: Pernyataan / Premis */}
-                        <div className="lg:col-span-7 space-y-3">
-                          <div className="flex items-center justify-between px-1">
-                            <span className="text-xs font-extrabold uppercase tracking-wider text-neutral-700">
-                              Kolom A — Pernyataan / Kasus
-                            </span>
-                            <span className="text-[11px] font-semibold text-violet-700">
-                              {isMultiMatching ? 'Klik 1 atau lebih huruf Kolom B' : 'Klik 1 pasangan huruf Kolom B'}
-                            </span>
+                      <button
+                        type="button"
+                        onClick={() => handleSelectTrueFalse('FALSE')}
+                        className={`choice-card ${isFalse ? 'is-active' : ''}`.trim()}
+                      >
+                        <div className="flex items-center gap-3 w-full">
+                          <Badge tone="danger" className="shrink-0">
+                            <XCircle size={14} weight="duotone" aria-hidden="true" />
+                          </Badge>
+                          <div className="min-w-0">
+                            <div className="list-title">SALAH (FALSE)</div>
+                            <div className="list-meta">Pernyataan di atas bernilai salah</div>
                           </div>
-                          {pairs.map((pair, pIdx) => {
-                            const pairKey = pair.id !== undefined && pair.id !== null && pair.id !== '' ? pair.id : pIdx + 1;
-                            const rawSelected =
-                              mMap[pairKey] ??
-                              mMap[String(pairKey)] ??
-                              mMap[`idx_${pIdx}`] ??
-                              mMap[(pair.left || '').trim()] ??
-                              mMap[pIdx + 1] ??
-                              mMap[String(pIdx + 1)] ??
-                              (isMultiMatching ? [] : '');
-                            const selectedList = Array.isArray(rawSelected)
-                              ? rawSelected
-                              : (rawSelected ? [rawSelected] : []);
+                        </div>
+                      </button>
+                    </>
+                  );
+                })()}
+              </div>
+            )}
 
-                            return (
-                              <div
-                                key={pair.id || pIdx}
-                                className="p-3.5 sm:p-4 rounded-xl border border-neutral-200 bg-white space-y-3 shadow-2xs"
-                              >
-                                <div className="flex items-start gap-2.5">
-                                  <span className="w-7 h-7 rounded-lg bg-neutral-800 text-white font-bold text-xs flex items-center justify-center shrink-0 mt-0.5">
-                                    {pIdx + 1}
-                                  </span>
-                                  <p className={`${fontClasses.option} font-semibold text-neutral-900 leading-snug flex-1`}>
-                                    <MathText text={pair.left} />
-                                  </p>
-                                </div>
+            {/* 4D. Menjodohkan / Pencocokan (Tampilan 2 Kolom: Kolom A Premis di Kiri, Kolom B Jawaban di Kanan) */}
+            {currentQ?.type === 'MATCHING' && (
+              <div>
+                {(() => {
+                  const pairs = Array.isArray(currentQ?.matchingPairs) ? currentQ.matchingPairs : [];
+                  const allRightOptions = Array.from(
+                    new Set([
+                      ...(Array.isArray(currentQ?.matchingRightOptions) ? currentQ.matchingRightOptions : []),
+                      ...pairs.flatMap((p) => (Array.isArray(p.rights) && p.rights.length > 0 ? p.rights : [p.right])),
+                    ].map((s) => String(s || '').trim()).filter(Boolean))
+                  );
+                  const isMultiMatching =
+                    pairs.some((p) => Array.isArray(p.rights) && p.rights.length > 1);
 
-                                <div className="flex items-center flex-wrap gap-1.5 pl-0 sm:pl-9">
-                                  <span className="text-xs font-semibold text-neutral-500 mr-1">Pasangkan:</span>
-                                  {allRightOptions.map((optText, oIdx) => {
-                                    const letter = String.fromCharCode(65 + oIdx);
-                                    const isChecked = selectedList.includes(optText);
-                                    return (
-                                      <button
-                                        key={oIdx}
-                                        type="button"
-                                        onClick={() => {
-                                          if (isMultiMatching) {
-                                            const nextList = isChecked
-                                              ? selectedList.filter((item) => item !== optText)
-                                              : [...selectedList, optText];
-                                            handleSelectMatchingPair(pairKey, nextList, pair.left, pIdx);
-                                          } else {
-                                            handleSelectMatchingPair(pairKey, isChecked ? '' : optText, pair.left, pIdx);
-                                          }
-                                        }}
-                                        className={`px-3 py-1.5 rounded-lg border-2 text-xs font-bold transition-all cursor-pointer inline-flex items-center gap-1 ${
-                                          isChecked
-                                            ? 'bg-violet-600 border-violet-600 text-white shadow-2xs'
-                                            : 'bg-neutral-50 border-neutral-300 text-neutral-700 hover:border-violet-400 hover:bg-violet-50'
-                                        }`}
-                                      >
-                                        {isChecked && <span>✓</span>}
+                  if (pairs.length === 0) {
+                    return (
+                      <div className="kv-panel text-center">
+                        Belum ada item pencocokan untuk butir soal ini.
+                      </div>
+                    );
+                  }
+
+                  const curAns = answers[currentQ.id] || {};
+                  let mMap = curAns.matchingAnswers;
+                  if (!mMap && typeof curAns.selectedOption === 'string' && curAns.selectedOption.startsWith('{')) {
+                    try {
+                      mMap = JSON.parse(curAns.selectedOption);
+                    } catch (_) {}
+                  }
+                  mMap = mMap || {};
+
+                  return (
+                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+                      {/* Kolom A: Pernyataan / Premis */}
+                      <div className="lg:col-span-7 flex flex-col gap-3">
+                        <div className="flex items-center justify-between gap-2 flex-wrap">
+                          <span className="section-heading">Kolom A — Pernyataan / Kasus</span>
+                          <Badge tone="primary">
+                            {isMultiMatching ? 'Klik 1 atau lebih huruf Kolom B' : 'Klik 1 pasangan huruf Kolom B'}
+                          </Badge>
+                        </div>
+                        {pairs.map((pair, pIdx) => {
+                          const pairKey = pair.id !== undefined && pair.id !== null && pair.id !== '' ? pair.id : pIdx + 1;
+                          const rawSelected =
+                            mMap[pairKey] ??
+                            mMap[String(pairKey)] ??
+                            mMap[`idx_${pIdx}`] ??
+                            mMap[(pair.left || '').trim()] ??
+                            mMap[pIdx + 1] ??
+                            mMap[String(pIdx + 1)] ??
+                            (isMultiMatching ? [] : '');
+                          const selectedList = Array.isArray(rawSelected)
+                            ? rawSelected
+                            : (rawSelected ? [rawSelected] : []);
+
+                          return (
+                            <Tile
+                              key={pair.id || pIdx}
+                              tone="primary"
+                              className="flex flex-col gap-3"
+                            >
+                              <div className="flex items-start gap-2">
+                                <Badge tone="primary" className="shrink-0">{pIdx + 1}</Badge>
+                                <p className={`${fontClasses.option} list-title m-0 flex-1`}>
+                                  <MathText text={pair.left} />
+                                </p>
+                              </div>
+
+                              <div className="actions">
+                                <span className="hint">Pasangkan:</span>
+                                {allRightOptions.map((optText, oIdx) => {
+                                  const letter = String.fromCharCode(65 + oIdx);
+                                  const isChecked = selectedList.includes(optText);
+                                  return (
+                                    <button
+                                      key={oIdx}
+                                      type="button"
+                                      onClick={() => {
+                                        if (isMultiMatching) {
+                                          const nextList = isChecked
+                                            ? selectedList.filter((item) => item !== optText)
+                                            : [...selectedList, optText];
+                                          handleSelectMatchingPair(pairKey, nextList, pair.left, pIdx);
+                                        } else {
+                                          handleSelectMatchingPair(pairKey, isChecked ? '' : optText, pair.left, pIdx);
+                                        }
+                                      }}
+                                      className={`choice-card w-auto py-1 px-3 ${isChecked ? 'is-active' : ''}`.trim()}
+                                    >
+                                      <span className="flex items-center gap-1">
+                                        {isChecked && (
+                                          <CheckCircle size={13} weight="duotone" aria-hidden="true" />
+                                        )}
                                         <span>{letter}</span>
-                                      </button>
-                                    );
-                                  })}
+                                      </span>
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </Tile>
+                          );
+                        })}
+                      </div>
+
+                      {/* Kolom B: Daftar Pilihan Jawaban */}
+                      <Tile tone="info" className="lg:col-span-5 flex flex-col gap-3 lg:sticky lg:top-20">
+                        <div className="doc-section-title">
+                          Kolom B — Pilihan Jawaban ({allRightOptions.length} Opsi)
+                        </div>
+                        <div className="list">
+                          {allRightOptions.map((optText, oIdx) => {
+                            const letter = String.fromCharCode(65 + oIdx);
+                            const displayOpt = String(optText || '').replace(/^[A-Z]\s*[.)\]:\-]\s+/, '').trim() || optText;
+                            return (
+                              <div key={oIdx} className="kv-panel py-2.5 px-3">
+                                <div className="flex items-start gap-2 min-w-0">
+                                  <Badge tone="primary" className="shrink-0">{letter}</Badge>
+                                  <span className={`${fontClasses.option} flex-1`}>
+                                    <MathText text={displayOpt} />
+                                  </span>
                                 </div>
                               </div>
                             );
                           })}
                         </div>
-
-                        {/* Kolom B: Daftar Pilihan Jawaban (Tampil 1 Kali Rapi di Samping Kanan) */}
-                        <div className="lg:col-span-5 rounded-2xl border-2 border-violet-200 bg-violet-50/40 p-4 space-y-2.5 lg:sticky lg:top-4">
-                          <div className="text-xs font-extrabold uppercase tracking-wider text-violet-900">
-                            Kolom B — Pilihan Jawaban ({allRightOptions.length} Opsi)
-                          </div>
-                          <div className="space-y-2">
-                            {allRightOptions.map((optText, oIdx) => {
-                              const letter = String.fromCharCode(65 + oIdx);
-                              const displayOpt = String(optText || '').replace(/^[A-Z]\s*[.)\]:\-]\s+/, '').trim() || optText;
-                              return (
-                                <div
-                                  key={oIdx}
-                                  className="p-3 rounded-xl bg-white border border-violet-200/80 flex items-start gap-2.5 shadow-2xs"
-                                >
-                                  <span className="w-6 h-6 rounded-lg bg-violet-600 text-white font-bold text-xs flex items-center justify-center shrink-0 mt-0.5">
-                                    {letter}
-                                  </span>
-                                  <span className={`${fontClasses.option} flex-1 text-neutral-800 leading-snug`}>
-                                    <MathText text={displayOpt} />
-                                  </span>
-                                </div>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })()}
-                </div>
-              )}
-
-              {/* 4E. Essay Textarea (Mendukung jawaban per sub-poin a, b, c) */}
-              {currentQ?.type === 'ESSAY' && (
-                <div className="space-y-2 pt-2">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-xs text-neutral-600">
-                    <label className="font-bold text-neutral-800">
-                      Lembar Jawaban Uraian / Esai:
-                    </label>
-                    <span className="text-[11px] text-neutral-500">
-                      Tuliskan jawaban per poin (misal: a. ..., b. ..., c. ...)
-                    </span>
-                  </div>
-                  <textarea
-                    rows={7}
-                    placeholder="Tuliskan uraian jawaban Anda di sini secara lengkap dan terstruktur...&#10;Contoh:&#10;a. Berdasarkan teks di atas...&#10;b. Titik-titik pseudocode: (1) ... (2) ...&#10;c. Langkah algoritma flowchart..."
-                    value={answers[currentQ.id]?.essayAnswer || ''}
-                    onChange={(e) => handleEssayChange(e.target.value)}
-                    className="w-full text-xs sm:text-sm p-3.5 rounded-xl border border-neutral-300 focus:outline-hidden focus:border-primary-500 focus:ring-1 focus:ring-primary-500 font-sans leading-relaxed"
-                  />
-                </div>
-              )}
-            </div>
-
-            {/* Bottom Actions: Previous, Next, Finish */}
-            <div className="pt-6 border-t border-neutral-200 flex items-center justify-between gap-3">
-              <Button
-                variant="outline"
-                size="md"
-                disabled={currentIndex === 0}
-                onClick={() => setCurrentIndex((prev) => Math.max(0, prev - 1))}
-              >
-                ← Sebelumnya
-              </Button>
-
-              <div className="flex items-center gap-2">
-                {currentIndex < totalQuestions - 1 ? (
-                  <Button
-                    variant="primary"
-                    size="md"
-                    onClick={() => setCurrentIndex((prev) => Math.min(totalQuestions - 1, prev + 1))}
-                  >
-                    Selanjutnya →
-                  </Button>
-                ) : (
-                  <Button
-                    variant="accent"
-                    size="md"
-                    onClick={() => setShowConfirmFinish(true)}
-                  >
-                    Kumpulkan Ujian
-                  </Button>
-                )}
+                      </Tile>
+                    </div>
+                  );
+                })()}
               </div>
+            )}
+
+            {/* 4E. Essay Textarea */}
+            {currentQ?.type === 'ESSAY' && (
+              <div className="kv-panel field">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+                  <label className="label">Lembar Jawaban Uraian / Esai</label>
+                  <span className="hint">
+                    Tuliskan jawaban per poin (misal: a. ..., b. ..., c. ...)
+                  </span>
+                </div>
+                <textarea
+                  rows={7}
+                  placeholder="Tuliskan uraian jawaban Anda di sini secara lengkap dan terstruktur...&#10;Contoh:&#10;a. Berdasarkan teks di atas...&#10;b. Titik-titik pseudocode: (1) ... (2) ...&#10;c. Langkah algoritma flowchart..."
+                  value={answers[currentQ.id]?.essayAnswer || ''}
+                  onChange={(e) => handleEssayChange(e.target.value)}
+                  className="textarea"
+                />
+              </div>
+            )}
+          </div>
+
+          {/* Bottom Actions: Previous, Next, Finish */}
+          <div className="flex items-center justify-between gap-3 pt-4">
+            <Button
+              variant="secondary"
+              disabled={currentIndex === 0}
+              onClick={() => setCurrentIndex((prev) => Math.max(0, prev - 1))}
+              startIcon={<ArrowLeft size={16} weight="duotone" aria-hidden="true" />}
+            >
+              Sebelumnya
+            </Button>
+
+            <div className="actions">
+              {currentIndex < totalQuestions - 1 ? (
+                <Button
+                  variant="primary"
+                  onClick={() => setCurrentIndex((prev) => Math.min(totalQuestions - 1, prev + 1))}
+                  endIcon={<ArrowRight size={16} weight="duotone" aria-hidden="true" />}
+                >
+                  Selanjutnya
+                </Button>
+              ) : (
+                <Button
+                  variant="primary"
+                  onClick={() => setShowConfirmFinish(true)}
+                >
+                  Kumpulkan Ujian
+                </Button>
+              )}
             </div>
           </div>
-        </div>
+        </Panel>
       </div>
 
       {/* 3. PROCTORING WARNING MODAL (TAB SWITCH / WINDOW BLUR DETECTED) */}
@@ -1662,137 +1632,133 @@ export default function CBTExamRunnerPage({ params }) {
         onClose={dismissWarning}
         title="Peringatan Pelanggaran Anti-Cheat!"
         size="md"
-      >
-        <div className="space-y-4 text-center">
-          <div className="w-14 h-14 rounded-full bg-danger-100 text-danger-600 mx-auto flex items-center justify-center animate-bounce">
-            <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-            </svg>
-          </div>
-
-          <div className="space-y-2">
-            <h4 className="text-base font-bold text-neutral-900">
-              Terdeteksi Aktivitas di Luar Jendela Ujian!
-            </h4>
-            <p className="text-xs text-neutral-600 leading-relaxed">
-              {warningMessage || 'Anda terdeteksi membuka tab baru, meminimalkan browser, atau keluar dari mode fullscreen.'}
-            </p>
-            <p className="text-xs font-bold text-danger-600">
-              Pelanggaran ke-{violationsCount} dari maksimal {exam?.maxViolations || 3} kali toleransi.
-            </p>
-          </div>
-
+        footerActions={
           <Button
             variant="danger"
-            size="md"
             className="w-full"
             onClick={dismissWarning}
           >
             Saya Mengerti, Kembali ke Ujian
           </Button>
+        }
+      >
+        <div className="flex flex-col items-center text-center gap-3">
+          <span className="tile__icon tone-danger">
+            <Warning size={24} weight="duotone" aria-hidden="true" />
+          </span>
+          <h4 className="card-title m-0">
+            Terdeteksi Aktivitas di Luar Jendela Ujian!
+          </h4>
+          <p className="list-meta m-0">
+            {warningMessage || 'Anda terdeteksi membuka tab baru, meminimalkan browser, atau keluar dari mode fullscreen.'}
+          </p>
+          <Badge tone="danger">
+            Pelanggaran ke-{violationsCount} dari maksimal {exam?.maxViolations || 3} kali toleransi.
+          </Badge>
         </div>
       </Modal>
 
-      {/* 4. FULLSCREEN SCREEN LOCK MODAL (LOCKED BY SYSTEM - KOMPATIBEL CHROME, MI BROWSER, SAFARI, FIREFOX) */}
-      {(isLocked || isPermanentlyBlocked) && (
-        <div
-          className="fixed inset-0 z-[9999] bg-neutral-950/95 overflow-y-auto overscroll-contain touch-manipulation"
-          style={{ WebkitOverflowScrolling: 'touch' }}
-        >
-          <div className="min-h-full w-full flex items-start sm:items-center justify-center p-3 sm:p-4 py-6">
-            <div className="max-w-md w-full bg-white rounded-2xl p-4 sm:p-6 text-center space-y-4 shadow-2xl border-2 border-danger-500">
-              <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-danger-100 text-danger-600 mx-auto flex items-center justify-center shadow-inner shrink-0">
-                <svg className="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-                </svg>
-              </div>
-
-              <div className="space-y-1.5">
-                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-red-100 text-red-800 text-[11px] font-bold uppercase tracking-wider border border-red-300">
-                  <span className="w-2 h-2 rounded-full bg-red-600 animate-ping"></span>
-                  <AppIcon name="notification" color="red" size={14} />
-                  <span>ALARM & SIRENE AKTIF!</span>
-                </div>
-                <h3 className="text-lg sm:text-xl font-black text-neutral-900 tracking-tight">
+      {/* 4. FULLSCREEN SCREEN LOCK MODAL */}
+      {isMounted && (isLocked || isPermanentlyBlocked) && createPortal(
+        <div className="modal-overlay">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="exam-lock-title"
+            className="modal modal-sm"
+          >
+            <div className="modal-head">
+              <div className="flex items-center gap-2 min-w-0">
+                <LockKey size={18} weight="duotone" aria-hidden="true" />
+                <span id="exam-lock-title" className="truncate">
                   {isPermanentlyBlocked ? 'Akses Ujian Diblokir Permanen!' : 'Lembar Ujian Terkunci!'}
-                </h3>
-                <p className="text-xs text-neutral-600 leading-relaxed">
-                  {isPermanentlyBlocked
-                    ? `Anda telah mencapai batas maksimal pelanggaran (${totalViolationsReached}/${examMaxViolations}x). Sesi ujian dihentikan secara otomatis dan tidak dapat dibuka kembali dengan PIN.`
-                    : (warningMessage || 'Terdeteksi menekan tombol Home, menarik panel notifikasi HP, berpindah tab, atau keluar dari peramban ujian.')}
-                </p>
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-rose-50 border border-rose-200 text-[11px] font-bold text-rose-700">
-                  <span>Pelanggaran Tercatat: {totalViolationsReached} / {examMaxViolations}x</span>
-                </div>
+                </span>
               </div>
+              <Badge tone="danger" className="shrink-0">ALARM AKTIF</Badge>
+            </div>
 
-              {isPermanentlyBlocked ? (
-                <div className="pt-2 border-t border-neutral-100 space-y-3">
-                  <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 text-xs leading-relaxed text-left space-y-1">
-                    <p className="font-bold">Ujian Tidak Dapat Diakses Lagi</p>
-                    <p className="text-[11px] text-rose-800">
+            {isPermanentlyBlocked ? (
+              <>
+                <div className="modal-body">
+                  <p className="m-0">
+                    {`Anda telah mencapai batas maksimal pelanggaran (${totalViolationsReached}/${examMaxViolations}x). Sesi ujian dihentikan secara otomatis dan tidak dapat dibuka kembali dengan PIN.`}
+                  </p>
+                  <div>
+                    <Badge tone="danger">
+                      Pelanggaran Tercatat: {totalViolationsReached} / {examMaxViolations}x
+                    </Badge>
+                  </div>
+                  <div className="alert alert-danger flex-col items-start">
+                    <strong>Ujian Tidak Dapat Diakses Lagi</strong>
+                    <p className="m-0">
                       Batas toleransi {examMaxViolations}x pelanggaran sudah habis. Fitur buka kunci dengan PIN Pengawas telah dinonaktifkan. Silakan lapor kepada Pengawas / Proktor ruangan.
                     </p>
                   </div>
+                </div>
+                <div className="modal-foot">
                   <Button
                     type="button"
                     variant="danger"
-                    size="md"
                     onClick={() => router.push('/ujian')}
-                    className="w-full font-bold min-h-[46px] cursor-pointer"
+                    className="w-full"
                   >
                     Kembali ke Portal Ujian
                   </Button>
                 </div>
-              ) : (
-                /* Kotak Pengawas Ruangan (hanya muncul selama belum mencapai batas maksimal pelanggaran) */
-                <form onSubmit={handleSupervisorUnlockSubmit} className="pt-2 border-t border-neutral-100 space-y-3 text-left select-text">
-                  <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-[11px] space-y-1">
-                    <p className="font-bold flex items-center gap-1.5">
-                      <AppIcon name="profile" color="yellow" size={15} />
-                      <span>Petunjuk Pengawas Ruangan:</span>
-                    </p>
-                    <p className="text-amber-800 leading-relaxed">
+              </>
+            ) : (
+              <form onSubmit={handleSupervisorUnlockSubmit} className="flex flex-col flex-1 min-h-0">
+                <div className="modal-body">
+                  <p className="m-0">
+                    {warningMessage || 'Terdeteksi menekan tombol Home, menarik panel notifikasi HP, berpindah tab, atau keluar dari peramban ujian.'}
+                  </p>
+                  <div>
+                    <Badge tone="danger">
+                      Pelanggaran Tercatat: {totalViolationsReached} / {examMaxViolations}x
+                    </Badge>
+                  </div>
+                  <div className="alert alert-warning flex-col items-start">
+                    <div className="flex items-center gap-2">
+                      <UserCheck size={16} weight="duotone" aria-hidden="true" />
+                      <strong>Petunjuk Pengawas Ruangan:</strong>
+                    </div>
+                    <p className="m-0">
                       Sirene darurat sedang berbunyi. Masukkan <strong>PIN Pengawas</strong> resmi di bawah ini untuk menghentikan sirene dan membuka kembali lembar ujian siswa.
                     </p>
                   </div>
 
-                  <div className="space-y-1">
-                    <label className="text-xs font-bold text-neutral-800 block">
-                      PIN Buka Kunci Pengawas
-                    </label>
-                    <input
-                      type="password"
-                      inputMode="text"
-                      autoComplete="off"
-                      placeholder="Masukkan PIN Pengawas"
-                      value={supervisorPinInput}
-                      onChange={(e) => {
-                        setSupervisorPinInput(e.target.value.toUpperCase());
-                        setSupervisorPinError('');
-                      }}
-                      className="w-full px-3.5 py-3 rounded-xl border-2 border-neutral-300 focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/30 font-mono text-center tracking-widest text-base font-bold uppercase text-neutral-900 bg-neutral-50 select-text touch-manipulation"
-                    />
-                    {supervisorPinError && (
-                      <p className="text-[11px] text-danger-600 font-semibold">{supervisorPinError}</p>
-                    )}
-                  </div>
-
+                  <Input
+                    id="supervisor-pin-input"
+                    type="password"
+                    inputMode="text"
+                    autoComplete="off"
+                    label="PIN Buka Kunci Pengawas"
+                    placeholder="Masukkan PIN Pengawas"
+                    value={supervisorPinInput}
+                    onChange={(e) => {
+                      setSupervisorPinInput(e.target.value.toUpperCase());
+                      setSupervisorPinError('');
+                    }}
+                    error={supervisorPinError}
+                    className="text-center"
+                  />
+                </div>
+                <div className="modal-foot">
                   <Button
                     type="submit"
-                    variant="accent"
-                    size="md"
+                    variant="primary"
                     loading={isUnlocking}
-                    className="w-full font-bold shadow-xs min-h-[46px] flex items-center justify-center gap-2 touch-manipulation cursor-pointer"
+                    className="w-full"
+                    startIcon={<LockKeyOpen size={16} weight="duotone" aria-hidden="true" />}
                   >
-                    <AppIcon name="unlock" color="black" size={16} />
-                    <span>Matikan Alarm & Buka Kunci Ujian</span>
+                    Matikan Alarm &amp; Buka Kunci Ujian
                   </Button>
-                </form>
-              )}
-            </div>
+                </div>
+              </form>
+            )}
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* 5. CONFIRM FINISH MODAL */}
@@ -1801,45 +1767,42 @@ export default function CBTExamRunnerPage({ params }) {
         onClose={() => !isFinishing && setShowConfirmFinish(false)}
         title="Konfirmasi Pengumpulan Ujian"
         size="md"
-      >
-        <div className="space-y-4">
-          <p className="text-xs text-neutral-600 leading-relaxed">
-            Apakah Anda yakin ingin menyelesaikan dan mengumpulkan ujian ini sekarang? Pastikan seluruh soal telah Anda periksa dengan seksama.
-          </p>
-
-          <div className="grid grid-cols-3 gap-2 p-3 rounded-[8px] bg-neutral-50 border border-neutral-200 text-center text-xs">
-            <div>
-              <p className="text-[10px] text-neutral-400">Dijawab</p>
-              <p className="font-bold text-success-600">{answeredCount} Soal</p>
-            </div>
-            <div>
-              <p className="text-[10px] text-neutral-400">Ragu-Ragu</p>
-              <p className="font-bold text-amber-600">{doubtfulCount} Soal</p>
-            </div>
-            <div>
-              <p className="text-[10px] text-neutral-400">Belum Dijawab</p>
-              <p className="font-bold text-danger-600">{unansweredCount} Soal</p>
-            </div>
-          </div>
-
-          <div className="flex items-center justify-end gap-2 pt-2 border-t border-neutral-100">
+        footerActions={
+          <>
             <Button
-              variant="outline"
-              size="md"
+              variant="secondary"
               disabled={isFinishing}
               onClick={() => setShowConfirmFinish(false)}
             >
               Lanjutkan Mengerjakan
             </Button>
             <Button
-              variant="accent"
-              size="md"
+              variant="primary"
               loading={isFinishing}
               onClick={() => handleFinishExam(true)}
             >
               Ya, Kumpulkan Sekarang
             </Button>
-          </div>
+          </>
+        }
+      >
+        <p className="m-0">
+          Apakah Anda yakin ingin menyelesaikan dan mengumpulkan ujian ini sekarang? Pastikan seluruh soal telah Anda periksa dengan seksama.
+        </p>
+
+        <div className="grid grid-cols-3 gap-2">
+          <Tile tone="success" className="text-center flex flex-col items-center gap-1 p-3">
+            <span className="stat-label">Dijawab</span>
+            <Badge tone="success">{answeredCount} Soal</Badge>
+          </Tile>
+          <Tile tone="warning" className="text-center flex flex-col items-center gap-1 p-3">
+            <span className="stat-label">Ragu-Ragu</span>
+            <Badge tone="warning">{doubtfulCount} Soal</Badge>
+          </Tile>
+          <Tile tone="danger" className="text-center flex flex-col items-center gap-1 p-3">
+            <span className="stat-label">Belum Dijawab</span>
+            <Badge tone="danger">{unansweredCount} Soal</Badge>
+          </Tile>
         </div>
       </Modal>
     </div>

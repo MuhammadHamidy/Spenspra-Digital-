@@ -3,8 +3,10 @@ package ketertiban
 import (
 	"context"
 	"strings"
+	"time"
 
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 type repository struct {
@@ -12,7 +14,75 @@ type repository struct {
 }
 
 func NewRepository(db *gorm.DB) Repository {
+	if db != nil {
+		_ = db.AutoMigrate(&DisciplineSettings{}, &StudentAchievement{}, &StudentViolation{}, &DisciplineCategory{})
+		_ = db.Exec("UPDATE student_achievements SET approval_status = 'APPROVED' WHERE approval_status IS NULL OR approval_status = ''").Error
+		_ = db.Exec("UPDATE student_achievements SET category_type = 'NON_AKADEMIK' WHERE category_type IS NULL OR category_type = ''").Error
+	}
 	return &repository{db: db}
+}
+
+func (r *repository) GetSettings(ctx context.Context) (*DisciplineSettings, error) {
+	var cfg DisciplineSettings
+	if err := r.db.WithContext(ctx).Where("id = ?", "default").First(&cfg).Error; err != nil {
+		if err == gorm.ErrRecordNotFound {
+			return &DisciplineSettings{
+				ID:               "default",
+				RedThreshold:     100,
+				WarningThreshold: 50,
+				IsConfigured:     false,
+			}, nil
+		}
+		return &DisciplineSettings{
+			ID:               "default",
+			RedThreshold:     100,
+			WarningThreshold: 50,
+			IsConfigured:     false,
+		}, nil
+	}
+	if !cfg.IsConfigured && strings.TrimSpace(cfg.UpdatedBySsoID) != "" {
+		cfg.IsConfigured = true
+	}
+	if cfg.RedThreshold <= 0 {
+		cfg.RedThreshold = 100
+	}
+	if cfg.WarningThreshold <= 0 || cfg.WarningThreshold >= cfg.RedThreshold {
+		cfg.WarningThreshold = cfg.RedThreshold / 2
+		if cfg.WarningThreshold < 1 {
+			cfg.WarningThreshold = 1
+		}
+	}
+	return &cfg, nil
+}
+
+func (r *repository) SaveSettings(ctx context.Context, cfg *DisciplineSettings) error {
+	if cfg.ID == "" {
+		cfg.ID = "default"
+	}
+	cfg.IsConfigured = true
+	cfg.UpdatedAt = time.Now()
+	return r.db.WithContext(ctx).Clauses(clause.OnConflict{
+		Columns: []clause.Column{{Name: "id"}},
+		DoUpdates: clause.AssignmentColumns([]string{
+			"red_threshold", "warning_threshold", "is_configured", "updated_by_sso_id", "updated_by_name", "updated_at",
+		}),
+	}).Create(cfg).Error
+}
+
+func (r *repository) ListStudentStandings(ctx context.Context, academicYear, semester string) ([]StudentDisciplineStanding, error) {
+	var list []StudentDisciplineStanding
+	q := r.db.WithContext(ctx).Model(&StudentViolation{}).
+		Select("student_sso_id, MAX(student_nisn) AS student_nisn, MAX(student_name) AS student_name, MAX(class_name) AS class_name, COUNT(*) AS violation_count, COALESCE(SUM(points), 0) AS total_points")
+	if strings.TrimSpace(academicYear) != "" {
+		q = q.Where("academic_year = ?", strings.TrimSpace(academicYear))
+	}
+	if strings.TrimSpace(semester) != "" {
+		q = q.Where("UPPER(semester) = UPPER(?)", strings.TrimSpace(semester))
+	}
+	if err := q.Group("student_sso_id").Order("total_points DESC, MAX(student_name) ASC").Scan(&list).Error; err != nil {
+		return nil, err
+	}
+	return list, nil
 }
 
 func (r *repository) ListCategories(ctx context.Context, activeOnly bool) ([]DisciplineCategory, error) {
@@ -167,6 +237,16 @@ func (r *repository) ListAchievements(ctx context.Context, f AchievementFilter) 
 	if strings.TrimSpace(f.Level) != "" {
 		q = q.Where("UPPER(level) = UPPER(?)", strings.TrimSpace(f.Level))
 	}
+	if strings.TrimSpace(f.ApprovalStatus) != "" {
+		q = q.Where("UPPER(COALESCE(NULLIF(approval_status, ''), 'APPROVED')) = UPPER(?)", strings.TrimSpace(f.ApprovalStatus))
+	}
+	if strings.TrimSpace(f.CategoryType) != "" {
+		q = q.Where("UPPER(COALESCE(NULLIF(category_type, ''), 'NON_AKADEMIK')) = UPPER(?)", strings.TrimSpace(f.CategoryType))
+	}
+	if strings.TrimSpace(f.TargetApproverID) != "" {
+		tid := strings.TrimSpace(f.TargetApproverID)
+		q = q.Where("(target_approver_sso_id = ? OR target_approver_sso_id = '' OR target_approver_sso_id IS NULL)", tid)
+	}
 
 	sid := strings.TrimSpace(f.StudentID)
 	nisn := strings.TrimSpace(f.NISN)
@@ -185,8 +265,23 @@ func (r *repository) ListAchievements(ctx context.Context, f AchievementFilter) 
 	return list, nil
 }
 
+func (r *repository) GetAchievementByID(ctx context.Context, id string) (*StudentAchievement, error) {
+	var a StudentAchievement
+	if err := r.db.WithContext(ctx).Where("id = ?", strings.TrimSpace(id)).First(&a).Error; err != nil {
+		if err == gorm.ErrRecordNotFound {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return &a, nil
+}
+
 func (r *repository) CreateAchievement(ctx context.Context, a *StudentAchievement) error {
 	return r.db.WithContext(ctx).Create(a).Error
+}
+
+func (r *repository) UpdateAchievement(ctx context.Context, a *StudentAchievement) error {
+	return r.db.WithContext(ctx).Save(a).Error
 }
 
 func (r *repository) DeleteAchievement(ctx context.Context, id string) error {

@@ -2,6 +2,7 @@ package http
 
 import (
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -41,12 +42,7 @@ func authActorRole(c *fiber.Ctx) string {
 }
 
 func isSsoAdminRole(role string) bool {
-	switch strings.ToUpper(strings.TrimSpace(role)) {
-	case "SUPER_ADMIN", "ADMIN", "ADMIN_RAPOR", "ADMIN_PROKTOR", "ADMIN_PERPUS", "ADMIN_ABSENSI":
-		return true
-	default:
-		return false
-	}
+	return strings.EqualFold(strings.TrimSpace(role), "ADMIN")
 }
 
 func isSsoStaffRole(role string) bool {
@@ -55,7 +51,8 @@ func isSsoStaffRole(role string) bool {
 }
 
 func requireSsoAdmin(c *fiber.Ctx) error {
-	if !isSsoAdminRole(authActorRole(c)) {
+	if !isSsoAdminRole(authActorRole(c)) ||
+		!strings.EqualFold(authActorUsername(c), domain.CentralAdminUsername) {
 		return c.Status(http.StatusForbidden).JSON(responses.Fail("FORBIDDEN", "akses ditolak: hanya administrator yang diizinkan"))
 	}
 	return c.Next()
@@ -92,6 +89,7 @@ func (h *AuthHandler) RegisterRoutes(app *fiber.App, authMw *middleware.Authoriz
 		roles.Get("/", h.GetRoleList)
 		api.Get("/academic-period", h.GetAcademicPeriod)
 		api.Post("/academic-period", authMw.Authenticate(), requireSsoAdmin, h.SetAcademicPeriod)
+		api.Get("/audit-log", authMw.Authenticate(), requireSsoAdmin, h.GetAuditLogs)
 	} else {
 		accounts = api.Group("/accounts")
 		accounts.Get("/", h.GetAccountList)
@@ -107,6 +105,7 @@ func (h *AuthHandler) RegisterRoutes(app *fiber.App, authMw *middleware.Authoriz
 
 		api.Get("/academic-period", h.GetAcademicPeriod)
 		api.Post("/academic-period", h.SetAcademicPeriod)
+		api.Get("/audit-log", h.GetAuditLogs)
 	}
 
 	api.Get("/metadata/enums", h.GetMetadataEnums)
@@ -252,7 +251,7 @@ func (h *AuthHandler) UpdateProfile(c *fiber.Ctx) error {
 	uid := authActorID(c)
 	uname := authActorUsername(c)
 	role := authActorRole(c)
-	isSuper := role == "SUPER_ADMIN" || role == "ADMIN"
+	isSuper := role == "ADMIN" && strings.EqualFold(uname, domain.CentralAdminUsername)
 	isSelf := (uid != "" && strings.EqualFold(uid, id)) || (uname != "" && strings.EqualFold(uname, id))
 	if !isSuper && !isSelf {
 		return c.Status(http.StatusForbidden).JSON(responses.Fail("FORBIDDEN", "akses ditolak: Anda hanya dapat mengubah profil akun milik Anda sendiri"))
@@ -346,4 +345,15 @@ func (h *AuthHandler) SetAcademicPeriod(c *fiber.Ctx) error {
 		return c.Status(fiber.StatusInternalServerError).JSON(responses.Fail("SERVER_ERROR", err.Error()))
 	}
 	return c.Status(fiber.StatusOK).JSON(responses.Success(body, "Periode akademik aktif berhasil diperbarui"))
+}
+
+func (h *AuthHandler) GetAuditLogs(c *fiber.Ctx) error {
+	category := c.Query("category", "ALL")
+	search := c.Query("search", "")
+	limit, _ := strconv.Atoi(c.Query("limit", "100"))
+	logs, err := h.useCase.ListAuditLogs(c.Context(), category, search, limit)
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(responses.Fail("SERVER_ERROR", err.Error()))
+	}
+	return c.Status(fiber.StatusOK).JSON(responses.Success(logs, "Log audit sistem berhasil dimuat"))
 }

@@ -15,9 +15,10 @@ type repository struct {
 }
 
 func NewRepository(db *gorm.DB) domain.Repository {
-	_ = db.AutoMigrate(&domain.GradeComponentConfig{}, &domain.GradeDetail{})
+	_ = db.AutoMigrate(&domain.GradeComponentConfig{}, &domain.GradeDetail{}, &domain.UASConversionConfig{})
 	_ = db.Exec(`CREATE UNIQUE INDEX IF NOT EXISTS uq_grade_comp_cfg ON grade_component_configs (academic_year, semester, subject_code, class_name, component_code)`).Error
 	_ = db.Exec(`CREATE UNIQUE INDEX IF NOT EXISTS uq_grade_details_entry ON grade_details (academic_year, semester, subject_code, class_name, student_id, component_code, item_label)`).Error
+	_ = db.Exec(`CREATE UNIQUE INDEX IF NOT EXISTS uq_uas_conv_scope ON uas_conversion_configs (academic_year, semester, subject_code, class_name)`).Error
 	return &repository{db: db}
 }
 
@@ -193,7 +194,7 @@ func (r *repository) UpsertDetailsAndSyncFinalGrades(
 					{Name: "item_label"},
 				},
 				DoUpdates: clause.AssignmentColumns([]string{
-					"score", "subject_name", "student_nisn", "student_name", "source_ref_id", "input_by", "updated_at",
+					"score", "raw_score", "is_converted", "subject_name", "student_nisn", "student_name", "source_ref_id", "input_by", "updated_at",
 				}),
 			}).Create(&details).Error; err != nil {
 				return err
@@ -347,4 +348,148 @@ func (r *repository) GetLegacyGradesByStudent(ctx context.Context, studentIDs []
 		return nil, err
 	}
 	return list, nil
+}
+
+func (r *repository) GetUASConversionConfig(ctx context.Context, scope domain.ConfigScope) (*domain.UASConversionConfig, error) {
+	var cfg domain.UASConversionConfig
+	q := r.db.WithContext(ctx).Model(&domain.UASConversionConfig{}).
+		Where("academic_year = ? AND UPPER(semester) = UPPER(?) AND UPPER(subject_code) = UPPER(?)",
+			scope.AcademicYear, scope.Semester, scope.SubjectCode)
+
+	if variants, _ := buildClassVariants(scope.ClassName); len(variants) > 0 {
+		q = q.Where("class_name IN ?", variants)
+	}
+
+	err := q.Order("updated_at DESC").First(&cfg).Error
+	if err != nil {
+		if err == gorm.ErrRecordNotFound {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return &cfg, nil
+}
+
+func (r *repository) UpsertUASConversionConfig(ctx context.Context, cfg *domain.UASConversionConfig) error {
+	if cfg == nil {
+		return nil
+	}
+	variants, _ := buildClassVariants(cfg.ClassName)
+	if len(variants) == 0 {
+		variants = []string{cfg.ClassName}
+	}
+
+	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Where(
+			"academic_year = ? AND UPPER(semester) = UPPER(?) AND UPPER(subject_code) = UPPER(?) AND class_name IN ?",
+			cfg.AcademicYear, cfg.Semester, cfg.SubjectCode, variants,
+		).Delete(&domain.UASConversionConfig{}).Error; err != nil {
+			return err
+		}
+		return tx.Create(cfg).Error
+	})
+}
+
+func (r *repository) DeleteUASConversionConfig(ctx context.Context, scope domain.ConfigScope) error {
+	variants, _ := buildClassVariants(scope.ClassName)
+	if len(variants) == 0 {
+		variants = []string{scope.ClassName}
+	}
+
+	return r.db.WithContext(ctx).Where(
+		"academic_year = ? AND UPPER(semester) = UPPER(?) AND UPPER(subject_code) = UPPER(?) AND class_name IN ?",
+		scope.AcademicYear, scope.Semester, scope.SubjectCode, variants,
+	).Delete(&domain.UASConversionConfig{}).Error
+}
+
+func (r *repository) GetLegacyGradesByScope(ctx context.Context, scope domain.ConfigScope, assessmentType string) ([]*gradesDomain.StudentGrade, error) {
+	var list []*gradesDomain.StudentGrade
+	q := r.db.WithContext(ctx).Model(&gradesDomain.StudentGrade{}).
+		Where("academic_year = ? AND UPPER(semester) = UPPER(?) AND UPPER(subject_code) = UPPER(?) AND UPPER(assessment_type) = UPPER(?)",
+			scope.AcademicYear, scope.Semester, scope.SubjectCode, assessmentType)
+
+	if variants, _ := buildClassVariants(scope.ClassName); len(variants) > 0 {
+		q = q.Where("class_name IN ?", variants)
+	}
+
+	if err := q.Order("student_name ASC").Find(&list).Error; err != nil {
+		return nil, err
+	}
+	return list, nil
+}
+
+func (r *repository) ResolveCourse(ctx context.Context, codeOrID, name string) (string, string, bool) {
+	type courseRow struct {
+		Code string `gorm:"column:code"`
+		Name string `gorm:"column:name"`
+	}
+	c := strings.TrimSpace(codeOrID)
+	n := strings.TrimSpace(name)
+
+	if c != "" {
+		var row courseRow
+		err := r.db.WithContext(ctx).Table("courses").
+			Select("code, name").
+			Where("UPPER(code) = UPPER(?) OR LOWER(id) = LOWER(?)", c, c).
+			Limit(1).
+			First(&row).Error
+		if err == nil && strings.TrimSpace(row.Code) != "" {
+			return strings.ToUpper(strings.TrimSpace(row.Code)), strings.TrimSpace(row.Name), true
+		}
+	}
+	if n != "" {
+		var row courseRow
+		err := r.db.WithContext(ctx).Table("courses").
+			Select("code, name").
+			Where("LOWER(name) = LOWER(?)", n).
+			Limit(1).
+			First(&row).Error
+		if err == nil && strings.TrimSpace(row.Code) != "" {
+			return strings.ToUpper(strings.TrimSpace(row.Code)), strings.TrimSpace(row.Name), true
+		}
+	}
+	return "", "", false
+}
+
+func (r *repository) DeleteDetailsBySourceRef(ctx context.Context, sourceRefID, studentID string) ([]domain.GradeDetail, error) {
+	ref := strings.TrimSpace(sourceRefID)
+	if ref == "" {
+		return nil, nil
+	}
+	sid := strings.TrimSpace(studentID)
+
+	var deleted []domain.GradeDetail
+	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		q := tx.Model(&domain.GradeDetail{}).Where("source_ref_id = ?", ref)
+		if sid != "" {
+			q = q.Where("student_id = ?", sid)
+		}
+		if err := q.Find(&deleted).Error; err != nil {
+			return err
+		}
+		if len(deleted) == 0 {
+			return nil
+		}
+		dq := tx.Where("source_ref_id = ?", ref)
+		if sid != "" {
+			dq = dq.Where("student_id = ?", sid)
+		}
+		return dq.Delete(&domain.GradeDetail{}).Error
+	})
+	if err != nil {
+		return nil, err
+	}
+	return deleted, nil
+}
+
+func (r *repository) DeleteFinalGrade(ctx context.Context, academicYear, semester, subjectCode, studentID string) error {
+	return r.db.WithContext(ctx).
+		Where(
+			"academic_year = ? AND UPPER(semester) = UPPER(?) AND UPPER(subject_code) = UPPER(?) AND student_id = ? AND UPPER(assessment_type) = 'AKHIR'",
+			strings.TrimSpace(academicYear),
+			strings.TrimSpace(semester),
+			strings.TrimSpace(subjectCode),
+			strings.TrimSpace(studentID),
+		).
+		Delete(&gradesDomain.StudentGrade{}).Error
 }

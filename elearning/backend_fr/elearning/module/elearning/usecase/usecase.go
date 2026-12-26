@@ -74,6 +74,13 @@ func (u *useCase) GradeAssignmentSubmission(ctx context.Context, submissionID st
 	return u.repo.GradeSubmission(ctx, submissionID, score, feedback, graderID)
 }
 
+func (u *useCase) GetSubmissionWithAssignment(ctx context.Context, submissionID string) (*domain.AssignmentSubmission, *domain.LearningAssignment, error) {
+	if lookup, ok := u.repo.(domain.AssignmentSubmissionLookup); ok {
+		return lookup.GetSubmissionWithAssignment(ctx, submissionID)
+	}
+	return nil, nil, errors.New("repository tidak mendukung lookup submission")
+}
+
 // CBT Exams
 func (u *useCase) GetExams(ctx context.Context, classCode string) ([]domain.CBTExam, error) {
 	return u.repo.ListExams(ctx, classCode)
@@ -150,7 +157,7 @@ func (u *useCase) StartStudentExam(ctx context.Context, examID, token, studentID
 		return existing, nil
 	}
 
-	if exam.Token != "" && strings.ToUpper(strings.TrimSpace(token)) != strings.ToUpper(strings.TrimSpace(exam.Token)) {
+	if exam.Token != "" && !strings.EqualFold(strings.TrimSpace(token), strings.TrimSpace(exam.Token)) {
 		return nil, errors.New("token ujian tidak valid! periksa token dari pengawas")
 	}
 
@@ -257,6 +264,16 @@ func (u *useCase) RegradeExamSessions(ctx context.Context, examID string) (int, 
 
 func (u *useCase) SaveEssayScores(ctx context.Context, sessionID string, essayScores map[string]float64) error {
 	return u.repo.SaveEssayScores(ctx, sessionID, essayScores)
+}
+
+func (u *useCase) GetExecutiveCBTScores(ctx context.Context, period string) (*domain.CBTExecutiveScoresResponse, error) {
+	if p, ok := u.repo.(domain.ExecutiveScoreProvider); ok {
+		return p.GetExecutiveCBTScores(ctx, period)
+	}
+	return &domain.CBTExecutiveScoresResponse{
+		Period: period,
+		Grades: []domain.CBTGradeAverage{},
+	}, nil
 }
 
 

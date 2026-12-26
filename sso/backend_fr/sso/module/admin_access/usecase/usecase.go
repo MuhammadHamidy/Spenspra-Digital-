@@ -29,6 +29,7 @@ func (u *useCase) GetModuleCatalog() []domain.AdminModuleDefinition {
 				{Code: "master_siswa", Label: "Data Siswa", Href: "/admin/master-data?tab=siswa", TargetApp: "sso"},
 				{Code: "master_guru", Label: "Guru & GTK", Href: "/admin/master-data?tab=guru_staf", TargetApp: "sso"},
 				{Code: "master_semester", Label: "T.A & Semester", Href: "/admin/master-data?tab=semester", TargetApp: "sso"},
+				{Code: "jabatan_sekolah", Label: "Struktur Jabatan Sekolah", Href: "/admin/jabatan", TargetApp: "sso"},
 				{Code: "kalender_pendidikan", Label: "Kalender Pendidikan", Href: "/admin/kalender", TargetApp: "sso"},
 				{Code: "class_promotion", Label: "Kenaikan Kelas & Mutasi", Href: "/admin/promotions", TargetApp: "sso"},
 				{Code: "app_access", Label: "Akses Aplikasi", Href: "/admin/app-access", TargetApp: "sso"},
@@ -40,16 +41,14 @@ func (u *useCase) GetModuleCatalog() []domain.AdminModuleDefinition {
 		{
 			Code:        "akademik_rapor",
 			Label:       "Pengelolaan e-Rapor",
-			Description: "Kelola data guru & walas, pengampu mata pelajaran, mapel rapor, monitoring progres & kunci rapor, nilai akhir komponen, rekapitulasi walas, dan backup data.",
+			Description: "Kelola penetapan wali kelas, pengampu mata pelajaran, mapel rapor, monitoring progres & pengesahan rapor, nilai akhir komponen, rekapitulasi walas, dan backup data.",
 			Category:    "Akademik",
 			Tone:        "primary",
 			SubMenus: []domain.AdminSubMenuItem{
-				{Code: "rapor_teachers", Label: "Data Guru & Walas", Href: "/admin/erapor/teachers", TargetApp: "sso"},
+				{Code: "rapor_teachers", Label: "Penetapan Wali Kelas", Href: "/admin/erapor/teachers", TargetApp: "sso"},
 				{Code: "rapor_classes", Label: "Pengampu Mata Pelajaran", Href: "/admin/erapor/schedule", TargetApp: "sso"},
 				{Code: "rapor_courses", Label: "Mata Pelajaran Rapor", Href: "/admin/erapor/subjects", TargetApp: "sso"},
-				{Code: "rapor_monitoring_teachers", Label: "Progres Nilai & Tenggat Guru", Href: "/admin/erapor/monitoring?tab=TEACHERS", TargetApp: "sso"},
-				{Code: "rapor_monitoring_matrix", Label: "Matriks Kelengkapan Rombel", Href: "/admin/erapor/monitoring?tab=MATRIX", TargetApp: "sso"},
-				{Code: "rapor_monitoring_endorsements", Label: "Pengesahan Rapor Kepala Sekolah", Href: "/admin/erapor/monitoring?tab=ENDORSEMENTS", TargetApp: "sso"},
+				{Code: "rapor_monitoring", Label: "Monitoring & Pengesahan", Href: "/admin/erapor/monitoring", TargetApp: "sso"},
 				{Code: "rapor_komponen", Label: "Nilai Akhir Komponen", Href: "/admin/erapor/komponen", TargetApp: "sso"},
 				{Code: "rapor_walas", Label: "Rekapitulasi Nilai Walas", Href: "/admin/erapor/wali-kelas", TargetApp: "sso"},
 				{Code: "rapor_backup", Label: "Backup & Restore Data", Href: "/admin/erapor/backup", TargetApp: "sso"},
@@ -70,42 +69,16 @@ func (u *useCase) GetModuleCatalog() []domain.AdminModuleDefinition {
 			},
 		},
 		{
-			Code:        "cbt_proktor",
-			Label:       "Ujian CBT & Proktor",
-			Description: "Kelola kanal Spenspra Belajar, jadwal UTS/UAS/TKA, PIN pengawas, live proctoring, serta rekap nilai ujian.",
-			Category:    "Asesmen CBT",
-			Tone:        "secondary",
-			SubMenus: []domain.AdminSubMenuItem{
-				{Code: "cbt_belajar", Label: "Spenspra Belajar (UH)", Href: "/guru/ujian?channel=BELAJAR", TargetApp: "elearning"},
-				{Code: "cbt_uts", Label: "Ujian UTS (ASTS)", Href: "/guru/ujian?channel=UTS", TargetApp: "elearning"},
-				{Code: "cbt_uas", Label: "Ujian UAS (ASAS)", Href: "/guru/ujian?channel=UAS", TargetApp: "elearning", Badge: "Proktor"},
-				{Code: "cbt_tka", Label: "Ujian TKA", Href: "/guru/ujian?channel=TKA", TargetApp: "elearning", Badge: "Proktor"},
-				{Code: "cbt_monitoring_uas", Label: "Proktor Live & Nilai UAS", Href: "/guru/monitoring?channel=UAS", TargetApp: "elearning", Badge: "Live"},
-				{Code: "cbt_monitoring_tka", Label: "Proktor Live & Nilai TKA", Href: "/guru/monitoring?channel=TKA", TargetApp: "elearning", Badge: "Live"},
-			},
-		},
-		{
 			Code:        "kesiswaan_bk",
 			Label:       "Kesiswaan, BK & Tatib",
-			Description: "Plotting guru BK per rombel, katalog jenis & poin pelanggaran tatib, pencatatan prestasi, serta layanan konseling.",
+			Description: "Plotting guru BK per rombel, katalog jenis & poin pelanggaran tatib, prestasi siswa, ekstrakurikuler, serta layanan konseling.",
 			Category:    "Kesiswaan",
 			Tone:        "accent",
 			SubMenus: []domain.AdminSubMenuItem{
-				{Code: "kesiswaan_tatib", Label: "Katalog Poin & Pelanggaran", Href: "/ketertiban", TargetApp: "kesiswaan"},
-				{Code: "kesiswaan_prestasi", Label: "Catatan Prestasi Siswa", Href: "/ketertiban?tab=prestasi", TargetApp: "kesiswaan"},
+				{Code: "kesiswaan_tatib", Label: "Ketertiban & Poin Pelanggaran", Href: "/ketertiban", TargetApp: "kesiswaan"},
+				{Code: "kesiswaan_prestasi", Label: "Prestasi Siswa", Href: "/prestasi", TargetApp: "kesiswaan"},
+				{Code: "kesiswaan_ekskul", Label: "Ekstrakurikuler", Href: "/ekskul", TargetApp: "kesiswaan"},
 				{Code: "kesiswaan_bk_panel", Label: "Plotting & Konseling BK", Href: "/bk/panel", TargetApp: "kesiswaan"},
-			},
-		},
-		{
-			Code:        "perpus_literasi",
-			Label:       "Perpustakaan & Literasi",
-			Description: "Kelola koleksi buku, absensi kunjungan barcode, sirkulasi peminjaman, dan kurasi karya tulis siswa/guru.",
-			Category:    "Literasi",
-			Tone:        "success",
-			SubMenus: []domain.AdminSubMenuItem{
-				{Code: "perpus_pustakawan", Label: "Panel Pustakawan", Href: "/pustakawan", TargetApp: "perpus"},
-				{Code: "perpus_karya_tulis", Label: "Kurasi Karya Tulis", Href: "/karya-tulis", TargetApp: "perpus"},
-				{Code: "perpus_katalog", Label: "Katalog & Kunjungan", Href: "/", TargetApp: "perpus"},
 			},
 		},
 	}
@@ -126,7 +99,7 @@ func roleDefaultPermissions(roleUpper string) map[string]domain.EffectiveModuleP
 
 	switch roleUpper {
 	case "ADMIN":
-		for _, code := range []string{"sso_identity", "akademik_rapor", "kurikulum_presensi", "cbt_proktor", "kesiswaan_bk", "perpus_literasi"} {
+		for _, code := range []string{"sso_identity", "akademik_rapor", "kurikulum_presensi", "kesiswaan_bk"} {
 			addFull(code)
 		}
 	}
@@ -151,8 +124,12 @@ func (u *useCase) GetMyAccess(ctx context.Context, userID, roleName string) (*do
 	}
 
 	var unread int64
+	positions := []*domain.SchoolPosition{}
 	if strings.TrimSpace(userID) != "" {
 		unread, _ = u.repo.CountUnreadNotifications(ctx, userID)
+		if rows, pErr := u.repo.ListUserPositions(ctx, userID); pErr == nil && rows != nil {
+			positions = rows
+		}
 	}
 
 	isUnifiedAdmin := isCentralAdmin
@@ -164,6 +141,7 @@ func (u *useCase) GetMyAccess(ctx context.Context, userID, roleName string) (*do
 		IsUnifiedAdmin:      isUnifiedAdmin,
 		Permissions:         permissions,
 		Menus:               menus,
+		Positions:           positions,
 		UnreadNotifications: unread,
 	}, nil
 }
@@ -185,4 +163,122 @@ func (u *useCase) CreateNotification(ctx context.Context, n *domain.Notification
 		return errors.New("recipient_user_id dan title wajib diisi")
 	}
 	return u.repo.CreateNotification(ctx, n)
+}
+
+func (u *useCase) GetPositionCatalog() []domain.PositionCatalogItem {
+	return []domain.PositionCatalogItem{
+		{
+			Code:        "KEPALA_SEKOLAH",
+			Label:       "Kepala Sekolah",
+			Description: "Akses Dashboard Eksekutif 5 Pilar, supervisi perangkat ajar, e-Rapor, dan ketertiban sambil mempertahankan akses mengajar jika berstatus guru.",
+			Category:    "Pimpinan Sekolah",
+		},
+		{
+			Code:        "WAKA_KURIKULUM",
+			Label:       "Waka Kurikulum",
+			Description: "Monitoring kelengkapan perangkat pembelajaran guru, kelola template resmi, dan pengawasan jadwal pelajaran.",
+			Category:    "Wakil Kepala",
+		},
+		{
+			Code:        "WAKA_KESISWAAN",
+			Label:       "Waka Kesiswaan",
+			Description: "Pengelolaan poin pelanggaran ketertiban, pembinaan prestasi siswa, dan koordinasi ekstrakurikuler.",
+			Category:    "Wakil Kepala",
+		},
+		{
+			Code:        "TIM_KETERTIBAN",
+			Label:       "Tim Ketertiban",
+			Description: "Mengolah laporan pelanggaran siswa dari seluruh guru, mencatat tindak lanjut/hukuman, dan memantau ambang batas merah.",
+			Category:    "Layanan Kesiswaan",
+		},
+		{
+			Code:        "GURU_BK",
+			Label:       "Guru Bimbingan Konseling (BK)",
+			Description: "Mengelola jadwal booking konseling siswa, konsultasi lanjutan, dan catatan resmi perkembangan siswa.",
+			Category:    "Layanan Kesiswaan",
+		},
+		{
+			Code:             "WALI_KELAS",
+			Label:            "Wali Kelas",
+			Description:      "Rekap nilai e-Rapor per rombel binaan, pengesahan rapor, serta pemantauan kehadiran & ketertiban kelas.",
+			Category:         "Pembinaan Rombel",
+			NeedsScope:       true,
+			ScopePlaceholder: "Contoh: VII-A",
+		},
+		{
+			Code:        "PROKTOR_UJIAN",
+			Label:       "Proktor / Koordinator Ujian CBT",
+			Description: "Pengawasan sesi UAS (ASAS) dan TKA secara live, manajemen token/PIN pengawas, dan rekap hasil ujian.",
+			Category:    "Asesmen & Akademik",
+		},
+		{
+			Code:             "PEMBINA_EKSKUL",
+			Label:            "Pembina Ekstrakurikuler",
+			Description:      "Mengelola anggota ekstrakurikuler binaan, persetujuan pendaftaran siswa, dan penilaian kegiatan ekskul.",
+			Category:         "Pembinaan Minat Bakat",
+			NeedsScope:       true,
+			ScopePlaceholder: "Contoh: Pramuka / Paskibra / PMR",
+		},
+		{
+			Code:        "GURU_PIKET",
+			Label:       "Guru Piket",
+			Description: "Membantu pencatatan presensi kelas pengganti dan rekap kehadiran harian saat bertugas piket.",
+			Category:    "Layanan Harian",
+		},
+	}
+}
+
+func (u *useCase) ListSchoolPositions(ctx context.Context, academicYear, positionCode string) ([]*domain.SchoolPosition, error) {
+	return u.repo.ListSchoolPositions(ctx, academicYear, positionCode)
+}
+
+func (u *useCase) ListUserPositions(ctx context.Context, userID string) ([]*domain.SchoolPosition, error) {
+	return u.repo.ListUserPositions(ctx, userID)
+}
+
+func (u *useCase) AssignSchoolPosition(ctx context.Context, actorID string, req domain.AssignPositionRequest) (*domain.SchoolPosition, error) {
+	userID := strings.TrimSpace(req.UserID)
+	posCode := strings.ToUpper(strings.TrimSpace(req.PositionCode))
+	if userID == "" {
+		return nil, errors.New("akun guru / GTK wajib dipilih")
+	}
+	if posCode == "" {
+		return nil, errors.New("jabatan sekolah wajib dipilih")
+	}
+
+	var matchedCatalog *domain.PositionCatalogItem
+	for _, item := range u.GetPositionCatalog() {
+		if item.Code == posCode {
+			c := item
+			matchedCatalog = &c
+			break
+		}
+	}
+	if matchedCatalog == nil {
+		return nil, errors.New("kode jabatan sekolah tidak dikenali")
+	}
+
+	pos := &domain.SchoolPosition{
+		UserID:       userID,
+		PersonID:     strings.TrimSpace(req.PersonID),
+		UserName:     strings.TrimSpace(req.UserName),
+		UserFullName: strings.TrimSpace(req.UserFullName),
+		PositionCode: posCode,
+		PositionName: matchedCatalog.Label,
+		ScopeLabel:   strings.TrimSpace(req.ScopeLabel),
+		AcademicYear: strings.TrimSpace(req.AcademicYear),
+		IsActive:     true,
+		AssignedBy:   strings.TrimSpace(actorID),
+	}
+	if err := u.repo.CreateSchoolPosition(ctx, pos); err != nil {
+		return nil, err
+	}
+	return pos, nil
+}
+
+func (u *useCase) DeleteSchoolPosition(ctx context.Context, id string) error {
+	if strings.TrimSpace(id) == "" {
+		return errors.New("id penugasan jabatan wajib diisi")
+	}
+	return u.repo.DeleteSchoolPosition(ctx, id)
 }

@@ -354,3 +354,46 @@ func TestGenerateQRCodePNG(t *testing.T) {
 	assert.Equal(t, byte('N'), pngBytes[2])
 	assert.Equal(t, byte('G'), pngBytes[3])
 }
+
+func TestCourseJPPerGrade_SanitizeAndResolve(t *testing.T) {
+	c := &domain.Course{
+		ID:         "crs-bi",
+		Code:       "BI",
+		Name:       "Bahasa Indonesia",
+		SKS:        4,
+		JPPerGrade: domain.GradeJPMap{"9": 5},
+	}
+
+	assert.Equal(t, 4, c.ResolveJPForGrade("7"))
+	assert.Equal(t, 4, c.ResolveJPForGrade("VII-A"))
+	assert.Equal(t, 4, c.ResolveJPForGrade("8B"))
+	assert.Equal(t, 5, c.ResolveJPForGrade("9"))
+	assert.Equal(t, 5, c.ResolveJPForGrade("IX"))
+	assert.Equal(t, 5, c.ResolveJPForGrade("Kelas 9A"))
+
+	sanitized, err := domain.SanitizeGradeJPMap(domain.GradeJPMap{"VII": 4, "IX": 5, "8": 0})
+	assert.NoError(t, err)
+	assert.Equal(t, domain.GradeJPMap{"7": 4, "9": 5}, sanitized)
+
+	_, err = domain.SanitizeGradeJPMap(domain.GradeJPMap{"10": 4})
+	assert.Error(t, err)
+	assert.Contains(t, err.Error(), "tidak valid")
+
+	_, err = domain.SanitizeGradeJPMap(domain.GradeJPMap{"7": 25})
+	assert.Error(t, err)
+	assert.Contains(t, err.Error(), "maksimal 20")
+
+	mockRepo := new(MockRepository)
+	uc := usecase.NewUseCase(mockRepo, nil)
+	ctx := context.Background()
+
+	invalidCourse := &domain.Course{Code: "INF", Name: "Informatika", SKS: 2, JPPerGrade: domain.GradeJPMap{"7": 21}}
+	assert.Error(t, uc.CreateCourse(ctx, invalidCourse))
+
+	validCourse := &domain.Course{Code: "BI", Name: "Bahasa Indonesia", SKS: 4, JPPerGrade: domain.GradeJPMap{"IX": 5}}
+	mockRepo.On("CreateCourse", ctx, mock.MatchedBy(func(cc *domain.Course) bool {
+		return cc.SKS == 4 && cc.JPPerGrade["9"] == 5 && len(cc.JPPerGrade) == 1
+	})).Return(nil).Once()
+	assert.NoError(t, uc.CreateCourse(ctx, validCourse))
+	mockRepo.AssertExpectations(t)
+}

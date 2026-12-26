@@ -49,6 +49,93 @@ func (u *useCase) GetTemplate(ctx context.Context, actorRole, id string) (*domai
 	return tpl, nil
 }
 
+func parseTemplateFile(fileName string, rawBytes []byte, docType string) (string, *exporter.ParsedDocxTemplate, error) {
+	ext := strings.ToLower(filepath.Ext(strings.TrimSpace(fileName)))
+	switch ext {
+	case ".docx":
+		parsed, err := exporter.ParseDocxTemplate(rawBytes, docType)
+		return domain.TemplateFormatDocx, parsed, err
+	case ".xlsx":
+		parsed, err := exporter.ParseXlsxTemplate(rawBytes, docType)
+		return domain.TemplateFormatXlsx, parsed, err
+	default:
+		return "", nil, errors.New("file template wajib berformat .docx atau .xlsx")
+	}
+}
+
+func normalizeTemplateSubjectCode(raw string) string {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return ""
+	}
+	return domain.CanonicalCPSubjectCode(s)
+}
+
+func (u *useCase) clearDefaultInScope(ctx context.Context, docType, subjectCode, exceptID string) {
+	sc := normalizeTemplateSubjectCode(subjectCode)
+	if sc == "" {
+		_ = u.repo.ClearDefaultTemplateForDocType(ctx, docType, exceptID)
+		return
+	}
+	list, err := u.repo.ListTemplates(ctx, domain.TemplateFilter{
+		DocType:     docType,
+		SubjectCode: sc,
+		IncludeAll:  true,
+	})
+	if err != nil {
+		return
+	}
+	for i := range list {
+		if list[i].ID == exceptID || !list[i].IsDefault {
+			continue
+		}
+		if normalizeTemplateSubjectCode(list[i].SubjectCode) == sc {
+			list[i].IsDefault = false
+			_ = u.repo.UpdateTemplate(ctx, &list[i])
+		}
+	}
+}
+
+func (u *useCase) ResolveTemplate(ctx context.Context, docType, subjectCode string) (*domain.DocumentTemplate, error) {
+	dt, err := domain.NormalizeDocType(docType)
+	if err != nil {
+		return nil, err
+	}
+	list, err := u.repo.ListTemplates(ctx, domain.TemplateFilter{
+		DocType:    dt,
+		Status:     domain.TemplateStatusPublished,
+		IncludeAll: false,
+	})
+	if err != nil {
+		return nil, err
+	}
+	if len(list) == 0 {
+		return nil, nil
+	}
+	targetSC := normalizeTemplateSubjectCode(subjectCode)
+	var generalBest *domain.DocumentTemplate
+	var specificBest *domain.DocumentTemplate
+	for i := range list {
+		t := &list[i]
+		tSC := normalizeTemplateSubjectCode(t.SubjectCode)
+		if targetSC != "" && tSC == targetSC {
+			if specificBest == nil || (t.IsDefault && !specificBest.IsDefault) || (t.IsDefault == specificBest.IsDefault && t.Version > specificBest.Version) {
+				specificBest = t
+			}
+			continue
+		}
+		if tSC == "" {
+			if generalBest == nil || (t.IsDefault && !generalBest.IsDefault) || (t.IsDefault == generalBest.IsDefault && t.Version > generalBest.Version) {
+				generalBest = t
+			}
+		}
+	}
+	if specificBest != nil {
+		return specificBest, nil
+	}
+	return generalBest, nil
+}
+
 func (u *useCase) UploadTemplate(
 	ctx context.Context,
 	actorID string,
@@ -56,15 +143,11 @@ func (u *useCase) UploadTemplate(
 	fileName string,
 	docxBytes []byte,
 ) (*domain.UploadTemplateResponse, error) {
-	if !strings.EqualFold(filepath.Ext(strings.TrimSpace(fileName)), ".docx") {
-		return nil, errors.New("file template wajib berformat .docx")
-	}
 	docType, err := domain.NormalizeDocType(req.DocType)
 	if err != nil {
 		return nil, err
 	}
-
-	parsed, err := exporter.ParseDocxTemplate(docxBytes, docType)
+	fileFormat, parsed, err := parseTemplateFile(fileName, docxBytes, docType)
 	if err != nil {
 		return nil, err
 	}
@@ -81,10 +164,10 @@ func (u *useCase) UploadTemplate(
 
 	finalSchema := parsed.Schema
 	detectedByAI := false
-	notice := "Skema kolom dideteksi langsung dari berkas DOCX sekolah."
+	notice := "Skema kolom dideteksi langsung dari berkas " + strings.ToUpper(fileFormat) + " sekolah."
 	tokensUsed := 0
 
-	if !req.SkipAI && u.aiProvider != nil {
+	if !req.SkipAI && fileFormat == domain.TemplateFormatDocx && u.aiProvider != nil {
 		var aiSchema *domain.TemplateSchema
 		var aiNotice string
 		_, usage, fromAI, _, _, execErr := u.reserveAndExecuteAI(
@@ -125,6 +208,7 @@ func (u *useCase) UploadTemplate(
 
 	sum := sha256.Sum256(docxBytes)
 	status := domain.NormalizeTemplateStatus(req.Status)
+	subjectCode := normalizeTemplateSubjectCode(req.SubjectCode)
 	now := time.Now()
 	tpl := &domain.DocumentTemplate{
 		ID:              newID("dtpl"),
@@ -132,6 +216,8 @@ func (u *useCase) UploadTemplate(
 		DocType:         docType,
 		Description:     strings.TrimSpace(req.Description),
 		TemplateMode:    parsed.Mode,
+		FileFormat:      fileFormat,
+		SubjectCode:     subjectCode,
 		SourceFileName:  filepath.Base(strings.TrimSpace(fileName)),
 		SourceSizeBytes: int64(len(docxBytes)),
 		SourceSHA256:    hex.EncodeToString(sum[:]),
@@ -150,7 +236,7 @@ func (u *useCase) UploadTemplate(
 		return nil, err
 	}
 	if tpl.IsDefault {
-		_ = u.repo.ClearDefaultTemplateForDocType(ctx, tpl.DocType, tpl.ID)
+		u.clearDefaultInScope(ctx, tpl.DocType, tpl.SubjectCode, tpl.ID)
 	}
 
 	return &domain.UploadTemplateResponse{
@@ -160,6 +246,72 @@ func (u *useCase) UploadTemplate(
 		Notice:       notice,
 		TokensUsed:   tokensUsed,
 	}, nil
+}
+
+func (u *useCase) ReplaceTemplateFile(ctx context.Context, actorID, id, fileName string, rawBytes []byte) (*domain.UploadTemplateResponse, error) {
+	tpl, err := u.repo.GetTemplateByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if tpl == nil {
+		return nil, errors.New("template dokumen sekolah tidak ditemukan")
+	}
+	fileFormat, parsed, err := parseTemplateFile(fileName, rawBytes, tpl.DocType)
+	if err != nil {
+		return nil, err
+	}
+	parsed.Schema.Version = tpl.Version + 1
+	schemaRaw, err := json.Marshal(parsed.Schema)
+	if err != nil {
+		return nil, err
+	}
+	sum := sha256.Sum256(rawBytes)
+	tpl.FileFormat = fileFormat
+	tpl.TemplateMode = parsed.Mode
+	tpl.SourceFileName = filepath.Base(strings.TrimSpace(fileName))
+	tpl.SourceSizeBytes = int64(len(rawBytes))
+	tpl.SourceSHA256 = hex.EncodeToString(sum[:])
+	tpl.SourceDocxBytes = rawBytes
+	tpl.SchemaJSON = schemaRaw
+	tpl.Version++
+	tpl.UpdatedBy = strings.TrimSpace(actorID)
+	tpl.UpdatedAt = time.Now()
+	if err := u.repo.UpdateTemplate(ctx, tpl); err != nil {
+		return nil, err
+	}
+	return &domain.UploadTemplateResponse{
+		Template:     tpl,
+		Schema:       parsed.Schema,
+		DetectedByAI: false,
+		Notice:       fmt.Sprintf("Berkas template diperbarui ke versi %d (%s).", tpl.Version, strings.ToUpper(fileFormat)),
+	}, nil
+}
+
+func (u *useCase) DownloadTemplateSource(ctx context.Context, actorRole, id string) (string, string, []byte, error) {
+	tpl, err := u.GetTemplate(ctx, actorRole, id)
+	if err != nil {
+		return "", "", nil, err
+	}
+	if len(tpl.SourceDocxBytes) == 0 {
+		return "", "", nil, errors.New("berkas sumber template belum tersedia")
+	}
+	format := strings.ToLower(strings.TrimSpace(tpl.FileFormat))
+	if format == "" {
+		if strings.EqualFold(filepath.Ext(tpl.SourceFileName), ".xlsx") {
+			format = domain.TemplateFormatXlsx
+		} else {
+			format = domain.TemplateFormatDocx
+		}
+	}
+	ct := "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+	if format == domain.TemplateFormatXlsx {
+		ct = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+	}
+	name := strings.TrimSpace(tpl.SourceFileName)
+	if name == "" {
+		name = tpl.ID + "." + format
+	}
+	return name, ct, tpl.SourceDocxBytes, nil
 }
 
 func (u *useCase) UpdateTemplate(ctx context.Context, actorID, id string, req domain.UpdateTemplateRequest) (*domain.DocumentTemplate, error) {
@@ -180,6 +332,9 @@ func (u *useCase) UpdateTemplate(ctx context.Context, actorID, id string, req do
 			return nil, err
 		}
 		tpl.DocType = dt
+	}
+	if req.SubjectCode != nil {
+		tpl.SubjectCode = normalizeTemplateSubjectCode(*req.SubjectCode)
 	}
 	if req.Description != "" {
 		tpl.Description = strings.TrimSpace(req.Description)
@@ -214,7 +369,7 @@ func (u *useCase) UpdateTemplate(ctx context.Context, actorID, id string, req do
 		return nil, err
 	}
 	if tpl.IsDefault {
-		_ = u.repo.ClearDefaultTemplateForDocType(ctx, tpl.DocType, tpl.ID)
+		u.clearDefaultInScope(ctx, tpl.DocType, tpl.SubjectCode, tpl.ID)
 	}
 	return tpl, nil
 }
@@ -234,19 +389,22 @@ func (u *useCase) PreviewTemplate(ctx context.Context, id string, req domain.Pre
 	}
 
 	values := exporter.BuildSampleValues(&schema, tpl.DocType)
+	if _, ok := values["nama_sekolah"]; !ok {
+		values["nama_sekolah"] = "Nama Sekolah Anda"
+	}
 	for k, v := range req.Values {
 		values[k] = v
 	}
 
 	previewDoc := &domain.TeachingDocument{
 		ID:           "preview",
-		AcademicYear: "2026/2027",
-		Semester:     "GANJIL",
+		AcademicYear: normalizeYear(""),
+		Semester:     normalizeSemester(""),
 		SubjectCode:  "INF",
 		SubjectName:  "Informatika",
 		GradeLevel:   "7",
 		ClassTargets: "VII-A, VII-B",
-		TeacherName:  "Guru Contoh SMPN 1 Prambon",
+		TeacherName:  "Guru Contoh",
 		DocType:      tpl.DocType,
 		Title:        tpl.Name + " (Pratinjau)",
 	}
@@ -257,11 +415,11 @@ func (u *useCase) PreviewTemplate(ctx context.Context, id string, req domain.Pre
 		return fmt.Sprintf("pratinjau_%s.html", tpl.ID), "text/html; charset=utf-8", []byte(htmlStr), nil
 	}
 
-	raw, err := exporter.RenderTemplateDocx(tpl, previewDoc, &schema, values)
+	ext, ct, raw, err := exporter.RenderTemplateBytes(tpl, previewDoc, &schema, values)
 	if err != nil {
 		return "", "", nil, err
 	}
-	return fmt.Sprintf("pratinjau_%s.docx", tpl.ID), "application/vnd.openxmlformats-officedocument.wordprocessingml.document", raw, nil
+	return fmt.Sprintf("pratinjau_%s%s", tpl.ID, ext), ct, raw, nil
 }
 
 func (u *useCase) DeleteTemplate(ctx context.Context, actorID, id string) (bool, error) {

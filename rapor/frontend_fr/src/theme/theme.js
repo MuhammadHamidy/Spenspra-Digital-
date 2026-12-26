@@ -1,70 +1,70 @@
 import { createTheme } from '@mui/material/styles';
 
-// Theme diselaraskan dengan DESIGN fix.md
+// Theme colors and geometry are shared with app/globals.css.
 export const theme = createTheme({
   palette: {
     primary: {
-      main: '#4B3B78', // Primary-500 Purple
-      dark: '#30264F', // Primary-800
-      light: '#B9B0D2', // Primary-300
+      main: '#5B4BA8',
+      dark: '#4A3C8F',
+      light: '#7B6FD0',
       contrastText: '#FFFFFF',
     },
     secondary: {
-      main: '#4F8FBB', // Secondary-500 Blue
-      light: '#A8CBDD', // Secondary-300
-      dark: '#2E607C', // Secondary-800
+      main: '#5B93C7',
+      light: '#B5D0E8',
+      dark: '#315E88',
       contrastText: '#FFFFFF',
     },
     background: {
-      default: '#F8F9FC', // Neutral-100
-      paper: '#FFFFFF',   // Neutral-50
+      default: '#F3F2FC',
+      paper: '#FFFFFF',
     },
     text: {
-      primary: '#172033',   // Neutral-1000
-      secondary: '#667085', // Neutral-700
-      disabled: '#98A2B3',  // Neutral-500
+      primary: '#1E1B3A',
+      secondary: '#5F5B78',
+      disabled: '#5F5B78',
     },
     success: {
-      main: '#2E7D5B', // Success-500
-      light: '#A9D8BC', // Success-300
-      dark: '#1C5038', // Success-800
+      main: '#12714A',
+      light: '#A8D9BE',
+      dark: '#1C6043',
       contrastText: '#FFFFFF',
     },
     error: {
-      main: '#C0392B', // Danger-500
-      light: '#F1B4AC', // Danger-300
-      dark: '#7D261E', // Danger-800
+      main: '#C4161C',
+      light: '#F1B3C2',
+      dark: '#872E3A',
       contrastText: '#FFFFFF',
     },
     warning: {
-      main: '#F2C94C', // Accent-500
-      light: '#F9DD82', // Accent-300
-      dark: '#A97E0D', // Accent-800
-      contrastText: '#172033',
+      main: '#8F5300',
+      light: '#F3D47A',
+      dark: '#8F6716',
+      contrastText: '#1E1B3A',
     },
     info: {
-      main: '#4F8FBB',
-      light: '#E4F1F8',
-      dark: '#183A4B',
+      main: '#5B93C7',
+      light: '#E4EFFA',
+      dark: '#315E88',
       contrastText: '#FFFFFF',
     },
-    divider: '#E5E7EB', // Neutral-300
+    divider: '#E3E1F0',
   },
   typography: {
-    fontFamily: ['"Poppins"', 'system-ui', '-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'Roboto', 'sans-serif'].join(','),
+    fontFamily: ['"Poppins"', 'system-ui', '-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'Poppins', 'sans-serif'].join(','),
     button: {
       textTransform: 'none',
       fontWeight: 600,
     },
-    h1: { fontSize: '28px', fontWeight: 700, color: '#172033' },
-    h2: { fontSize: '24px', fontWeight: 700, color: '#172033' },
-    h3: { fontSize: '20px', fontWeight: 700, color: '#172033' },
-    body1: { fontSize: '16px', fontWeight: 400, color: '#172033' },
-    body2: { fontSize: '14px', fontWeight: 400, color: '#667085' },
-    caption: { fontSize: '10px', fontWeight: 400, color: '#667085' },
+    h1: { fontSize: '28px', fontWeight: 700, color: '#5B4BA8' },
+    h2: { fontSize: '24px', fontWeight: 700, color: '#1E1B3A' },
+    h3: { fontSize: '20px', fontWeight: 700, color: '#1E1B3A' },
+    body1: { fontSize: '16px', fontWeight: 400, color: '#1E1B3A' },
+    body2: { fontSize: '14px', fontWeight: 400, color: '#5F5B78' },
+    caption: { fontSize: '12px', fontWeight: 400, color: '#5F5B78' },
   },
   shape: {
-    borderRadius: 8, // Radius MD
+    borderRadius: 20,
   },
   components: {
     MuiButton: {
@@ -73,22 +73,26 @@ export const theme = createTheme({
       },
       styleOverrides: {
         root: {
-          borderRadius: 8,
-          padding: '8px 16px',
+          borderRadius: 10,
+          minHeight: 42,
+          padding: '10px 18px',
           fontWeight: 600,
-          boxShadow: 'none',
+          boxShadow: '0 2px 8px rgba(79,67,153,.15)',
           '&:hover': {
-            boxShadow: 'none',
+            boxShadow: '0 4px 12px rgba(79,67,153,.2)',
+            transform: 'translateY(-1px)',
           },
+          '&:active': { transform: 'scale(.98)' },
+          '@media (prefers-reduced-motion: reduce)': { transition: 'none' },
         },
       },
     },
     MuiCard: {
       styleOverrides: {
         root: {
-          borderRadius: 12,
-          border: '1px solid #E2E8F0',
-          boxShadow: 'none',
+          borderRadius: 24,
+          border: '1px solid #E3E1F0',
+          boxShadow: '0 8px 24px rgba(79,67,153,.10)',
           backgroundImage: 'none',
         },
       },
@@ -100,16 +104,16 @@ export const theme = createTheme({
           boxShadow: 'none',
         },
         rounded: {
-          borderRadius: 12,
+          borderRadius: 24,
         },
       },
     },
     MuiDialog: {
       styleOverrides: {
         paper: {
-          borderRadius: 16,
-          border: '1px solid #E2E8F0',
-          boxShadow: '0 8px 24px rgba(15, 23, 42, 0.12)',
+          borderRadius: 24,
+          border: '1px solid #E3E1F0',
+          boxShadow: '0 16px 36px rgba(79,67,153,.14)',
         },
       },
     },

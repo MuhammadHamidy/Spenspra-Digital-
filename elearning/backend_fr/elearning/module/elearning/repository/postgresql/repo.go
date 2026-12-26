@@ -172,6 +172,18 @@ func (r *repository) GradeSubmission(ctx context.Context, submissionID string, s
 		}).Error
 }
 
+func (r *repository) GetSubmissionWithAssignment(ctx context.Context, submissionID string) (*domain.AssignmentSubmission, *domain.LearningAssignment, error) {
+	var sub domain.AssignmentSubmission
+	if err := r.db.WithContext(ctx).Table("assignment_submissions").Where("id = ?", submissionID).First(&sub).Error; err != nil {
+		return nil, nil, err
+	}
+	var asg domain.LearningAssignment
+	if err := r.db.WithContext(ctx).Table("learning_assignments").Where("id = ?", sub.AssignmentID).First(&asg).Error; err != nil {
+		return &sub, nil, err
+	}
+	return &sub, &asg, nil
+}
+
 // ================= CBT EXAMS =================
 
 func (r *repository) ListExams(ctx context.Context, classCode string) ([]domain.CBTExam, error) {
@@ -836,4 +848,123 @@ func (r *repository) GetStudentAnswers(ctx context.Context, sessionID string) ([
 		Order("answered_at asc").
 		Find(&answers).Error
 	return answers, err
+}
+
+func resolveExecGradeLevel(classCode, targetGrade, examClassCode string) (string, string) {
+	for _, raw := range []string{classCode, targetGrade, examClassCode} {
+		s := strings.ToUpper(strings.TrimSpace(raw))
+		s = strings.TrimSpace(strings.TrimPrefix(s, "KELAS"))
+		if s == "" {
+			continue
+		}
+		if strings.HasPrefix(s, "VIII") || strings.HasPrefix(s, "8") {
+			return "8", "Kelas VIII"
+		}
+		if strings.HasPrefix(s, "VII") || strings.HasPrefix(s, "7") {
+			return "7", "Kelas VII"
+		}
+		if strings.HasPrefix(s, "IX") || strings.HasPrefix(s, "9") {
+			return "9", "Kelas IX"
+		}
+	}
+	return "", ""
+}
+
+func (r *repository) GetExecutiveCBTScores(ctx context.Context, period string) (*domain.CBTExecutiveScoresResponse, error) {
+	now := time.Now()
+	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
+	code := "semester"
+	since := time.Date(now.Year(), time.January, 1, 0, 0, 0, 0, now.Location())
+	if now.Month() >= time.July {
+		since = time.Date(now.Year(), time.July, 1, 0, 0, 0, 0, now.Location())
+	}
+	switch strings.ToLower(strings.TrimSpace(period)) {
+	case "week", "minggu":
+		code = "week"
+		since = today.AddDate(0, 0, -6)
+	case "month", "bulan":
+		code = "month"
+		since = time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, now.Location())
+	}
+
+	var totalExams int64
+	_ = r.db.WithContext(ctx).
+		Table("cbt_exams").
+		Where("COALESCE(start_time, created_at) >= ?", since).
+		Count(&totalExams).Error
+
+	type scoreRow struct {
+		ExamID           string  `gorm:"column:exam_id"`
+		SessionClassCode string  `gorm:"column:session_class_code"`
+		TargetGradeLevel string  `gorm:"column:target_grade_level"`
+		ExamClassCode    string  `gorm:"column:exam_class_code"`
+		Score            float64 `gorm:"column:score"`
+	}
+	var rows []scoreRow
+	err := r.db.WithContext(ctx).
+		Table("cbt_student_sessions AS s").
+		Select("s.exam_id, COALESCE(s.class_code,'') AS session_class_code, COALESCE(e.target_grade_level,'') AS target_grade_level, COALESCE(e.class_code,'') AS exam_class_code, s.score").
+		Joins("JOIN cbt_exams AS e ON e.id = s.exam_id").
+		Where("UPPER(s.status) = 'SUBMITTED' AND COALESCE(s.submitted_at, s.started_at) >= ?", since).
+		Scan(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+
+	type bucket struct {
+		label string
+		sum   float64
+		count int
+		exams map[string]bool
+	}
+	order := []string{"7", "8", "9"}
+	buckets := map[string]*bucket{
+		"7": {label: "Kelas VII", exams: make(map[string]bool)},
+		"8": {label: "Kelas VIII", exams: make(map[string]bool)},
+		"9": {label: "Kelas IX", exams: make(map[string]bool)},
+	}
+
+	totalSubmitted := 0
+	for _, row := range rows {
+		gl, _ := resolveExecGradeLevel(row.SessionClassCode, row.TargetGradeLevel, row.ExamClassCode)
+		if gl == "" {
+			continue
+		}
+		sc := row.Score
+		if sc < 0 {
+			sc = 0
+		}
+		if sc > 100 {
+			sc = 100
+		}
+		b := buckets[gl]
+		b.sum += sc
+		b.count++
+		b.exams[row.ExamID] = true
+		totalSubmitted++
+	}
+
+	grades := make([]domain.CBTGradeAverage, 0, 3)
+	for _, gl := range order {
+		b := buckets[gl]
+		if b.count == 0 {
+			continue
+		}
+		avg := math.Round((b.sum/float64(b.count))*10) / 10
+		grades = append(grades, domain.CBTGradeAverage{
+			GradeLevel:   gl,
+			Label:        b.label,
+			AverageScore: avg,
+			AttemptCount: b.count,
+			ExamCount:    len(b.exams),
+		})
+	}
+
+	return &domain.CBTExecutiveScoresResponse{
+		Period:         code,
+		HasData:        totalSubmitted > 0,
+		TotalExams:     int(totalExams),
+		TotalSubmitted: totalSubmitted,
+		Grades:         grades,
+	}, nil
 }

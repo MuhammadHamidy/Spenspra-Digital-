@@ -98,18 +98,17 @@ func actorName(c *fiber.Ctx) string {
 func isTeacherRole(role string) bool {
 	r := strings.ToUpper(strings.TrimSpace(role))
 	return r == "GURU" || r == "TEACHER" || r == "PENDIDIK" || r == "WALI_KELAS" || r == "KOORDINATOR" ||
-		r == "PROKTOR" || r == "ADMIN_PROKTOR" || r == "KOORDINATOR_UAS" || r == "GURU_PROKTOR"
+		r == "PROKTOR" || r == "KOORDINATOR_UAS" || r == "GURU_PROKTOR"
 }
 
 func canManageAll(role string) bool {
 	r := strings.ToUpper(strings.TrimSpace(role))
-	return r == "ADMIN" || r == "SUPER_ADMIN" || r == "ADMIN_ELEARNING" ||
-		r == "PROKTOR" || r == "ADMIN_PROKTOR" || r == "KOORDINATOR_UAS" || r == "GURU_PROKTOR"
+	return r == "ADMIN" || r == "PROKTOR" || r == "KOORDINATOR_UAS" || r == "GURU_PROKTOR"
 }
 
 func isStaffExamViewer(role string) bool {
 	r := strings.ToUpper(strings.TrimSpace(role))
-	return isTeacherRole(r) || canManageAll(r) || r == "ADMIN_RAPOR" || r == "KEPALA_SEKOLAH"
+	return isTeacherRole(r) || canManageAll(r) || r == "KEPALA_SEKOLAH"
 }
 
 func requireStaff(c *fiber.Ctx) *fiber.Error {
@@ -191,6 +190,7 @@ func (h *ELearningHandler) RegisterRoutes(app *fiber.App, authMiddleware *middle
 	api.Put("/submissions/:id/grade", h.GradeSubmission)
 
 	// 3. CBT Exams & Questions
+	api.Get("/exams/executive-scores", h.GetExecutiveCBTScores)
 	api.Get("/exams/channels/summary", h.GetExamChannelsSummary)
 	api.Get("/exams", h.ListExams)
 	api.Post("/exams", h.CreateExam)
@@ -398,6 +398,11 @@ func (h *ELearningHandler) GradeSubmission(c *fiber.Ctx) error {
 	if err := h.useCase.GradeAssignmentSubmission(c.Context(), id, req.Score, req.Feedback, graderID); err != nil {
 		return c.Status(http.StatusInternalServerError).JSON(responses.Fail("SERVER_ERROR", err.Error()))
 	}
+	if lookup, ok := h.useCase.(domain.AssignmentSubmissionLookup); ok {
+		if sub, asg, lErr := lookup.GetSubmissionWithAssignment(c.Context(), id); lErr == nil && sub != nil && asg != nil {
+			syncAssignmentSubmissionToRapor(c.Context(), asg, sub, graderID)
+		}
+	}
 	return c.Status(http.StatusOK).JSON(responses.Success(fiber.Map{"graded": true}, "Nilai tugas berhasil disimpan"))
 }
 
@@ -517,14 +522,15 @@ func (in *CBTExamInput) ToDomain() domain.CBTExam {
 	endT := parseTime(in.EndDateTime, in.ScheduledDate, in.EndTime)
 
 	now := time.Now().In(wibZone)
-	if stat == "ACTIVE" {
+	switch stat {
+	case "ACTIVE":
 		stat = "ACTIVE"
 		if startT != nil && startT.After(now) {
 			startT = &now
 		}
-	} else if stat == "COMPLETED" || stat == "CLOSED" {
+	case "COMPLETED", "CLOSED":
 		stat = "COMPLETED"
-	} else {
+	default:
 		switch {
 		case endT != nil && !now.Before(*endT):
 			stat = "COMPLETED"
@@ -820,6 +826,24 @@ func (h *ELearningHandler) ListExams(c *fiber.Ctx) error {
 		}
 	}
 	return c.Status(http.StatusOK).JSON(respObj)
+}
+
+func (h *ELearningHandler) GetExecutiveCBTScores(c *fiber.Ctx) error {
+	if !isStaffExamViewer(actorRole(c)) {
+		return c.Status(http.StatusForbidden).JSON(responses.Fail("FORBIDDEN", "akses ditolak: hanya staf sekolah yang diizinkan"))
+	}
+	period := strings.Clone(strings.TrimSpace(c.Query("period", "semester")))
+	if p, ok := h.useCase.(domain.ExecutiveScoreProvider); ok {
+		res, err := p.GetExecutiveCBTScores(c.Context(), period)
+		if err != nil {
+			return c.Status(http.StatusInternalServerError).JSON(responses.Fail("SERVER_ERROR", err.Error()))
+		}
+		return c.Status(http.StatusOK).JSON(responses.Success(res, "Rata-rata nilai CBT per tingkat berhasil dimuat"))
+	}
+	return c.Status(http.StatusOK).JSON(responses.Success(&domain.CBTExecutiveScoresResponse{
+		Period: period,
+		Grades: []domain.CBTGradeAverage{},
+	}, "Rata-rata nilai CBT per tingkat berhasil dimuat"))
 }
 
 func (h *ELearningHandler) GetExamChannelsSummary(c *fiber.Ctx) error {
@@ -1609,16 +1633,13 @@ func (h *ELearningHandler) SaveExamQuestions(c *fiber.Ctx) error {
 
 	var rawBulk BulkPayload
 	var inputs []CBTQuestionInput
-	parsed := false
 
 	if err := json.Unmarshal(rawBody, &rawBulk); err == nil && rawBulk.Questions != nil {
 		inputs = rawBulk.Questions
-		parsed = true
 	} else {
 		var sliceInputs []CBTQuestionInput
 		if err2 := json.Unmarshal(rawBody, &sliceInputs); err2 == nil && sliceInputs != nil {
 			inputs = sliceInputs
-			parsed = true
 		} else {
 			errMsg := "Format data soal tidak valid"
 			if err != nil {
@@ -1626,10 +1647,6 @@ func (h *ELearningHandler) SaveExamQuestions(c *fiber.Ctx) error {
 			}
 			return c.Status(http.StatusBadRequest).JSON(responses.Fail("INVALID_PAYLOAD", "Gagal membaca payload soal: "+errMsg))
 		}
-	}
-
-	if !parsed {
-		return c.Status(http.StatusBadRequest).JSON(responses.Fail("INVALID_PAYLOAD", "Payload questions tidak ditemukan"))
 	}
 
 	var domainQuestions []domain.CBTQuestion
@@ -2033,6 +2050,9 @@ func (h *ELearningHandler) FinishStudentExam(c *fiber.Ctx) error {
 	retScore := req.Score
 	if sess != nil {
 		retScore = sess.Score
+		if exam, examErr := h.useCase.GetExamDetail(c.Context(), sess.ExamID); examErr == nil && exam != nil {
+			syncExamSessionsToRapor(c.Context(), exam, []domain.CBTStudentSession{*sess})
+		}
 	}
 
 	// Hitung jumlah benar/salah otoritatif langsung dari database agar 100% sinkron dengan skor akhir
@@ -2230,6 +2250,10 @@ func (h *ELearningHandler) GetStudentSession(c *fiber.Ctx) error {
 		sess.Status = "SUBMITTED"
 		now := time.Now()
 		sess.SubmittedAt = &now
+		if updated, uErr := h.useCase.GetStudentSessionByID(c.Context(), sess.ID); uErr == nil && updated != nil {
+			sess = updated
+		}
+		syncExamSessionsToRapor(c.Context(), exam, []domain.CBTStudentSession{*sess})
 	}
 
 	subAt := ""
@@ -2291,6 +2315,9 @@ func (h *ELearningHandler) DeleteStudentSession(c *fiber.Ctx) error {
 	if err := h.useCase.DeleteStudentSession(c.Context(), sessionID); err != nil {
 		return c.Status(http.StatusInternalServerError).JSON(responses.Fail("SERVER_ERROR", err.Error()))
 	}
+	if sess.ExamID != "" {
+		deleteExamSyncFromRapor(c.Context(), sess.ExamID, sess.StudentID)
+	}
 
 	return c.Status(http.StatusOK).JSON(responses.Success(fiber.Map{"session_id": sessionID}, "Sesi dan jawaban siswa berhasil dihapus"))
 }
@@ -2322,6 +2349,9 @@ func (h *ELearningHandler) DeleteAllExamSessions(c *fiber.Ctx) error {
 	deletedCount, err := h.useCase.DeleteAllExamSessions(c.Context(), examID, className)
 	if err != nil {
 		return c.Status(http.StatusInternalServerError).JSON(responses.Fail("SERVER_ERROR", err.Error()))
+	}
+	if className == "" {
+		deleteExamSyncFromRapor(c.Context(), examID, "")
 	}
 
 	return c.Status(http.StatusOK).JSON(responses.Success(fiber.Map{
@@ -2358,6 +2388,17 @@ func (h *ELearningHandler) RegradeExam(c *fiber.Ctx) error {
 	if err != nil {
 		return c.Status(http.StatusInternalServerError).JSON(responses.Fail("SERVER_ERROR", err.Error()))
 	}
+	if live, lErr := h.useCase.GetLiveProctoring(c.Context(), examID); lErr == nil {
+		if liveSessions, ok := live["sessions"].([]domain.CBTLiveSession); ok {
+			submitted := make([]domain.CBTStudentSession, 0, len(liveSessions))
+			for _, ls := range liveSessions {
+				if strings.EqualFold(strings.TrimSpace(ls.Status), "SUBMITTED") {
+					submitted = append(submitted, ls.CBTStudentSession)
+				}
+			}
+			syncExamSessionsToRapor(c.Context(), exam, submitted)
+		}
+	}
 
 	return c.Status(http.StatusOK).JSON(responses.Success(fiber.Map{
 		"exam_id":        examID,
@@ -2369,7 +2410,7 @@ func (h *ELearningHandler) GetLiveProctoring(c *fiber.Ctx) error {
 	id := strings.Clone(c.Params("id"))
 	role := actorRole(c)
 	forRapor := c.Query("for_rapor") == "true"
-	isRaporViewer := forRapor && (role == "ADMIN_RAPOR" || role == "KEPALA_SEKOLAH")
+	isRaporViewer := forRapor && (role == "ADMIN" || role == "KEPALA_SEKOLAH")
 	if !isTeacherRole(role) && !canManageAll(role) && !isRaporViewer {
 		return c.Status(http.StatusForbidden).JSON(responses.Fail("FORBIDDEN", "akses ditolak: hanya guru, pengawas, atau admin rapor yang dapat melihat monitoring ujian"))
 	}
@@ -2416,6 +2457,13 @@ func (h *ELearningHandler) GetLiveProctoring(c *fiber.Ctx) error {
 		if refreshed, rErr := h.useCase.GetLiveProctoring(c.Context(), id); rErr == nil {
 			rawSessions, _ = refreshed["sessions"].([]domain.CBTLiveSession)
 		}
+		syncedSessions := make([]domain.CBTStudentSession, 0, len(rawSessions))
+		for _, ls := range rawSessions {
+			if strings.EqualFold(strings.TrimSpace(ls.Status), "SUBMITTED") {
+				syncedSessions = append(syncedSessions, ls.CBTStudentSession)
+			}
+		}
+		syncExamSessionsToRapor(c.Context(), exam, syncedSessions)
 	}
 
 	formattedSessions := []fiber.Map{}

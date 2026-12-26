@@ -33,7 +33,7 @@ export const TEACHER_PORTAL_TABS = [
     key: 'jabatan',
     label: 'Ruang Jabatan Khusus',
     shortLabel: 'Jabatan',
-    description: 'Panel kontekstual sesuai plotting tugas: Guru BK, Tim Tata Tertib, Proktor, & Admin.',
+    description: 'Panel kontekstual sesuai plotting tugas: Guru BK, Tim Ketertiban, Proktor, & Admin.',
   },
   {
     key: 'karya',
@@ -56,7 +56,7 @@ export function buildTeacherNavTabs(capabilities = {}) {
     } else if (tab.key === 'jabatan') {
       const roles = [];
       if (capabilities.isGuruBK) roles.push('BK');
-      if (capabilities.isGuruTatib) roles.push('Tatib');
+      if (capabilities.isGuruTatib) roles.push('Ketertiban');
       if (capabilities.isProctor) roles.push('Proktor');
       if (capabilities.isUnifiedAdmin) roles.push('Admin');
       if (capabilities.isKepalaSekolah) roles.push('Kepsek');

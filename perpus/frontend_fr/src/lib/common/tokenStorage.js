@@ -78,7 +78,23 @@ function purgeBloatedCookies() {
   } catch (e) {}
 }
 
-purgeBloatedCookies();
+let legacyCleanupDone = false;
+
+function runLegacyCleanupOnce() {
+  if (typeof window === 'undefined' || legacyCleanupDone) return;
+  legacyCleanupDone = true;
+  purgeBloatedCookies();
+  try {
+    localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem('access_token');
+    localStorage.removeItem(USER_KEY);
+    localStorage.removeItem(INSTITUTION_KEY);
+    localStorage.removeItem(SESSION_ACTIVE_KEY);
+    localStorage.removeItem(LAST_ACTIVITY_KEY);
+  } catch (e) {}
+}
+
+runLegacyCleanupOnce();
 
 function parseJwtUser(token) {
   if (!token) return null;
@@ -95,6 +111,7 @@ function parseJwtUser(token) {
     );
     const parsed = JSON.parse(jsonPayload);
     if (!parsed || (!parsed.sub && !parsed.id && !parsed.username)) return null;
+    if (parsed.exp && Date.now() >= Number(parsed.exp) * 1000) return null;
 
     const rawRole = parsed.role_name || parsed.role || parsed.roleId || '';
     let roleName = String(rawRole).toUpperCase();
@@ -142,7 +159,7 @@ function parseJwtUser(token) {
 export const tokenStorage = {
   getToken: () => {
     if (typeof window === 'undefined') return null;
-    purgeBloatedCookies();
+    runLegacyCleanupOnce();
 
     let token = null;
     try {
@@ -150,22 +167,17 @@ export const tokenStorage = {
     } catch (e) {}
 
     if (!token) {
-      try {
-        token = localStorage.getItem(TOKEN_KEY) || localStorage.getItem('access_token');
-        if (token) {
-          sessionStorage.setItem(TOKEN_KEY, token);
-        }
-      } catch (e) {}
-    }
-
-    if (!token) {
       token = getCookie(TOKEN_KEY) || getCookie('access_token');
       if (token) {
         try {
           sessionStorage.setItem(TOKEN_KEY, token);
-          localStorage.setItem(TOKEN_KEY, token);
         } catch (e) {}
       }
+    }
+
+    if (token && !parseJwtUser(token)) {
+      tokenStorage.clear();
+      return null;
     }
 
     return token;
@@ -176,9 +188,10 @@ export const tokenStorage = {
       purgeBloatedCookies();
       try {
         sessionStorage.setItem(TOKEN_KEY, token);
-        localStorage.setItem(TOKEN_KEY, token);
         sessionStorage.setItem(SESSION_ACTIVE_KEY, '1');
         sessionStorage.setItem(LAST_ACTIVITY_KEY, String(Date.now()));
+        localStorage.removeItem(TOKEN_KEY);
+        localStorage.removeItem('access_token');
       } catch (e) {}
       setSessionCookie(TOKEN_KEY, token);
     }
@@ -186,29 +199,26 @@ export const tokenStorage = {
 
   getUser: () => {
     if (typeof window === 'undefined') return null;
-    purgeBloatedCookies();
+    runLegacyCleanupOnce();
 
     const currentToken = tokenStorage.getToken();
     const jwtUser = parseJwtUser(currentToken);
+    if (!currentToken || !jwtUser) {
+      try {
+        sessionStorage.removeItem(USER_KEY);
+      } catch (e) {}
+      return null;
+    }
 
     let data = null;
     try {
       data = sessionStorage.getItem(USER_KEY);
     } catch (e) {}
 
-    if (!data) {
-      try {
-        data = localStorage.getItem(USER_KEY);
-        if (data) {
-          sessionStorage.setItem(USER_KEY, data);
-        }
-      } catch (e) {}
-    }
-
     if (data) {
       try {
         const parsed = JSON.parse(data);
-        if (jwtUser && parsed) {
+        if (parsed) {
           const matchId = !jwtUser.id || !parsed.id || String(jwtUser.id) === String(parsed.id);
           const matchUsername = !jwtUser.username || !parsed.username || String(jwtUser.username).toLowerCase() === String(parsed.username).toLowerCase();
           if (matchId && matchUsername) {
@@ -220,25 +230,17 @@ export const tokenStorage = {
               peran: jwtUser.peran,
             };
           }
-          // Identity mismatch: purge and use jwtUser
-        } else if (parsed && (parsed.id || parsed.username || parsed.fullName || parsed.full_name)) {
-          return parsed;
         }
       } catch {
         // Fallback
       }
     }
 
-    if (jwtUser) {
-      try {
-        const userStr = JSON.stringify(jwtUser);
-        sessionStorage.setItem(USER_KEY, userStr);
-        localStorage.setItem(USER_KEY, userStr);
-      } catch (e) {}
-      return jwtUser;
-    }
-
-    return null;
+    try {
+      const userStr = JSON.stringify(jwtUser);
+      sessionStorage.setItem(USER_KEY, userStr);
+    } catch (e) {}
+    return jwtUser;
   },
 
   setUser: (user) => {
@@ -247,9 +249,9 @@ export const tokenStorage = {
       const userStr = JSON.stringify(user);
       try {
         sessionStorage.setItem(USER_KEY, userStr);
-        localStorage.setItem(USER_KEY, userStr);
         sessionStorage.setItem(SESSION_ACTIVE_KEY, '1');
         sessionStorage.setItem(LAST_ACTIVITY_KEY, String(Date.now()));
+        localStorage.removeItem(USER_KEY);
       } catch (e) {}
       removeCookie(USER_KEY);
     }
@@ -258,7 +260,7 @@ export const tokenStorage = {
   getInstitutionId: () => {
     if (typeof window === 'undefined') return 'smpn1prambon';
     try {
-      return sessionStorage.getItem(INSTITUTION_KEY) || localStorage.getItem(INSTITUTION_KEY) || getCookie(INSTITUTION_KEY) || 'smpn1prambon';
+      return sessionStorage.getItem(INSTITUTION_KEY) || getCookie(INSTITUTION_KEY) || 'smpn1prambon';
     } catch {
       return 'smpn1prambon';
     }
@@ -268,7 +270,7 @@ export const tokenStorage = {
     if (typeof window !== 'undefined') {
       try {
         sessionStorage.setItem(INSTITUTION_KEY, institutionId);
-        localStorage.setItem(INSTITUTION_KEY, institutionId);
+        localStorage.removeItem(INSTITUTION_KEY);
       } catch (e) {}
       setSessionCookie(INSTITUTION_KEY, institutionId);
     }

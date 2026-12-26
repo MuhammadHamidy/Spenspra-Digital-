@@ -1,10 +1,21 @@
 'use client';
 
 import React, { useEffect, useState, useMemo } from 'react';
+import {
+  ArrowsClockwise,
+  Books,
+  Buildings,
+  ChalkboardTeacher,
+  PencilSimple,
+  Plus,
+  Trash,
+} from '@phosphor-icons/react';
+import { Badge, Button, PageHeader, Panel, StatCard } from '@/components/ui';
 import Modal from '@/components/Modal';
 import { classApiAdapter } from '@/lib/rapor/classApiAdapter';
 import { courseApiAdapter } from '@/lib/rapor/courseApiAdapter';
 import { accountApiAdapter } from '@/lib/rapor/raporAccountApiAdapter';
+import { getSchoolAcademicPeriod } from '@/lib/rapor/academicPeriod';
 import Pagination from '@/components/Pagination';
 import ConfirmModal from '@/components/ConfirmModal';
 
@@ -18,7 +29,7 @@ export default function SubjectAssignmentPage() {
   // Filters
   const [selectedClassFilter, setSelectedClassFilter] = useState('ALL');
   const [search, setSearch] = useState('');
-  const [isSyncingSSO, setIsSyncYingSSO] = useState(false);
+  const [isSyncingSSO, setIsSyncingSSO] = useState(false);
 
   // Pagination states
   const [currentPage, setCurrentPage] = useState(1);
@@ -64,10 +75,10 @@ export default function SubjectAssignmentPage() {
     setIsSyncingSSO(true);
     try {
       const res = await accountApiAdapter.syncFromSSO();
-      alert(res?.message || 'Data master guru, siswa & rombel berhasil disinkronkan langsung dari SSO!');
+      alert(res?.message || 'Data master guru, siswa & rombel berhasil disinkronkan ke modul e-Rapor!');
       await loadData();
     } catch (err) {
-      alert(err.message || 'Gagal menyinkronkan data dari SSO.');
+      alert(err.message || 'Gagal menyinkronkan data ke e-Rapor.');
     } finally {
       setIsSyncingSSO(false);
     }
@@ -128,11 +139,12 @@ export default function SubjectAssignmentPage() {
     setFormError('');
 
     try {
+      const activePeriod = getSchoolAcademicPeriod();
       const payload = {
         class_code: finalClassCode,
         course_id: formCourseId,
         teacher_id: formTeacherId,
-        academic_year: '2025/2026',
+        academic_year: activePeriod.year,
       };
 
       if (editingItem) {
@@ -197,209 +209,180 @@ export default function SubjectAssignmentPage() {
   }, [classes]);
 
   return (
-    <div className="max-w-7xl mx-auto space-y-6">
+    <div className="page space-y-6">
       {/* Header */}
-      <div className="border-b border-slate-200 pb-4 flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-bold text-slate-900 tracking-tight">
-            Kelola Pengampu Mata Pelajaran per Kelas
-          </h1>
-          <p className="text-xs text-slate-500 mt-1">
-            Penetapan guru pengampu untuk setiap rombel kelas. Satu guru dapat mengampu lebih dari satu mata pelajaran di rombel yang sama maupun rombel berbeda.
-          </p>
-        </div>
+      <PageHeader
+        badge="Pengampu Mata Pelajaran"
+        category="erapor"
+        title="Kelola Pengampu Mata Pelajaran per Kelas"
+        keyword="Pengampu Mata Pelajaran"
+        subtitle="Penetapan guru pengampu untuk setiap rombel kelas. Satu guru dapat mengampu lebih dari satu mata pelajaran di rombel yang sama maupun rombel berbeda."
+        actions={
+          <>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={handleSyncFromSSO}
+              loading={isSyncingSSO}
+              disabled={isSyncingSSO}
+              startIcon={<ArrowsClockwise size={16} weight="duotone" />}
+              title="Sinkronkan seluruh data guru pengampu ke modul e-Rapor"
+            >
+              {isSyncingSSO ? 'Menyinkronkan...' : 'Sinkronkan Data ke e-Rapor'}
+            </Button>
 
-        <div className="flex items-center gap-2.5">
-          <button
-            type="button"
-            onClick={handleSyncFromSSO}
-            disabled={isSyncingSSO}
-            className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-bold transition-all shadow-sm flex items-center gap-2 cursor-pointer"
-            title="Tarik seluruh data guru pengampu dari Master Data SSO"
-          >
-            <svg className={`w-4 h-4 ${isSyncingSSO ? 'animate-spin' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-            </svg>
-            <span>{isSyncingSSO ? 'Menyinkronkan...' : 'Sinkronkan Data dari SSO'}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={openCreateModal}
-            className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-all shadow-sm flex items-center gap-2 cursor-pointer"
-          >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4v16m8-8H4" />
-            </svg>
-            <span>Tetapkan Pengampu Mapel</span>
-          </button>
-        </div>
-      </div>
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={openCreateModal}
+              startIcon={<Plus size={16} weight="duotone" />}
+            >
+              Tetapkan Pengampu Mapel
+            </Button>
+          </>
+        }
+      />
 
       {/* Metric Cards Ringkasan */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-xs">
-          <div className="text-xs font-semibold text-slate-500">Total Penugasan Mapel</div>
-          <div className="mt-1 flex items-baseline justify-between">
-            <span className="text-2xl font-bold text-slate-900">{classes.length}</span>
-          </div>
-          <p className="mt-1 text-[11px] text-slate-400">Seluruh rombel yang telah memiliki pengampu</p>
-        </div>
+      <div className="stats-grid">
+        <StatCard
+          label="Total Penugasan Mapel"
+          value={classes.length}
+          hint="Seluruh rombel yang telah memiliki pengampu"
+          category="rapor"
+          icon={<Books size={24} weight="duotone" />}
+          loading={isLoading}
+        />
 
-        <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-xs">
-          <div className="text-xs font-semibold text-slate-500">Rombel Aktif</div>
-          <div className="mt-1 flex items-baseline justify-between">
-            <span className="text-2xl font-bold text-slate-900">{availableClasses.length || 0}</span>
-          </div>
-          <p className="mt-1 text-[11px] text-slate-400">Rombongan belajar terdaftar di sistem</p>
-        </div>
+        <StatCard
+          label="Rombel Aktif"
+          value={availableClasses.length || 0}
+          hint="Rombongan belajar terdaftar di sistem"
+          category="akademik"
+          icon={<Buildings size={24} weight="duotone" />}
+          loading={isLoading}
+        />
 
-        <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-xs">
-          <div className="text-xs font-semibold text-slate-500">Guru Pengampu Bertugas</div>
-          <div className="mt-1 flex items-baseline justify-between">
-            <span className="text-2xl font-bold text-slate-900">{assignedTeachersCount}</span>
-          </div>
-          <p className="mt-1 text-[11px] text-slate-400">Guru yang mendapat plotting mapel</p>
-        </div>
+        <StatCard
+          label="Guru Pengampu Bertugas"
+          value={assignedTeachersCount}
+          hint="Guru yang mendapat plotting mapel"
+          category="aktif"
+          icon={<ChalkboardTeacher size={24} weight="duotone" />}
+          loading={isLoading}
+        />
       </div>
 
       {/* Filter Rombel & Search Bar */}
-      <div className="bg-white border border-slate-200/90 p-4 rounded-xl flex flex-wrap items-center justify-between gap-3 shadow-xs">
-        {/* Pills Filter Rombel */}
-        <div className="flex flex-wrap items-center gap-1.5 overflow-x-auto">
-          <button
-            type="button"
-            onClick={() => setSelectedClassFilter('ALL')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-              selectedClassFilter === 'ALL'
-                ? 'bg-blue-600 text-white shadow-xs'
-                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-            }`}
-          >
-            Semua Rombel ({classes.length})
-          </button>
-          {availableClasses.map((cls) => {
-            const count = classes.filter((c) => c.class_code === cls).length;
-            return (
-              <button
-                key={cls}
-                type="button"
-                onClick={() => setSelectedClassFilter(cls)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
-                  selectedClassFilter === cls
-                    ? 'bg-blue-600 text-white shadow-xs'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                }`}
-              >
-                <span>Kelas {cls}</span>
-                {count > 0 && (
-                  <span
-                    className={`px-1.5 py-0.2 rounded-full text-[10px] ${
-                      selectedClassFilter === cls ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-700'
-                    }`}
-                  >
-                    {count}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Input Pencarian */}
-        <div className="w-full sm:w-72">
-          <div className="relative">
-            <span className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-              </svg>
-            </span>
-            <input
-              type="text"
-              placeholder="Cari mapel atau guru..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 transition-all"
-            />
+      <Panel>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          {/* Pills Filter Rombel */}
+          <div className="tabs">
+            <button
+              type="button"
+              onClick={() => setSelectedClassFilter('ALL')}
+              className={`tab ${selectedClassFilter === 'ALL' ? 'is-active' : ''}`}
+            >
+              Semua Rombel ({classes.length})
+            </button>
+            {availableClasses.map((cls) => {
+              const count = classes.filter((c) => c.class_code === cls).length;
+              return (
+                <button
+                  key={cls}
+                  type="button"
+                  onClick={() => setSelectedClassFilter(cls)}
+                  className={`tab ${selectedClassFilter === cls ? 'is-active' : ''}`}
+                >
+                  <span>Kelas {cls}</span>
+                  {count > 0 && <Badge category="rapor">{count}</Badge>}
+                </button>
+              );
+            })}
           </div>
+
+          {/* Input Pencarian */}
+          <input
+            type="text"
+            placeholder="Cari mapel atau guru..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="input w-full sm:w-72"
+          />
         </div>
-      </div>
+      </Panel>
 
       {/* Tabel Pengampu Mata Pelajaran */}
-      <div className="bg-white border border-slate-200/90 rounded-2xl overflow-hidden shadow-xs">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50/80 border-b border-slate-200 text-slate-700">
+      <Panel
+        title="Daftar Penugasan Guru Pengampu"
+        icon={<ChalkboardTeacher size={20} weight="duotone" />}
+        badges={<Badge category="rapor">{filteredClasses.length} Penugasan</Badge>}
+      >
+        <div className="table-wrap">
+          <table className="table">
+            <thead>
               <tr>
-                <th className="py-3 px-4 font-semibold w-12 text-center">No</th>
-                <th className="py-3 px-4 font-semibold">Rombel / Kelas</th>
-                <th className="py-3 px-4 font-semibold">Kode Mapel</th>
-                <th className="py-3 px-4 font-semibold">Mata Pelajaran</th>
-                <th className="py-3 px-4 font-semibold">Guru Pengampu</th>
-                <th className="py-3 px-4 font-semibold">Status e-Rapor</th>
-                <th className="py-3 px-4 text-right font-semibold">Aksi</th>
+                <th className="w-12 text-center">No</th>
+                <th>Rombel / Kelas</th>
+                <th>Kode Mapel</th>
+                <th>Mata Pelajaran</th>
+                <th>Guru Pengampu</th>
+                <th>Status e-Rapor</th>
+                <th className="text-right">Aksi</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody>
               {isLoading ? (
                 <tr>
-                  <td colSpan="7" className="py-12 text-center text-slate-500">
-                    <div className="inline-flex items-center gap-2">
-                      <span className="w-4 h-4 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
-                      <span>Memuat data pengampu mata pelajaran...</span>
-                    </div>
+                  <td colSpan="7" className="text-center py-8">
+                    <span className="list-meta">Memuat data pengampu mata pelajaran...</span>
                   </td>
                 </tr>
               ) : filteredClasses.length === 0 ? (
                 <tr>
-                  <td colSpan="7" className="py-12 text-center text-slate-500">
-                    Belum ada pengampu mata pelajaran yang sesuai filter.
+                  <td colSpan="7" className="text-center py-8">
+                    <span className="list-meta">Belum ada pengampu mata pelajaran yang sesuai filter.</span>
                   </td>
                 </tr>
               ) : (
                 paginatedClasses.map((item, idx) => {
                   const itemNo = (currentPage - 1) * pageSize + idx + 1;
                   return (
-                    <tr key={item.id || idx} className="hover:bg-slate-50/70 transition-colors">
-                      <td className="py-3 px-4 text-center font-medium text-slate-400">{itemNo}</td>
-                      <td className="py-3 px-4">
-                        <span className="inline-flex items-center px-2.5 py-1 rounded-md bg-indigo-50 text-indigo-700 font-bold border border-indigo-200 text-xs">
+                    <tr key={item.id || idx}>
+                      <td className="text-center">{itemNo}</td>
+                      <td>
+                        <Badge category="akademik">
                           Kelas {item.class_code}
-                        </span>
+                        </Badge>
                       </td>
-                      <td className="py-3 px-4 font-mono font-bold text-slate-600">
-                        <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200 text-[11px]">
-                          {item.course_code || '-'}
-                        </span>
+                      <td>
+                        <Badge category="rapor">{item.course_code || '-'}</Badge>
                       </td>
-                      <td className="py-3 px-4 font-bold text-slate-900">
-                        {item.course_name || '-'}
+                      <td className="font-semibold">{item.course_name || '-'}</td>
+                      <td>
+                        <div className="list-title">{item.teacher_name || 'Belum ditentukan'}</div>
                       </td>
-                      <td className="py-3 px-4">
-                        <div className="font-bold text-slate-900">{item.teacher_name || 'Belum ditentukan'}</div>
+                      <td>
+                        <Badge category="berhasil">Aktif di Rapor</Badge>
                       </td>
-                      <td className="py-3 px-4">
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-semibold">
-                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                          Aktif di Rapor
-                        </span>
-                      </td>
-                      <td className="py-3 px-4 text-right">
-                        <div className="flex justify-end gap-1.5">
-                          <button
-                            type="button"
+                      <td className="text-right">
+                        <div className="actions justify-end">
+                          <Button
+                            variant="secondary"
+                            size="sm"
                             onClick={() => openEditModal(item)}
-                            className="px-2.5 py-1 rounded-md bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 font-semibold text-xs cursor-pointer transition-colors"
+                            startIcon={<PencilSimple size={16} weight="duotone" />}
                           >
                             Ubah Pengampu
-                          </button>
-                          <button
-                            type="button"
+                          </Button>
+                          <Button
+                            variant="danger"
+                            size="sm"
                             onClick={() => handleDelete(item)}
-                            className="px-2.5 py-1 rounded-md bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 font-semibold text-xs cursor-pointer transition-colors"
+                            startIcon={<Trash size={16} weight="duotone" />}
                           >
                             Hapus
-                          </button>
+                          </Button>
                         </div>
                       </td>
                     </tr>
@@ -423,7 +406,7 @@ export default function SubjectAssignmentPage() {
           pageSizeOptions={[10, 20, 50]}
           itemLabel="penugasan"
         />
-      </div>
+      </Panel>
 
       {/* Modal Tetapkan / Ubah Pengampu Mapel */}
       <Modal
@@ -431,20 +414,18 @@ export default function SubjectAssignmentPage() {
         onClose={() => setIsModalOpen(false)}
         title={editingItem ? 'Ubah Guru Pengampu Mata Pelajaran' : 'Tetapkan Guru Pengampu Mata Pelajaran'}
       >
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} className="form space-y-4">
           {formError && (
-            <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs font-semibold">
-              {formError}
+            <div className="alert alert-danger">
+              <span>{formError}</span>
             </div>
           )}
 
           {/* Rombel / Kelas */}
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">
-              Rombongan Belajar (Kelas) <span className="text-red-500">*</span>
-            </label>
+          <div className="field">
+            <label className="label">Rombongan Belajar (Kelas) *</label>
             {!isCustomClass ? (
-              <div className="space-y-1.5">
+              <div className="space-y-2">
                 <select
                   required
                   value={formClassCode}
@@ -456,31 +437,34 @@ export default function SubjectAssignmentPage() {
                       setFormClassCode(e.target.value);
                     }
                   }}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-xs font-semibold text-slate-900 focus:outline-none focus:bg-white focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
+                  className="input"
                 >
                   {availableClasses.map((cls) => (
                     <option key={cls} value={cls}>
                       Kelas {cls}
                     </option>
                   ))}
-                  <option value="__CUSTOM__">➕ Tulis Rombel Baru / Manual...</option>
+                  <option value="__CUSTOM__">+ Tulis Rombel Baru / Manual...</option>
                 </select>
-                <div className="flex items-center justify-between text-[11px] text-slate-400">
-                  <span>Daftar kelas otomatis tersinkron dari Master Data SSO & Siswa.</span>
-                  <button
-                    type="button"
+                <div className="flex items-center justify-between gap-2">
+                  <span className="hint m-0">
+                    Daftar kelas otomatis tersinkron dari Master Data SSO &amp; Siswa.
+                  </span>
+                  <Button
+                    variant="ghost"
+                    size="sm"
                     onClick={() => {
                       setIsCustomClass(true);
                       setCustomClassInput('');
                     }}
-                    className="text-blue-600 hover:underline font-semibold cursor-pointer"
+                    startIcon={<Plus size={16} weight="duotone" />}
                   >
-                    + Ketik Manual
-                  </button>
+                    Ketik Manual
+                  </Button>
                 </div>
               </div>
             ) : (
-              <div className="space-y-1.5">
+              <div className="space-y-2">
                 <div className="flex items-center gap-2">
                   <input
                     type="text"
@@ -488,21 +472,22 @@ export default function SubjectAssignmentPage() {
                     placeholder="Ketik rombel (cth: 7C atau VII-A)"
                     value={customClassInput}
                     onChange={(e) => setCustomClassInput(e.target.value)}
-                    className="flex-1 px-3 py-2 bg-white border border-blue-400 rounded-lg text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                    className="input flex-1"
                     autoFocus
                   />
-                  <button
-                    type="button"
+                  <Button
+                    variant="secondary"
+                    size="sm"
                     onClick={() => {
                       setIsCustomClass(false);
                       setCustomClassInput('');
                     }}
-                    className="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-semibold rounded-lg cursor-pointer"
+                    className="shrink-0"
                   >
                     Pilih dari Daftar
-                  </button>
+                  </Button>
                 </div>
-                <p className="text-[11px] text-slate-400">
+                <p className="hint m-0">
                   Ketik kode rombel sesuai kelas yang ada di SSO atau sekolah.
                 </p>
               </div>
@@ -510,15 +495,13 @@ export default function SubjectAssignmentPage() {
           </div>
 
           {/* Mata Pelajaran */}
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">
-              Mata Pelajaran <span className="text-red-500">*</span>
-            </label>
+          <div className="field">
+            <label className="label">Mata Pelajaran *</label>
             <select
               required
               value={formCourseId}
               onChange={(e) => setFormCourseId(e.target.value)}
-              className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-xs font-semibold text-slate-900 focus:outline-none focus:bg-white focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
+              className="input"
             >
               <option value="">-- Pilih Mata Pelajaran --</option>
               {courses.map((course) => (
@@ -530,15 +513,13 @@ export default function SubjectAssignmentPage() {
           </div>
 
           {/* Guru Pengampu */}
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">
-              Guru Pengampu <span className="text-red-500">*</span>
-            </label>
+          <div className="field">
+            <label className="label">Guru Pengampu *</label>
             <select
               required
               value={formTeacherId}
               onChange={(e) => setFormTeacherId(e.target.value)}
-              className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-xs font-semibold text-slate-900 focus:outline-none focus:bg-white focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
+              className="input"
             >
               <option value="">-- Pilih Guru Pengampu --</option>
               {teachers.map((teacher) => (
@@ -547,32 +528,29 @@ export default function SubjectAssignmentPage() {
                 </option>
               ))}
             </select>
-            <div className="text-xs text-slate-600 mt-2 bg-slate-50 border border-slate-200 p-2.5 rounded-lg flex items-start gap-2">
-              <svg className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-              <p className="leading-relaxed">
-                <strong>Aturan Penugasan:</strong> Seorang guru dapat mengampu lebih dari satu mata pelajaran di rombel ini atau rombel lain. Siswa di rombel ini akan otomatis terhubung ke akun guru saat penginputan nilai USTS & PAS.
+            <div className="kv-panel mt-2">
+              <p className="list-meta m-0">
+                <strong>Aturan Penugasan:</strong> Seorang guru dapat mengampu lebih dari satu mata pelajaran di rombel ini atau rombel lain. Siswa di rombel ini akan otomatis terhubung ke akun guru saat penginputan nilai USTS &amp; PAS.
               </p>
             </div>
           </div>
 
           {/* Aksi Modal */}
-          <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
-            <button
-              type="button"
+          <div className="modal-foot">
+            <Button
+              variant="ghost"
               onClick={() => setIsModalOpen(false)}
-              className="px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold cursor-pointer transition-all"
             >
               Batal
-            </button>
-            <button
+            </Button>
+            <Button
               type="submit"
+              variant="primary"
+              loading={isSubmitting}
               disabled={isSubmitting}
-              className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-all shadow-sm cursor-pointer disabled:opacity-50"
             >
               {isSubmitting ? 'Menyimpan...' : editingItem ? 'Simpan Perubahan' : 'Tetapkan Pengampu'}
-            </button>
+            </Button>
           </div>
         </form>
       </Modal>

@@ -2,6 +2,8 @@
 
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { ChartBar } from '@phosphor-icons/react';
+import { Panel, Tile } from '@/components/ui';
 
 export default function AdminRekapRedirectPage() {
   const router = useRouter();
@@ -10,11 +12,18 @@ export default function AdminRekapRedirectPage() {
   }, [router]);
 
   return (
-    <div className="min-h-[400px] flex items-center justify-center p-8 text-slate-500 text-sm">
-      <div className="inline-flex items-center gap-2">
-        <span className="w-4 h-4 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
-        <span>Mengalihkan ke Rekapitulasi Nilai & Rapor...</span>
-      </div>
+    <div className="page">
+      <Panel className="min-h-96 flex items-center justify-center">
+        <Tile category="data" className="flex items-center gap-3">
+          <span className="tile__icon" aria-hidden="true">
+            <ChartBar size={20} weight="duotone" />
+          </span>
+          <div className="flex items-center gap-2 hint m-0">
+            <span className="spinner" aria-hidden="true" />
+            <span>Mengalihkan ke Rekapitulasi Nilai &amp; Rapor...</span>
+          </div>
+        </Tile>
+      </Panel>
     </div>
   );
 }

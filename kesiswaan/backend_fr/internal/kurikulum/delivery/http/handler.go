@@ -70,52 +70,93 @@ func paramStr(c *fiber.Ctx, key string) string {
 }
 
 func (h *KurikulumHandler) RegisterRoutes(app *fiber.App, authMw *middleware.AuthMiddleware) {
-	api := app.Group("/api/kesiswaan/kurikulum", authMw.Authenticate(), requireStaff)
-	api.Get("/folders", h.ListFolders)
-	api.Get("/documents", h.ListDocuments)
-	api.Post("/documents/upload", h.UploadDocument)
-	api.Get("/documents/:id", h.GetDocument)
-	api.Get("/documents/:id/download", h.DownloadUploadedDocument)
-	api.Post("/documents", h.CreateDocument)
-	api.Put("/documents/:id", h.UpdateDocument)
-	api.Delete("/documents/:id", h.DeleteDocument)
-	api.Post("/documents/:id/clone", h.CloneDocument)
-	api.Post("/documents/:id/sync-weights", h.SyncWeights)
-	api.Get("/documents/:id/export", h.ExportDocument)
-	api.Get("/ai/quota", h.GetAIQuota)
-	api.Post("/ai/generate-section", h.GenerateSection)
-	api.Post("/ai/chat", h.ChatAssist)
+	pub := app.Group("/api/kesiswaan/kurikulum/public")
+	pub.Get("/meta", h.GetPublicKurikulumMeta)
+	pub.Get("/teacher-folders", h.ListPublicTeacherFolders)
+	pub.Get("/documents/:id/download", h.DownloadPublicUploadedDocument)
+	pub.Get("/documents/:id/export", h.ExportPublicDocument)
 
-	api.Get("/my-tasks", h.GetMyTasks)
-	api.Post("/reminders/:id/read", h.MarkReminderRead)
-	api.Get("/templates", h.ListTemplates)
-	api.Get("/templates/:id", h.GetTemplate)
-	api.Get("/context/my-teaching", h.GetTeachingContext)
-	api.Get("/ai/sessions", h.ListAISessions)
-	api.Post("/ai/sessions", h.CreateAISession)
-	api.Get("/ai/sessions/:id", h.GetAISession)
-	api.Post("/ai/sessions/:id/message", h.SendSessionMessage)
-	api.Post("/ai/sessions/:id/fill-template", h.FillTemplateFromSession)
-	api.Post("/ai/sessions/:id/revise-field", h.ReviseSessionField)
-	api.Post("/ai/sessions/:id/check-consistency", h.CheckSessionConsistency)
+	api := app.Group("/api/kesiswaan/kurikulum", authMw.Authenticate())
+	api.Get("/folders", requireStaff, h.ListFolders)
+	api.Get("/teacher-folders", requireStaff, h.ListTeacherFolders)
+	api.Get("/documents", requireStaff, h.ListDocuments)
+	api.Post("/documents/upload", requireStaff, h.UploadDocument)
+	api.Get("/documents/:id", requireStaff, h.GetDocument)
+	api.Get("/documents/:id/download", requireStaff, h.DownloadUploadedDocument)
+	api.Post("/documents", requireStaff, h.CreateDocument)
+	api.Put("/documents/:id", requireStaff, h.UpdateDocument)
+	api.Delete("/documents/:id", requireStaff, h.DeleteDocument)
+	api.Post("/documents/:id/clone", requireStaff, h.CloneDocument)
+	api.Post("/documents/:id/sync-weights", requireStaff, h.SyncWeights)
+	api.Get("/documents/:id/export", requireStaff, h.ExportDocument)
+	api.Get("/ai/quota", requireStaff, h.GetAIQuota)
+	api.Post("/ai/generate-section", requireStaff, h.GenerateSection)
+	api.Post("/ai/chat", requireStaff, h.ChatAssist)
 
-	adminQuota := app.Group("/api/kesiswaan/kurikulum", authMw.Authenticate(), requireAdminOrWakakur)
-	adminQuota.Get("/ai/quota/overrides", h.ListQuotaOverrides)
-	adminQuota.Put("/ai/quota/override", h.UpsertQuotaOverride)
-	adminQuota.Delete("/ai/quota/override/:id", h.DeleteQuotaOverride)
-	adminQuota.Post("/templates/upload", h.UploadTemplate)
-	adminQuota.Put("/templates/:id", h.UpdateTemplate)
-	adminQuota.Post("/templates/:id/preview", h.PreviewTemplate)
-	adminQuota.Delete("/templates/:id", h.DeleteTemplate)
+	api.Get("/my-tasks", requireStaff, h.GetMyTasks)
+	api.Post("/reminders/:id/read", requireStaff, h.MarkReminderRead)
+	api.Get("/templates", requireStaff, h.ListTemplates)
+	api.Get("/templates/:id", requireStaff, h.GetTemplate)
+	api.Get("/templates/:id/source", requireStaff, h.DownloadTemplateSource)
+	api.Get("/meta", requireStaff, h.GetKurikulumMeta)
+	api.Get("/context/my-teaching", requireStaff, h.GetTeachingContext)
+	api.Get("/ai/sessions", requireStaff, h.ListAISessions)
+	api.Post("/ai/sessions", requireStaff, h.CreateAISession)
+	api.Get("/ai/sessions/:id", requireStaff, h.GetAISession)
+	api.Post("/ai/sessions/:id/message", requireStaff, h.SendSessionMessage)
+	api.Post("/ai/sessions/:id/fill-template", requireStaff, h.FillTemplateFromSession)
+	api.Post("/ai/sessions/:id/revise-field", requireStaff, h.ReviseSessionField)
+	api.Post("/ai/sessions/:id/check-consistency", requireStaff, h.CheckSessionConsistency)
 
-	mon := app.Group("/api/kesiswaan/kurikulum", authMw.Authenticate(), requireAdminOrPrincipal)
-	mon.Get("/assignments", h.ListAssignments)
-	mon.Post("/assignments", h.CreateAssignment)
-	mon.Put("/assignments/:id", h.UpdateAssignment)
-	mon.Delete("/assignments/:id", h.DeleteAssignment)
-	mon.Get("/monitoring/checklist", h.GetMonitoringChecklist)
-	mon.Post("/assignments/:id/remind", h.SendReminders)
-	mon.Get("/assignments/:id/reminders", h.ListReminders)
+	// Endpoint Asisten Perangkat Ajar Fase 2 (obrolan JSON terstruktur & CP resmi)
+	api.Get("/cp-references", requireStaff, h.ListCPReferences)
+	api.Get("/cp-references/admin", requireAdminOrWakakur, h.ListAdminCPReferences)
+	api.Post("/cp-references/import", requireAdminOrWakakur, h.ImportCPReferences)
+	api.Post("/cp-references/verify", requireAdminOrWakakur, h.VerifyCPReferences)
+	api.Get("/calendar/effective-weeks", requireStaff, h.GetEffectiveWeeks)
+	api.Post("/calendar/review", requireAdminOrWakakur, h.SaveAcademicCalendar)
+	api.Post("/allocation/calculate", requireStaff, h.CalculateAllocation)
+	api.Post("/allocation/validate-modul", requireStaff, h.ValidateModulAllocation)
+	api.Get("/assistant/sessions", requireStaff, h.ListAssistantSessions)
+	api.Post("/assistant/sessions", requireStaff, h.CreateAssistantSession)
+	api.Post("/assistant/sessions/from-atp", requireStaff, h.CreateModulSessionFromATP)
+	api.Get("/assistant/sessions/:id", requireStaff, h.GetAssistantSession)
+	api.Post("/assistant/sessions/:id/modul-section", requireStaff, h.GenerateModulSection)
+	api.Post("/assistant/sessions/:id/chat", requireStaff, h.SendAssistantChat)
+	api.Post("/assistant/sessions/:id/proposals/:message_id/apply", requireStaff, h.ApplyAssistantProposal)
+	api.Post("/assistant/sessions/:id/proposals/:message_id/dismiss", requireStaff, h.DismissAssistantProposal)
+	api.Put("/assistant/sessions/:id/draft", requireStaff, h.SaveAssistantDraft)
+	api.Post("/assistant/sessions/:id/approve", requireStaff, h.ApproveAssistantSession)
+	api.Post("/assistant/sessions/:id/finalize", requireStaff, h.FinalizeAssistantSession)
+	api.Post("/assistant/sessions/:id/save", requireStaff, h.SaveAssistantSession)
+	api.Post("/assistant/sessions/:id/new-version", requireStaff, h.CreateNewAssistantVersion)
+	api.Post("/assistant/sessions/:id/generate-package", requireStaff, h.GeneratePackageForSession)
+	api.Get("/assistant/sessions/:id/packages", requireStaff, h.ListSessionPackages)
+	api.Get("/packages/:id/download", requireStaff, h.DownloadPackageFile)
+	api.Get("/principal/approvals", requireAdminOrPrincipal, h.ListPrincipalApprovalDocuments)
+	api.Post("/documents/:id/principal-approve", requireAdminOrPrincipal, h.ReviewPrincipalApproval)
+	api.Get("/documents/:id/versions", requireStaff, h.ListDocumentVersions)
+	api.Get("/documents/:id/versions/:version/download", requireStaff, h.DownloadDocumentVersion)
+	api.Get("/internal/approved-meetings", requireStaff, h.ListApprovedModuleMeetings)
+
+	// Rute khusus Admin / Wakakur (middleware per-route agar tidak bocor ke prefix yang sama)
+	api.Get("/ai/quota/overrides", requireAdminOrWakakur, h.ListQuotaOverrides)
+	api.Put("/ai/quota/override", requireAdminOrWakakur, h.UpsertQuotaOverride)
+	api.Delete("/ai/quota/override/:id", requireAdminOrWakakur, h.DeleteQuotaOverride)
+	api.Post("/templates/upload", requireAdminOrWakakur, h.UploadTemplate)
+	api.Put("/templates/:id", requireAdminOrWakakur, h.UpdateTemplate)
+	api.Put("/templates/:id/file", requireAdminOrWakakur, h.ReplaceTemplateFile)
+	api.Post("/templates/:id/preview", requireAdminOrWakakur, h.PreviewTemplate)
+	api.Delete("/templates/:id", requireAdminOrWakakur, h.DeleteTemplate)
+	api.Post("/assignments", requireAdminOrWakakur, h.CreateAssignment)
+	api.Put("/assignments/:id", requireAdminOrWakakur, h.UpdateAssignment)
+	api.Delete("/assignments/:id", requireAdminOrWakakur, h.DeleteAssignment)
+	api.Post("/assignments/:id/remind", requireAdminOrWakakur, h.SendReminders)
+
+	// Rute monitoring lihat-saja untuk Admin, Wakakur, Kesiswaan, & Kepala Sekolah
+	api.Get("/assignments", requireAdminOrPrincipal, h.ListAssignments)
+	api.Get("/monitoring/checklist", requireAdminOrPrincipal, h.GetMonitoringChecklist)
+	api.Get("/assignments/:id/reminders", requireAdminOrPrincipal, h.ListReminders)
 }
 
 func (h *KurikulumHandler) ListFolders(c *fiber.Ctx) error {
@@ -133,15 +174,17 @@ func (h *KurikulumHandler) ListFolders(c *fiber.Ctx) error {
 
 func (h *KurikulumHandler) ListDocuments(c *fiber.Ctx) error {
 	docs, err := h.useCase.ListDocuments(c.Context(), domain.DocumentFilter{
-		AcademicYear: queryStr(c, "academic_year"),
-		Semester:     queryStr(c, "semester"),
-		SubjectCode:  queryStr(c, "subject_code"),
-		GradeLevel:   queryStr(c, "grade_level"),
-		DocType:      queryStr(c, "doc_type"),
-		Status:       queryStr(c, "status"),
-		Scope:        queryStr(c, "scope"),
-		TeacherID:    actorID(c),
-		Search:       queryStr(c, "search"),
+		AcademicYear:    queryStr(c, "academic_year"),
+		Semester:        queryStr(c, "semester"),
+		SubjectCode:     queryStr(c, "subject_code"),
+		GradeLevel:      queryStr(c, "grade_level"),
+		DocType:         queryStr(c, "doc_type"),
+		Status:          queryStr(c, "status"),
+		Scope:           queryStr(c, "scope"),
+		TeacherID:       actorID(c),
+		FilterTeacherID: queryStr(c, "teacher_id"),
+		ActorRole:       actorRole(c),
+		Search:          queryStr(c, "search"),
 	})
 	if err != nil {
 		return c.Status(http.StatusInternalServerError).JSON(failResp("LIST_DOCS_ERROR", err.Error()))
@@ -162,7 +205,7 @@ func (h *KurikulumHandler) CreateDocument(c *fiber.Ctx) error {
 	if err := c.BodyParser(&req); err != nil {
 		return c.Status(http.StatusBadRequest).JSON(failResp("BAD_REQUEST", err.Error()))
 	}
-	doc, err := h.useCase.CreateDocument(c.Context(), actorID(c), actorName(c), req)
+	doc, err := h.useCase.CreateDocument(ctxWithAuth(c), actorID(c), actorName(c), req)
 	if err != nil {
 		return c.Status(http.StatusBadRequest).JSON(failResp("CREATE_DOC_ERROR", err.Error()))
 	}
@@ -174,7 +217,7 @@ func (h *KurikulumHandler) UpdateDocument(c *fiber.Ctx) error {
 	if err := c.BodyParser(&req); err != nil {
 		return c.Status(http.StatusBadRequest).JSON(failResp("BAD_REQUEST", err.Error()))
 	}
-	doc, err := h.useCase.UpdateDocument(c.Context(), actorID(c), actorRole(c), paramStr(c, "id"), req)
+	doc, err := h.useCase.UpdateDocument(ctxWithAuth(c), actorID(c), actorRole(c), paramStr(c, "id"), req)
 	if err != nil {
 		return c.Status(http.StatusBadRequest).JSON(failResp("UPDATE_DOC_ERROR", err.Error()))
 	}
@@ -212,7 +255,7 @@ func (h *KurikulumHandler) SyncWeights(c *fiber.Ctx) error {
 
 func (h *KurikulumHandler) ExportDocument(c *fiber.Ctx) error {
 	fileName, contentType, payload, savedPath, err := h.useCase.ExportDocument(
-		c.Context(),
+		ctxWithAuth(c),
 		paramStr(c, "id"),
 		queryStr(c, "format"),
 	)

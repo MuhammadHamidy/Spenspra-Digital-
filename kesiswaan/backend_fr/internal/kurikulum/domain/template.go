@@ -13,6 +13,9 @@ const (
 	TemplateModePlaceholder       = "placeholder"
 	TemplateModeStructuredExample = "structured_example"
 
+	TemplateFormatDocx = "docx"
+	TemplateFormatXlsx = "xlsx"
+
 	TemplateStatusDraft     = "DRAFT"
 	TemplateStatusPublished = "PUBLISHED"
 	TemplateStatusArchived  = "ARCHIVED"
@@ -24,14 +27,17 @@ const (
 
 	FieldSourceAI             = "ai"
 	FieldSourceManual         = "manual"
-	FieldSourceMasterMapel    = "master:mapel"
-	FieldSourceMasterGuru     = "master:guru"
-	FieldSourceMasterKelas    = "master:kelas"
-	FieldSourceMasterTingkat  = "master:tingkat"
-	FieldSourceMasterTahun    = "master:tahun_ajaran"
-	FieldSourceMasterSemester = "master:semester"
-	FieldSourceMasterAlokasi  = "master:alokasi_jp"
-	FieldSourceMasterSekolah  = "master:sekolah"
+	FieldSourceMasterMapel     = "master:mapel"
+	FieldSourceMasterGuru      = "master:guru"
+	FieldSourceMasterNIPGuru   = "master:nip_guru"
+	FieldSourceMasterKelas     = "master:kelas"
+	FieldSourceMasterTingkat   = "master:tingkat"
+	FieldSourceMasterTahun     = "master:tahun_ajaran"
+	FieldSourceMasterSemester  = "master:semester"
+	FieldSourceMasterAlokasi   = "master:alokasi_jp"
+	FieldSourceMasterSekolah   = "master:sekolah"
+	FieldSourceMasterKepsek    = "master:kepala_sekolah"
+	FieldSourceMasterNIPKepsek = "master:nip_kepala_sekolah"
 )
 
 type TemplateTableColumn struct {
@@ -74,6 +80,8 @@ type DocumentTemplate struct {
 	DocType         string          `json:"doc_type" gorm:"column:doc_type"`
 	Description     string          `json:"description" gorm:"column:description"`
 	TemplateMode    string          `json:"template_mode" gorm:"column:template_mode"`
+	FileFormat      string          `json:"file_format" gorm:"column:file_format;default:'docx'"`
+	SubjectCode     string          `json:"subject_code" gorm:"column:subject_code;default:''"`
 	SourceFileName  string          `json:"source_file_name" gorm:"column:source_file_name"`
 	SourceSizeBytes int64           `json:"source_size_bytes" gorm:"column:source_size_bytes"`
 	SourceSHA256    string          `json:"source_sha256" gorm:"column:source_sha256"`
@@ -91,14 +99,16 @@ type DocumentTemplate struct {
 func (DocumentTemplate) TableName() string { return "kurikulum.document_templates" }
 
 type TemplateFilter struct {
-	DocType    string
-	Status     string
-	IncludeAll bool
+	DocType     string
+	SubjectCode string
+	Status      string
+	IncludeAll  bool
 }
 
 type UploadTemplateRequest struct {
 	Name        string `json:"name"`
 	DocType     string `json:"doc_type"`
+	SubjectCode string `json:"subject_code,omitempty"`
 	Description string `json:"description"`
 	Status      string `json:"status"`
 	IsDefault   bool   `json:"is_default"`
@@ -108,6 +118,7 @@ type UploadTemplateRequest struct {
 type UpdateTemplateRequest struct {
 	Name        string          `json:"name"`
 	DocType     string          `json:"doc_type"`
+	SubjectCode *string         `json:"subject_code,omitempty"`
 	Description string          `json:"description"`
 	Status      string          `json:"status"`
 	IsDefault   *bool           `json:"is_default"`

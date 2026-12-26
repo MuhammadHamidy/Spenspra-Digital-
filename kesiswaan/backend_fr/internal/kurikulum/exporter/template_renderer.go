@@ -53,6 +53,8 @@ func ResolveTemplateValues(doc *domain.TeachingDocument, schema *domain.Template
 			return doc.SubjectCode
 		case domain.FieldSourceMasterGuru:
 			return doc.TeacherName
+		case domain.FieldSourceMasterNIPGuru:
+			return content.Identitas.GuruNIP
 		case domain.FieldSourceMasterKelas:
 			if strings.TrimSpace(doc.ClassTargets) != "" {
 				return doc.ClassTargets
@@ -102,14 +104,22 @@ func BuildSampleValues(schema *domain.TemplateSchema, docType string) map[string
 	if schema == nil {
 		return values
 	}
+	now := time.Now()
+	defYear := fmt.Sprintf("%d/%d", now.Year()-1, now.Year())
+	defSem := "GENAP"
+	if now.Month() >= time.July {
+		defYear = fmt.Sprintf("%d/%d", now.Year(), now.Year()+1)
+		defSem = "GANJIL"
+	}
 	sampleMaster := map[string]string{
 		domain.FieldSourceMasterSekolah:  "SMP Negeri 1 Prambon",
 		domain.FieldSourceMasterMapel:    "Informatika",
 		domain.FieldSourceMasterGuru:     "Guru Mata Pelajaran (Contoh)",
+		domain.FieldSourceMasterNIPGuru:  "198501012010011001",
 		domain.FieldSourceMasterKelas:    "VII-A, VII-B",
 		domain.FieldSourceMasterTingkat:  "Kelas VII / Fase D",
-		domain.FieldSourceMasterTahun:    "2026/2027",
-		domain.FieldSourceMasterSemester: "GANJIL",
+		domain.FieldSourceMasterTahun:    defYear,
+		domain.FieldSourceMasterSemester: defSem,
 		domain.FieldSourceMasterAlokasi:  "2 x 40 Menit (2 JP)",
 	}
 
@@ -588,8 +598,18 @@ func renderStructuredExampleDocx(
 		}
 	}
 
-	body.WriteString(wordParagraph("PEMERINTAH KABUPATEN SIDOARJO — DINAS PENDIDIKAN DAN KEBUDAYAAN", true, true, 22))
-	body.WriteString(wordParagraph("SMP NEGERI 1 PRAMBON", true, true, 28))
+	schoolName := strings.TrimSpace(formatValueForWord(values["nama_sekolah"]))
+	if schoolName == "" {
+		schoolName = "Satuan Pendidikan"
+	}
+	dinasHeader := strings.TrimSpace(formatValueForWord(values["dinas_pendidikan"]))
+	if dinasHeader != "" {
+		body.WriteString(wordParagraph(strings.ToUpper(dinasHeader), true, true, 22))
+	}
+	body.WriteString(wordParagraph(strings.ToUpper(schoolName), true, true, 28))
+	if addr := strings.TrimSpace(formatValueForWord(values["alamat_sekolah"])); addr != "" {
+		body.WriteString(wordParagraph(addr, false, true, 18))
+	}
 	body.WriteString(wordParagraph(strings.ToUpper(fmt.Sprintf("%s (%s)", title, docType)), true, true, 24))
 	body.WriteString(wordParagraph(" ", false, false, 16))
 
@@ -704,7 +724,9 @@ func buildWordTableXML(cols []domain.TemplateTableColumn, rows []map[string]inte
 	if len(rows) == 0 {
 		b.WriteString(`<w:tr>`)
 		for range cols {
-			b.WriteString(`<w:tc>` + wordParagraph("-", false, false, 20) + `</w:tc>`)
+			b.WriteString(`<w:tc>`)
+			b.WriteString(wordParagraph("-", false, false, 20))
+			b.WriteString(`</w:tc>`)
 		}
 		b.WriteString(`</w:tr>`)
 	} else {
@@ -715,7 +737,9 @@ func buildWordTableXML(cols []domain.TemplateTableColumn, rows []map[string]inte
 				if val == "" {
 					val = "-"
 				}
-				b.WriteString(`<w:tc>` + wordParagraph(val, false, false, 20) + `</w:tc>`)
+				b.WriteString(`<w:tc>`)
+				b.WriteString(wordParagraph(val, false, false, 20))
+				b.WriteString(`</w:tc>`)
 			}
 			b.WriteString(`</w:tr>`)
 		}
@@ -796,17 +820,25 @@ func RenderTemplateHTML(
 	var sectionsHTML strings.Builder
 	if schema != nil {
 		for _, sec := range schema.Sections {
-			sectionsHTML.WriteString("<h3>" + esc(sec.Title) + "</h3>")
+			sectionsHTML.WriteString("<h3>")
+			sectionsHTML.WriteString(esc(sec.Title))
+			sectionsHTML.WriteString("</h3>")
 			if strings.TrimSpace(sec.Description) != "" {
-				sectionsHTML.WriteString(`<p class="desc">` + esc(sec.Description) + `</p>`)
+				sectionsHTML.WriteString(`<p class="desc">`)
+				sectionsHTML.WriteString(esc(sec.Description))
+				sectionsHTML.WriteString(`</p>`)
 			}
 			for _, f := range sec.Fields {
 				val := values[f.Key]
 				if f.Type == domain.FieldTypeTable {
 					rows := normalizeTableRows(val)
-					sectionsHTML.WriteString("<h4>" + esc(f.Label) + "</h4><table><thead><tr>")
+					sectionsHTML.WriteString("<h4>")
+					sectionsHTML.WriteString(esc(f.Label))
+					sectionsHTML.WriteString("</h4><table><thead><tr>")
 					for _, col := range f.Columns {
-						sectionsHTML.WriteString("<th>" + esc(col.Label) + "</th>")
+						sectionsHTML.WriteString("<th>")
+						sectionsHTML.WriteString(esc(col.Label))
+						sectionsHTML.WriteString("</th>")
 					}
 					sectionsHTML.WriteString("</tr></thead><tbody>")
 					if len(rows) == 0 {
@@ -823,7 +855,9 @@ func RenderTemplateHTML(
 								if cell == "" {
 									cell = "-"
 								}
-								sectionsHTML.WriteString("<td>" + strings.ReplaceAll(esc(cell), "\n", "<br/>") + "</td>")
+								sectionsHTML.WriteString("<td>")
+								sectionsHTML.WriteString(strings.ReplaceAll(esc(cell), "\n", "<br/>"))
+								sectionsHTML.WriteString("</td>")
 							}
 							sectionsHTML.WriteString("</tr>")
 						}
@@ -832,13 +866,17 @@ func RenderTemplateHTML(
 					continue
 				}
 				if f.Type == domain.FieldTypeList {
-					sectionsHTML.WriteString("<h4>" + esc(f.Label) + "</h4><ol>")
+					sectionsHTML.WriteString("<h4>")
+					sectionsHTML.WriteString(esc(f.Label))
+					sectionsHTML.WriteString("</h4><ol>")
 					items := normalizeStringSlice(val)
 					if len(items) == 0 {
 						sectionsHTML.WriteString("<li>-</li>")
 					} else {
 						for _, it := range items {
-							sectionsHTML.WriteString("<li>" + esc(it) + "</li>")
+							sectionsHTML.WriteString("<li>")
+							sectionsHTML.WriteString(esc(it))
+							sectionsHTML.WriteString("</li>")
 						}
 					}
 					sectionsHTML.WriteString("</ol>")
@@ -860,11 +898,25 @@ func RenderTemplateHTML(
 			time.Now().Format("02 January 2006"), esc(teacher))
 	}
 
+	schoolName := strings.TrimSpace(formatValueForWord(values["nama_sekolah"]))
+	if schoolName == "" {
+		schoolName = "Satuan Pendidikan"
+	}
+	dinasLine := strings.TrimSpace(formatValueForWord(values["dinas_pendidikan"]))
+	kopDinasHTML := ""
+	if dinasLine != "" {
+		kopDinasHTML = "<p>" + esc(strings.ToUpper(dinasLine)) + "</p>"
+	}
+	kopAddrHTML := ""
+	if addr := strings.TrimSpace(formatValueForWord(values["alamat_sekolah"])); addr != "" {
+		kopAddrHTML = "<p>" + esc(addr) + "</p>"
+	}
+
 	return fmt.Sprintf(`<!doctype html>
 <html lang="id">
 <head>
 <meta charset="utf-8"/>
-<title>%s — SMPN 1 Prambon</title>
+<title>%s — %s</title>
 <style>
   body { font-family: Arial, sans-serif; color: #172033; margin: 32px; line-height: 1.5; }
   .kop { text-align: center; border-bottom: 3px double #172033; padding-bottom: 12px; margin-bottom: 20px; }
@@ -884,15 +936,16 @@ func RenderTemplateHTML(
 <body>
   <button class="no-print" onclick="window.print()" style="padding:8px 14px;background:#4B3B78;color:#fff;border:0;border-radius:6px;cursor:pointer;margin-bottom:16px;">Cetak / Simpan PDF</button>
   <div class="kop">
-    <p>PEMERINTAH KABUPATEN SIDOARJO · DINAS PENDIDIKAN DAN KEBUDAYAAN</p>
-    <h1>SMP NEGERI 1 PRAMBON</h1>
+    %s
+    <h1>%s</h1>
+    %s
     <p>PERANGKAT PEMBELAJARAN (%s)</p>
   </div>
   <h2>%s</h2>
   %s
   %s
 </body>
-</html>`, esc(title), esc(docType), esc(title), sectionsHTML.String(), footer)
+</html>`, esc(title), esc(schoolName), kopDinasHTML, esc(strings.ToUpper(schoolName)), kopAddrHTML, esc(docType), esc(title), sectionsHTML.String(), footer)
 }
 
 func SaveTemplateDocxToDisk(

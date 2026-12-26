@@ -53,60 +53,59 @@ export default function WaliKelasStudentTable({
   }, []);
 
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white shadow-xs overflow-hidden">
-      <div className="p-4 sm:p-5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-4 print:hidden">
+    <section className="card space-y-4">
+      <div className="card-head print:hidden">
         <div>
-          <h2 className="text-sm font-bold text-slate-900">Rekap Nilai Siswa Semua Mata Pelajaran</h2>
-          <p className="text-xs text-slate-500 mt-0.5">
-            10 Mapel Inti & 2 Muatan Lokal. Geser horizontal untuk melihat seluruh mata pelajaran.
+          <h2 className="card-title">Rekap Nilai Siswa Semua Mata Pelajaran</h2>
+          <p className="card-subtitle">
+            10 Mapel Inti &amp; 2 Muatan Lokal. Geser horizontal untuk melihat seluruh mata pelajaran.
           </p>
         </div>
 
-        <div className="relative w-full sm:w-64">
+        <div className="toolbar">
           <input
             type="text"
             placeholder="Cari nama atau NISN..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-9 pr-3 py-1.5 rounded-lg border border-slate-200 text-xs focus:ring-2 focus:ring-[#1E4DBD] outline-hidden"
+            className="input"
           />
-          <svg className="w-4 h-4 text-slate-400 absolute left-2.5 top-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-          </svg>
         </div>
       </div>
 
-      <div className="overflow-x-auto pb-4 scrollbar-thin scrollbar-thumb-blue-200">
-        <table className="min-w-[1450px] w-full text-left text-xs">
-          <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase font-bold text-[10px] tracking-wider">
+      <div className="table-wrap">
+        <table className="table min-w-[1450px]">
+          <thead>
             <tr>
-              <th className="py-3 px-3 text-center w-10">No</th>
-              <th className="py-3 px-3 min-w-[95px]">NISN</th>
-              <th className="py-3 px-3 min-w-[190px]">Nama Lengkap</th>
+              <th className="w-10">No</th>
+              <th className="min-w-[95px]">NISN</th>
+              <th className="min-w-[190px]">Nama Lengkap</th>
               {columns.map((col) => (
-                <th key={col.code} className="py-3 px-2 text-center min-w-[70px]" title={col.fullName || col.name}>
+                <th key={col.code} className="min-w-[70px]" title={col.fullName || col.name}>
                   {col.name}
                 </th>
               ))}
-              <th className="py-3 px-3 text-center bg-[#EFF4FE] text-[#193D9B] min-w-[65px]">Rata2</th>
-              <th className="py-3 px-3 text-center min-w-[100px]">Status Nilai</th>
-              <th className="py-3 px-3 text-center min-w-[110px]">Kehadiran (S/I/A)</th>
-              <th className="py-3 px-3 text-center min-w-[55px]">Rank</th>
-              <th className="py-3 px-3 text-center min-w-[110px] print:hidden">Aksi Rapor Siswa</th>
+              <th className="min-w-[65px]">Rata2</th>
+              <th className="min-w-[100px]">Status Nilai</th>
+              <th className="min-w-[110px]">Kehadiran (S/I/A)</th>
+              <th className="min-w-[55px]">Rank</th>
+              <th className="min-w-[110px] print:hidden">Aksi Rapor Siswa</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100 text-slate-700">
+          <tbody>
             {isLoading ? (
               <tr>
-                <td colSpan={8 + columns.length} className="py-12 text-center text-slate-400">
-                  <span className="inline-block animate-spin mr-2">◷</span>
-                  Memuat data nilai seluruh mata pelajaran dari e-Rapor...
+                <td colSpan={8 + columns.length}>
+                  <div className="empty">
+                    <span className="spinner" aria-hidden="true" />{' '}
+                    Memuat data nilai seluruh mata pelajaran dari e-Rapor...
+                  </div>
                 </td>
               </tr>
             ) : filteredStudentsCount === 0 ? (
               <tr>
-                <td colSpan={8 + columns.length} className="py-12 text-center text-slate-400">
-                  Tidak ada data siswa untuk kelas {selectedClass}.
+                <td colSpan={8 + columns.length}>
+                  <div className="empty">Tidak ada data siswa untuk kelas {selectedClass}.</div>
                 </td>
               </tr>
             ) : (
@@ -114,62 +113,78 @@ export default function WaliKelasStudentTable({
                 const itemIndex = (currentPage - 1) * pageSize + idx + 1;
                 const scoreCount = Object.keys(s.scores || {}).length;
                 return (
-                  <tr key={s.id} className="hover:bg-slate-50/80 transition-colors">
-                    <td className="py-2.5 px-2 text-center font-semibold text-slate-500">{itemIndex}</td>
-                    <td className="py-2.5 px-2 font-mono text-[11px] text-slate-600">{s.nisn}</td>
-                    <td className="py-2.5 px-3 font-bold text-slate-900">{s.name}</td>
+                  <tr key={s.id} className="is-hover">
+                    <td>{itemIndex}</td>
+                    <td>
+                      <span className="list-meta">{s.nisn}</span>
+                    </td>
+                    <td>
+                      <span className="list-title">{s.name}</span>
+                    </td>
                     {columns.map((col) => {
                       const score = s.scores[col.code];
                       const hasScore = typeof score === 'number';
                       const isPassing = hasScore && score >= kkm;
                       return (
-                        <td
-                          key={col.code}
-                          className={`py-2.5 px-1 text-center font-semibold ${
-                            !hasScore
-                              ? 'text-slate-300 italic'
-                              : isPassing
-                              ? 'text-slate-800'
-                              : 'text-[#DC2626] font-bold bg-[#FEE2E2]/30'
-                          }`}
-                        >
-                          {hasScore ? score : '-'}
+                        <td key={col.code}>
+                          {!hasScore ? (
+                            <span className="hint">-</span>
+                          ) : isPassing ? (
+                            <span className="list-title">{score}</span>
+                          ) : (
+                            <span className="badge badge-danger">{score}</span>
+                          )}
                         </td>
                       );
                     })}
-                    <td className="py-2.5 px-2 text-center font-extrabold bg-[#EFF4FE]/50 text-[#193D9B]">
-                      <span className={`inline-block px-1.5 py-0.5 rounded text-[11px] font-bold ${
-                        s.avgScore >= 85
-                          ? 'bg-[#DCFCE7] text-[#15803D]'
-                          : s.avgScore >= kkm
-                          ? 'bg-[#EFF4FE] text-[#1E4DBD]'
-                          : 'bg-[#FEE2E2] text-[#DC2626]'
-                      }`}>
+                    <td>
+                      <span
+                        className={`badge ${
+                          s.avgScore >= 85
+                            ? 'badge-success'
+                            : s.avgScore >= kkm
+                            ? 'badge-primary'
+                            : 'badge-danger'
+                        }`}
+                      >
                         {s.avgScore}
                       </span>
                     </td>
-                    <td className="py-2.5 px-2 text-center">
+                    <td>
                       <StatusBadge
                         status={scoreCount >= 12 ? 'LENGKAP' : 'BELUM_LENGKAP'}
                         label={scoreCount >= 12 ? 'Lengkap' : `${scoreCount}/12 Mapel`}
                       />
                     </td>
-                    <td className="py-2.5 px-2 text-center text-[10px] font-mono text-slate-600">
-                      <span title="Sakit">S:{s.attendance?.sakit ?? 0}</span> |{' '}
-                      <span title="Izin">I:{s.attendance?.izin ?? 0}</span> |{' '}
-                      <span title="Alfa" className={s.attendance?.alfa > 0 ? 'text-[#DC2626] font-bold' : ''}>A:{s.attendance?.alfa ?? 0}</span>
+                    <td>
+                      <span className="list-meta" title="Sakit">
+                        S:{s.attendance?.sakit ?? 0}
+                      </span>{' '}
+                      |{' '}
+                      <span className="list-meta" title="Izin">
+                        I:{s.attendance?.izin ?? 0}
+                      </span>{' '}
+                      |{' '}
+                      <span
+                        className={s.attendance?.alfa > 0 ? 'error' : 'list-meta'}
+                        title="Alfa"
+                      >
+                        A:{s.attendance?.alfa ?? 0}
+                      </span>
                     </td>
-                    <td className="py-2.5 px-2 text-center font-bold text-slate-700">
-                      {s.rank === 1 ? '🥇 1' : s.rank === 2 ? '🥈 2' : s.rank === 3 ? '🥉 3' : s.rank}
+                    <td>
+                      <span className="list-title">
+                        {s.rank === 1 ? '1' : s.rank === 2 ? '2' : s.rank === 3 ? '3' : s.rank}
+                      </span>
                     </td>
-                    <td className="py-2.5 px-3 text-center print:hidden">
+                    <td className="print:hidden">
                       <button
                         type="button"
                         onClick={() => onSelectStudentForReport(s)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#193D9B] hover:bg-[#1E4DBD] text-white text-[11px] font-bold shadow-xs transition cursor-pointer"
+                        className="btn btn-secondary btn-sm"
                         title="Lihat & cetak Rapor Sisipan PDF resmi untuk siswa ini"
                       >
-                        <span>📄</span> Cetak Rapor (PDF)
+                        Cetak Rapor (PDF)
                       </button>
                     </td>
                   </tr>

@@ -46,6 +46,60 @@ func (r *repository) ListTeacherSchedules(
 	return rows, nil
 }
 
+func (r *repository) ListScheduleTeachers(ctx context.Context, academicYear, semester string) ([]domain.TeacherIdentity, error) {
+	type row struct {
+		TeacherSsoID string `gorm:"column:teacher_sso_id"`
+		TeacherName  string `gorm:"column:teacher_name"`
+	}
+	var rows []row
+	q := r.db.WithContext(ctx).
+		Table("presensi.lesson_schedules").
+		Select("DISTINCT teacher_sso_id, teacher_name").
+		Where("is_active = true AND COALESCE(teacher_name, '') <> ''")
+	if strings.TrimSpace(academicYear) != "" {
+		q = q.Where("academic_year = ?", strings.TrimSpace(academicYear))
+	}
+	if strings.TrimSpace(semester) != "" {
+		q = q.Where("UPPER(semester) = UPPER(?)", strings.TrimSpace(semester))
+	}
+	if err := q.Order("teacher_name ASC").Scan(&rows).Error; err != nil {
+		return []domain.TeacherIdentity{}, nil
+	}
+	out := make([]domain.TeacherIdentity, 0, len(rows))
+	for _, item := range rows {
+		out = append(out, domain.TeacherIdentity{
+			ID:       strings.TrimSpace(item.TeacherSsoID),
+			FullName: strings.TrimSpace(item.TeacherName),
+		})
+	}
+	return out, nil
+}
+
+func (r *repository) ListDistinctAcademicYears(ctx context.Context) ([]string, error) {
+	seen := make(map[string]bool)
+	queries := []string{
+		"SELECT DISTINCT academic_year FROM kurikulum.teaching_documents WHERE COALESCE(academic_year, '') <> ''",
+		"SELECT DISTINCT academic_year FROM kurikulum.document_assignments WHERE COALESCE(academic_year, '') <> ''",
+		"SELECT DISTINCT academic_year FROM presensi.lesson_schedules WHERE COALESCE(academic_year, '') <> ''",
+	}
+	for _, sqlStr := range queries {
+		var rows []string
+		if err := r.db.WithContext(ctx).Raw(sqlStr).Scan(&rows).Error; err == nil {
+			for _, y := range rows {
+				trimmed := strings.TrimSpace(y)
+				if trimmed != "" {
+					seen[trimmed] = true
+				}
+			}
+		}
+	}
+	out := make([]string, 0, len(seen))
+	for y := range seen {
+		out = append(out, y)
+	}
+	return out, nil
+}
+
 func (r *repository) ListAISessions(ctx context.Context, guruID, documentID, templateID string, limit int) ([]domain.AISession, error) {
 	if limit <= 0 || limit > 100 {
 		limit = 30

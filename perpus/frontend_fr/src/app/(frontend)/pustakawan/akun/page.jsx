@@ -1,8 +1,22 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import Link from 'next/link';
 import Image from 'next/image';
+import {
+  ArrowLeft,
+  ArrowSquareOut,
+  Buildings,
+  ChalkboardTeacher,
+  EnvelopeSimple,
+  IdentificationCard,
+  Phone,
+  ShieldCheck,
+  SignOut,
+  User,
+  UserCircle,
+} from '@phosphor-icons/react';
+import { Badge, Button, PageHeader, Panel, Tile } from '@/components/ui';
+import { useRevealOnScroll } from '@/components/MotionPrimitives';
 import { tokenStorage } from '@/lib/common/tokenStorage';
 import { berandaApi } from '@/lib/features/beranda/berandaApi';
 import { redirectToSsoLogout } from '@/lib/features/beranda/ssoHelper';
@@ -10,6 +24,7 @@ import { redirectToSsoLogout } from '@/lib/features/beranda/ssoHelper';
 export default function PustakawanAkunPage() {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
+  const cardReveal = useRevealOnScroll(0.05);
 
   useEffect(() => {
     async function loadData() {
@@ -35,13 +50,28 @@ export default function PustakawanAkunPage() {
       if (currentUser) {
         setUser({
           id: currentUser.id || 'admin-1',
-          nama: currentUser.nama || currentUser.fullName || currentUser.full_name || currentUser.username || 'Romita Erika Narestifuri, S.Pd.',
-          nip: currentUser.nip || currentUser.nimNip || currentUser.nim_nip || '198503122010122003',
+          nama:
+            currentUser.nama ||
+            currentUser.fullName ||
+            currentUser.full_name ||
+            currentUser.username ||
+            'Romita Erika Narestifuri, S.Pd.',
+          nip:
+            currentUser.nip ||
+            currentUser.nimNip ||
+            currentUser.nim_nip ||
+            '198503122010122003',
           peran: currentUser.peran || currentUser.roleName || 'PUSTAKAWAN',
           jabatan: currentUser.kelas_atau_jabatan || 'Pustakawan / Pengelola Perpustakaan',
           email: currentUser.email || 'romita.erika@smpn1prambon.sch.id',
-          telepon: currentUser.phone || currentUser.telepon || currentUser.no_telepon || '081234567890',
-          foto: currentUser.photoUrl || currentUser.photo_url || currentUser.foto || currentUser.avatar || null,
+          telepon:
+            currentUser.phone || currentUser.telepon || currentUser.no_telepon || '081234567890',
+          foto:
+            currentUser.photoUrl ||
+            currentUser.photo_url ||
+            currentUser.foto ||
+            currentUser.avatar ||
+            null,
         });
       } else {
         setUser({
@@ -66,167 +96,189 @@ export default function PustakawanAkunPage() {
     redirectToSsoLogout();
   };
 
+  const initials = (user?.nama || 'P')
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0])
+    .join('')
+    .toUpperCase();
+
   return (
-    <div className="space-y-6 max-w-5xl mx-auto w-full font-sans text-slate-800">
-      {/* Top Breadcrumb & Title */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200/80 pb-5">
-        <div>
-          <div className="flex items-center gap-2 text-xs font-semibold text-slate-500 mb-1">
-            <Link href="/pustakawan" className="hover:text-blue-600 transition">
-              Dashboard
-            </Link>
-            <span>/</span>
-            <span className="text-slate-800">Akun Pustakawan</span>
-          </div>
-          <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
-            <span>👤</span>
-            <span>Profil &amp; Akun Pustakawan</span>
-          </h1>
-          <p className="text-xs text-slate-500 mt-1">
-            Informasi identitas dan data kredensial staf pengelola Perpustakaan SMPN 1 Prambon.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2.5">
-          <Link
-            href="/"
-            className="px-4 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center gap-2 transition-colors shadow-2xs"
+    <div className="page space-y-6">
+      <PageHeader
+        category="akun"
+        badge="Akun Pustakawan"
+        title="Profil & Akun Pustakawan"
+        keyword="Pustakawan"
+        subtitle="Informasi identitas dan data kredensial staf pengelola Perpustakaan SMPN 1 Prambon."
+        backAction={
+          <Button
+            variant="ghost"
+            size="sm"
+            href="/pustakawan"
+            startIcon={<ArrowLeft size={16} weight="duotone" aria-hidden="true" />}
           >
-            <svg className="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
-            </svg>
-            <span>Ke Portal Siswa</span>
-          </Link>
+            Dashboard Pustakawan
+          </Button>
+        }
+        actions={
+          <>
+            <Button
+              variant="secondary"
+              size="sm"
+              href="/"
+              startIcon={<ArrowSquareOut size={16} weight="duotone" aria-hidden="true" />}
+            >
+              Ke Portal Siswa
+            </Button>
+            <Button
+              variant="danger"
+              size="sm"
+              onClick={handleLogout}
+              endIcon={<SignOut size={16} weight="duotone" aria-hidden="true" />}
+            >
+              Keluar Sesi
+            </Button>
+          </>
+        }
+      />
 
-          <button
-            type="button"
-            onClick={handleLogout}
-            className="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-semibold flex items-center gap-2 transition-colors shadow-2xs cursor-pointer"
+      <div
+        ref={cardReveal.ref}
+        className={`reveal ${cardReveal.visible ? 'is-visible' : ''}`}
+      >
+        {loading && (
+          <Panel
+            title="Memuat Profil Pustakawan"
+            icon={<UserCircle size={20} weight="duotone" aria-hidden="true" />}
           >
-            <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
-            </svg>
-            <span>Keluar Sesi</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Loading Skeleton */}
-      {loading && (
-        <div className="bg-white rounded-2xl border border-slate-200 p-8 shadow-xs animate-pulse">
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-center">
-            <div className="md:col-span-4 w-40 h-40 rounded-2xl bg-slate-200 mx-auto" />
-            <div className="md:col-span-8 space-y-4">
-              {[...Array(5)].map((_, i) => (
-                <div key={i} className="h-6 bg-slate-200 rounded-md w-3/4" />
-              ))}
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
+              <div className="md:col-span-4 flex justify-center">
+                <div className="skeleton w-44 h-44" />
+              </div>
+              <div className="md:col-span-8 kv-panel">
+                {[...Array(5)].map((_, i) => (
+                  <div key={i} className="skeleton h-6 w-full" />
+                ))}
+              </div>
             </div>
-          </div>
-        </div>
-      )}
+          </Panel>
+        )}
 
-      {/* Main Profile Card */}
-      {!loading && user && (
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
-          {/* Header Banner */}
-          <div className="bg-gradient-to-r from-[#172033] to-[#1E2538] px-8 py-6 text-white flex items-center justify-between">
-            <div>
-              <span className="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-400 text-slate-900 tracking-wider uppercase mb-1">
-                {user.peran}
-              </span>
-              <h2 className="text-lg sm:text-xl font-bold">{user.nama}</h2>
-              <p className="text-xs text-slate-300 font-mono mt-0.5">NIP: {user.nip}</p>
-            </div>
-            <div className="hidden sm:flex flex-col items-end text-xs text-slate-300">
-              <span className="text-slate-400">Instansi:</span>
-              <span className="font-semibold text-white">SMP Negeri 1 Prambon</span>
-              <span className="text-[11px] text-slate-400">Sidoarjo, Jawa Timur</span>
-            </div>
-          </div>
-
-          {/* Profile Details */}
-          <div className="p-6 sm:p-8">
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-center">
-              {/* Left: Avatar / Photo */}
-              <div className="md:col-span-4 flex flex-col items-center justify-center border-b md:border-b-0 md:border-r border-slate-100 pb-6 md:pb-0 md:pr-6">
-                <div className="relative w-36 h-36 rounded-2xl overflow-hidden shadow-md bg-gradient-to-br from-[#1A3D63] to-[#0A1931] flex items-center justify-center border-2 border-slate-200">
+        {!loading && user && (
+          <Panel
+            title="Identitas Pengelola Perpustakaan"
+            subtitle="SMP Negeri 1 Prambon – Sidoarjo, Jawa Timur"
+            icon={<UserCircle size={20} weight="duotone" aria-hidden="true" />}
+            badges={<Badge tone="primary">{user.peran}</Badge>}
+          >
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-stretch">
+              <div className="md:col-span-4 flex">
+                <Tile
+                  category="akun"
+                  className="w-full flex flex-col items-center justify-center gap-4 text-center"
+                >
                   {user.foto ? (
-                    <Image
-                      src={user.foto}
-                      alt={user.nama}
-                      fill
-                      sizes="144px"
-                      className="object-cover"
-                    />
+                    <div className="relative w-40 h-40 rounded-[var(--radius-md)] overflow-hidden border border-[var(--border)] bg-[var(--surface)]">
+                      <Image
+                        src={user.foto}
+                        alt={user.nama}
+                        fill
+                        sizes="160px"
+                        className="object-cover"
+                      />
+                    </div>
                   ) : (
-                    <div className="text-center text-white">
-                      <svg className="w-16 h-16 text-slate-200 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-                      </svg>
-                      <span className="text-[10px] font-semibold tracking-wider text-slate-300 uppercase">
-                        Admin Perpus
+                    <div className="w-full max-w-[220px] rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] flex flex-col items-center justify-center gap-3 p-6">
+                      <span className="tile__icon" aria-hidden="true">
+                        <UserCircle size={28} weight="duotone" />
                       </span>
+                      <span className="shell-avatar">{initials}</span>
+                      <div className="space-y-1">
+                        <p className="list-title m-0">{user.nama}</p>
+                        <p className="hint m-0 tabular-nums">NIP: {user.nip}</p>
+                      </div>
                     </div>
                   )}
-                </div>
 
-                <div className="mt-4 text-center">
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                    <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                    Sesi SSO Aktif
-                  </span>
-                </div>
+                  <Badge tone="success">Sesi SSO Aktif</Badge>
+                </Tile>
               </div>
 
-              {/* Right: Detailed Fields */}
-              <div className="md:col-span-8 space-y-5 text-sm">
-                <div className="grid grid-cols-12 gap-2 pb-3 border-b border-slate-100">
-                  <span className="col-span-4 font-semibold text-slate-500">Nama Lengkap</span>
-                  <span className="col-span-8 font-bold text-slate-900">{user.nama}</span>
-                </div>
-
-                <div className="grid grid-cols-12 gap-2 pb-3 border-b border-slate-100">
-                  <span className="col-span-4 font-semibold text-slate-500">NIP / NUPTK</span>
-                  <span className="col-span-8 font-semibold text-slate-800 font-mono">{user.nip}</span>
-                </div>
-
-                <div className="grid grid-cols-12 gap-2 pb-3 border-b border-slate-100">
-                  <span className="col-span-4 font-semibold text-slate-500">Jabatan &amp; Tugas</span>
-                  <span className="col-span-8 font-medium text-slate-800">{user.jabatan}</span>
-                </div>
-
-                <div className="grid grid-cols-12 gap-2 pb-3 border-b border-slate-100">
-                  <span className="col-span-4 font-semibold text-slate-500">E-Mail Dinas</span>
-                  <span className="col-span-8 font-medium text-slate-800">{user.email}</span>
-                </div>
-
-                <div className="grid grid-cols-12 gap-2 pb-3 border-b border-slate-100">
-                  <span className="col-span-4 font-semibold text-slate-500">Nomor Telepon / WA</span>
-                  <span className="col-span-8 font-semibold text-slate-800 font-mono">{user.telepon}</span>
-                </div>
-
-                <div className="grid grid-cols-12 gap-2">
-                  <span className="col-span-4 font-semibold text-slate-500">Hak Akses Modul</span>
-                  <div className="col-span-8 flex flex-wrap gap-1.5">
-                    <span className="px-2 py-0.5 rounded-md text-[11px] font-medium bg-blue-50 text-blue-700 border border-blue-200">
-                      Sirkulasi Peminjaman
+              <div className="md:col-span-8 flex flex-col justify-between gap-4">
+                <div className="kv-panel flex-1 justify-center">
+                  <div className="kv-row border-b border-[var(--border)] pb-2.5">
+                    <span className="inline-flex items-center gap-2 text-[var(--text-muted)]">
+                      <User size={16} weight="duotone" aria-hidden="true" />
+                      <span>Nama Lengkap</span>
                     </span>
-                    <span className="px-2 py-0.5 rounded-md text-[11px] font-medium bg-purple-50 text-purple-700 border border-purple-200">
-                      Katalog Buku
+                    <strong className="text-[var(--text)] text-right">{user.nama}</strong>
+                  </div>
+
+                  <div className="kv-row border-b border-[var(--border)] pb-2.5">
+                    <span className="inline-flex items-center gap-2 text-[var(--text-muted)]">
+                      <IdentificationCard size={16} weight="duotone" aria-hidden="true" />
+                      <span>NIP / NUPTK</span>
                     </span>
-                    <span className="px-2 py-0.5 rounded-md text-[11px] font-medium bg-amber-50 text-amber-700 border border-amber-200">
-                      Presensi Pengunjung
+                    <strong className="text-[var(--text)] text-right tabular-nums">
+                      {user.nip}
+                    </strong>
+                  </div>
+
+                  <div className="kv-row border-b border-[var(--border)] pb-2.5">
+                    <span className="inline-flex items-center gap-2 text-[var(--text-muted)]">
+                      <ChalkboardTeacher size={16} weight="duotone" aria-hidden="true" />
+                      <span>Jabatan &amp; Tugas</span>
                     </span>
-                    <span className="px-2 py-0.5 rounded-md text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
-                      Data Anggota
+                    <strong className="text-[var(--text)] text-right">{user.jabatan}</strong>
+                  </div>
+
+                  <div className="kv-row border-b border-[var(--border)] pb-2.5">
+                    <span className="inline-flex items-center gap-2 text-[var(--text-muted)]">
+                      <EnvelopeSimple size={16} weight="duotone" aria-hidden="true" />
+                      <span>E-Mail Dinas</span>
                     </span>
+                    <strong className="text-[var(--text)] text-right">{user.email}</strong>
+                  </div>
+
+                  <div className="kv-row border-b border-[var(--border)] pb-2.5">
+                    <span className="inline-flex items-center gap-2 text-[var(--text-muted)]">
+                      <Phone size={16} weight="duotone" aria-hidden="true" />
+                      <span>Nomor Telepon / WA</span>
+                    </span>
+                    <strong className="text-[var(--text)] text-right tabular-nums">
+                      {user.telepon}
+                    </strong>
+                  </div>
+
+                  <div className="kv-row border-b border-[var(--border)] pb-2.5">
+                    <span className="inline-flex items-center gap-2 text-[var(--text-muted)]">
+                      <Buildings size={16} weight="duotone" aria-hidden="true" />
+                      <span>Instansi</span>
+                    </span>
+                    <strong className="text-[var(--text)] text-right">
+                      SMP Negeri 1 Prambon
+                    </strong>
+                  </div>
+
+                  <div className="kv-row items-start flex-wrap">
+                    <span className="inline-flex items-center gap-2 text-[var(--text-muted)]">
+                      <ShieldCheck size={16} weight="duotone" aria-hidden="true" />
+                      <span>Hak Akses Modul</span>
+                    </span>
+                    <div className="flex flex-wrap justify-end gap-1.5">
+                      <Badge category="peminjaman">Sirkulasi Peminjaman</Badge>
+                      <Badge category="akademik">Katalog Buku</Badge>
+                      <Badge category="absensi">Presensi Pengunjung</Badge>
+                      <Badge category="perpus">Data Anggota</Badge>
+                    </div>
                   </div>
                 </div>
               </div>
             </div>
-          </div>
-        </div>
-      )}
+          </Panel>
+        )}
+      </div>
     </div>
   );
 }

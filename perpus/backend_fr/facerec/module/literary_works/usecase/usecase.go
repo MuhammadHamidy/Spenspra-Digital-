@@ -49,6 +49,8 @@ func (u *literaryWorkUseCase) Create(ctx context.Context, in domain.CreateInput)
 	status := domain.StatusPendingCuration
 	if in.SaveAsDraft {
 		status = domain.StatusDraft
+	} else if in.PublishNow && domain.CanCurateRole(in.ActorRole) {
+		status = domain.StatusPublished
 	}
 
 	authorRole := strings.ToUpper(strings.TrimSpace(in.AuthorRole))
@@ -71,6 +73,11 @@ func (u *literaryWorkUseCase) Create(ctx context.Context, in domain.CreateInput)
 		CurationStatus: status,
 		CreatedAt:      now,
 		UpdatedAt:      now,
+	}
+	if status == domain.StatusPublished {
+		w.CuratorSsoID = strings.TrimSpace(in.AuthorSsoID)
+		w.CuratorName = strings.TrimSpace(in.ActorName)
+		w.CuratedAt = &now
 	}
 	if err := u.repo.Create(ctx, w); err != nil {
 		return nil, err

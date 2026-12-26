@@ -7,6 +7,7 @@ import { attendanceApi, booksApi, loansApi, membersApi } from '@/lib/features/li
 import { getSsoBaseUrl } from '@/lib/features/beranda/ssoHelper';
 import { playScannerBeep } from './soundUtils';
 
+import { PageBackgroundDecor } from '@/components/MotionPrimitives';
 import PerpusNavbar from './PerpusNavbar';
 import PerpusFooter from './PerpusFooter';
 import PerpusPurposeScreen from './PerpusPurposeScreen';
@@ -742,7 +743,7 @@ export default function StudentPerpus({ initialScreen = 'purpose' }) {
         {
           ...bookData,
           type: actionType,
-          coverColor: actionType === 'PINJAM' ? '#1A365D' : '#D97706',
+          coverColor: actionType === 'PINJAM' ? 'var(--primary)' : 'var(--warning)',
         },
         ...prev.filter((b) => b.barcode !== bookData.barcode),
       ]);
@@ -803,7 +804,9 @@ export default function StudentPerpus({ initialScreen = 'purpose' }) {
   };
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] text-[#0A1931] flex flex-col justify-between selection:bg-blue-100 font-sans">
+    <div className="page-hero-shell min-h-screen bg-[var(--bg)] text-[var(--text)] flex flex-col justify-between font-sans">
+      {currentScreen === 'purpose' && <PageBackgroundDecor />}
+
       {/* Top Navbar */}
       <PerpusNavbar
         currentUser={currentUser}
@@ -812,7 +815,7 @@ export default function StudentPerpus({ initialScreen = 'purpose' }) {
       />
 
       {/* Main Content */}
-      <main className="flex-1 w-full flex flex-col items-center justify-center p-4 sm:p-6 lg:p-8">
+      <main className="relative z-10 flex-1 w-full flex flex-col items-center justify-center p-4 sm:p-6 lg:p-8">
         {currentScreen === 'purpose' && (
           <PerpusPurposeScreen handleSelectPurpose={handleSelectPurpose} />
         )}

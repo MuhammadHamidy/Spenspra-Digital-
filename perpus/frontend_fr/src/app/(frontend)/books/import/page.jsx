@@ -1,7 +1,22 @@
 'use client';
 
 import React, { useState } from 'react';
-import Link from 'next/link';
+import {
+  ArrowLeft,
+  Barcode as BarcodeIcon,
+  Books,
+  CheckCircle,
+  CloudArrowUp,
+  DownloadSimple,
+  Info,
+  Lightning,
+  ListChecks,
+  ShieldCheck,
+  Table,
+  UploadSimple,
+  WarningCircle,
+} from '@phosphor-icons/react';
+import { Badge, Button, PageHeader, Panel, Tile } from '@/components/ui';
 import { booksApi } from '@/lib/features/library/api/booksApi';
 import {
   parseBookSpreadsheet,
@@ -10,7 +25,6 @@ import {
   getCategoryFromDDC,
   generateCallNumber,
 } from '@/lib/common/excelHelper';
-import CircularProgress from '@mui/material/CircularProgress';
 
 export default function BooksImportPage() {
   const [file, setFile] = useState(null);
@@ -70,7 +84,9 @@ export default function BooksImportPage() {
     setErrorMsg('');
     setImportResult(null);
     const mapped = SAMPLE_BOOK_IMPORT_DATA.map((item) => {
-      const fullPublisher = item.KotaTerbit ? `${item.KotaTerbit} : ${item.Penerbit}` : item.Penerbit;
+      const fullPublisher = item.KotaTerbit
+        ? `${item.KotaTerbit} : ${item.Penerbit}`
+        : item.Penerbit;
       return {
         title: item.JudulBuku,
         isbn: item.ISBN,
@@ -106,259 +122,208 @@ export default function BooksImportPage() {
     }
   };
 
+  const hasParsedFile = Boolean(file || parsedRows.length > 0);
+
   return (
-    <div className="space-y-6 max-w-6xl mx-auto pb-12">
+    <div className="page space-y-6">
       {/* 1. Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-white p-6 rounded-2xl border border-slate-200/80 shadow-xs">
-        <div>
-          <Link
+      <PageHeader
+        badge="Impor Massal"
+        category="perpus"
+        backAction={
+          <Button
             href="/books"
-            className="text-xs font-bold text-slate-500 hover:text-blue-600 inline-flex items-center gap-1.5 transition-colors mb-2"
+            variant="ghost"
+            size="sm"
+            startIcon={<ArrowLeft size={16} weight="duotone" aria-hidden="true" />}
           >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
-            </svg>
-            <span>Kembali ke Daftar Buku</span>
-          </Link>
-          <h1 className="text-2xl font-black text-slate-900 tracking-tight">
-            Import Data Buku
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-500 mt-1">
-            Unggah berkas Excel atau CSV untuk menambahkan data katalog buku secara massal ke dalam sistem perpustakaan.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2.5 shrink-0">
-          <button
-            onClick={() => downloadBookImportTemplate(true)}
-            className="px-3.5 py-2 rounded-xl border border-slate-300 hover:border-slate-400 bg-white text-slate-700 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
-          >
-            <svg className="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-            </svg>
-            <span>Unduh Template Excel</span>
-          </button>
-
-          <button
-            onClick={handleUseDemoData}
-            className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-md shadow-blue-600/25 flex items-center gap-2 transition-all cursor-pointer"
-          >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
-            </svg>
-            <span>Gunakan Data Sampel</span>
-          </button>
-        </div>
-      </div>
+            Kembali ke Daftar Buku
+          </Button>
+        }
+        title="Import Data Buku"
+        keyword="Import"
+        subtitle="Unggah berkas Excel atau CSV untuk menambahkan data katalog buku secara massal ke dalam sistem perpustakaan."
+        actions={
+          <>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => downloadBookImportTemplate(true)}
+              startIcon={<DownloadSimple size={16} weight="duotone" aria-hidden="true" />}
+            >
+              Unduh Template Excel
+            </Button>
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={handleUseDemoData}
+              startIcon={<Lightning size={16} weight="duotone" aria-hidden="true" />}
+            >
+              Gunakan Data Sampel
+            </Button>
+          </>
+        }
+      />
 
       {/* 2. Three-Step Stepper */}
-      <div className="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-xs">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 relative">
-          {/* Step 1 */}
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-full bg-blue-600 text-white font-black text-sm flex items-center justify-center shrink-0 shadow-md shadow-blue-600/30">
-              1
-            </div>
-            <div>
-              <h3 className="text-xs font-bold text-slate-900">1. Unduh Template</h3>
-              <p className="text-[11px] text-slate-400">Gunakan format kolom baku</p>
-            </div>
-          </div>
+      <Panel
+        title="Alur Impor Data"
+        subtitle="Ikuti tiga tahapan berikut untuk menambahkan katalog dan barcode otomatis"
+        icon={<ListChecks size={20} weight="duotone" aria-hidden="true" />}
+      >
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <Tile category="akademik" className="space-y-2">
+            <Badge tone="primary">Langkah 1</Badge>
+            <h3 className="list-title m-0">1. Unduh Template</h3>
+            <p className="card-subtitle m-0">Gunakan format kolom baku</p>
+          </Tile>
 
-          {/* Step 2 */}
-          <div className="flex items-center gap-3">
-            <div
-              className={`w-9 h-9 rounded-full font-black text-sm flex items-center justify-center shrink-0 ${
-                file || parsedRows.length > 0
-                  ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30'
-                  : 'bg-slate-100 text-slate-500'
-              }`}
-            >
-              2
-            </div>
-            <div>
-              <h3 className="text-xs font-bold text-slate-900">2. Unggah Spreadsheet</h3>
-              <p className="text-[11px] text-slate-400">File .xlsx, .xls atau .csv</p>
-            </div>
-          </div>
+          <Tile category={hasParsedFile ? 'perpus' : 'data'} className="space-y-2">
+            <Badge tone={hasParsedFile ? 'success' : 'info'}>Langkah 2</Badge>
+            <h3 className="list-title m-0">2. Unggah Spreadsheet</h3>
+            <p className="card-subtitle m-0">File .xlsx, .xls atau .csv</p>
+          </Tile>
 
-          {/* Step 3 */}
-          <div className="flex items-center gap-3">
-            <div
-              className={`w-9 h-9 rounded-full font-black text-sm flex items-center justify-center shrink-0 ${
-                importResult
-                  ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/30'
-                  : 'bg-slate-100 text-slate-500'
-              }`}
-            >
-              3
-            </div>
-            <div>
-              <h3 className="text-xs font-bold text-slate-900">3. Validasi & Simpan</h3>
-              <p className="text-[11px] text-slate-400">Cetak barcode otomatis</p>
-            </div>
-          </div>
+          <Tile category={importResult ? 'perpus' : 'peringatan'} className="space-y-2">
+            <Badge tone={importResult ? 'success' : 'warning'}>Langkah 3</Badge>
+            <h3 className="list-title m-0">3. Validasi &amp; Simpan</h3>
+            <p className="card-subtitle m-0">Cetak barcode otomatis</p>
+          </Tile>
         </div>
-      </div>
+      </Panel>
 
       {/* 3. Alerts */}
       {errorMsg && (
-        <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold flex items-center gap-2">
-          <svg className="w-5 h-5 shrink-0 text-red-500" fill="currentColor" viewBox="0 0 20 20">
-            <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clipRule="evenodd" />
-          </svg>
+        <div className="alert alert-danger" role="alert">
+          <WarningCircle size={20} weight="duotone" className="shrink-0 mt-0.5" aria-hidden="true" />
           <span>{errorMsg}</span>
         </div>
       )}
 
       {importResult && (
-        <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-6 space-y-4">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-full bg-emerald-600 text-white flex items-center justify-center font-bold text-lg">
-              ✓
+        <Panel>
+          <Tile category="perpus" className="space-y-4">
+            <div className="flex items-start gap-3">
+              <span className="tile__icon" aria-hidden="true">
+                <CheckCircle size={24} weight="duotone" />
+              </span>
+              <div className="min-w-0">
+                <h3 className="list-title text-base m-0">Import Batch Berhasil Disimpan!</h3>
+                <p className="card-subtitle m-0">
+                  {importResult.total_success || 5} buku berhasil didaftarkan ke sistem perpustakaan
+                  beserta kode barcode setiap eksemplar.
+                </p>
+              </div>
             </div>
-            <div>
-              <h3 className="text-base font-bold text-emerald-900">
-                Import Batch Berhasil Disimpan!
-              </h3>
-              <p className="text-xs text-emerald-700">
-                {importResult.total_success || 5} buku berhasil didaftarkan ke sistem perpustakaan beserta kode barcode setiap eksemplar.
-              </p>
-            </div>
-          </div>
 
-          <div className="flex gap-3 pt-1">
-            <Link
-              href="/books"
-              className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition-colors cursor-pointer"
-            >
-              Buka Katalog Buku
-            </Link>
-            <Link
-              href="/books/print-labels"
-              className="px-4 py-2 border border-emerald-600 text-emerald-700 hover:bg-emerald-100 rounded-xl text-xs font-bold transition-colors cursor-pointer"
-            >
-              Cetak Label Barcode
-            </Link>
-          </div>
-        </div>
+            <div className="actions">
+              <Button href="/books" variant="primary" size="sm">
+                Buka Katalog Buku
+              </Button>
+              <Button href="/books/print-labels" variant="tone" category="perpus" size="sm">
+                Cetak Label Barcode
+              </Button>
+            </div>
+          </Tile>
+        </Panel>
       )}
 
       {/* 4. Drag and Drop Upload Zone */}
-      <div
-        onDragEnter={handleDrag}
-        onDragLeave={handleDrag}
-        onDragOver={handleDrag}
-        onDrop={handleDrop}
-        className={`bg-white p-10 rounded-2xl border-2 border-dashed transition-all text-center space-y-4 shadow-xs ${
-          dragActive
-            ? 'border-blue-500 bg-blue-50/50'
-            : 'border-slate-300 hover:border-blue-400 bg-slate-50/40'
-        }`}
-      >
-        <div className="w-16 h-16 rounded-2xl bg-blue-50 text-blue-600 mx-auto flex items-center justify-center shadow-xs">
-          <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
-          </svg>
-        </div>
+      <Panel>
+        <div
+          onDragEnter={handleDrag}
+          onDragLeave={handleDrag}
+          onDragOver={handleDrag}
+          onDrop={handleDrop}
+          className={`dropzone ${
+            dragActive ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--text)]' : ''
+          }`.trim()}
+        >
+          <span className="tile__icon" aria-hidden="true">
+            <CloudArrowUp size={24} weight="duotone" />
+          </span>
 
-        <div>
-          <h3 className="text-base font-bold text-slate-900">
-            {file ? file.name : 'Tarik & Lepas Berkas Excel di Sini'}
-          </h3>
-          <p className="text-xs text-slate-500 mt-1 max-w-md mx-auto">
-            atau klik tombol di bawah untuk memilih file dari komputer Anda. Mendukung format <strong>.xlsx</strong>, <strong>.xls</strong>, atau <strong>.csv</strong>.
-          </p>
-        </div>
+          <div className="space-y-1">
+            <h3 className="list-title text-base m-0">
+              {file ? file.name : 'Tarik & Lepas Berkas Excel di Sini'}
+            </h3>
+            <p className="card-subtitle max-w-md mx-auto m-0">
+              atau klik tombol di bawah untuk memilih file dari komputer Anda. Mendukung format{' '}
+              <strong>.xlsx</strong>, <strong>.xls</strong>, atau <strong>.csv</strong>.
+            </p>
+          </div>
 
-        <div>
-          <input
-            type="file"
-            id="excel-file-input"
-            accept=".csv, .xlsx, .xls"
-            onChange={handleFileChange}
-            className="hidden"
-          />
-          <label
-            htmlFor="excel-file-input"
-            className="inline-flex items-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-md shadow-blue-600/25 cursor-pointer transition-all"
-          >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
-            </svg>
-            <span>Pilih Berkas dari Komputer</span>
-          </label>
+          <div className="pt-2">
+            <input
+              type="file"
+              id="excel-file-input"
+              accept=".csv, .xlsx, .xls"
+              onChange={handleFileChange}
+              className="hidden"
+            />
+            <label htmlFor="excel-file-input" className="btn btn-primary cursor-pointer">
+              <UploadSimple size={16} weight="duotone" aria-hidden="true" />
+              <span>Pilih Berkas dari Komputer</span>
+            </label>
+          </div>
         </div>
-      </div>
+      </Panel>
 
       {/* 5. Preview Table when parsed */}
       {parsing ? (
-        <div className="py-12 flex justify-center items-center gap-3 text-slate-500">
-          <CircularProgress size={24} />
-          <span className="text-xs font-semibold">Membaca isi berkas spreadsheet...</span>
-        </div>
+        <Panel>
+          <div className="py-12 flex justify-center items-center gap-3">
+            <span className="spinner text-[var(--primary)]" aria-hidden="true" />
+            <span className="list-meta">Membaca isi berkas spreadsheet...</span>
+          </div>
+        </Panel>
       ) : (
         parsedRows.length > 0 && (
-          <div className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-xs space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-              <div>
-                <h3 className="text-base font-bold text-slate-900">
-                  Pratinjau Data Impor ({parsedRows.length} Judul Buku)
-                </h3>
-                <p className="text-xs text-slate-500">
-                  Periksa kolom di bawah sebelum menyetujui penyimpanan permanen ke sistem.
-                </p>
-              </div>
-
-              <button
+          <Panel
+            title={`Pratinjau Data Impor (${parsedRows.length} Judul Buku)`}
+            subtitle="Periksa kolom di bawah sebelum menyetujui penyimpanan permanen ke sistem."
+            icon={<Books size={20} weight="duotone" aria-hidden="true" />}
+            action={
+              <Button
+                variant="primary"
+                size="sm"
                 onClick={handleCommitImport}
-                disabled={importing}
-                className="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-md shadow-blue-600/25 flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-50"
+                loading={importing}
+                startIcon={<CheckCircle size={16} weight="duotone" aria-hidden="true" />}
               >
-                {importing ? (
-                  <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                ) : (
-                  <>
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 13l4 4L19 7" />
-                    </svg>
-                    <span>Simpan {parsedRows.length} Buku Sekarang</span>
-                  </>
-                )}
-              </button>
-            </div>
-
+                {importing ? 'Menyimpan...' : `Simpan ${parsedRows.length} Buku Sekarang`}
+              </Button>
+            }
+          >
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 text-slate-500 uppercase tracking-wider font-bold border-b border-slate-100">
+              <table className="table">
+                <thead>
                   <tr>
-                    <th className="py-3 px-3">No</th>
-                    <th className="py-3 px-3">Judul Buku</th>
-                    <th className="py-3 px-3">Pengarang</th>
-                    <th className="py-3 px-3">Penerbit & Kota</th>
-                    <th className="py-3 px-3">Tahun</th>
-                    <th className="py-3 px-3">ISBN</th>
-                    <th className="py-3 px-3">DDC / No. Panggil</th>
-                    <th className="py-3 px-3">Kategori</th>
-                    <th className="py-3 px-3 text-center">Eksemplar</th>
+                    <th>No</th>
+                    <th>Judul Buku</th>
+                    <th>Pengarang</th>
+                    <th>Penerbit &amp; Kota</th>
+                    <th>Tahun</th>
+                    <th>ISBN</th>
+                    <th>DDC / No. Panggil</th>
+                    <th>Kategori</th>
+                    <th className="text-center">Eksemplar</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody>
                   {parsedRows.map((row, idx) => (
-                    <tr key={idx} className="hover:bg-slate-50/70 transition-colors">
-                      <td className="py-3 px-3 text-slate-400 font-bold">{idx + 1}</td>
-                      <td className="py-3 px-3 font-bold text-slate-900 max-w-xs">{row.title}</td>
-                      <td className="py-3 px-3 text-slate-600">{row.author}</td>
-                      <td className="py-3 px-3 text-slate-600 max-w-xs truncate">{row.publisher || '-'}</td>
-                      <td className="py-3 px-3 text-slate-600">{row.publish_year || '-'}</td>
-                      <td className="py-3 px-3 font-mono text-slate-500">{row.isbn || '-'}</td>
-                      <td className="py-3 px-3 font-mono text-slate-700 font-semibold">{row.call_number || '-'}</td>
-                      <td className="py-3 px-3">
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-100">
-                          {row.category}
-                        </span>
+                    <tr key={idx}>
+                      <td className="list-meta font-semibold">{idx + 1}</td>
+                      <td className="list-title max-w-xs">{row.title}</td>
+                      <td className="list-meta">{row.author}</td>
+                      <td className="list-meta max-w-xs truncate">{row.publisher || '-'}</td>
+                      <td className="list-meta">{row.publish_year || '-'}</td>
+                      <td className="list-meta">{row.isbn || '-'}</td>
+                      <td className="font-semibold text-[var(--text)]">{row.call_number || '-'}</td>
+                      <td>
+                        <Badge tone="info">{row.category}</Badge>
                       </td>
-                      <td className="py-3 px-3 text-center font-bold text-emerald-700">
+                      <td className="text-center font-semibold text-[var(--success)]">
                         {row.copies_count} unit
                       </td>
                     </tr>
@@ -366,42 +331,54 @@ export default function BooksImportPage() {
                 </tbody>
               </table>
             </div>
-          </div>
+          </Panel>
         )
       )}
 
       {/* 6. Three Informational / Guide Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-        <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs space-y-2">
-          <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center font-bold text-xs">
-            📋
-          </div>
-          <h4 className="text-xs font-bold text-slate-900">Format Kolom Baku</h4>
-          <p className="text-[11px] text-slate-500 leading-relaxed">
-            Kolom: <strong>Judul Buku, Pengarang, Penerbit, Kota Terbit, Tahun Terbit, ISBN, Jumlah Eksemplar, Klasifikasi DDC, Nomor Rak</strong>. Kolom Kategori dan Deskripsi bersifat opsional (kategori dan nomor panggil otomatis terisi dari DDC jika dikosongkan).
-          </p>
-        </div>
+      <Panel
+        title="Panduan Format Impor"
+        subtitle="Ketentuan kolom dan otomasi sistem saat mengimpor data"
+        icon={<Info size={20} weight="duotone" aria-hidden="true" />}
+      >
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <Tile category="akademik" className="space-y-3">
+            <span className="tile__icon" aria-hidden="true">
+              <Table size={20} weight="duotone" />
+            </span>
+            <div className="space-y-1">
+              <h3 className="list-title m-0">Format Kolom Baku</h3>
+              <p className="card-subtitle m-0">
+                Kolom: <strong>Judul Buku, Pengarang, Penerbit, Kota Terbit, Tahun Terbit, ISBN, Jumlah Eksemplar, Klasifikasi DDC, Nomor Rak</strong>. Kolom Kategori dan Deskripsi bersifat opsional (kategori dan nomor panggil otomatis terisi dari DDC jika dikosongkan).
+              </p>
+            </div>
+          </Tile>
 
-        <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs space-y-2">
-          <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold text-xs">
-            ⚡
-          </div>
-          <h4 className="text-xs font-bold text-slate-900">Otomasi Barcode</h4>
-          <p className="text-[11px] text-slate-500 leading-relaxed">
-            Sistem secara instan menciptakan nomor barcode terindeks (BRC-XXXXXX) untuk setiap eksemplar fisik yang diimport.
-          </p>
-        </div>
+          <Tile category="perpus" className="space-y-3">
+            <span className="tile__icon" aria-hidden="true">
+              <BarcodeIcon size={20} weight="duotone" />
+            </span>
+            <div className="space-y-1">
+              <h3 className="list-title m-0">Otomasi Barcode</h3>
+              <p className="card-subtitle m-0">
+                Sistem secara instan menciptakan nomor barcode terindeks (BRC-XXXXXX) untuk setiap eksemplar fisik yang diimport.
+              </p>
+            </div>
+          </Tile>
 
-        <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs space-y-2">
-          <div className="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center font-bold text-xs">
-            🛡️
-          </div>
-          <h4 className="text-xs font-bold text-slate-900">Deteksi Duplikasi</h4>
-          <p className="text-[11px] text-slate-500 leading-relaxed">
-            Jika ISBN buku sudah pernah terdaftar, sistem akan otomatis menambahkan jumlah eksemplar tanpa menduplikasi judul katalog.
-          </p>
+          <Tile category="data" className="space-y-3">
+            <span className="tile__icon" aria-hidden="true">
+              <ShieldCheck size={20} weight="duotone" />
+            </span>
+            <div className="space-y-1">
+              <h3 className="list-title m-0">Deteksi Duplikasi</h3>
+              <p className="card-subtitle m-0">
+                Jika ISBN buku sudah pernah terdaftar, sistem akan otomatis menambahkan jumlah eksemplar tanpa menduplikasi judul katalog.
+              </p>
+            </div>
+          </Tile>
         </div>
-      </div>
+      </Panel>
     </div>
   );
 }

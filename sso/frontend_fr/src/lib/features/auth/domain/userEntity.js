@@ -39,7 +39,7 @@ export class UserEntity {
   }
 
   isAdmin() {
-    return ['ADMIN', 'SUPER_ADMIN', 'ADMIN_RAPOR', 'ADMIN_PERPUS', 'ADMIN_ABSENSI'].includes(this.roleName);
+    return this.roleName === 'ADMIN';
   }
 
   isDosen() {

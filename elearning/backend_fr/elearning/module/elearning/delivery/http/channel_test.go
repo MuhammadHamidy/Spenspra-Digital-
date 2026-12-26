@@ -41,7 +41,7 @@ func TestNormalizeExamChannel(t *testing.T) {
 }
 
 func TestProctorRetainsScoreAndMonitoringAccess(t *testing.T) {
-	proctorRoles := []string{"PROKTOR", "ADMIN_PROKTOR", "KOORDINATOR_UAS", "GURU_PROKTOR"}
+	proctorRoles := []string{"PROKTOR", "KOORDINATOR_UAS", "GURU_PROKTOR"}
 	for _, r := range proctorRoles {
 		if !canManageAll(r) {
 			t.Fatalf("expected canManageAll(%q) to be true", r)

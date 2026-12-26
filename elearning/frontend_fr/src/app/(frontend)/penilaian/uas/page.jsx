@@ -10,6 +10,25 @@ import { exportToExcelXml } from '@/lib/excelExport';
 import ImportGradesModal from '@/components/ImportGradesModal';
 import { getSchoolAcademicPeriod } from '@/lib/academicPeriod';
 import { elearningApi, normalizeClassCode, extractGradeLevelDigit } from '@/lib/elearningApi';
+import {
+  ArrowsClockwise,
+  ChartBar,
+  CheckCircle,
+  CheckSquareOffset,
+  Clock,
+  DownloadSimple,
+  Exam,
+  FileArrowUp,
+  FloppyDisk,
+  Funnel,
+  NotePencil,
+  UsersThree,
+  Warning,
+  X,
+  XCircle,
+} from '@phosphor-icons/react';
+import { Badge, Button, PageHeader, Panel, StatCard, Tile } from '@/components/ui';
+import { useRevealOnScroll } from '@/components/MotionPrimitives';
 
 const DEFAULT_DESCRIPTIONS = {
   A: 'Sangat baik dalam memahami capaian materi pembelajaran akhir semester dan mampu menyelesaikannya secara mandiri.',
@@ -67,6 +86,8 @@ export default function PenilaianUASPage() {
   const roleStr = String(currentUser?.role || currentUser?.roleName || '').toUpperCase();
   const isTeacherRole = roleStr === 'GURU' || roleStr.includes('TEACHER');
   const isKepalaSekolah = roleStr.includes('KEPALA');
+  const { ref: statsRevealRef, visible: statsVisible } = useRevealOnScroll();
+  const { ref: tableRevealRef, visible: tableVisible } = useRevealOnScroll();
 
   // Load master courses & classes from backend filtered by logged-in teacher
   useEffect(() => {
@@ -350,7 +371,7 @@ export default function PenilaianUASPage() {
                     studentScoreMap.set(sId, score);
                   }
                 }
-              } catch (_) {}
+              } catch {}
             }
           }
         }
@@ -506,7 +527,7 @@ export default function PenilaianUASPage() {
       } else {
         setSaveMessage(`Tersimpan ke database lokal (${payload.grades.length} siswa). Server: ${res.error?.message || 'OK'}`);
       }
-    } catch (err) {
+    } catch {
       setSaveMessage(`Tersimpan lokal (${payload.grades.length} siswa). Server offline.`);
     } finally {
       setIsSaving(false);
@@ -526,77 +547,112 @@ export default function PenilaianUASPage() {
       : 0;
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6">
+    <div className="page">
       {/* Header halaman */}
-      <div className="relative overflow-hidden rounded-2xl bg-slate-950 p-5 text-white shadow-sm sm:p-7">
-        <div className="absolute -right-16 -top-20 h-56 w-56 rounded-full bg-blue-500/20 blur-3xl pointer-events-none" />
-        <div className="relative z-10 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-          <div className="max-w-3xl">
-            <div className="mb-2 inline-flex items-center gap-2 rounded-full border border-blue-400/30 bg-blue-500/15 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-blue-200">
-              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-              <span>e-Rapor • UAS / ASAS</span>
+      <PageHeader
+        className="reveal-hero"
+        category="akademik"
+        badge="e-Rapor • UAS / ASAS"
+        metaBadges={[
+          { label: 'Penilaian Sumatif Akhir Semester', tone: 'primary' },
+        ]}
+        title="Buku Nilai Sumatif Akhir Semester"
+        keyword="Sumatif Akhir Semester"
+        subtitle="Kelola nilai, tarik hasil CBT, dan simpan nilai siswa ke e-Rapor dalam satu halaman."
+        actions={
+          <>
+            <Badge tone="primary">{academicYear}</Badge>
+            <Badge tone="info">{semester}</Badge>
+          </>
+        }
+      />
+
+      {/* Banner Tenggat Pengisian Nilai UAS */}
+      {uasDeadline && (
+        <div
+          className={`alert ${uasDeadline.is_open ? 'alert-info tone-info' : 'alert-danger tone-danger'} justify-between items-center flex-wrap`}
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="tile__icon" aria-hidden="true">
+              <Clock size={20} weight="duotone" />
+            </span>
+            <div className="min-w-0">
+              <div className="actions">
+                <span className="list-title">{uasDeadline.title}</span>
+                <Badge tone={uasDeadline.is_open ? 'success' : 'danger'}>
+                  {uasDeadline.is_open ? 'Terbuka' : 'Ditutup'}
+                </Badge>
+              </div>
+              <p className="list-meta m-0 mt-1">
+                Batas Pengisian:{' '}
+                <strong>
+                  {uasDeadline.deadline_at
+                    ? new Date(uasDeadline.deadline_at).toLocaleString('id-ID', {
+                        dateStyle: 'full',
+                        timeStyle: 'short',
+                      }) + ' WIB'
+                    : 'Belum diatur'}
+                </strong>
+                {uasDeadline.announcement && ` • ${uasDeadline.announcement}`}
+              </p>
             </div>
-            <h1 className="text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
-              Buku Nilai Sumatif Akhir Semester
-            </h1>
-            <p className="mt-2 text-xs leading-relaxed text-slate-300 sm:text-sm">
-              Kelola nilai, tarik hasil CBT, dan simpan nilai siswa ke e-Rapor dalam satu halaman.
-            </p>
-          </div>
-          <div className="flex shrink-0 items-center gap-2 text-[11px] text-slate-300">
-            <span className="rounded-lg border border-white/10 bg-white/10 px-2.5 py-1.5">{academicYear}</span>
-            <span className="rounded-lg border border-white/10 bg-white/10 px-2.5 py-1.5">{semester}</span>
           </div>
         </div>
-      </div>
+      )}
 
       {/* Sync Notice Alert */}
       {syncCbtNotice && (
         <div
-          className={`p-4 rounded-xl border flex items-start gap-3 shadow-xs ${
+          className={`alert justify-between items-start ${
             syncCbtNotice.type === 'success'
-              ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+              ? 'alert-success tone-success'
               : syncCbtNotice.type === 'error'
-              ? 'bg-rose-50 border-rose-200 text-rose-900'
-              : 'bg-amber-50 border-amber-200 text-amber-900'
+              ? 'alert-danger tone-danger'
+              : 'alert-warning tone-warning'
           }`}
         >
-          <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 text-sm font-bold bg-white/60">
-            {syncCbtNotice.type === 'success' ? '✅' : syncCbtNotice.type === 'error' ? '❌' : '⚠️'}
+          <div className="flex items-start gap-3 min-w-0">
+            <span className="tile__icon" aria-hidden="true">
+              {syncCbtNotice.type === 'success' ? (
+                <CheckCircle size={20} weight="duotone" />
+              ) : syncCbtNotice.type === 'error' ? (
+                <XCircle size={20} weight="duotone" />
+              ) : (
+                <Warning size={20} weight="duotone" />
+              )}
+            </span>
+            <div className="min-w-0">
+              <div className="list-title">
+                {syncCbtNotice.type === 'success'
+                  ? 'Sinkronisasi Nilai CBT Berhasil'
+                  : syncCbtNotice.type === 'error'
+                  ? 'Gagal Sinkronisasi CBT'
+                  : 'Pemberitahuan Sinkronisasi CBT'}
+              </div>
+              <p className="list-meta m-0 mt-1">{syncCbtNotice.message}</p>
+            </div>
           </div>
-          <div className="flex-1">
-            <h4 className="text-xs font-bold">
-              {syncCbtNotice.type === 'success'
-                ? 'Sinkronisasi Nilai CBT Berhasil'
-                : syncCbtNotice.type === 'error'
-                ? 'Gagal Sinkronisasi CBT'
-                : 'Pemberitahuan Sinkronisasi CBT'}
-            </h4>
-            <p className="text-[11px] mt-0.5 leading-relaxed">{syncCbtNotice.message}</p>
-          </div>
-          <button
-            type="button"
+          <Button
+            variant="ghost"
+            size="sm"
             onClick={() => setSyncCbtNotice(null)}
-            className="text-xs font-semibold px-2 py-1 hover:bg-black/5 rounded cursor-pointer"
+            aria-label="Tutup pemberitahuan"
+            className="btn-icon shrink-0"
           >
-            ✕
-          </button>
+            <X size={16} weight="bold" aria-hidden="true" />
+          </Button>
         </div>
       )}
 
       {/* Banner Peringatan Guru Belum Ada Penugasan Mengajar */}
       {isTeacherRole && (classes.length === 0 || subjects.length === 0 || !className || !subject) && (
-        <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-amber-900 shadow-xs flex items-start gap-3">
-          <div className="w-9 h-9 rounded-lg bg-amber-100 border border-amber-300 flex items-center justify-center shrink-0 text-amber-800">
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-            </svg>
-          </div>
-          <div>
-            <h4 className="font-bold text-xs text-slate-900">Belum Ditentukan Mata Pelajaran & Kelas Pengampu</h4>
-            <p className="text-[11px] text-amber-800 mt-0.5 leading-relaxed">
+        <div className="alert alert-warning tone-warning">
+          <span className="tile__icon" aria-hidden="true">
+            <Warning size={20} weight="duotone" />
+          </span>
+          <div className="min-w-0">
+            <div className="list-title">Belum Ditentukan Mata Pelajaran &amp; Kelas Pengampu</div>
+            <p className="list-meta m-0 mt-1">
               Akun Anda belum memiliki mata pelajaran atau rombel yang diatur pada jadwal e-Rapor untuk Tahun Ajaran <strong>{academicYear} ({semester})</strong>.
               Sistem tidak akan memasukkan data kelas atau mapel secara sembarangan. Silakan hubungi Administrator e-Rapor sekolah untuk mengatur penugasan mengampu di menu <em>Pengampu Mata Pelajaran</em>.
             </p>
@@ -604,358 +660,380 @@ export default function PenilaianUASPage() {
         </div>
       )}
 
+      {/* Statistik Ringkas */}
+      <div ref={statsRevealRef} className={`stats-grid reveal ${statsVisible ? 'is-visible' : ''}`.trim()}>
+        <StatCard
+          label="Nilai Terisi"
+          value={filledCount}
+          hint={`dari ${rows.length} siswa`}
+          category="akademik"
+          icon={<CheckSquareOffset size={24} weight="duotone" aria-hidden="true" />}
+        />
+        <StatCard
+          label="Rata-rata Kelas"
+          value={avgClassScore}
+          hint="Skala nilai 0–100"
+          category="data"
+          icon={<ChartBar size={24} weight="duotone" aria-hidden="true" />}
+        />
+        <StatCard
+          label="Siswa Ditampilkan"
+          value={visibleRows.length}
+          hint="Sesuai filter pencarian"
+          category="layanan"
+          icon={<UsersThree size={24} weight="duotone" aria-hidden="true" />}
+        />
+      </div>
+
       {/* Toolbar Filter & Aksi */}
-      <div className="grid gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-xs sm:grid-cols-2 lg:grid-cols-[1.1fr_1fr_1.4fr_auto]">
-        <label className="text-xs font-semibold text-slate-700">
-          Mata Pelajaran
-          <select
-            value={subject}
-            onChange={(event) => setSubject(event.target.value)}
-            className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-normal text-slate-800 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
-          >
-            {subjects.length === 0 ? (
-              <option value="">— Belum Ada Mapel Diampu —</option>
-            ) : (
-              subjects.map((item) => (
-                <option key={item.code} value={item.code}>
-                  {item.code} — {item.name}
-                </option>
-              ))
-            )}
-          </select>
-        </label>
-        <label className="text-xs font-semibold text-slate-700">
-          Rombel Kelas
-          <select
-            value={className}
-            onChange={(event) => setClassName(event.target.value)}
-            className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-normal text-slate-800 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
-          >
-            {classes.length === 0 ? (
-              <option value="">— Belum Ada Kelas —</option>
-            ) : (
-              classes.map((item) => (
-                <option key={item} value={item}>
-                  Kelas {item}
-                </option>
-              ))
-            )}
-          </select>
-        </label>
-        <label className="text-xs font-semibold text-slate-700">
-          Cari Siswa
-          <input
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Cari NISN atau nama lengkap..."
-            className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs font-normal outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
-          />
-        </label>
-        <div className="flex items-end">
-          <button
-            type="button"
-            onClick={() => setShowTemplateConfig(!showTemplateConfig)}
-            className="w-full px-3.5 py-2 rounded-lg border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
-          >
-            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-            </svg>
-            <span>{showTemplateConfig ? 'Tutup Format' : 'Format Deskripsi'}</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Bar Tombol Tambahan: Unduh Template, Impor Excel, Tarik CBT */}
-      <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-3 shadow-xs sm:flex-row sm:items-center sm:justify-between sm:bg-transparent sm:p-0 sm:shadow-none sm:border-0">
-        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-          <button
-            type="button"
-            onClick={handleSyncFromCBT}
-            disabled={isSyncingCbt || !className || !subject}
-            className="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-            title="Tarik nilai yang sudah dikerjakan siswa dari e-Ujian CBT"
-          >
-            <svg className={`w-4 h-4 ${isSyncingCbt ? 'animate-spin' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-            </svg>
-            <span>{isSyncingCbt ? 'Menyinkronkan...' : 'Tarik Nilai dari CBT'}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={handleDownloadTemplate}
-            className="px-3.5 py-2 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold transition shadow-xs flex items-center gap-1.5 cursor-pointer"
-            title="Unduh format spreadsheet untuk penilaian offline"
-          >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-            </svg>
-            <span>Unduh Template Penilaian (.xls)</span>
-          </button>
-
-          {!isKepalaSekolah && (
-            <button
-              type="button"
-              onClick={() => setIsImportModalOpen(true)}
-              className="px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition shadow-xs flex items-center gap-1.5 cursor-pointer"
-              title="Impor nilai dari berkas Excel atau salin-tempel"
+      <Panel
+        title="Filter & Alat Penilaian"
+        subtitle="Pilih mata pelajaran, rombongan belajar, atau cari siswa tertentu."
+        icon={<Funnel size={20} weight="duotone" aria-hidden="true" />}
+      >
+        <div className="form">
+          <div className="field">
+            <label className="label" htmlFor="uas-subject">Mata Pelajaran</label>
+            <select
+              id="uas-subject"
+              value={subject}
+              onChange={(event) => setSubject(event.target.value)}
+              className="select"
             >
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 13h6m-3-3v6m5 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-              </svg>
-              <span>Impor Nilai Excel</span>
-            </button>
-          )}
-          <a
-            href="/wali-kelas"
-            className="inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 transition hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700"
+              {subjects.length === 0 ? (
+                <option value="">— Belum Ada Mapel Diampu —</option>
+              ) : (
+                subjects.map((item) => (
+                  <option key={item.code} value={item.code}>
+                    {item.code} — {item.name}
+                  </option>
+                ))
+              )}
+            </select>
+          </div>
+
+          <div className="field">
+            <label className="label" htmlFor="uas-class">Rombel Kelas</label>
+            <select
+              id="uas-class"
+              value={className}
+              onChange={(event) => setClassName(event.target.value)}
+              className="select"
+            >
+              {classes.length === 0 ? (
+                <option value="">— Belum Ada Kelas —</option>
+              ) : (
+                classes.map((item) => (
+                  <option key={item} value={item}>
+                    Kelas {item}
+                  </option>
+                ))
+              )}
+            </select>
+          </div>
+
+          <div className="field">
+            <label className="label" htmlFor="uas-search">Cari Siswa</label>
+            <input
+              id="uas-search"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Cari NISN atau nama lengkap..."
+              className="input"
+            />
+          </div>
+        </div>
+
+        {/* Bar Tombol Tambahan: Unduh Template, Impor Excel, Tarik CBT */}
+        <div className="toolbar justify-between pt-2 border-t border-[var(--border)]">
+          <div className="actions">
+            <Button
+              variant="secondary"
+              size="sm"
+              loading={isSyncingCbt}
+              onClick={handleSyncFromCBT}
+              disabled={isSyncingCbt || !className || !subject}
+              title="Tarik nilai yang sudah dikerjakan siswa dari e-Ujian CBT"
+              startIcon={<ArrowsClockwise size={16} weight="duotone" aria-hidden="true" />}
+            >
+              {isSyncingCbt ? 'Menyinkronkan...' : 'Tarik Nilai dari CBT'}
+            </Button>
+
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={handleDownloadTemplate}
+              title="Unduh format spreadsheet untuk penilaian offline"
+              startIcon={<DownloadSimple size={16} weight="duotone" aria-hidden="true" />}
+            >
+              Unduh Template Penilaian (.xls)
+            </Button>
+
+            {!isKepalaSekolah && (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => setIsImportModalOpen(true)}
+                title="Impor nilai dari berkas Excel atau salin-tempel"
+                startIcon={<FileArrowUp size={16} weight="duotone" aria-hidden="true" />}
+              >
+                Impor Nilai Excel
+              </Button>
+            )}
+
+            <Button variant="ghost" size="sm" href="/wali-kelas">
+              Rekap Wali Kelas
+            </Button>
+          </div>
+
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setShowTemplateConfig(!showTemplateConfig)}
+            startIcon={<NotePencil size={16} weight="duotone" aria-hidden="true" />}
           >
-            Rekap Wali Kelas
-          </a>
+            {showTemplateConfig ? 'Tutup Format' : 'Format Deskripsi'}
+          </Button>
         </div>
-        <div className="flex items-center justify-between gap-3 border-t border-slate-100 pt-2 text-xs text-slate-600 sm:justify-end sm:border-0 sm:pt-0">
-          <span>Terisi <strong className="text-slate-900">{filledCount}</strong>/{rows.length}</span>
-          <span className="h-1 w-1 rounded-full bg-slate-300" />
-          <span>Rata-rata <strong className="text-blue-700">{avgClassScore}</strong></span>
-        </div>
-      </div>
+      </Panel>
 
       {showTemplateConfig && (
-        <div className="p-4 rounded-xl border border-blue-100 bg-blue-50/50 space-y-3">
-          <div className="border-b border-blue-200 pb-2">
-            <h3 className="text-xs font-bold text-blue-900">
-              Konfigurasi Format Deskripsi Otomatis — Kelas {className} ({subjects.find((s) => s.code === subject)?.name || subject})
-            </h3>
-            <p className="text-[11px] text-blue-700 mt-0.5">
-              Format deskripsi rapor otomatis terisi: <strong>Predikat + Default Deskripsi</strong>
-            </p>
+        <Panel
+          title={`Konfigurasi Format Deskripsi Otomatis — Kelas ${className} (${subjects.find((s) => s.code === subject)?.name || subject})`}
+          subtitle="Format deskripsi rapor otomatis terisi: Predikat + Default Deskripsi"
+          icon={<NotePencil size={20} weight="duotone" aria-hidden="true" />}
+        >
+          <div className="form">
+            {['A', 'B', 'C', 'D'].map((pred) => {
+              const tone =
+                pred === 'A'
+                  ? 'success'
+                  : pred === 'B'
+                  ? 'info'
+                  : pred === 'C'
+                  ? 'warning'
+                  : 'danger';
+              return (
+                <Tile key={pred} tone={tone} className="field">
+                  <label className="label flex items-center gap-2" htmlFor={`uas-tpl-${pred}`}>
+                    <Badge tone={tone}>Predikat {pred}</Badge>
+                  </label>
+                  <input
+                    id={`uas-tpl-${pred}`}
+                    type="text"
+                    value={predicateTemplates[pred] || ''}
+                    onChange={(e) => setPredicateTemplates((prev) => ({ ...prev, [pred]: e.target.value }))}
+                    className="input"
+                  />
+                </Tile>
+              );
+            })}
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-            {['A', 'B', 'C', 'D'].map((pred) => (
-              <div key={pred} className="space-y-1 bg-white p-3 rounded-lg border border-slate-200">
-                <span className="font-bold text-slate-700 text-xs">Predikat {pred}</span>
-                <input
-                  type="text"
-                  value={predicateTemplates[pred] || ''}
-                  onChange={(e) => setPredicateTemplates((prev) => ({ ...prev, [pred]: e.target.value }))}
-                  className="w-full bg-white border border-slate-300 rounded px-2.5 py-1.5 text-xs outline-none focus:border-blue-500"
-                />
-              </div>
-            ))}
-          </div>
-          <div className="flex justify-end pt-2 border-t border-blue-200">
-            <button
-              type="button"
+
+          <div className="actions justify-end">
+            <Button
+              variant="secondary"
+              size="sm"
               onClick={applyTemplateToAllStudents}
-              className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold transition cursor-pointer flex items-center gap-1.5 shadow-xs"
+              startIcon={<ArrowsClockwise size={16} weight="duotone" aria-hidden="true" />}
             >
-              <span>🔄 Terapkan ke Semua Siswa Kelas {className}</span>
-            </button>
+              Terapkan ke Semua Siswa Kelas {className}
+            </Button>
           </div>
-        </div>
+        </Panel>
       )}
 
       {/* Tabel Nilai UAS */}
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs">
-        <div className="border-b border-slate-200 bg-slate-50/80 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
-            <span className="text-xs font-bold text-slate-800">
-              Daftar Siswa Kelas {className} ({visibleRows.length} Siswa Terdaftar)
-            </span>
-          </div>
-          <span className="text-[11px] font-semibold text-slate-600">
-            Mata Pelajaran: <span className="text-blue-700 font-bold">{subjects.find((s) => s.code === subject)?.name || subject}</span>
-          </span>
-        </div>
-        <div className="hidden overflow-x-auto md:block">
-          <table className="w-full text-left text-xs">
-            <thead>
-              <tr className="border-b border-slate-200 bg-slate-50 font-semibold text-slate-600">
-                <th className="py-2.5 px-3 w-12 text-center">No</th>
-                <th className="py-2.5 px-3 w-28">NISN</th>
-                <th className="py-2.5 px-3 min-w-40">Nama Siswa</th>
-                <th className="py-2.5 px-3 w-24 text-center">Nilai UAS</th>
-                <th className="py-2.5 px-3 w-20 text-center">Predikat</th>
-                <th className="py-2.5 px-3 min-w-70">Deskripsi Capaian Akhir Semester</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {visibleRows.length === 0 ? (
+      <div ref={tableRevealRef} className={`reveal ${tableVisible ? 'is-visible' : ''}`.trim()}>
+        <Panel
+          title={`Daftar Siswa Kelas ${className} (${visibleRows.length} Siswa Terdaftar)`}
+          subtitle={`Mata Pelajaran: ${subjects.find((s) => s.code === subject)?.name || subject}`}
+          icon={<Exam size={20} weight="duotone" aria-hidden="true" />}
+          badges={<Badge tone="success">UAS / ASAS</Badge>}
+        >
+          <div className="hidden md:block table-wrap">
+            <table className="table">
+              <thead>
                 <tr>
-                  <td colSpan={6} className="py-8 text-center text-slate-400">
-                    Tidak ada siswa ditemukan di kelas {className}.
-                  </td>
+                  <th className="w-12 text-center">No</th>
+                  <th className="w-28">NISN</th>
+                  <th className="min-w-40">Nama Siswa</th>
+                  <th className="w-24 text-center">Nilai UAS</th>
+                  <th className="w-20 text-center">Predikat</th>
+                  <th className="min-w-70">Deskripsi Capaian Akhir Semester</th>
                 </tr>
-              ) : (
-                paginatedRows.map((r, index) => {
-                  const pred = getPredicate(r.score);
-                  const itemNo = (currentPage - 1) * pageSize + index + 1;
-                  const predColor =
-                    pred === 'A'
-                      ? 'bg-emerald-100 text-emerald-800 font-bold'
-                      : pred === 'B'
-                      ? 'bg-blue-100 text-blue-800 font-bold'
-                      : pred === 'C'
-                      ? 'bg-amber-100 text-amber-800 font-bold'
-                      : pred === 'D'
-                      ? 'bg-rose-100 text-rose-800 font-bold'
-                      : 'bg-slate-100 text-slate-400';
+              </thead>
+              <tbody>
+                {visibleRows.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="text-center">
+                      <div className="empty">Tidak ada siswa ditemukan di kelas {className}.</div>
+                    </td>
+                  </tr>
+                ) : (
+                  paginatedRows.map((r, index) => {
+                    const pred = getPredicate(r.score);
+                    const itemNo = (currentPage - 1) * pageSize + index + 1;
+                    const predTone =
+                      pred === 'A'
+                        ? 'success'
+                        : pred === 'B'
+                        ? 'info'
+                        : pred === 'C'
+                        ? 'warning'
+                        : pred === 'D'
+                        ? 'danger'
+                        : 'primary';
 
-                  return (
-                    <tr key={r.id} className="hover:bg-slate-50/80">
-                      <td className="py-2 px-3 text-center text-slate-500">{itemNo}</td>
-                      <td className="py-2 px-3 font-mono text-slate-600">{r.nisn}</td>
-                      <td className="py-2 px-3 font-semibold text-slate-800">{r.name}</td>
-                      <td className="py-2 px-3 text-center">
+                    return (
+                      <tr key={r.id} className="is-hover">
+                        <td className="text-center">{itemNo}</td>
+                        <td>{r.nisn}</td>
+                        <td><strong>{r.name}</strong></td>
+                        <td className="text-center">
+                          <input
+                            type="number"
+                            min="0"
+                            max="100"
+                            value={r.score || ''}
+                            onChange={(e) => updateScore(r.id, e.target.value)}
+                            placeholder="-"
+                            className="input w-20 text-center"
+                            aria-label={`Nilai UAS ${r.name}`}
+                          />
+                        </td>
+                        <td className="text-center">
+                          <Badge tone={predTone}>{pred}</Badge>
+                        </td>
+                        <td>
+                          <input
+                            type="text"
+                            value={r.description || ''}
+                            onChange={(e) => updateDescription(r.id, e.target.value)}
+                            placeholder="Deskripsi capaian rapor..."
+                            className="input"
+                            aria-label={`Deskripsi UAS ${r.name}`}
+                          />
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="space-y-3 md:hidden">
+            {visibleRows.length === 0 ? (
+              <div className="empty">Tidak ada siswa ditemukan di kelas {className}.</div>
+            ) : (
+              paginatedRows.map((r, index) => {
+                const pred = getPredicate(r.score);
+                const itemNo = (currentPage - 1) * pageSize + index + 1;
+                const predTone =
+                  pred === 'A'
+                    ? 'success'
+                    : pred === 'B'
+                    ? 'info'
+                    : pred === 'C'
+                    ? 'warning'
+                    : pred === 'D'
+                    ? 'danger'
+                    : 'primary';
+
+                return (
+                  <Tile key={r.id} category="akademik" className="space-y-3">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="list-meta m-0">#{itemNo} • {r.nisn}</p>
+                        <h3 className="list-title truncate m-0 mt-1">{r.name}</h3>
+                      </div>
+                      <Badge tone={predTone} className="shrink-0">{pred}</Badge>
+                    </div>
+                    <div className="grid grid-cols-[96px_1fr] items-end gap-3">
+                      <div className="field">
+                        <label className="label" htmlFor={`uas-m-score-${r.id}`}>Nilai UAS</label>
                         <input
+                          id={`uas-m-score-${r.id}`}
                           type="number"
                           min="0"
                           max="100"
                           value={r.score || ''}
                           onChange={(e) => updateScore(r.id, e.target.value)}
                           placeholder="-"
-                          className="w-16 rounded border border-slate-300 bg-white px-2 py-1 text-center font-bold text-slate-800 outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-100"
+                          className="input text-center"
                         />
-                      </td>
-                      <td className="py-2 px-3 text-center">
-                        <span className={`inline-block w-7 py-0.5 rounded text-[11px] ${predColor}`}>
-                          {pred}
-                        </span>
-                      </td>
-                      <td className="py-2 px-3">
+                      </div>
+                      <div className="field">
+                        <label className="label" htmlFor={`uas-m-desc-${r.id}`}>Deskripsi capaian</label>
                         <input
+                          id={`uas-m-desc-${r.id}`}
                           type="text"
                           value={r.description || ''}
                           onChange={(e) => updateDescription(r.id, e.target.value)}
-                          placeholder="Deskripsi capaian rapor..."
-                          className="w-full rounded border border-slate-200 bg-white px-2.5 py-1 text-xs text-slate-700 outline-none focus:border-blue-600"
+                          placeholder="Tulis deskripsi capaian..."
+                          className="input"
                         />
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
-
-        <div className="space-y-3 p-3 md:hidden">
-          {visibleRows.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-slate-300 px-4 py-8 text-center text-xs text-slate-400">
-              Tidak ada siswa ditemukan di kelas {className}.
-            </div>
-          ) : (
-            paginatedRows.map((r, index) => {
-              const pred = getPredicate(r.score);
-              const itemNo = (currentPage - 1) * pageSize + index + 1;
-              const predColor =
-                pred === 'A' ? 'bg-emerald-100 text-emerald-800' :
-                pred === 'B' ? 'bg-blue-100 text-blue-800' :
-                pred === 'C' ? 'bg-amber-100 text-amber-800' :
-                pred === 'D' ? 'bg-rose-100 text-rose-800' :
-                'bg-slate-100 text-slate-400';
-
-              return (
-                <article key={r.id} className="rounded-xl border border-slate-200 bg-white p-3 shadow-xs">
-                  <div className="mb-3 flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">#{itemNo} • {r.nisn}</p>
-                      <h3 className="mt-1 truncate text-sm font-bold text-slate-800">{r.name}</h3>
+                      </div>
                     </div>
-                    <span className={`shrink-0 rounded-lg px-2.5 py-1 text-xs font-bold ${predColor}`}>{pred}</span>
-                  </div>
-                  <div className="grid grid-cols-[96px_1fr] items-center gap-3">
-                    <label className="text-[11px] font-semibold text-slate-500">
-                      Nilai UAS
-                      <input
-                        type="number"
-                        min="0"
-                        max="100"
-                        value={r.score || ''}
-                        onChange={(e) => updateScore(r.id, e.target.value)}
-                        placeholder="-"
-                        className="mt-1 w-full rounded-lg border border-slate-300 px-2 py-2 text-center text-sm font-bold text-slate-800 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
-                      />
-                    </label>
-                    <label className="text-[11px] font-semibold text-slate-500">
-                      Deskripsi capaian
-                      <input
-                        type="text"
-                        value={r.description || ''}
-                        onChange={(e) => updateDescription(r.id, e.target.value)}
-                        placeholder="Tulis deskripsi capaian..."
-                        className="mt-1 w-full rounded-lg border border-slate-200 px-2.5 py-2 text-xs text-slate-700 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
-                      />
-                    </label>
-                  </div>
-                </article>
-              );
-            })
-          )}
-        </div>
+                  </Tile>
+                );
+              })
+            )}
+          </div>
 
-        {/* Paginasi Nilai UAS */}
-        <Pagination
-          currentPage={currentPage}
-          totalItems={visibleRows.length}
-          pageSize={pageSize}
-          onPageChange={setCurrentPage}
-          onPageSizeChange={(newSize) => {
-            setPageSize(newSize);
-            setCurrentPage(1);
-          }}
-          pageSizeOptions={[10, 20, 32]}
-          itemLabel="siswa"
-        />
+          {/* Paginasi Nilai UAS */}
+          <Pagination
+            currentPage={currentPage}
+            totalItems={visibleRows.length}
+            pageSize={pageSize}
+            onPageChange={setCurrentPage}
+            onPageSizeChange={(newSize) => {
+              setPageSize(newSize);
+              setCurrentPage(1);
+            }}
+            pageSizeOptions={[10, 20, 32]}
+            itemLabel="siswa"
+          />
+        </Panel>
       </div>
 
       {/* Action Bar Simpan Nilai */}
-      <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-xl bg-slate-50 border border-slate-200 shadow-xs">
-        <div className="flex items-center gap-2 text-xs text-slate-600">
-          {saveMessage ? (
-            <span className="font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200">
-              {saveMessage}
-            </span>
-          ) : (
-            <span>Periksa kembali nilai siswa sebelum menyimpan ke database e-Rapor.</span>
-          )}
-        </div>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={handleSaveGrades}
-            disabled={isSaving || rows.length === 0}
-            className="rounded-xl bg-blue-600 hover:bg-blue-700 text-white px-6 py-2.5 text-xs font-bold transition shadow-sm cursor-pointer flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            {isSaving ? (
-              <>
-                <svg className="w-4 h-4 animate-spin" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                </svg>
-                <span>Menyimpan ke e-Rapor...</span>
-              </>
+      <Panel>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0">
+            {saved && saveMessage ? (
+              <div className="alert alert-success">{saveMessage}</div>
+            ) : saveMessage ? (
+              <div className="alert alert-info">{saveMessage}</div>
             ) : (
-              <>
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4" />
-                </svg>
-                <span>Simpan Nilai UAS ke e-Rapor</span>
-              </>
+              <span className="hint">Periksa kembali nilai siswa sebelum menyimpan ke database e-Rapor.</span>
             )}
-          </button>
+          </div>
+          <div className="actions">
+            <Button
+              variant="primary"
+              loading={isSaving}
+              onClick={handleSaveGrades}
+              disabled={isSaving || rows.length === 0}
+              startIcon={<FloppyDisk size={16} weight="duotone" aria-hidden="true" />}
+            >
+              {isSaving ? 'Menyimpan ke e-Rapor...' : 'Simpan Nilai UAS ke e-Rapor'}
+            </Button>
+          </div>
         </div>
-      </div>
+      </Panel>
 
       {/* Modal Impor Nilai Excel */}
       {isImportModalOpen && (
         <ImportGradesModal
           isOpen={isImportModalOpen}
           onClose={() => setIsImportModalOpen(false)}
-          onApply={handleApplyImportedGrades}
-          students={rows}
+          currentRows={rows}
           className={className}
+          subjectName={subjects.find((item) => item.code === subject)?.name || subject}
           subjectCode={subject}
+          onApplyGrades={handleApplyImportedGrades}
         />
       )}
     </div>

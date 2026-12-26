@@ -9,6 +9,7 @@ import (
 	"github.com/sso/sso-be/libraries/middleware"
 	"github.com/sso/sso-be/libraries/responses"
 	"github.com/sso/sso-be/sso/module/admin_access/domain"
+	authdomain "github.com/sso/sso-be/sso/module/auth/domain"
 )
 
 type AdminAccessHandler struct {
@@ -33,73 +34,96 @@ func actorRole(c *fiber.Ctx) string {
 	return ""
 }
 
-func requireSuperAdmin(c *fiber.Ctx) error {
-	if actorRole(c) != "SUPER_ADMIN" {
-		return c.Status(http.StatusForbidden).JSON(responses.Fail("FORBIDDEN", "akses ditolak: hanya Super Admin yang dapat mengelola delegasi hak modul admin"))
+func actorUsername(c *fiber.Ctx) string {
+	if v, ok := c.Locals("username").(string); ok {
+		return strings.Clone(strings.TrimSpace(v))
 	}
-	return c.Next()
+	return ""
+}
+
+func isCentralAdminActor(c *fiber.Ctx) bool {
+	return actorRole(c) == "ADMIN" && strings.EqualFold(actorUsername(c), authdomain.CentralAdminUsername)
 }
 
 func (h *AdminAccessHandler) RegisterRoutes(app *fiber.App, authMw *middleware.AuthorizationMiddleware) {
 	if authMw == nil {
 		return
 	}
-	api := app.Group("/api", authMw.Authenticate())
-
-	api.Get("/me/access", h.GetMyAccess)
-	api.Get("/admin/modules", h.GetModuleCatalog)
-	api.Get("/admin/permissions", requireSuperAdmin, h.ListAllPermissions)
-	api.Get("/admin/permissions/:user_id", h.GetUserPermissions)
-	api.Put("/admin/permissions/:user_id", requireSuperAdmin, h.UpdateUserPermissions)
-
-	api.Get("/notifications", h.GetNotifications)
-	api.Put("/notifications/read-all", h.MarkAllNotificationsRead)
-	api.Put("/notifications/:id/read", h.MarkNotificationRead)
+	auth := authMw.Authenticate()
+	app.Get("/api/me/access", auth, h.GetMyAccess)
+	app.Get("/api/me/positions", auth, h.GetMyPositions)
+	app.Get("/api/admin/modules", auth, h.GetModuleCatalog)
+	app.Get("/api/admin/positions/catalog", auth, h.GetPositionCatalog)
+	app.Get("/api/admin/positions", auth, h.ListSchoolPositions)
+	app.Post("/api/admin/positions", auth, h.AssignSchoolPosition)
+	app.Delete("/api/admin/positions/:id", auth, h.DeleteSchoolPosition)
+	app.Get("/api/notifications", auth, h.GetNotifications)
+	app.Put("/api/notifications/read-all", auth, h.MarkAllNotificationsRead)
+	app.Put("/api/notifications/:id/read", auth, h.MarkNotificationRead)
 }
 
 func (h *AdminAccessHandler) GetMyAccess(c *fiber.Ctx) error {
-	res, err := h.useCase.GetMyAccess(c.Context(), actorID(c), actorRole(c))
+	role := actorRole(c)
+	if role == "ADMIN" && !strings.EqualFold(actorUsername(c), authdomain.CentralAdminUsername) {
+		role = ""
+	}
+	res, err := h.useCase.GetMyAccess(c.Context(), actorID(c), role)
 	if err != nil {
 		return c.Status(http.StatusInternalServerError).JSON(responses.Fail("SYSTEM_ERROR", err.Error()))
 	}
 	return c.Status(http.StatusOK).JSON(responses.Success(res, "Data hak akses modul berhasil dimuat"))
 }
 
-func (h *AdminAccessHandler) GetModuleCatalog(c *fiber.Ctx) error {
-	return c.Status(http.StatusOK).JSON(responses.Success(h.useCase.GetModuleCatalog(), "Daftar modul Admin Hub berhasil dimuat"))
-}
-
-func (h *AdminAccessHandler) ListAllPermissions(c *fiber.Ctx) error {
-	list, err := h.useCase.ListAllPermissions(c.Context())
+func (h *AdminAccessHandler) GetMyPositions(c *fiber.Ctx) error {
+	list, err := h.useCase.ListUserPositions(c.Context(), actorID(c))
 	if err != nil {
 		return c.Status(http.StatusInternalServerError).JSON(responses.Fail("SYSTEM_ERROR", err.Error()))
 	}
-	return c.Status(http.StatusOK).JSON(responses.Success(list, "Daftar delegasi sub-admin berhasil dimuat"))
+	return c.Status(http.StatusOK).JSON(responses.Success(list, "Daftar jabatan pengguna berhasil dimuat"))
 }
 
-func (h *AdminAccessHandler) GetUserPermissions(c *fiber.Ctx) error {
-	targetUserID := strings.Clone(strings.TrimSpace(c.Params("user_id")))
-	if actorRole(c) != "SUPER_ADMIN" && !strings.EqualFold(actorID(c), targetUserID) {
-		return c.Status(http.StatusForbidden).JSON(responses.Fail("FORBIDDEN", "akses ditolak: hanya Super Admin atau pemilik akun yang dapat melihat izin ini"))
-	}
-	list, err := h.useCase.GetUserPermissions(c.Context(), targetUserID)
+func (h *AdminAccessHandler) GetPositionCatalog(c *fiber.Ctx) error {
+	return c.Status(http.StatusOK).JSON(responses.Success(h.useCase.GetPositionCatalog(), "Katalog jabatan sekolah berhasil dimuat"))
+}
+
+func (h *AdminAccessHandler) ListSchoolPositions(c *fiber.Ctx) error {
+	ay := strings.Clone(strings.TrimSpace(c.Query("academic_year")))
+	code := strings.Clone(strings.TrimSpace(c.Query("position_code")))
+	list, err := h.useCase.ListSchoolPositions(c.Context(), ay, code)
 	if err != nil {
-		return c.Status(http.StatusBadRequest).JSON(responses.Fail("BAD_REQUEST", err.Error()))
+		return c.Status(http.StatusInternalServerError).JSON(responses.Fail("SYSTEM_ERROR", err.Error()))
 	}
-	return c.Status(http.StatusOK).JSON(responses.Success(list, "Detail hak modul pengguna berhasil dimuat"))
+	return c.Status(http.StatusOK).JSON(responses.Success(list, "Daftar Struktur Jabatan Sekolah berhasil dimuat"))
 }
 
-func (h *AdminAccessHandler) UpdateUserPermissions(c *fiber.Ctx) error {
-	targetUserID := strings.Clone(strings.TrimSpace(c.Params("user_id")))
-	var req domain.UpdateUserPermissionsRequest
+func (h *AdminAccessHandler) AssignSchoolPosition(c *fiber.Ctx) error {
+	if !isCentralAdminActor(c) {
+		return c.Status(http.StatusForbidden).JSON(responses.Fail("FORBIDDEN", "Hanya Admin Utama yang dapat mengatur Struktur Jabatan Sekolah"))
+	}
+	var req domain.AssignPositionRequest
 	if err := c.BodyParser(&req); err != nil {
-		return c.Status(http.StatusBadRequest).JSON(responses.Fail("BAD_REQUEST", err.Error()))
+		return c.Status(http.StatusBadRequest).JSON(responses.Fail("VALIDATION_ERROR", "Format permintaan tidak valid"))
 	}
-	updated, err := h.useCase.UpdateUserPermissions(c.Context(), targetUserID, actorID(c), req.Permissions)
+	pos, err := h.useCase.AssignSchoolPosition(c.Context(), actorID(c), req)
 	if err != nil {
-		return c.Status(http.StatusBadRequest).JSON(responses.Fail("BAD_REQUEST", err.Error()))
+		return c.Status(http.StatusBadRequest).JSON(responses.Fail("VALIDATION_ERROR", err.Error()))
 	}
-	return c.Status(http.StatusOK).JSON(responses.Success(updated, "Delegasi hak sub-admin berhasil diperbarui"))
+	return c.Status(http.StatusOK).JSON(responses.Success(pos, "Jabatan sekolah berhasil ditetapkan"))
+}
+
+func (h *AdminAccessHandler) DeleteSchoolPosition(c *fiber.Ctx) error {
+	if !isCentralAdminActor(c) {
+		return c.Status(http.StatusForbidden).JSON(responses.Fail("FORBIDDEN", "Hanya Admin Utama yang dapat menghapus penugasan jabatan"))
+	}
+	id := strings.Clone(strings.TrimSpace(c.Params("id")))
+	if err := h.useCase.DeleteSchoolPosition(c.Context(), id); err != nil {
+		return c.Status(http.StatusBadRequest).JSON(responses.Fail("VALIDATION_ERROR", err.Error()))
+	}
+	return c.Status(http.StatusOK).JSON(responses.Success(fiber.Map{"deleted": true}, "Penugasan jabatan berhasil dicabut"))
+}
+
+func (h *AdminAccessHandler) GetModuleCatalog(c *fiber.Ctx) error {
+	return c.Status(http.StatusOK).JSON(responses.Success(h.useCase.GetModuleCatalog(), "Daftar modul Admin Hub berhasil dimuat"))
 }
 
 func (h *AdminAccessHandler) GetNotifications(c *fiber.Ctx) error {

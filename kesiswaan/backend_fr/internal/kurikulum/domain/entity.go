@@ -11,16 +11,25 @@ import (
 )
 
 const (
-	DocTypeRPP       = "RPP"
-	DocTypeModulAjar = "MODUL_AJAR"
-	DocTypeRPE       = "RPE"
-	DocTypeCP        = "CP"
-	DocTypeTP        = "TP"
-	DocTypeATP       = "ATP"
-	DocTypeProta     = "PROTA"
-	DocTypePromes    = "PROMES"
-	DocTypeBedahCP   = "BEDAH_CP"
-	DocTypeLKPD      = "LKPD"
+	DocTypeRPP                = "RPP"
+	DocTypeModulAjar          = "MODUL_AJAR"
+	DocTypeRPE                = "RPE"
+	DocTypeCP                 = "CP"
+	DocTypeTP                 = "TP"
+	DocTypeATP                = "ATP"
+	DocTypeProta              = "PROTA"
+	DocTypePromes             = "PROMES"
+	DocTypeBedahCP            = "BEDAH_CP"
+	DocTypeLKPD               = "LKPD"
+	DocTypeCover              = "COVER"
+	DocTypeKalender           = "KALENDER"
+	DocTypePaket              = "PAKET_PERANGKAT"
+	DocTypeAnalisisKompetensi = "ANALISIS_KOMPETENSI"
+	DocTypeAnalisisSKL        = "ANALISIS_SKL"
+	DocTypeJurnalMengajar     = "JURNAL_MENGAJAR"
+	DocTypeKKTP               = "KKTP"
+	DocTypePemetaanPenilaian  = "PEMETAAN_PENILAIAN"
+	DocTypeIPK                = "IPK"
 
 	StatusDraft     = "DRAFT"
 	StatusPublished = "PUBLISHED"
@@ -54,11 +63,20 @@ type TeachingDocument struct {
 	AITokensUsed      int             `json:"ai_tokens_used" gorm:"column:ai_tokens_used"`
 	Version            int             `json:"version" gorm:"column:version"`
 	ParentDocID        *string         `json:"parent_doc_id,omitempty" gorm:"column:parent_doc_id"`
-	TemplateID         *string         `json:"template_id,omitempty" gorm:"column:template_id"`
-	TemplateVersion    *int            `json:"template_version,omitempty" gorm:"column:template_version"`
-	TemplateValuesJSON json.RawMessage `json:"template_values_json,omitempty" gorm:"column:template_values_json;type:jsonb;default:'{}'"`
-	CreatedAt          time.Time       `json:"created_at" gorm:"column:created_at"`
-	UpdatedAt         time.Time       `json:"updated_at" gorm:"column:updated_at"`
+	TemplateID              *string         `json:"template_id,omitempty" gorm:"column:template_id"`
+	TemplateVersion         *int            `json:"template_version,omitempty" gorm:"column:template_version"`
+	TemplateValuesJSON      json.RawMessage `json:"template_values_json,omitempty" gorm:"column:template_values_json;type:jsonb;default:'{}'"`
+	WorkflowStage           string          `json:"workflow_stage" gorm:"column:workflow_stage;default:'draf'"`
+	TeacherApprovedAt       *time.Time      `json:"teacher_approved_at,omitempty" gorm:"column:teacher_approved_at"`
+	PrincipalApprovalStatus string          `json:"principal_approval_status" gorm:"column:principal_approval_status;default:'PENDING'"`
+	PrincipalApprovedBy     string          `json:"principal_approved_by,omitempty" gorm:"column:principal_approved_by"`
+	PrincipalApprovedName   string          `json:"principal_approved_name,omitempty" gorm:"column:principal_approved_name"`
+	PrincipalApprovedNIP    string          `json:"principal_approved_nip,omitempty" gorm:"column:principal_approved_nip"`
+	PrincipalApprovedAt     *time.Time      `json:"principal_approved_at,omitempty" gorm:"column:principal_approved_at"`
+	PrincipalSignatureCode  string          `json:"principal_signature_code,omitempty" gorm:"column:principal_signature_code"`
+	PrincipalNote           string          `json:"principal_note,omitempty" gorm:"column:principal_note"`
+	CreatedAt               time.Time       `json:"created_at" gorm:"column:created_at"`
+	UpdatedAt               time.Time       `json:"updated_at" gorm:"column:updated_at"`
 }
 
 func (TeachingDocument) TableName() string { return "kurikulum.teaching_documents" }
@@ -69,6 +87,7 @@ type DocumentIdentity struct {
 	PertemuanKe  string `json:"pertemuan_ke"`
 	MateriPokok  string `json:"materi_pokok"`
 	ProfilP5     string `json:"profil_p5"`
+	GuruNIP      string `json:"guru_nip,omitempty"`
 }
 
 type RubricRow struct {
@@ -105,15 +124,17 @@ type TeachingDocumentContent struct {
 }
 
 type DocumentFilter struct {
-	AcademicYear string
-	Semester     string
-	SubjectCode  string
-	GradeLevel   string
-	DocType      string
-	Status       string
-	Scope        string // "mine" | "shared" | "all"
-	TeacherID    string
-	Search       string
+	AcademicYear    string
+	Semester        string
+	SubjectCode     string
+	GradeLevel      string
+	DocType         string
+	Status          string
+	Scope           string // "mine" | "shared" | "all"
+	TeacherID       string
+	FilterTeacherID string
+	ActorRole       string
+	Search          string
 }
 
 type SubjectFolderSummary struct {
@@ -281,6 +302,8 @@ type Repository interface {
 	DeleteTemplate(ctx context.Context, id string) error
 
 	ListTeacherSchedules(ctx context.Context, teacherID, teacherName, academicYear, semester string) ([]TeacherScheduleRow, error)
+	ListScheduleTeachers(ctx context.Context, academicYear, semester string) ([]TeacherIdentity, error)
+	ListDistinctAcademicYears(ctx context.Context) ([]string, error)
 	ListAISessions(ctx context.Context, guruID, documentID, templateID string, limit int) ([]AISession, error)
 	GetAISessionByID(ctx context.Context, id string) (*AISession, error)
 	CreateAISession(ctx context.Context, s *AISession) error
@@ -289,6 +312,7 @@ type Repository interface {
 
 type UseCase interface {
 	ListFolders(ctx context.Context, academicYear, semester, teacherID string) ([]SubjectFolderSummary, error)
+	ListTeacherFolders(ctx context.Context, f TeacherFolderFilter) (*TeacherFoldersResponse, error)
 	ListDocuments(ctx context.Context, f DocumentFilter) ([]TeachingDocument, error)
 	GetDocument(ctx context.Context, id string) (*TeachingDocument, error)
 	CreateDocument(ctx context.Context, actorID, actorName string, req SaveDocumentRequest) (*TeachingDocument, error)
@@ -318,12 +342,20 @@ type UseCase interface {
 
 	ListTemplates(ctx context.Context, actorRole string, f TemplateFilter) ([]DocumentTemplate, error)
 	GetTemplate(ctx context.Context, actorRole, id string) (*DocumentTemplate, error)
+	ResolveTemplate(ctx context.Context, docType, subjectCode string) (*DocumentTemplate, error)
 	UploadTemplate(ctx context.Context, actorID string, req UploadTemplateRequest, fileName string, docxBytes []byte) (*UploadTemplateResponse, error)
+	ReplaceTemplateFile(ctx context.Context, actorID, id, fileName string, rawBytes []byte) (*UploadTemplateResponse, error)
+	DownloadTemplateSource(ctx context.Context, actorRole, id string) (fileName, contentType string, payload []byte, err error)
 	UpdateTemplate(ctx context.Context, actorID, id string, req UpdateTemplateRequest) (*DocumentTemplate, error)
 	PreviewTemplate(ctx context.Context, id string, req PreviewTemplateRequest) (fileName, contentType string, payload []byte, err error)
 	DeleteTemplate(ctx context.Context, actorID, id string) (archived bool, err error)
 
 	GetTeachingContext(ctx context.Context, actorID, actorName, academicYear, semester string) (*TeachingContextResponse, error)
+	GetKurikulumMeta(ctx context.Context, actorID, actorName string) (*KurikulumMetaResponse, error)
+	GetPublicKurikulumMeta(ctx context.Context) (*KurikulumMetaResponse, error)
+	ListPublicTeacherFolders(ctx context.Context, f TeacherFolderFilter) (*TeacherFoldersResponse, error)
+	DownloadPublicUploadedDocument(ctx context.Context, docID string) (fileName, contentType string, payload []byte, err error)
+	ExportPublicDocument(ctx context.Context, docID, format string) (fileName, contentType string, payload []byte, err error)
 	ListAISessions(ctx context.Context, actorID, documentID, templateID string) ([]AISession, error)
 	CreateAISession(ctx context.Context, actorID, actorName string, req CreateSessionRequest) (*AISession, error)
 	GetAISession(ctx context.Context, actorID, actorRole, id string) (*AISession, error)
@@ -331,6 +363,36 @@ type UseCase interface {
 	FillTemplateFromSession(ctx context.Context, actorID, actorRole, sessionID string, req FillTemplateRequest) (*FillTemplateResponse, error)
 	ReviseSessionField(ctx context.Context, actorID, actorRole, sessionID string, req ReviseFieldRequest) (*ReviseFieldResponse, error)
 	CheckSessionConsistency(ctx context.Context, actorID, actorRole, sessionID string, req CheckConsistencyRequest) (*CheckConsistencyResponse, error)
+
+	ListCPReferences(ctx context.Context, subjectCode, subjectName, fase string) ([]CPReference, error)
+	ListAdminCPReferences(ctx context.Context, actorRole, subjectCode, subjectName, fase, verificationStatus string) ([]CPReference, error)
+	ImportCPReferences(ctx context.Context, actorRole string, req ImportCPReferencesRequest) ([]CPReference, error)
+	VerifyCPReferences(ctx context.Context, actorID, actorRole, actorName string, req VerifyCPReferencesRequest) ([]CPReference, error)
+	GetEffectiveWeeks(ctx context.Context, academicYear, semester string) (*EffectiveWeeksResponse, error)
+	SaveAcademicCalendar(ctx context.Context, actorID, actorRole, actorName string, req SaveAcademicCalendarRequest) (*EffectiveWeeksResponse, error)
+	CalculateAllocation(ctx context.Context, req CalculateAllocationRequest) (*CalculateAllocationResponse, error)
+	ValidateModulAllocation(ctx context.Context, req ModulAjarAllocationInput) ModulAjarValidationResult
+	ListAssistantSessions(ctx context.Context, actorID, documentID string) ([]AssistantSessionResponse, error)
+	CreateAssistantSession(ctx context.Context, actorID, actorName string, req CreateAssistantSessionRequest) (*AssistantSessionResponse, error)
+	CreateModulSessionFromATP(ctx context.Context, actorID, actorName string, req CreateModulFromATPRequest) (*AssistantSessionResponse, error)
+	GenerateModulSection(ctx context.Context, actorID, actorRole, sessionID string, req GenerateModulSectionRequest) (*AssistantSessionResponse, error)
+	GetAssistantSession(ctx context.Context, actorID, actorRole, id string) (*AssistantSessionResponse, error)
+	SendAssistantChat(ctx context.Context, actorID, actorRole, sessionID string, req AssistantChatRequest) (*AssistantChatResponse, error)
+	ApplyAssistantProposal(ctx context.Context, actorID, actorRole, sessionID, messageID string) (*AssistantSessionResponse, error)
+	DismissAssistantProposal(ctx context.Context, actorID, actorRole, sessionID, messageID string) (*AssistantSessionResponse, error)
+	SaveAssistantDraft(ctx context.Context, actorID, actorRole, sessionID string, req SaveAssistantDraftRequest) (*AssistantSessionResponse, error)
+	ApproveAssistantSession(ctx context.Context, actorID, actorRole, sessionID string) (*AssistantSessionResponse, error)
+	FinalizeAssistantSession(ctx context.Context, actorID, actorRole, sessionID string) (*AssistantSessionResponse, error)
+	SaveAssistantSession(ctx context.Context, actorID, actorRole, sessionID string) (*AssistantSessionResponse, error)
+	CreateNewAssistantVersion(ctx context.Context, actorID, actorRole, sessionID string) (*AssistantSessionResponse, error)
+	ListPrincipalApprovalDocuments(ctx context.Context, status string) ([]TeachingDocument, error)
+	ReviewPrincipalApproval(ctx context.Context, actorID, actorRole, actorName, docID string, req PrincipalApprovalRequest) (*TeachingDocument, error)
+	ListDocumentVersions(ctx context.Context, actorID, actorRole, docID string) ([]DocumentVersion, error)
+	DownloadDocumentVersion(ctx context.Context, actorID, actorRole, docID string, version int, format string) (fileName, contentType string, payload []byte, err error)
+	GeneratePackageForSession(ctx context.Context, actorID, actorRole, sessionID string) (*AssistantSessionResponse, error)
+	ListSessionPackages(ctx context.Context, actorID, actorRole, sessionID string) ([]DocumentPackage, error)
+	DownloadPackageFile(ctx context.Context, actorID, actorRole, packageID, docType string) (fileName, contentType string, payload []byte, err error)
+	ListApprovedModuleMeetings(ctx context.Context, filter ApprovedMeetingFilter) ([]ApprovedModuleMeeting, error)
 }
 
 func NormalizeDocType(raw string) (string, error) {
@@ -339,10 +401,13 @@ func NormalizeDocType(raw string) (string, error) {
 		return DocTypeRPP, nil
 	}
 	switch s {
-	case DocTypeRPP, DocTypeModulAjar, DocTypeRPE, DocTypeCP, DocTypeTP, DocTypeATP, DocTypeProta, DocTypePromes, DocTypeBedahCP, DocTypeLKPD:
+	case DocTypeRPP, DocTypeModulAjar, DocTypeRPE, DocTypeCP, DocTypeTP, DocTypeATP,
+		DocTypeProta, DocTypePromes, DocTypeBedahCP, DocTypeLKPD,
+		DocTypeCover, DocTypeKalender, DocTypePaket, DocTypeAnalisisKompetensi, DocTypeAnalisisSKL,
+		DocTypeJurnalMengajar, DocTypeKKTP, DocTypePemetaanPenilaian, DocTypeIPK:
 		return s, nil
 	default:
-		return "", fmt.Errorf("jenis perangkat ajar '%s' tidak valid (gunakan RPP, MODUL_AJAR, RPE, CP, TP, ATP, PROTA, PROMES, BEDAH_CP, atau LKPD)", raw)
+		return "", fmt.Errorf("jenis perangkat ajar '%s' tidak valid", raw)
 	}
 }
 

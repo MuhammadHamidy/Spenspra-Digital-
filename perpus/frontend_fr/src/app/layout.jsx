@@ -1,4 +1,5 @@
 import './globals.css';
+import './design-system.css';
 import { AppRouterCacheProvider } from '@mui/material-nextjs/v15-appRouter';
 import ThemeRegistry from '@/theme/ThemeRegistry';
 import AppLayoutWrapper from '@/components/AppLayoutWrapper';
@@ -15,7 +16,7 @@ export const metadata = {
 export default function RootLayout({ children }) {
   return (
     <html lang="id">
-      <body className="antialiased bg-[#F8F9FC] text-[#172033] min-h-screen font-sans">
+      <body className="antialiased min-h-screen font-sans">
         <AppRouterCacheProvider>
           <ThemeRegistry>
             <AppLayoutWrapper>{children}</AppLayoutWrapper>

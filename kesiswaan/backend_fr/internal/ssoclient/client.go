@@ -30,37 +30,72 @@ type Person struct {
 }
 
 type Course struct {
-	ID          string `json:"id"`
-	Code        string `json:"code"`
-	Name        string `json:"name"`
-	Description string `json:"description"`
+	ID          string         `json:"id"`
+	Code        string         `json:"code"`
+	Name        string         `json:"name"`
+	SKS         int            `json:"sks"`
+	JPPerGrade  map[string]int `json:"jp_per_grade,omitempty"`
+	Description string         `json:"description"`
+}
+
+// ResolveJP mengembalikan JP per minggu untuk tingkat tertentu ("7"/"8"/"9"),
+// atau fallback ke nilai default SKS bila belum diatur per tingkat.
+func (c Course) ResolveJP(grade string) int {
+	up := strings.ToUpper(strings.TrimSpace(grade))
+	up = strings.TrimSpace(strings.TrimPrefix(up, "KELAS"))
+	var key string
+	switch {
+	case strings.HasPrefix(up, "IX") || strings.HasPrefix(up, "9"):
+		key = "9"
+	case strings.HasPrefix(up, "VIII") || strings.HasPrefix(up, "8"):
+		key = "8"
+	case strings.HasPrefix(up, "VII") || strings.HasPrefix(up, "7"):
+		key = "7"
+	}
+	if key != "" && len(c.JPPerGrade) > 0 {
+		if v := c.JPPerGrade[key]; v > 0 {
+			return v
+		}
+	}
+	return c.SKS
 }
 
 type SchoolClass struct {
-	ID          string `json:"id"`
-	Code        string `json:"code"`
-	ClassCode   string `json:"class_code"`
-	Name        string `json:"name"`
-	GradeLevel  string `json:"grade_level"`
-	Room        string `json:"room"`
-	Homeroom    string `json:"homeroom"`
+	ID           string `json:"id"`
+	Code         string `json:"code"`
+	ClassCode    string `json:"class_code"`
+	Name         string `json:"name"`
+	GradeLevel   string `json:"grade_level"`
+	CourseID     string `json:"course_id,omitempty"`
+	CourseCode   string `json:"course_code,omitempty"`
+	CourseName   string `json:"course_name,omitempty"`
+	TeacherID    string `json:"teacher_id,omitempty"`
+	DosenID      string `json:"dosen_id,omitempty"`
+	TeacherName  string `json:"teacher_name,omitempty"`
+	AcademicYear string `json:"academic_year,omitempty"`
+	Room         string `json:"room,omitempty"`
+	Homeroom     string `json:"homeroom,omitempty"`
 }
 
 type AcademicPeriod struct {
-	Year      string `json:"year"`
-	Semester  string `json:"semester"`
-	StartDate string `json:"start_date"`
-	EndDate   string `json:"end_date"`
-	KKM       int    `json:"kkm"`
+	Year           string   `json:"year"`
+	Semester       string   `json:"semester"`
+	StartDate      string   `json:"start_date"`
+	EndDate        string   `json:"end_date"`
+	StartDateCamel string   `json:"startDate,omitempty"`
+	EndDateCamel   string   `json:"endDate,omitempty"`
+	KKM            int      `json:"kkm"`
+	AcademicYears  []string `json:"academic_years,omitempty"`
 }
 
 type CalendarEvent struct {
-	ID          string `json:"id"`
-	Title       string `json:"title"`
-	Category    string `json:"category"`
-	StartDate   string `json:"start_date"`
-	EndDate     string `json:"end_date"`
-	Description string `json:"description"`
+	ID             string `json:"id"`
+	Title          string `json:"title"`
+	Category       string `json:"category"`
+	StartDate      string `json:"start_date"`
+	EndDate        string `json:"end_date"`
+	Description    string `json:"description"`
+	IsNonEffective *bool  `json:"is_non_effective,omitempty"`
 }
 
 type GradeComponentInput struct {
@@ -223,6 +258,22 @@ func (c *Client) ListPeople(ctx context.Context, authHeader, personType string) 
 	return env.Data, nil
 }
 
+func (c *Client) ListPublicTeachers(ctx context.Context) ([]Person, error) {
+	cacheKey := "public_teachers"
+	if v, ok := c.getCache(cacheKey); ok {
+		return v.([]Person), nil
+	}
+	var env struct {
+		Success bool     `json:"success"`
+		Data    []Person `json:"data"`
+	}
+	if err := c.doJSON(ctx, http.MethodGet, c.ssoBaseURL+"/api/public/teachers", "", nil, &env); err != nil {
+		return nil, err
+	}
+	c.setCache(cacheKey, env.Data, 60*time.Second)
+	return env.Data, nil
+}
+
 func (c *Client) ListTeachers(ctx context.Context, authHeader string) ([]Person, error) {
 	all, err := c.ListPeople(ctx, authHeader, "")
 	if err != nil {
@@ -354,10 +405,21 @@ func (c *Client) ListCourses(ctx context.Context, authHeader string) ([]Course, 
 		Success bool     `json:"success"`
 		Data    []Course `json:"data"`
 	}
-	if err := c.doJSON(ctx, http.MethodGet, c.ssoBaseURL+"/api/school/courses", authHeader, nil, &env); err != nil {
+	var err error
+	if strings.TrimSpace(c.raporBaseURL) != "" {
+		err = c.doJSON(ctx, http.MethodGet, c.raporBaseURL+"/api/school/courses", authHeader, nil, &env)
+	} else {
+		err = fmt.Errorf("raporBaseURL kosong")
+	}
+	if err != nil && strings.TrimSpace(c.ssoBaseURL) != "" && c.ssoBaseURL != c.raporBaseURL {
+		err = c.doJSON(ctx, http.MethodGet, c.ssoBaseURL+"/api/school/courses", authHeader, nil, &env)
+	}
+	if err != nil {
 		return nil, err
 	}
-	c.setCache("courses", env.Data, 60*time.Second)
+	if len(env.Data) > 0 {
+		c.setCache("courses", env.Data, 60*time.Second)
+	}
 	return env.Data, nil
 }
 
@@ -369,10 +431,21 @@ func (c *Client) ListClasses(ctx context.Context, authHeader string) ([]SchoolCl
 		Success bool          `json:"success"`
 		Data    []SchoolClass `json:"data"`
 	}
-	if err := c.doJSON(ctx, http.MethodGet, c.ssoBaseURL+"/api/school/classes", authHeader, nil, &env); err != nil {
+	var err error
+	if strings.TrimSpace(c.raporBaseURL) != "" {
+		err = c.doJSON(ctx, http.MethodGet, c.raporBaseURL+"/api/school/classes", authHeader, nil, &env)
+	} else {
+		err = fmt.Errorf("raporBaseURL kosong")
+	}
+	if err != nil && strings.TrimSpace(c.ssoBaseURL) != "" && c.ssoBaseURL != c.raporBaseURL {
+		err = c.doJSON(ctx, http.MethodGet, c.ssoBaseURL+"/api/school/classes", authHeader, nil, &env)
+	}
+	if err != nil {
 		return nil, err
 	}
-	c.setCache("classes", env.Data, 60*time.Second)
+	if len(env.Data) > 0 {
+		c.setCache("classes", env.Data, 60*time.Second)
+	}
 	return env.Data, nil
 }
 
@@ -388,7 +461,15 @@ func (c *Client) GetAcademicPeriod(ctx context.Context) (*AcademicPeriod, error)
 		return nil, err
 	}
 	if env.Data != nil {
-		c.setCache("period", env.Data, 60*time.Second)
+		if strings.TrimSpace(env.Data.StartDate) == "" && strings.TrimSpace(env.Data.StartDateCamel) != "" {
+			env.Data.StartDate = strings.TrimSpace(env.Data.StartDateCamel)
+		}
+		if strings.TrimSpace(env.Data.EndDate) == "" && strings.TrimSpace(env.Data.EndDateCamel) != "" {
+			env.Data.EndDate = strings.TrimSpace(env.Data.EndDateCamel)
+		}
+	}
+	if env.Data != nil {
+		c.setCache("period", env.Data, 15*time.Second)
 	}
 	return env.Data, nil
 }
@@ -434,4 +515,211 @@ func (c *Client) SaveRaporAttendances(ctx context.Context, authHeader string, it
 	return c.doJSON(ctx, http.MethodPost, c.raporBaseURL+"/api/grades/attendance", authHeader, map[string]interface{}{
 		"records": items,
 	}, nil)
+}
+
+type RaporGradeConfig struct {
+	ComponentCode  string  `json:"component_code"`
+	ComponentLabel string  `json:"component_label"`
+	WeightPct      float64 `json:"weight_pct"`
+	DisplayOrder   int     `json:"display_order"`
+}
+
+type RaporGradeGridRow struct {
+	StudentID       string              `json:"student_id"`
+	NISN            string              `json:"nisn"`
+	StudentName     string              `json:"student_name"`
+	ClassName       string              `json:"class_name"`
+	ComponentScores map[string]*float64 `json:"component_scores"`
+	FinalScore      *float64            `json:"final_score"`
+	Predicate       string              `json:"predicate"`
+	IsPassed        bool                `json:"is_passed"`
+}
+
+type RaporGradeGridData struct {
+	KKM     float64             `json:"kkm"`
+	Configs []RaporGradeConfig  `json:"configs"`
+	Rows    []RaporGradeGridRow `json:"rows"`
+}
+
+func (c *Client) FetchGradeComponentGrid(ctx context.Context, authHeader, academicYear, semester, className, subjectCode, subjectName string, kkm float64) (*RaporGradeGridData, error) {
+	params := url.Values{}
+	if v := strings.TrimSpace(academicYear); v != "" {
+		params.Set("academic_year", v)
+	}
+	if v := strings.TrimSpace(semester); v != "" {
+		params.Set("semester", v)
+	}
+	if v := strings.TrimSpace(className); v != "" {
+		params.Set("class_name", v)
+	}
+	if v := strings.TrimSpace(subjectCode); v != "" {
+		params.Set("subject_code", v)
+	}
+	if v := strings.TrimSpace(subjectName); v != "" {
+		params.Set("subject_name", v)
+	}
+	if kkm > 0 {
+		params.Set("kkm", fmt.Sprintf("%.0f", kkm))
+	}
+	qs := params.Encode()
+
+	candidates := []string{c.raporBaseURL}
+	if !strings.Contains(strings.ToLower(c.raporBaseURL), "localhost:8082") {
+		candidates = append(candidates, "http://localhost:8082")
+	}
+
+	var lastErr error
+	for _, base := range candidates {
+		if strings.TrimSpace(base) == "" {
+			continue
+		}
+		var env struct {
+			Success bool                `json:"success"`
+			Data    *RaporGradeGridData `json:"data"`
+			Error   *struct {
+				Message string `json:"message"`
+			} `json:"error"`
+		}
+		fullURL := strings.TrimRight(base, "/") + "/api/grades/components/grid"
+		if qs != "" {
+			fullURL += "?" + qs
+		}
+		err := c.doJSON(ctx, http.MethodGet, fullURL, authHeader, nil, &env)
+		if err != nil {
+			lastErr = err
+			continue
+		}
+		if env.Success && env.Data != nil {
+			return env.Data, nil
+		}
+		if env.Error != nil && env.Error.Message != "" {
+			lastErr = fmt.Errorf("%s", env.Error.Message)
+		}
+	}
+	if lastErr == nil {
+		lastErr = fmt.Errorf("layanan e-Rapor tidak mengembalikan data nilai komponen")
+	}
+	return nil, lastErr
+}
+
+type RaporGradeDetailSyncItem struct {
+	StudentID     string   `json:"student_id"`
+	StudentNISN   string   `json:"student_nisn"`
+	StudentName   string   `json:"student_name"`
+	ClassName     string   `json:"class_name,omitempty"`
+	ComponentCode string   `json:"component_code"`
+	ItemLabel     string   `json:"item_label"`
+	Score         *float64 `json:"score"`
+	SourceRefID   string   `json:"source_ref_id"`
+}
+
+type RaporGradeSyncRequest struct {
+	AcademicYear string                     `json:"academic_year"`
+	Semester     string                     `json:"semester"`
+	SubjectCode  string                     `json:"subject_code"`
+	SubjectName  string                     `json:"subject_name"`
+	ClassName    string                     `json:"class_name"`
+	TeacherID    string                     `json:"teacher_id"`
+	TeacherName  string                     `json:"teacher_name"`
+	Items        []RaporGradeDetailSyncItem `json:"items"`
+}
+
+func internalSyncKey() string {
+	if v := strings.TrimSpace(os.Getenv("INTERNAL_SYNC_KEY")); v != "" {
+		return v
+	}
+	if v := strings.TrimSpace(os.Getenv("JWT_SECRET")); v != "" {
+		return v
+	}
+	return "spenspra-internal-sync-dev"
+}
+
+func (c *Client) raporCandidateBases() []string {
+	var raw []string
+	appEnv := strings.ToLower(strings.TrimSpace(os.Getenv("APP_ENV")))
+	envRapor := strings.TrimSpace(os.Getenv("RAPOR_API_URL"))
+	if appEnv == "local" && envRapor == "" {
+		raw = append(raw, "http://localhost:8082", "http://127.0.0.1:8082", c.raporBaseURL)
+	} else {
+		raw = append(raw, c.raporBaseURL, "http://localhost:8082", "http://127.0.0.1:8082")
+	}
+	seen := make(map[string]bool, len(raw))
+	out := make([]string, 0, len(raw))
+	for _, b := range raw {
+		clean := strings.TrimRight(strings.TrimSpace(b), "/")
+		if clean == "" || seen[clean] {
+			continue
+		}
+		seen[clean] = true
+		out = append(out, clean)
+	}
+	return out
+}
+
+func (c *Client) doInternalJSON(ctx context.Context, method, fullURL string, body interface{}) error {
+	var reader io.Reader
+	if body != nil {
+		raw, err := json.Marshal(body)
+		if err != nil {
+			return err
+		}
+		reader = bytes.NewReader(raw)
+	}
+	req, err := http.NewRequestWithContext(ctx, method, fullURL, reader)
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-Service-Key", internalSyncKey())
+
+	resp, err := c.httpClient.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+
+	rawResp, _ := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return fmt.Errorf("upstream %s HTTP %d: %s", fullURL, resp.StatusCode, strings.TrimSpace(string(rawResp)))
+	}
+	return nil
+}
+
+func (c *Client) SyncGradeDetailsToRapor(ctx context.Context, req RaporGradeSyncRequest) error {
+	var lastErr error
+	for _, base := range c.raporCandidateBases() {
+		fullURL := base + "/api/internal/grades/components/sync"
+		if err := c.doInternalJSON(ctx, http.MethodPost, fullURL, req); err == nil {
+			return nil
+		} else {
+			lastErr = err
+		}
+	}
+	if lastErr == nil {
+		lastErr = fmt.Errorf("layanan e-Rapor tidak tersedia untuk sinkronisasi nilai")
+	}
+	return lastErr
+}
+
+func (c *Client) DeleteSyncedGradeSourceInRapor(ctx context.Context, sourceRefID, studentID string) error {
+	ref := strings.TrimSpace(sourceRefID)
+	if ref == "" {
+		return nil
+	}
+	path := "/api/internal/grades/components/source/" + url.PathEscape(ref)
+	if sid := strings.TrimSpace(studentID); sid != "" {
+		path += "?student_id=" + url.QueryEscape(sid)
+	}
+	var lastErr error
+	for _, base := range c.raporCandidateBases() {
+		if err := c.doInternalJSON(ctx, http.MethodDelete, base+path, nil); err == nil {
+			return nil
+		} else {
+			lastErr = err
+		}
+	}
+	if lastErr == nil {
+		lastErr = fmt.Errorf("layanan e-Rapor tidak tersedia untuk menghapus sumber nilai")
+	}
+	return lastErr
 }

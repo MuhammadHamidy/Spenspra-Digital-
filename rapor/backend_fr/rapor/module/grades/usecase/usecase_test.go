@@ -47,6 +47,9 @@ func (m *mockRepository) SaveDeadline(ctx context.Context, dl *domain.GradeDeadl
 	args := m.Called(ctx, dl)
 	return args.Error(0)
 }
+func (m *mockRepository) DeleteDeadline(ctx context.Context, id string) error {
+	return nil
+}
 
 func (m *mockRepository) GetLock(ctx context.Context, className, subjectCode, assessmentType, academicYear, semester string) (*domain.GradeLock, error) {
 	return nil, nil

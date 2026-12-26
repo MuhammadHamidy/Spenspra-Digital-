@@ -240,8 +240,8 @@ func (u *useCase) PreviewTemplate(ctx context.Context, id string, req domain.Pre
 
 	previewDoc := &domain.TeachingDocument{
 		ID:           "preview",
-		AcademicYear: "2026/2027",
-		Semester:     "GANJIL",
+		AcademicYear: normalizeYear(""),
+		Semester:     normalizeSemester(""),
 		SubjectCode:  "INF",
 		SubjectName:  "Informatika",
 		GradeLevel:   "7",

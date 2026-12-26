@@ -30,7 +30,22 @@ func (h *MonitoringHandler) RegisterRoutes(app *fiber.App) {
 // @Success     200  {object}  domain.LibrarySummary
 // @Router      /api/monitoring/summary [get]
 func (h *MonitoringHandler) GetSummary(c *fiber.Ctx) error {
-	summary, err := h.useCase.GetSummary(c.Context())
+	period := c.Query("period", "")
+	var (
+		summary *domain.LibrarySummary
+		err     error
+	)
+	if period != "" {
+		if pu, ok := h.useCase.(domain.PeriodUseCase); ok {
+			summary, err = pu.GetSummaryByPeriod(c.Context(), period)
+		} else {
+			summary, err = h.useCase.GetSummary(c.Context())
+		}
+	} else if pu, ok := h.useCase.(domain.PeriodUseCase); ok {
+		summary, err = pu.GetSummaryByPeriod(c.Context(), "month")
+	} else {
+		summary, err = h.useCase.GetSummary(c.Context())
+	}
 	if err != nil {
 		return c.Status(http.StatusInternalServerError).JSON(responses.Fail("SERVER_ERROR", err.Error()))
 	}

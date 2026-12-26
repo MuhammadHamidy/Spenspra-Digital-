@@ -16,8 +16,8 @@ func buildMasterDefaultsForSession(sess *domain.AISession, tc *domain.TeachingCo
 	defaults := map[string]string{
 		domain.FieldSourceMasterSekolah:  "SMP Negeri 1 Prambon",
 		domain.FieldSourceMasterGuru:     "Guru Mata Pelajaran",
-		domain.FieldSourceMasterTahun:    "2026/2027",
-		domain.FieldSourceMasterSemester: "GANJIL",
+		domain.FieldSourceMasterTahun:    normalizeYear(""),
+		domain.FieldSourceMasterSemester: normalizeSemester(""),
 	}
 	if tc != nil {
 		if strings.TrimSpace(tc.SchoolName) != "" {
@@ -151,10 +151,10 @@ func (u *useCase) GetTeachingContext(
 	ay := strings.TrimSpace(academicYear)
 	sem := strings.ToUpper(strings.TrimSpace(semester))
 	if ay == "" {
-		ay = "2026/2027"
+		ay = normalizeYear("")
 	}
 	if sem == "" {
-		sem = "GANJIL"
+		sem = normalizeSemester("")
 	}
 
 	rows, err := u.repo.ListTeacherSchedules(ctx, actorID, actorName, ay, sem)
@@ -286,10 +286,10 @@ func (u *useCase) CreateAISession(ctx context.Context, actorID, actorName string
 		}
 	}
 	if ay == "" {
-		ay = "2026/2027"
+		ay = normalizeYear("")
 	}
 	if sem == "" {
-		sem = "GANJIL"
+		sem = normalizeSemester("")
 	}
 	if grade == "" {
 		grade = "7"

@@ -1,8 +1,23 @@
 'use client';
 
 import React from 'react';
-import Link from 'next/link';
+import {
+  BookOpen,
+  CalendarBlank,
+  ChatsCircle,
+  CheckCircle,
+  ClipboardText,
+  FolderOpen,
+  PaperPlaneTilt,
+  QrCode,
+  ShieldCheck,
+  Trophy,
+  UsersThree,
+  WarningCircle,
+} from '@phosphor-icons/react';
 import AppShell, { useKesiswaanAuth } from '@/components/AppShell';
+import { useRevealOnScroll } from '@/components/MotionPrimitives';
+import { Button, PageHeader, Panel, ServiceCard } from '@/components/ui';
 import {
   buildSsoLoginUrl,
   canManagePlotting,
@@ -10,245 +25,274 @@ import {
   isStudentRole,
 } from '@/lib/tokenStorage';
 
+const TONE_MAP = {
+  lavender: 'primary',
+  blue: 'info',
+  mint: 'success',
+  yellow: 'warning',
+  rose: 'warning',
+};
+
+const MODULE_ICONS = {
+  shield: ShieldCheck,
+  trophy: Trophy,
+  chat: ChatsCircle,
+  users: UsersThree,
+  folder: FolderOpen,
+  check: CheckCircle,
+  clipboard: ClipboardText,
+  calendar: CalendarBlank,
+  qr: QrCode,
+  send: PaperPlaneTilt,
+};
+
+function ModuleIcon({ name }) {
+  const IconComp = MODULE_ICONS[name] || PaperPlaneTilt;
+  return <IconComp size={24} weight="duotone" aria-hidden="true" />;
+}
+
+function ServiceSection({ title, icon, cards, isAuthenticated }) {
+  const { ref, visible } = useRevealOnScroll(0.08);
+  return (
+    <div ref={ref}>
+      <Panel title={title} icon={icon}>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {cards.map((item, idx) => (
+            <ServiceCard
+              key={item.key}
+              title={item.title}
+              description={item.description}
+              icon={<ModuleIcon name={item.icon} />}
+              badge={item.badge}
+              tone={TONE_MAP[item.tone] || 'primary'}
+              ctaLabel={isAuthenticated ? item.ctaLabel : item.guestLabel}
+              href={isAuthenticated ? item.href : buildSsoLoginUrl(item.href)}
+              className={`reveal ${visible ? 'is-visible' : ''} reveal-d${Math.min(idx, 11)}`}
+            />
+          ))}
+        </div>
+      </Panel>
+    </div>
+  );
+}
+
 export default function KesiswaanHomePage() {
   const { user, role, loading } = useKesiswaanAuth();
   const isSiswa = isStudentRole(role);
   const isKepsek = isPrincipalRole(role);
   const canBKPanel = canManagePlotting(role) && !isKepsek;
+  const canMonitorKurikulum = [
+    'ADMIN',
+    'WAKA_KURIKULUM',
+    'ADMIN_RAPOR',
+    'ADMIN_KESISWAAN',
+    'WAKA_KESISWAAN',
+    'KESISWAAN',
+    'SUPER_ADMIN',
+    'KEPALA_SEKOLAH',
+  ].includes(String(role || '').toUpperCase());
+
+  const kesiswaanCards = [
+    {
+      key: 'sikap',
+      badge: 'Jurnal Sikap',
+      title: 'Jurnal Penilaian Sikap',
+      description: 'Catat observasi sikap spiritual & sosial siswa beserta apresiasi atau tindak lanjut yang langsung tampil di Portal Siswa.',
+      icon: 'check',
+      tone: 'mint',
+      href: '/sikap',
+      ctaLabel: 'Buka Jurnal Sikap',
+      guestLabel: 'Masuk untuk Mengakses',
+    },
+    {
+      key: 'ketertiban',
+      badge: 'Ketertiban',
+      title: 'Katalog Poin & Pelanggaran',
+      description: 'Atur batas toleransi, kelola bobot pelanggaran, catat poin pelanggaran serta peringatan Wali Kelas.',
+      icon: 'shield',
+      tone: 'yellow',
+      href: '/ketertiban',
+      ctaLabel: 'Buka Ketertiban',
+      guestLabel: 'Masuk untuk Mengakses',
+    },
+    {
+      key: 'prestasi',
+      badge: 'Prestasi',
+      title: 'Prestasi Siswa',
+      description: 'Catat dan verifikasi prestasi akademik (mapel) dan non-akademik (ekskul) lengkap dengan sertifikat.',
+      icon: 'trophy',
+      tone: 'yellow',
+      href: '/prestasi',
+      ctaLabel: 'Buka Prestasi Siswa',
+      guestLabel: 'Masuk untuk Mengakses',
+    },
+    ...(!isKepsek
+      ? [
+          {
+            key: 'konseling',
+            badge: 'Asisten AI & Booking BK',
+            title: 'Ruang Konseling Siswa',
+            description: 'Konsultasi awal bersama Bot AI BK yang aman, jadwalkan pertemuan Guru BK kelas, dan baca resume resmi.',
+            icon: 'chat',
+            tone: 'blue',
+            href: '/bk/konseling',
+            ctaLabel: isSiswa ? 'Mulai Konseling' : 'Buka Ruang Konseling',
+            guestLabel: 'Masuk sebagai Siswa / BK',
+          },
+        ]
+      : []),
+    ...(!user || canBKPanel
+      ? [
+          {
+            key: 'bk-panel',
+            badge: 'Guru BK & Admin',
+            title: 'Panel Guru BK & Plotting Rombel',
+            description: 'Atur pembina Guru BK per rombel, tanggapi antrian booking serta alert darurat, dan catat sesi konseling.',
+            icon: 'users',
+            tone: 'mint',
+            href: '/bk/panel',
+            ctaLabel: 'Buka Panel Guru BK',
+            guestLabel: 'Masuk sebagai Guru BK',
+          },
+        ]
+      : []),
+  ];
+
+  const kurikulumCards =
+    !user || !isSiswa
+      ? [
+          {
+            key: 'perangkat',
+            badge: 'Kurikulum & RPP',
+            title: 'Perangkat Pembelajaran Guru',
+            description: 'Susun Modul Ajar, RPP, CP/TP/ATP, Prota & Promes bersama asisten AI atau unggah file PDF/DOCX.',
+            icon: 'folder',
+            tone: 'lavender',
+            href: '/kurikulum/perangkat',
+            ctaLabel: 'Buka Perangkat Ajar',
+            guestLabel: 'Masuk sebagai Pendidik',
+          },
+          ...(!user || canMonitorKurikulum
+            ? [
+                {
+                  key: 'monitoring-perangkat',
+                  badge: 'Supervisi Kurikulum',
+                  title: 'Monitoring Kelengkapan Perangkat',
+                  description: 'Pantau matriks progres perangkat ajar tiap guru, tetapkan tenggat penugasan, dan kirim pengingat.',
+                  icon: 'check',
+                  tone: 'rose',
+                  href: '/kurikulum/monitoring',
+                  ctaLabel: 'Buka Monitoring Perangkat',
+                  guestLabel: 'Masuk untuk Supervisi',
+                },
+              ]
+            : []),
+        ]
+      : [];
+
+  const presensiCards =
+    !user || !isSiswa
+      ? [
+          {
+            key: 'jurnal',
+            badge: 'Presensi Mapel',
+            title: 'Presensi & Jurnal Mengajar JP',
+            description: 'Buka pertemuan per jam pelajaran, catat status kehadiran, isi jurnal materi, dan mode Guru Piket.',
+            icon: 'clipboard',
+            tone: 'blue',
+            href: '/presensi/jurnal',
+            ctaLabel: 'Buka Jurnal JP',
+            guestLabel: 'Masuk untuk Mengakses',
+          },
+          {
+            key: 'jadwal-piket',
+            badge: 'Jadwal Sekolah',
+            title: 'Jadwal Pelajaran & Guru Piket',
+            description: 'Kelola jadwal mengajar Senin-Sabtu serta daftar Guru Piket pengganti harian.',
+            icon: 'calendar',
+            tone: 'lavender',
+            href: '/presensi/jadwal-piket',
+            ctaLabel: 'Atur Jadwal & Piket',
+            guestLabel: 'Masuk untuk Mengakses',
+          },
+          {
+            key: 'attendance-qr',
+            badge: 'QR Kelas',
+            title: 'Presensi QR Kelas',
+            description: 'Jalankan pemindaian kartu QR/barcode siswa per sesi pertemuan kelas secara langsung.',
+            icon: 'qr',
+            tone: 'mint',
+            href: '/attendance',
+            ctaLabel: 'Buka Presensi QR',
+            guestLabel: 'Masuk untuk Mengakses',
+          },
+          {
+            key: 'wa-ortu',
+            badge: 'WhatsApp Orang Tua',
+            title: 'Rekap Kehadiran WA Ortu',
+            description: 'Pratinjau pesan harian, atur jam pengiriman otomatis, dan kirim ringkasan absensi ke orang tua.',
+            icon: 'send',
+            tone: 'yellow',
+            href: '/presensi/wa-ortu',
+            ctaLabel: 'Buka Rekap WA Ortu',
+            guestLabel: 'Masuk untuk Mengakses',
+          },
+        ]
+      : [];
 
   return (
     <AppShell>
-      <div className="kesiswaan-page space-y-6">
-        <section className="rounded-2xl border border-[#E5E7EB] bg-white p-6 sm:p-8 shadow-xs space-y-4">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#EDEAF5] text-[#30264F] border border-[#B9B0D2] text-[11px] font-bold">
-            <span className="w-2 h-2 rounded-full bg-[#4B3B78]" />
-            <span>Microservice Standalone · kesiswaan.spenspra.com</span>
-          </div>
+      <div className="page">
+          <PageHeader
+            badge="SMP Negeri 1 Prambon"
+            category="kesiswaan"
+            tone="info"
+            title="Layanan Kesiswaan, Kurikulum & Presensi Digital"
+            keyword="Kesiswaan"
+            subtitle="Pilih layanan di bawah ini untuk mengelola ketertiban & prestasi siswa, Bimbingan Konseling, perangkat pembelajaran, maupun presensi harian kelas."
+            actions={
+              !loading && !user ? (
+                <Button href={buildSsoLoginUrl('/')} variant="primary">
+                  Masuk Akun
+                </Button>
+              ) : null
+            }
+          />
 
-          <h1 className="text-2xl sm:text-3xl font-bold text-[#172033] tracking-tight">
-            Sistem Layanan Kesiswaan, Perangkat Ajar, Presensi &amp; BK
-          </h1>
-          <p className="text-xs sm:text-sm text-[#667085] max-w-3xl leading-relaxed">
-            Ruang kerja terpadu SMP Negeri 1 Prambon untuk manajemen Ketertiban &amp; Prestasi, Bimbingan Konseling, Perangkat Pembelajaran (RPP, Modul Ajar, CP/TP/ATP), serta Presensi Digital (Jurnal JP, Guru Piket, QR Kelas, dan Rekap WA Orang Tua).
-          </p>
-
-          {!loading && !user && (
-            <div className="pt-2">
-              <a
-                href={buildSsoLoginUrl('/')}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#4B3B78] text-xs font-bold text-white hover:bg-[#3D2E66]"
-              >
-                Masuk dengan Akun SSO Spenspra →
-              </a>
-            </div>
-          )}
-        </section>
-
-        {isKepsek && (
-          <section className="rounded-xl border border-[#F9DD82] bg-[#FFF6D6] p-4 text-xs text-[#5C4305]">
-            <p className="font-bold mb-1">Kebijakan Privasi Konseling BK Aktif</p>
-            <p>
-              Sebagai Kepala Sekolah, Anda memiliki akses penuh memantau katalog &amp; rekapitulasi Ketertiban serta Prestasi siswa. Demi menjaga kerahasiaan kode etik Bimbingan Konseling, percakapan AI siswa, jadwal booking, dan catatan konseling individu dibatasi khusus untuk Guru BK pembina dan siswa bersangkutan.
-            </p>
-          </section>
-        )}
-
-        <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="rounded-[14px] border border-[#E5E7EB] bg-white p-5 flex flex-col justify-between gap-4">
-            <div className="space-y-2">
-              <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#FFF6D6] text-[#5C4305] border border-[#F9DD82]">
-                Ketertiban &amp; Prestasi
-              </span>
-              <h2 className="text-base font-bold text-[#172033]">Katalog Poin, Pelanggaran &amp; Prestasi</h2>
-              <p className="text-xs text-[#667085] leading-relaxed">
-                Kelola bobot pelanggaran resmi, rekam pelanggaran &amp; peringatan otomatis Wali Kelas, serta verifikasi sertifikat prestasi siswa.
-              </p>
-            </div>
-            {user ? (
-              <Link
-                href="/ketertiban"
-                className="inline-flex justify-center px-4 py-2 rounded-lg bg-[#4B3B78] text-xs font-bold text-white hover:bg-[#3D2E66]"
-              >
-                Buka Ketertiban &amp; Prestasi →
-              </Link>
-            ) : (
-              <a
-                href={buildSsoLoginUrl('/ketertiban')}
-                className="inline-flex justify-center px-4 py-2 rounded-lg border border-[#E5E7EB] text-xs font-semibold text-[#172033] hover:bg-[#F8F9FC]"
-              >
-                Masuk untuk Mengakses
-              </a>
-            )}
-          </div>
-
-          {!isKepsek && (
-            <div className="rounded-[14px] border border-[#E5E7EB] bg-white p-5 flex flex-col justify-between gap-4">
-              <div className="space-y-2">
-                <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#E4F1F8] text-[#183A4B] border border-[#A8CBDD]">
-                  Asisten Bot AI &amp; Booking BK
-                </span>
-                <h2 className="text-base font-bold text-[#172033]">Ruang Konseling Siswa</h2>
-                <p className="text-xs text-[#667085] leading-relaxed">
-                  Konsultasi awal aman dengan Bot AI BK (dilengkapi Crisis Filter 0-token), jadwalkan pertemuan tatap muka dengan Guru BK kelasmu, dan baca Resume resmi.
-                </p>
+          {isKepsek && (
+            <section className="alert alert-warning">
+              <WarningCircle size={20} weight="duotone" className="shrink-0 mt-0.5" aria-hidden="true" />
+              <div>
+                <strong>Kebijakan Privasi Konseling BK Aktif:</strong> Sebagai Kepala Sekolah, Anda memiliki akses penuh memantau katalog dan rekapitulasi Ketertiban serta Prestasi siswa. Demi menjaga kerahasiaan kode etik Bimbingan Konseling, percakapan AI siswa, jadwal booking, dan catatan konseling individu dibatasi khusus untuk Guru BK pembina dan siswa bersangkutan.
               </div>
-              {user ? (
-                <Link
-                  href="/bk/konseling"
-                  className="inline-flex justify-center px-4 py-2 rounded-lg bg-[#4F8FBB] text-xs font-bold text-white hover:bg-[#3A759E]"
-                >
-                  {isSiswa ? 'Mulai Konseling Sekarang →' : 'Buka Ruang Konseling →'}
-                </Link>
-              ) : (
-                <a
-                  href={buildSsoLoginUrl('/bk/konseling')}
-                  className="inline-flex justify-center px-4 py-2 rounded-lg border border-[#E5E7EB] text-xs font-semibold text-[#172033] hover:bg-[#F8F9FC]"
-                >
-                  Masuk sebagai Siswa / Guru BK
-                </a>
-              )}
-            </div>
+            </section>
           )}
 
-          {(!user || canBKPanel) && (
-            <div className="rounded-[14px] border border-[#E5E7EB] bg-white p-5 flex flex-col justify-between gap-4">
-              <div className="space-y-2">
-                <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#F7FCF9] text-[#2E7D5B] border border-[#B8DEC9]">
-                  Guru BK &amp; Admin Kesiswaan
-                </span>
-                <h2 className="text-base font-bold text-[#172033]">Panel Guru BK &amp; Plotting Rombel</h2>
-                <p className="text-xs text-[#667085] leading-relaxed">
-                  Atur 1-to-1 pembina Guru BK per rombel, tangani antrian booking &amp; alert darurat siswa, serta tulis catatan privat konselor vs resume siswa.
-                </p>
-              </div>
-              {user ? (
-                <Link
-                  href="/bk/panel"
-                  className="inline-flex justify-center px-4 py-2 rounded-lg bg-[#2E7D5B] text-xs font-bold text-white hover:bg-[#236348]"
-                >
-                  Buka Panel Guru BK →
-                </Link>
-              ) : (
-                <a
-                  href={buildSsoLoginUrl('/bk/panel')}
-                  className="inline-flex justify-center px-4 py-2 rounded-lg border border-[#E5E7EB] text-xs font-semibold text-[#172033] hover:bg-[#F8F9FC]"
-                >
-                  Masuk sebagai Guru BK / Admin
-                </a>
-              )}
-            </div>
+          <ServiceSection
+            title="Kesiswaan & Konseling"
+            icon={<ShieldCheck size={20} weight="duotone" aria-hidden="true" />}
+            cards={kesiswaanCards}
+            isAuthenticated={Boolean(user)}
+          />
+
+          {kurikulumCards.length > 0 && (
+            <ServiceSection
+              title="Kurikulum & Perangkat"
+              icon={<BookOpen size={20} weight="duotone" aria-hidden="true" />}
+              cards={kurikulumCards}
+              isAuthenticated={Boolean(user)}
+            />
           )}
 
-          {(!user || !isSiswa) && (
-            <>
-              <div className="rounded-[14px] border border-[#E5E7EB] bg-white p-5 flex flex-col justify-between gap-4">
-                <div className="space-y-2">
-                  <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#EDEAF5] text-[#30264F] border border-[#B9B0D2]">
-                    Kurikulum &amp; RPP
-                  </span>
-                  <h2 className="text-base font-bold text-[#172033]">Perangkat Pembelajaran &amp; Monitoring</h2>
-                  <p className="text-xs text-[#667085] leading-relaxed">
-                    Susun RPP, Modul Ajar, CP/TP/ATP, RPE/Prota/Promes dengan asisten AI, ekspor DOCX, dan checklist monitoring guru.
-                  </p>
-                </div>
-                {user ? (
-                  <div className="flex flex-wrap gap-2">
-                    <Link
-                      href="/kurikulum/perangkat"
-                      className="inline-flex justify-center px-4 py-2 rounded-lg bg-[#4B3B78] text-xs font-bold text-white hover:bg-[#3D2E66]"
-                    >
-                      Buka Perangkat Ajar →
-                    </Link>
-                    <Link
-                      href="/kurikulum/monitoring"
-                      className="inline-flex justify-center px-3 py-2 rounded-lg border border-[#E5E7EB] text-xs font-semibold text-[#172033] hover:bg-[#F8F9FC]"
-                    >
-                      Monitoring
-                    </Link>
-                  </div>
-                ) : (
-                  <a
-                    href={buildSsoLoginUrl('/kurikulum/perangkat')}
-                    className="inline-flex justify-center px-4 py-2 rounded-lg border border-[#E5E7EB] text-xs font-semibold text-[#172033] hover:bg-[#F8F9FC]"
-                  >
-                    Masuk sebagai Pendidik
-                  </a>
-                )}
-              </div>
-
-              <div className="rounded-[14px] border border-[#E5E7EB] bg-white p-5 flex flex-col justify-between gap-4">
-                <div className="space-y-2">
-                  <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#E4F1F8] text-[#183A4B] border border-[#A8CBDD]">
-                    Presensi &amp; Jurnal JP
-                  </span>
-                  <h2 className="text-base font-bold text-[#172033]">Presensi Mengajar &amp; Jadwal Piket</h2>
-                  <p className="text-xs text-[#667085] leading-relaxed">
-                    Catat presensi siswa per jam pelajaran, isi jurnal mengajar terhubung modul ajar, dan aktifkan mode Guru Piket harian.
-                  </p>
-                </div>
-                {user ? (
-                  <div className="flex flex-wrap gap-2">
-                    <Link
-                      href="/presensi/jurnal"
-                      className="inline-flex justify-center px-4 py-2 rounded-lg bg-[#4F8FBB] text-xs font-bold text-white hover:bg-[#3A759E]"
-                    >
-                      Buka Jurnal JP →
-                    </Link>
-                    <Link
-                      href="/presensi/jadwal-piket"
-                      className="inline-flex justify-center px-3 py-2 rounded-lg border border-[#E5E7EB] text-xs font-semibold text-[#172033] hover:bg-[#F8F9FC]"
-                    >
-                      Jadwal &amp; Piket
-                    </Link>
-                  </div>
-                ) : (
-                  <a
-                    href={buildSsoLoginUrl('/presensi/jurnal')}
-                    className="inline-flex justify-center px-4 py-2 rounded-lg border border-[#E5E7EB] text-xs font-semibold text-[#172033] hover:bg-[#F8F9FC]"
-                  >
-                    Masuk untuk Mengakses
-                  </a>
-                )}
-              </div>
-
-              <div className="rounded-[14px] border border-[#E5E7EB] bg-white p-5 flex flex-col justify-between gap-4">
-                <div className="space-y-2">
-                  <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#F7FCF9] text-[#2E7D5B] border border-[#B8DEC9]">
-                    QR Kelas &amp; WA Orang Tua
-                  </span>
-                  <h2 className="text-base font-bold text-[#172033]">Presensi QR &amp; Rekap WA Ortu</h2>
-                  <p className="text-xs text-[#667085] leading-relaxed">
-                    Jalankan pemindaian kartu QR siswa per sesi kelas serta kirim ringkasan kehadiran harian ke WhatsApp orang tua.
-                  </p>
-                </div>
-                {user ? (
-                  <div className="flex flex-wrap gap-2">
-                    <Link
-                      href="/attendance"
-                      className="inline-flex justify-center px-4 py-2 rounded-lg bg-[#2E7D5B] text-xs font-bold text-white hover:bg-[#236348]"
-                    >
-                      Presensi QR →
-                    </Link>
-                    <Link
-                      href="/presensi/wa-ortu"
-                      className="inline-flex justify-center px-3 py-2 rounded-lg border border-[#E5E7EB] text-xs font-semibold text-[#172033] hover:bg-[#F8F9FC]"
-                    >
-                      Rekap WA Ortu
-                    </Link>
-                  </div>
-                ) : (
-                  <a
-                    href={buildSsoLoginUrl('/attendance')}
-                    className="inline-flex justify-center px-4 py-2 rounded-lg border border-[#E5E7EB] text-xs font-semibold text-[#172033] hover:bg-[#F8F9FC]"
-                  >
-                    Masuk untuk Mengakses
-                  </a>
-                )}
-              </div>
-            </>
+          {presensiCards.length > 0 && (
+            <ServiceSection
+              title="Presensi & Kehadiran"
+              icon={<ClipboardText size={20} weight="duotone" aria-hidden="true" />}
+              cards={presensiCards}
+              isAuthenticated={Boolean(user)}
+            />
           )}
-        </section>
-      </div>
+        </div>
     </AppShell>
   );
 }

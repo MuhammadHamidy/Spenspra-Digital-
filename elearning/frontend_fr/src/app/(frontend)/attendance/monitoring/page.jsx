@@ -1,8 +1,24 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import Link from 'next/link';
-import Button from '@/components/Button';
+import {
+  ArrowsClockwise,
+  Broadcast,
+  ChalkboardTeacher,
+  ClockCountdown,
+  Eye,
+  Users,
+  WarningCircle,
+  XCircle,
+} from '@phosphor-icons/react';
+import {
+  Badge,
+  Button,
+  PageHeader,
+  Panel,
+  StatCard,
+  Tile,
+} from '@/components/ui';
 import { attendanceApi } from '@/lib/attendanceApi';
 
 export default function AdminMonitoringPage() {
@@ -27,40 +43,93 @@ export default function AdminMonitoringPage() {
     return () => clearInterval(interval);
   }, []);
 
+  const totalPresent = liveSessions.reduce((sum, ls) => sum + (Number(ls.total_present) || 0), 0);
+  const totalLate = liveSessions.reduce((sum, ls) => sum + (Number(ls.total_late) || 0), 0);
+  const totalAlpha = liveSessions.reduce((sum, ls) => sum + (Number(ls.total_alpha) || 0), 0);
+
   return (
-    <div className="max-w-7xl mx-auto space-y-6">
+    <div className="page">
       {/* Header */}
-        <div className="border-b border-[#E2E8F0] pb-4 flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <h1 className="text-xl font-semibold text-[#0F172A]">
-              Monitoring Presensi Kelas
-            </h1>
-            <p className="text-xs text-[#64748B] mt-0.5">
-              Pantau seluruh ruang kelas yang sedang membuka sesi presensi secara terpusat.
-            </p>
-          </div>
+      <PageHeader
+        category="presensi"
+        badge="Monitoring Langsung"
+        title="Monitoring Presensi Kelas"
+        keyword="Presensi"
+        subtitle="Pantau seluruh ruang kelas yang sedang membuka sesi presensi secara terpusat."
+        metaBadges={[
+          { label: `Update: ${lastRefreshed.toLocaleTimeString('id-ID')}`, tone: 'info' },
+        ]}
+        actions={
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={fetchLiveMonitoring}
+            startIcon={<ArrowsClockwise size={16} weight="duotone" aria-hidden="true" />}
+          >
+            Perbarui
+          </Button>
+        }
+      />
 
-          <div className="flex items-center gap-3">
-            <span className="text-xs text-[#64748B] tabular-nums">
-              Update: {lastRefreshed.toLocaleTimeString('id-ID')}
-            </span>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={fetchLiveMonitoring}
-            >
-              Perbarui
-            </Button>
-          </div>
-        </div>
+      {/* Ringkasan Statistik Langsung */}
+      <div className="stats-grid">
+        <StatCard
+          label="Sesi Aktif"
+          value={liveSessions.length}
+          hint="Ruang kelas terbuka"
+          tone="primary"
+          loading={isLoading}
+          icon={<Broadcast size={24} weight="duotone" aria-hidden="true" />}
+        />
+        <StatCard
+          label="Total Hadir"
+          value={totalPresent}
+          hint="Siswa tercatat hadir"
+          tone="success"
+          loading={isLoading}
+          icon={<Users size={24} weight="duotone" aria-hidden="true" />}
+        />
+        <StatCard
+          label="Terlambat"
+          value={totalLate}
+          hint="Lewat batas 15 menit"
+          tone="warning"
+          loading={isLoading}
+          icon={<ClockCountdown size={24} weight="duotone" aria-hidden="true" />}
+        />
+        <StatCard
+          label="Alpha"
+          value={totalAlpha}
+          hint="Belum ada keterangan"
+          tone="danger"
+          loading={isLoading}
+          icon={<XCircle size={24} weight="duotone" aria-hidden="true" />}
+        />
+      </div>
 
-        {/* Sesi Presensi yang Sedang Berjalan */}
-        {liveSessions.length > 0 ? (
+      {/* Sesi Presensi yang Sedang Berjalan */}
+      <Panel
+        title="Sesi Kelas Sedang Berjalan"
+        subtitle="Pembaruan otomatis setiap 10 detik untuk seluruh kelas aktif."
+        icon={<Broadcast size={20} weight="duotone" aria-hidden="true" />}
+        badges={
+          <Badge tone={liveSessions.length > 0 ? 'success' : 'primary'}>
+            {liveSessions.length} Kelas Aktif
+          </Badge>
+        }
+      >
+        {isLoading ? (
+          <Tile tone="primary" className="flex flex-col items-center justify-center gap-2 py-12">
+            <span className="spinner" aria-hidden="true" />
+            <p className="card-subtitle m-0">Memuat monitoring presensi...</p>
+          </Tile>
+        ) : liveSessions.length > 0 ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {liveSessions.map((ls) => {
               const present = ls.total_present || 0;
               const total = ls.total_students ?? 0;
-              const percent = Math.min(100, Math.round((present / total) * 100));
+              const percent =
+                total > 0 ? Math.min(100, Math.round((present / total) * 100)) : 0;
 
               const now = Date.now();
               const cutoff = ls.late_cutoff_at ? new Date(ls.late_cutoff_at).getTime() : now;
@@ -68,80 +137,83 @@ export default function AdminMonitoringPage() {
               const isPast15m = diff <= 0;
               const mins = Math.max(0, Math.floor(diff / 60000));
               const secs = Math.max(0, Math.floor((diff % 60000) / 1000));
+              const cardTone = isPast15m ? 'warning' : 'success';
 
               return (
-                <div
+                <Tile
                   key={ls.id}
-                  className="bg-white border border-[#CBD5E1] rounded-[10px] p-4 flex flex-col justify-between gap-4"
+                  tone={cardTone}
+                  className="flex flex-col justify-between gap-4"
                 >
-                  <div className="space-y-2.5">
-                    <div className="flex items-center justify-between">
-                      <span className="px-2 py-0.5 rounded-[4px] bg-[#EEF2FF] text-[#2563EB] border border-[#C7D2FE] text-xs font-semibold">
-                        Kelas {ls.class_name}
-                      </span>
-                      <span
-                        className={`text-xs font-semibold px-2 py-0.5 rounded-[4px] border tabular-nums ${
-                          isPast15m
-                            ? 'bg-[#FFF1F2] text-[#BE123C] border-[#FECDD3]'
-                            : 'bg-[#ECFDF5] text-[#047857] border-[#A7F3D0]'
-                        }`}
-                      >
-                        {isPast15m ? 'Lewat Batas Waktu' : `Sisa: ${mins}m ${secs}s`}
-                      </span>
+                  <div className="flex flex-col gap-3">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <Badge tone="primary">Kelas {ls.class_name}</Badge>
+                      <Badge tone={isPast15m ? 'danger' : 'success'}>
+                        {isPast15m ? (
+                          <WarningCircle size={14} weight="duotone" aria-hidden="true" />
+                        ) : (
+                          <ClockCountdown size={14} weight="duotone" aria-hidden="true" />
+                        )}
+                        <span>{isPast15m ? 'Lewat Batas Waktu' : `Sisa: ${mins}m ${secs}s`}</span>
+                      </Badge>
                     </div>
 
                     <div>
-                      <h3 className="text-sm font-semibold text-[#0F172A] leading-snug">
-                        {ls.topic}
-                      </h3>
-                      <p className="text-xs text-[#64748B] mt-0.5">
-                        Guru: {ls.teacher_name}
+                      <h3 className="list-title m-0">{ls.topic}</h3>
+                      <p className="card-subtitle m-0 inline-flex items-center gap-1.5">
+                        <ChalkboardTeacher size={15} weight="duotone" aria-hidden="true" />
+                        <span>Guru: {ls.teacher_name}</span>
                       </p>
                     </div>
                   </div>
 
                   {/* Statistik Kehadiran */}
-                  <div className="space-y-2 bg-[#F8FAFC] p-3 rounded-[6px] border border-[#E2E8F0]">
-                    <div className="flex justify-between text-xs tabular-nums">
-                      <span className="text-[#64748B]">Kehadiran:</span>
-                      <span className="font-semibold text-[#0F172A]">
+                  <div className="kv-panel">
+                    <div className="kv-row">
+                      <span className="list-meta">Kehadiran:</span>
+                      <span className="list-title">
                         {present} / {total} ({percent}%)
                       </span>
                     </div>
 
-                    <div className="w-full bg-[#E2E8F0] rounded-[2px] h-1.5 overflow-hidden">
-                      <div
-                        className="bg-[#047857] h-full"
-                        style={{ width: `${percent}%` }}
-                      />
-                    </div>
+                    <progress
+                      className="progress progress-success"
+                      value={percent}
+                      max={100}
+                    />
 
-                    <div className="flex justify-between text-[11px] text-[#64748B] tabular-nums pt-0.5">
-                      <span>Terlambat: {ls.total_late || 0}</span>
-                      <span>Alpha: {ls.total_alpha || 0}</span>
+                    <div className="kv-row">
+                      <span className="list-meta">Terlambat: {ls.total_late || 0}</span>
+                      <span className="list-meta">Alpha: {ls.total_alpha || 0}</span>
                     </div>
                   </div>
 
-                  <Link
+                  <Button
                     href={`/attendance/session/${ls.id}`}
-                    className="w-full py-2 rounded-[6px] bg-[#F1F5F9] hover:bg-[#E2E8F0] border border-[#CBD5E1] text-[#0F172A] text-xs font-semibold text-center transition-colors block"
+                    variant="tone"
+                    tone={cardTone}
+                    size="sm"
+                    className="w-full"
+                    startIcon={<Eye size={16} weight="duotone" aria-hidden="true" />}
                   >
                     Pantau Roster Kelas
-                  </Link>
-                </div>
+                  </Button>
+                </Tile>
               );
             })}
           </div>
         ) : (
-          <div className="bg-white border border-[#E2E8F0] rounded-[10px] p-12 text-center text-[#64748B] text-xs space-y-1">
-            <h3 className="text-sm font-semibold text-[#0F172A]">
-              Tidak Ada Kelas Yang Sedang Terbuka
-            </h3>
-            <p>
+          <Tile tone="primary" className="flex flex-col items-center text-center gap-2 py-10">
+            <span className="tile__icon" aria-hidden="true">
+              <Broadcast size={24} weight="duotone" />
+            </span>
+            <div className="list-title">Tidak Ada Kelas Yang Sedang Terbuka</div>
+            <p className="list-meta m-0 max-w-md">
               Saat guru membuka sesi presensi kelas, status real-time akan langsung terpantau di sini.
             </p>
-          </div>
+          </Tile>
         )}
-      </div>
-    );
-  }
+      </Panel>
+    </div>
+  );
+}

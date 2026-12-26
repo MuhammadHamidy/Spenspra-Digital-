@@ -60,7 +60,12 @@ func nowWIB() time.Time {
 func normalizeYear(v string) string {
 	v = strings.TrimSpace(v)
 	if v == "" {
-		return "2026/2027"
+		now := nowWIB()
+		y := now.Year()
+		if now.Month() >= time.July {
+			return fmt.Sprintf("%d/%d", y, y+1)
+		}
+		return fmt.Sprintf("%d/%d", y-1, y)
 	}
 	return v
 }
@@ -68,7 +73,10 @@ func normalizeYear(v string) string {
 func normalizeSemester(v string) string {
 	v = strings.ToUpper(strings.TrimSpace(v))
 	if v == "" {
-		return "GANJIL"
+		if nowWIB().Month() >= time.July {
+			return "GANJIL"
+		}
+		return "GENAP"
 	}
 	return v
 }
@@ -127,11 +135,33 @@ func (u *useCase) CreateDocument(ctx context.Context, actorID, actorName string,
 	if err != nil {
 		return nil, err
 	}
+	if strings.TrimSpace(req.SubjectCode) == "" {
+		if sn := strings.TrimSpace(req.SubjectName); sn != "" {
+			req.SubjectCode = strings.ToUpper(strings.ReplaceAll(sn, " ", "_"))
+		} else {
+			req.SubjectCode = "UMUM"
+			req.SubjectName = "Umum / Lintas Mapel"
+		}
+	}
 	if strings.TrimSpace(req.SubjectCode) == "" || strings.TrimSpace(req.Title) == "" {
-		return nil, errors.New("subject_code dan title perangkat ajar wajib diisi")
+		return nil, errors.New("Mata pelajaran dan judul perangkat ajar wajib diisi")
 	}
 	if err := domain.ValidateWeightScheme(req.Content.BobotPenilaian); err != nil {
 		return nil, err
+	}
+
+	if strings.TrimSpace(req.Content.Identitas.GuruNIP) == "" {
+		if nip := strings.TrimSpace(u.resolveTeacherNIP(ctx, ssoclient.AuthHeaderFromContext(ctx), actorID, actorName)); nip != "" {
+			req.Content.Identitas.GuruNIP = nip
+		}
+	}
+	if strings.TrimSpace(req.Content.Identitas.GuruNIP) != "" {
+		if req.TemplateValues == nil {
+			req.TemplateValues = map[string]interface{}{}
+		}
+		if cur, ok := req.TemplateValues["nip_guru"]; !ok || strings.TrimSpace(fmt.Sprintf("%v", cur)) == "" {
+			req.TemplateValues["nip_guru"] = req.Content.Identitas.GuruNIP
+		}
 	}
 
 	rawContent, err := json.Marshal(req.Content)
@@ -214,6 +244,20 @@ func (u *useCase) UpdateDocument(ctx context.Context, actorID, actorRole, id str
 	}
 	if err := domain.ValidateWeightScheme(req.Content.BobotPenilaian); err != nil {
 		return nil, err
+	}
+
+	if strings.TrimSpace(req.Content.Identitas.GuruNIP) == "" {
+		if nip := strings.TrimSpace(u.resolveTeacherNIP(ctx, ssoclient.AuthHeaderFromContext(ctx), doc.TeacherSsoID, doc.TeacherName)); nip != "" {
+			req.Content.Identitas.GuruNIP = nip
+		}
+	}
+	if strings.TrimSpace(req.Content.Identitas.GuruNIP) != "" {
+		if req.TemplateValues == nil {
+			req.TemplateValues = map[string]interface{}{}
+		}
+		if cur, ok := req.TemplateValues["nip_guru"]; !ok || strings.TrimSpace(fmt.Sprintf("%v", cur)) == "" {
+			req.TemplateValues["nip_guru"] = req.Content.Identitas.GuruNIP
+		}
 	}
 
 	rawContent, err := json.Marshal(req.Content)
@@ -440,9 +484,27 @@ func (u *useCase) ExportDocument(ctx context.Context, docID, format string) (str
 	if len(doc.ContentJSON) > 0 {
 		_ = json.Unmarshal(doc.ContentJSON, &content)
 	}
+	if strings.TrimSpace(content.Identitas.GuruNIP) == "" {
+		if nip := strings.TrimSpace(u.resolveTeacherNIP(ctx, ssoclient.AuthHeaderFromContext(ctx), doc.TeacherSsoID, doc.TeacherName)); nip != "" {
+			content.Identitas.GuruNIP = nip
+		}
+	}
 
 	fmtLower := strings.ToLower(strings.TrimSpace(format))
 	safeSubj := strings.ReplaceAll(strings.ToUpper(doc.SubjectCode), "/", "_")
+
+	if fmtLower == "xls" || fmtLower == "xlsx" || fmtLower == "excel" {
+		rawValues := make(map[string]interface{})
+		if len(doc.TemplateValuesJSON) > 0 {
+			_ = json.Unmarshal(doc.TemplateValuesJSON, &rawValues)
+		}
+		xlsBytes, xlsErr := exporter.BuildExcelBytes(doc, &content, rawValues)
+		if xlsErr != nil {
+			return "", "", nil, "", xlsErr
+		}
+		fileName := fmt.Sprintf("%s_%s_Kls%s.xls", doc.DocType, safeSubj, doc.GradeLevel)
+		return fileName, "application/vnd.ms-excel; charset=utf-8", xlsBytes, "", nil
+	}
 
 	if doc.TemplateID != nil && strings.TrimSpace(*doc.TemplateID) != "" {
 		tpl, tplErr := u.repo.GetTemplateByID(ctx, *doc.TemplateID)
@@ -463,6 +525,27 @@ func (u *useCase) ExportDocument(ctx context.Context, docID, format string) (str
 			savedPath, rawBytes, expErr := exporter.SaveTemplateDocxToDisk(tpl, doc, &schema, rawValues)
 			if expErr != nil {
 				return "", "", nil, "", expErr
+			}
+			if savedPath != "" {
+				_ = u.repo.UpdateExportedFilePath(ctx, doc.ID, savedPath)
+			}
+			fileName := fmt.Sprintf("%s_%s_Kls%s.docx", doc.DocType, safeSubj, doc.GradeLevel)
+			return fileName, "application/vnd.openxmlformats-officedocument.wordprocessingml.document", rawBytes, savedPath, nil
+		}
+	}
+
+	if len(doc.TemplateValuesJSON) > 0 {
+		rawValues := make(map[string]interface{})
+		_ = json.Unmarshal(doc.TemplateValuesJSON, &rawValues)
+		if domain.HasDeepLearningValues(rawValues) || (domain.IsDeepLearningDocType(doc.DocType) && len(rawValues) > 0) {
+			if fmtLower == "html" || fmtLower == "pdf" {
+				htmlStr := exporter.BuildDeepLearningHTML(doc, rawValues)
+				fileName := fmt.Sprintf("%s_%s_Kls%s.html", doc.DocType, safeSubj, doc.GradeLevel)
+				return fileName, "text/html; charset=utf-8", []byte(htmlStr), "", nil
+			}
+			savedPath, rawBytes, dlErr := exporter.SaveDeepLearningDocxToDisk(doc, rawValues)
+			if dlErr != nil {
+				return "", "", nil, "", dlErr
 			}
 			if savedPath != "" {
 				_ = u.repo.UpdateExportedFilePath(ctx, doc.ID, savedPath)

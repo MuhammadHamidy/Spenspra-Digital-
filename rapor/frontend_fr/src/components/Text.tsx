@@ -1,6 +1,6 @@
 // src/components/Text.tsx
 import { CSSProperties, JSX, ReactNode } from 'react';
-import { Fonts, FontWeightMap } from './style-guide/font';
+import { Fonts } from './style-guide/font';
 
 type HeadingLevel = keyof typeof Fonts.heading;
 type BodyWeight = keyof typeof Fonts.body;
@@ -13,6 +13,7 @@ interface TextProps {
   level?: HeadingLevel | BodyLevel | ButtonLevel;
   weight?: BodyWeight;
   as?: keyof JSX.IntrinsicElements;
+  className?: string;
   style?: CSSProperties;
 }
 
@@ -22,39 +23,23 @@ export const Text = ({
   level,
   weight = 'regular',
   as: Component = 'span',
-  style,
+  className = '',
 }: TextProps) => {
-  let fontStyle: CSSProperties = {};
+  let mappedClass = '';
 
-  if (variant === 'heading' && level && level in Fonts.heading) {
-    const h = Fonts.heading[level as HeadingLevel];
-    fontStyle = {
-      fontFamily: Fonts.family.primary,
-      fontWeight: h.fontWeight,
-      fontSize: h.fontSize,
-      lineHeight: h.lineHeight,
-    };
-  } else if (variant === 'body') {
-    const lvl = level ?? 'text16';
-    const bWeight = Fonts.body[weight];
-    const b = bWeight[lvl as BodyLevel] as { fontSize: string; lineHeight: string };
-    fontStyle = {
-      fontFamily: Fonts.family.secondary,
-      fontWeight: bWeight ? FontWeightMap[weight] : FontWeightMap.regular,
-      fontSize: b.fontSize,
-      lineHeight: b.lineHeight,
-    };
+  if (variant === 'heading') {
+    mappedClass = level === 'h1' ? 'page-title' : 'card-title';
   } else if (variant === 'button') {
-    const lvl = level ?? 'md';
-    const b = Fonts.button[lvl as ButtonLevel] as { fontSize: string; lineHeight: string };
-    fontStyle = {
-      fontFamily: Fonts.family.primary,
-      fontWeight: Fonts.button.fontWeight,
-      fontSize: b.fontSize,
-      lineHeight: b.lineHeight,
-      textTransform: 'uppercase',
-    };
+    mappedClass = 'label';
+  } else if (weight === 'bold' || weight === 'semibold') {
+    mappedClass = 'list-title';
+  } else if (level === 'text12' || level === 'text10') {
+    mappedClass = 'list-meta';
   }
 
-  return <Component style={{ ...fontStyle, ...style }}>{children}</Component>;
+  return (
+    <Component className={[mappedClass, className].filter(Boolean).join(' ') || undefined}>
+      {children}
+    </Component>
+  );
 };

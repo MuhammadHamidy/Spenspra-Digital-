@@ -1,8 +1,43 @@
 /**
- * Utility untuk membaca Tahun Ajaran, Semester aktif, dan Standar KKM Sekolah dari pengaturan Super Admin.
+ * Menghitung periode akademik default secara dinamis berdasarkan tanggal kalender
+ * (Juli–Desember = Ganjil, Januari–Juni = Genap).
+ */
+export function computeCurrentAcademicPeriod(date = new Date()) {
+  const y = date.getFullYear();
+  const m = date.getMonth() + 1;
+  if (m >= 7) {
+    return {
+      year: `${y}/${y + 1}`,
+      semester: 'GANJIL',
+      kkm: 75,
+    };
+  }
+  return {
+    year: `${y - 1}/${y}`,
+    semester: 'GENAP',
+    kkm: 75,
+  };
+}
+
+export function getAcademicYearOptions(activeYear = '') {
+  const baseStart = parseInt(computeCurrentAcademicPeriod().year.split('/')[0], 10);
+  const set = new Set();
+  for (let offset = -2; offset <= 2; offset++) {
+    const y = baseStart + offset;
+    set.add(`${y}/${y + 1}`);
+  }
+  if (activeYear && String(activeYear).trim()) {
+    set.add(String(activeYear).trim());
+  }
+  return Array.from(set).sort();
+}
+
+/**
+ * Utility untuk membaca Tahun Ajaran, Semester aktif, dan Standar KKM Sekolah dari pengaturan Admin.
  * Tersinkronisasi lintas domain (SSO <-> e-Rapor) melalui cookie dan localStorage.
  */
 export function getSchoolAcademicPeriod() {
+  const fallbackPeriod = computeCurrentAcademicPeriod();
   let year = null;
   let semester = null;
   let kkm = null;
@@ -44,9 +79,9 @@ export function getSchoolAcademicPeriod() {
   }
 
   return {
-    year: year || '2026/2027',
-    semester: (semester || 'GANJIL').toUpperCase(),
-    kkm: kkm || 75,
+    year: year || fallbackPeriod.year,
+    semester: (semester || fallbackPeriod.semester).toUpperCase(),
+    kkm: kkm || fallbackPeriod.kkm,
   };
 }
 

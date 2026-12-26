@@ -1,18 +1,18 @@
 // src/components/Text.tsx
 import { CSSProperties, JSX, ReactNode } from 'react';
-import { Fonts, FontWeightMap } from './style-guide/font';
+import type { Fonts, FontWeightMap } from './style-guide/font';
 
 type HeadingLevel = keyof typeof Fonts.heading;
-type BodyWeight = keyof typeof Fonts.body;
-type BodyLevel = keyof (typeof Fonts.body)['regular'];
-type ButtonLevel = keyof typeof Fonts.button;
+type BodyLevel = keyof typeof Fonts.body;
+type BodyWeight = keyof typeof FontWeightMap;
 
 interface TextProps {
   children: ReactNode;
   variant?: 'heading' | 'body' | 'button';
-  level?: HeadingLevel | BodyLevel | ButtonLevel;
+  level?: HeadingLevel | BodyLevel | string;
   weight?: BodyWeight;
   as?: keyof JSX.IntrinsicElements;
+  className?: string;
   style?: CSSProperties;
 }
 
@@ -22,39 +22,24 @@ export const Text = ({
   level,
   weight = 'regular',
   as: Component = 'span',
-  style,
+  className = '',
 }: TextProps) => {
-  let fontStyle: CSSProperties = {};
+  let dsClass = '';
 
-  if (variant === 'heading' && level && level in Fonts.heading) {
-    const h = Fonts.heading[level as HeadingLevel];
-    fontStyle = {
-      fontFamily: Fonts.family.primary,
-      fontWeight: h.fontWeight,
-      fontSize: h.fontSize,
-      lineHeight: h.lineHeight,
-    };
-  } else if (variant === 'body') {
-    const lvl = level ?? 'text16';
-    const bWeight = Fonts.body[weight];
-    const b = bWeight[lvl as BodyLevel] as { fontSize: string; lineHeight: string };
-    fontStyle = {
-      fontFamily: Fonts.family.secondary,
-      fontWeight: bWeight ? FontWeightMap[weight] : FontWeightMap.regular,
-      fontSize: b.fontSize,
-      lineHeight: b.lineHeight,
-    };
+  if (variant === 'heading') {
+    dsClass = level === 'pageTitle' ? 'page-title' : 'card-title';
   } else if (variant === 'button') {
-    const lvl = level ?? 'md';
-    const b = Fonts.button[lvl as ButtonLevel] as { fontSize: string; lineHeight: string };
-    fontStyle = {
-      fontFamily: Fonts.family.primary,
-      fontWeight: Fonts.button.fontWeight,
-      fontSize: b.fontSize,
-      lineHeight: b.lineHeight,
-      textTransform: 'uppercase',
-    };
+    dsClass = 'label uppercase';
+  } else if (variant === 'body') {
+    if (weight === 'bold' || weight === 'semibold') {
+      dsClass = 'list-title';
+    } else if (level === 'caption') {
+      dsClass = 'list-meta';
+    } else if (level === 'label') {
+      dsClass = 'label';
+    }
   }
 
-  return <Component style={{ ...fontStyle, ...style }}>{children}</Component>;
+  const combined = [dsClass, className].filter(Boolean).join(' ');
+  return <Component className={combined || undefined}>{children}</Component>;
 };

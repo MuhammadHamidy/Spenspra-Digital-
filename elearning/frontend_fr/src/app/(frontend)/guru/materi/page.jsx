@@ -1,16 +1,31 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import Card from '@/components/Card';
-import Button from '@/components/Button';
-import Input from '@/components/Input';
+import React, { useState, useEffect, useMemo } from 'react';
+import {
+  Books,
+  FilePdf,
+  FolderOpen,
+  Plus,
+  PresentationChart,
+  Trash,
+  VideoCamera,
+} from '@phosphor-icons/react';
 import Modal from '@/components/Modal';
 import ConfirmModal from '@/components/ConfirmModal';
-import AppIcon from '@/components/AppIcon';
+import { Badge, Button, PageHeader, Panel, StatCard, Tile } from '@/components/ui';
+import { useRevealOnScroll } from '@/components/MotionPrimitives';
 import { elearningApi } from '@/lib/elearningApi';
 import { tokenStorage } from '@/lib/common/tokenStorage';
 
+function getMaterialTone(type) {
+  const normalized = String(type || '').toUpperCase();
+  if (normalized === 'VIDEO') return 'info';
+  if (normalized === 'SLIDE') return 'warning';
+  return 'primary';
+}
+
 export default function TeacherMaterialsManagementPage() {
+  const { ref: revealRef, visible } = useRevealOnScroll(0);
   const [user, setUser] = useState(null);
   const [materials, setMaterials] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -119,11 +134,11 @@ export default function TeacherMaterialsManagementPage() {
     }
   };
 
-  const handleDelete = (id, title) => {
+  const handleDelete = (id, materialTitle) => {
     setConfirmModal({
       isOpen: true,
       title: 'Hapus Materi Pembelajaran',
-      message: `Apakah Anda yakin ingin menghapus materi: "${title}"?\nSiswa tidak akan dapat mengakses materi ini lagi.`,
+      message: `Apakah Anda yakin ingin menghapus materi: "${materialTitle}"?\nSiswa tidak akan dapat mengakses materi ini lagi.`,
       confirmText: 'Ya, Hapus Materi',
       cancelText: 'Batal',
       isDanger: true,
@@ -139,140 +154,230 @@ export default function TeacherMaterialsManagementPage() {
     });
   };
 
+  const materialStats = useMemo(() => {
+    const list = Array.isArray(materials) ? materials : [];
+    return {
+      total: list.length,
+      pdf: list.filter((m) => String(m.type || '').toUpperCase() === 'PDF').length,
+      video: list.filter((m) => String(m.type || '').toUpperCase() === 'VIDEO').length,
+      slide: list.filter((m) => String(m.type || '').toUpperCase() === 'SLIDE').length,
+    };
+  }, [materials]);
+
   return (
-    <div className="space-y-6 max-w-7xl mx-auto">
+    <div ref={revealRef} className="page">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="min-w-0">
-          <h1 className="text-xl sm:text-2xl font-bold text-neutral-900 tracking-tight">
-            Kelola Materi Pembelajaran Kelas
-          </h1>
-          <p className="text-xs sm:text-sm text-neutral-500 mt-0.5">
-            Publikasikan bahan ajar modul PDF, tautan video, atau materi presentasi untuk dipelajari siswa.
-          </p>
-        </div>
+      <PageHeader
+        category="guru"
+        badge="Modul Guru"
+        metaBadges={[{ label: `${materialStats.total} Materi`, tone: 'info' }]}
+        title="Kelola Materi Pembelajaran Kelas"
+        keyword="Materi Pembelajaran"
+        subtitle="Publikasikan bahan ajar modul PDF, tautan video, atau materi presentasi untuk dipelajari siswa."
+        actions={
+          <Button
+            variant="primary"
+            size="md"
+            onClick={handleOpenCreateModal}
+            className="w-full sm:w-auto"
+            startIcon={<Plus size={16} weight="duotone" aria-hidden="true" />}
+          >
+            Tambah Materi Baru
+          </Button>
+        }
+      />
 
-        <Button
-          variant="primary"
-          size="md"
-          onClick={handleOpenCreateModal}
-          className="w-full sm:w-auto justify-center shadow-sm flex items-center gap-1.5 whitespace-nowrap shrink-0"
-        >
-          <AppIcon name="circle-add" color="white" size={16} />
-          <span>Tambah Materi Baru</span>
-        </Button>
-      </div>
+      {/* Ringkasan Statistik Materi */}
+      <section className="stats-grid" aria-label="Ringkasan Materi Pembelajaran">
+        <StatCard
+          label="Total Materi"
+          value={materialStats.total}
+          hint="Seluruh bahan ajar kelas"
+          tone="primary"
+          loading={loading}
+          icon={<Books size={24} weight="duotone" aria-hidden="true" />}
+        />
+        <StatCard
+          label="Dokumen PDF"
+          value={materialStats.pdf}
+          hint="Modul bacaan & LKPD"
+          tone="info"
+          loading={loading}
+          icon={<FilePdf size={24} weight="duotone" aria-hidden="true" />}
+        />
+        <StatCard
+          label="Video Belajar"
+          value={materialStats.video}
+          hint="Tautan video pembelajaran"
+          tone="success"
+          loading={loading}
+          icon={<VideoCamera size={24} weight="duotone" aria-hidden="true" />}
+        />
+        <StatCard
+          label="Slide Presentasi"
+          value={materialStats.slide}
+          hint="Materi paparan kelas"
+          tone="warning"
+          loading={loading}
+          icon={<PresentationChart size={24} weight="duotone" aria-hidden="true" />}
+        />
+      </section>
 
-      {/* MOBILE VIEW (< md): Responsive Cards */}
-      <div className="md:hidden space-y-3">
+      {/* MOBILE VIEW (< md): Responsive List */}
+      <Panel
+        title="Daftar Materi Pembelajaran"
+        subtitle="Bahan ajar yang telah dipublikasikan untuk siswa."
+        icon={<Books size={20} weight="duotone" aria-hidden="true" />}
+        badges={<Badge tone="primary">{materialStats.total} Materi</Badge>}
+        className="md:hidden"
+      >
         {loading ? (
-          <Card className="p-8 text-center text-xs text-neutral-400 border border-neutral-200 bg-white">
-            Memuat daftar materi...
-          </Card>
+          <div className="list">
+            {[1, 2, 3].map((i) => (
+              <div key={i} className="skeleton h-28" />
+            ))}
+          </div>
         ) : materials.length === 0 ? (
-          <Card className="p-8 text-center text-xs text-neutral-400 border border-neutral-200 bg-white">
-            Belum ada materi pembelajaran yang diunggah.
-          </Card>
+          <div className="kv-panel items-center text-center py-8 space-y-2">
+            <FolderOpen size={32} weight="duotone" aria-hidden="true" />
+            <p className="list-title m-0">Belum ada materi pembelajaran yang diunggah.</p>
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={handleOpenCreateModal}
+              startIcon={<Plus size={16} weight="duotone" aria-hidden="true" />}
+            >
+              Tambah Materi Baru
+            </Button>
+          </div>
         ) : (
-          materials.map((m) => (
-            <Card key={m.id} noPadding className="p-4 border border-neutral-200 bg-white space-y-3">
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0 space-y-0.5">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-neutral-100 text-neutral-700">
-                      {m.type}
-                    </span>
-                    <span className="text-xs font-bold text-primary-600">{m.subject}</span>
-                    <span className="text-neutral-300">•</span>
-                    <span className="text-xs text-neutral-600 font-medium">Kelas {m.className}</span>
-                  </div>
-                  <p className="font-bold text-sm text-neutral-900 break-words pt-1">{m.title}</p>
-                  {m.description && (
-                    <p className="text-xs text-neutral-500 line-clamp-2">{m.description}</p>
-                  )}
-                </div>
-              </div>
-              <div className="flex items-center justify-between pt-2 border-t border-neutral-100 text-xs">
-                <span className="text-neutral-400">
-                  {new Date(m.createdAt).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => handleDelete(m.id, m.title)}
-                  className="px-2.5 py-1.5 rounded-lg border border-rose-200 bg-rose-50/70 text-rose-700 hover:bg-rose-100 transition-colors font-bold text-xs cursor-pointer flex items-center gap-1 whitespace-nowrap"
+          <div className="list gap-3">
+            {materials.map((m, idx) => {
+              const tone = getMaterialTone(m.type);
+              return (
+                <Tile
+                  key={m.id}
+                  tone={tone}
+                  className={`space-y-3 reveal ${visible ? 'is-visible' : ''} reveal-d${idx % 12}`}
                 >
-                  <AppIcon name="delete" color="red" size={13} />
-                  <span>Hapus</span>
-                </button>
-              </div>
-            </Card>
-          ))
+                  <div className="min-w-0 space-y-2">
+                    <div className="actions">
+                      <Badge tone={tone} useToneVar>
+                        {m.type}
+                      </Badge>
+                      <Badge tone="primary">{m.subject}</Badge>
+                      <span className="list-meta">Kelas {m.className}</span>
+                    </div>
+                    <div className="list-title">{m.title}</div>
+                    {m.description && (
+                      <p className="list-meta line-clamp-2 m-0">{m.description}</p>
+                    )}
+                  </div>
+                  <div className="flex items-center justify-between gap-2 pt-2">
+                    <span className="hint">
+                      {new Date(m.createdAt).toLocaleDateString('id-ID', {
+                        day: 'numeric',
+                        month: 'short',
+                        year: 'numeric',
+                      })}
+                    </span>
+                    <Button
+                      variant="danger"
+                      size="sm"
+                      onClick={() => handleDelete(m.id, m.title)}
+                      startIcon={<Trash size={14} weight="duotone" aria-hidden="true" />}
+                    >
+                      Hapus
+                    </Button>
+                  </div>
+                </Tile>
+              );
+            })}
+          </div>
         )}
-      </div>
+      </Panel>
 
       {/* DESKTOP VIEW (>= md): Materials Table */}
-      <Card noPadding className="hidden md:block overflow-hidden border border-neutral-200 bg-white">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs">
-            <thead>
-              <tr className="bg-neutral-50 text-neutral-500 font-bold border-b border-neutral-200 uppercase text-[10px] tracking-wider">
-                <th className="py-3 px-4">Judul Materi</th>
-                <th className="py-3 px-4 whitespace-nowrap">Mata Pelajaran</th>
-                <th className="py-3 px-4 whitespace-nowrap">Rombel</th>
-                <th className="py-3 px-4 whitespace-nowrap">Tipe Berkas</th>
-                <th className="py-3 px-4 whitespace-nowrap">Tanggal Unggah</th>
-                <th className="py-3 px-4 text-right whitespace-nowrap">Aksi</th>
+      <div className="hidden md:block table-wrap">
+        <table className="table">
+          <thead>
+            <tr>
+              <th>Judul Materi</th>
+              <th>Mata Pelajaran</th>
+              <th>Rombel</th>
+              <th>Tipe Berkas</th>
+              <th>Tanggal Unggah</th>
+              <th className="text-right">Aksi</th>
+            </tr>
+          </thead>
+          <tbody>
+            {loading ? (
+              <tr>
+                <td colSpan={6} className="py-8 text-center">
+                  <div className="actions justify-center">
+                    <span className="spinner" aria-hidden="true" />
+                    <span className="hint">Memuat daftar materi...</span>
+                  </div>
+                </td>
               </tr>
-            </thead>
-            <tbody className="divide-y divide-neutral-100">
-              {loading ? (
-                <tr>
-                  <td colSpan={6} className="py-8 text-center text-neutral-400">
-                    Memuat daftar materi...
+            ) : materials.length === 0 ? (
+              <tr>
+                <td colSpan={6}>
+                  <div className="kv-panel items-center text-center py-8 space-y-2">
+                    <FolderOpen size={32} weight="duotone" aria-hidden="true" />
+                    <p className="list-title m-0">Belum ada materi pembelajaran yang diunggah.</p>
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      onClick={handleOpenCreateModal}
+                      startIcon={<Plus size={16} weight="duotone" aria-hidden="true" />}
+                    >
+                      Tambah Materi Baru
+                    </Button>
+                  </div>
+                </td>
+              </tr>
+            ) : (
+              materials.map((m) => (
+                <tr key={m.id} className="is-hover">
+                  <td>
+                    <div className="list-title truncate max-w-xs">{m.title}</div>
+                    {m.description && (
+                      <div className="list-meta truncate max-w-xs">{m.description}</div>
+                    )}
+                  </td>
+                  <td className="whitespace-nowrap">
+                    <Badge tone="primary">{m.subject}</Badge>
+                  </td>
+                  <td className="whitespace-nowrap">Kelas {m.className}</td>
+                  <td className="whitespace-nowrap">
+                    <Badge tone={getMaterialTone(m.type)}>{m.type}</Badge>
+                  </td>
+                  <td className="whitespace-nowrap">
+                    <span className="list-meta">
+                      {new Date(m.createdAt).toLocaleDateString('id-ID', {
+                        day: 'numeric',
+                        month: 'short',
+                        year: 'numeric',
+                      })}
+                    </span>
+                  </td>
+                  <td className="text-right whitespace-nowrap">
+                    <Button
+                      variant="danger"
+                      size="sm"
+                      onClick={() => handleDelete(m.id, m.title)}
+                      startIcon={<Trash size={14} weight="duotone" aria-hidden="true" />}
+                    >
+                      Hapus
+                    </Button>
                   </td>
                 </tr>
-              ) : materials.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="py-8 text-center text-neutral-400">
-                    Belum ada materi pembelajaran yang diunggah.
-                  </td>
-                </tr>
-              ) : (
-                materials.map((m) => (
-                  <tr key={m.id} className="hover:bg-neutral-50/80 transition-colors">
-                    <td className="py-3 px-4 font-semibold text-neutral-900">
-                      <div className="space-y-0.5">
-                        <p className="truncate max-w-[260px]">{m.title}</p>
-                        <p className="text-[11px] text-neutral-400 truncate max-w-[260px]">{m.description}</p>
-                      </div>
-                    </td>
-                    <td className="py-3 px-4 text-primary-600 font-bold whitespace-nowrap">{m.subject}</td>
-                    <td className="py-3 px-4 font-medium text-neutral-600 whitespace-nowrap">Kelas {m.className}</td>
-                    <td className="py-3 px-4 whitespace-nowrap">
-                      <span className="px-2 py-0.5 rounded-[999px] text-[10px] font-bold bg-neutral-100 text-neutral-700">
-                        {m.type}
-                      </span>
-                    </td>
-                    <td className="py-3 px-4 text-neutral-500 whitespace-nowrap">
-                      {new Date(m.createdAt).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}
-                    </td>
-                    <td className="py-3 px-4 text-right whitespace-nowrap">
-                      <button
-                        type="button"
-                        onClick={() => handleDelete(m.id, m.title)}
-                        className="px-2.5 py-1.5 rounded-lg border border-rose-200 bg-rose-50/60 text-rose-700 hover:bg-rose-100 transition-colors font-bold text-xs cursor-pointer inline-flex items-center gap-1 whitespace-nowrap"
-                      >
-                        <AppIcon name="delete" color="red" size={13} />
-                        <span>Hapus</span>
-                      </button>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </Card>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
 
       {/* Create Material Modal */}
       <Modal
@@ -280,98 +385,12 @@ export default function TeacherMaterialsManagementPage() {
         onClose={() => !isSubmitting && setIsModalOpen(false)}
         title="Tambah Materi Pembelajaran"
         size="lg"
-      >
-        <form onSubmit={handleSaveMaterial} className="space-y-4">
-          <div className="space-y-1">
-            <label className="text-xs font-bold text-neutral-800">Judul Materi</label>
-            <Input
-              type="text"
-              placeholder="Contoh: Bab 2 - Sistem Peredaran Darah Manusia"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              required
-            />
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="space-y-1">
-              <label className="text-xs font-bold text-neutral-800">Mata Pelajaran</label>
-              <select
-                value={subject}
-                onChange={(e) => {
-                  setSubject(e.target.value);
-                  const matched = subjects.find((s) => s.name === e.target.value);
-                  setSubjectCode(matched?.code || 'MAPEL');
-                }}
-                className="w-full text-xs p-2.5 rounded-[8px] border border-neutral-300 bg-white"
-              >
-                {subjects.map((s) => (
-                  <option key={s.id || s.code} value={s.name}>
-                    {s.name} ({s.code})
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="space-y-1">
-              <label className="text-xs font-bold text-neutral-800">Rombongan Belajar (Kelas)</label>
-              <select
-                value={className}
-                onChange={(e) => setClassName(e.target.value)}
-                className="w-full text-xs p-2.5 rounded-[8px] border border-neutral-300 bg-white"
-              >
-                <option value="Semua">Semua Kelas</option>
-                {classes.map((cls) => (
-                  <option key={cls.id || cls.name} value={cls.name}>
-                    Kelas {cls.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="space-y-1">
-              <label className="text-xs font-bold text-neutral-800">Tipe Berkas / Format</label>
-              <select
-                value={type}
-                onChange={(e) => setType(e.target.value)}
-                className="w-full text-xs p-2.5 rounded-[8px] border border-neutral-300 bg-white"
-              >
-                <option value="PDF">Dokumen Modul (PDF)</option>
-                <option value="VIDEO">Video Pembelajaran (YouTube/Link)</option>
-                <option value="SLIDE">Slide Presentasi (PPTX)</option>
-              </select>
-            </div>
-
-            <div className="space-y-1">
-              <label className="text-xs font-bold text-neutral-800">Tautan Berkas / Video</label>
-              <Input
-                type="text"
-                placeholder="https://... atau /docs/modul.pdf"
-                value={fileUrl}
-                onChange={(e) => setFileUrl(e.target.value)}
-              />
-            </div>
-          </div>
-
-          <div className="space-y-1">
-            <label className="text-xs font-bold text-neutral-800">Deskripsi & Instruksi Siswa</label>
-            <textarea
-              rows={3}
-              placeholder="Jelaskan ringkasan materi atau arahan belajar siswa..."
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              className="w-full text-xs p-2.5 rounded-[8px] border border-neutral-300 focus:outline-hidden focus:border-primary-500"
-            />
-          </div>
-
-          <div className="flex flex-col-reverse sm:flex-row items-center justify-end gap-2 pt-3 border-t border-neutral-100">
+        footerActions={
+          <>
             <Button
               type="button"
-              variant="outline"
+              variant="secondary"
               size="md"
-              className="w-full sm:w-auto min-h-[42px]"
               disabled={isSubmitting}
               onClick={() => setIsModalOpen(false)}
             >
@@ -379,14 +398,118 @@ export default function TeacherMaterialsManagementPage() {
             </Button>
             <Button
               type="submit"
+              form="teacher-material-form"
               variant="primary"
               size="md"
-              className="w-full sm:w-auto min-h-[42px] font-bold"
               loading={isSubmitting}
+              disabled={isSubmitting}
             >
-              Simpan & Terbitkan
+              Simpan &amp; Terbitkan
             </Button>
+          </>
+        }
+      >
+        <form id="teacher-material-form" onSubmit={handleSaveMaterial} className="form">
+          <div className="field field-full">
+            <label className="label required" htmlFor="teacher-mat-title">
+              Judul Materi
+            </label>
+            <input
+              id="teacher-mat-title"
+              type="text"
+              placeholder="Contoh: Bab 2 - Sistem Peredaran Darah Manusia"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              className="input"
+              required
+            />
           </div>
+
+          <div className="field">
+            <label className="label" htmlFor="teacher-mat-subject">
+              Mata Pelajaran
+            </label>
+            <select
+              id="teacher-mat-subject"
+              value={subject}
+              onChange={(e) => {
+                setSubject(e.target.value);
+                const matched = subjects.find((s) => s.name === e.target.value);
+                setSubjectCode(matched?.code || 'MAPEL');
+              }}
+              className="select"
+            >
+              {subjects.map((s) => (
+                <option key={s.id || s.code} value={s.name}>
+                  {s.name} ({s.code})
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="field">
+            <label className="label" htmlFor="teacher-mat-class">
+              Rombongan Belajar (Kelas)
+            </label>
+            <select
+              id="teacher-mat-class"
+              value={className}
+              onChange={(e) => setClassName(e.target.value)}
+              className="select"
+            >
+              <option value="Semua">Semua Kelas</option>
+              {classes.map((cls) => (
+                <option key={cls.id || cls.name} value={cls.name}>
+                  Kelas {cls.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="field">
+            <label className="label" htmlFor="teacher-mat-type">
+              Tipe Berkas / Format
+            </label>
+            <select
+              id="teacher-mat-type"
+              value={type}
+              onChange={(e) => setType(e.target.value)}
+              className="select"
+            >
+              <option value="PDF">Dokumen Modul (PDF)</option>
+              <option value="VIDEO">Video Pembelajaran (YouTube/Link)</option>
+              <option value="SLIDE">Slide Presentasi (PPTX)</option>
+            </select>
+          </div>
+
+          <div className="field">
+            <label className="label" htmlFor="teacher-mat-url">
+              Tautan Berkas / Video
+            </label>
+            <input
+              id="teacher-mat-url"
+              type="text"
+              placeholder="https://... atau /docs/modul.pdf"
+              value={fileUrl}
+              onChange={(e) => setFileUrl(e.target.value)}
+              className="input"
+            />
+          </div>
+
+          <div className="field field-full">
+            <label className="label" htmlFor="teacher-mat-desc">
+              Deskripsi &amp; Instruksi Siswa
+            </label>
+            <textarea
+              id="teacher-mat-desc"
+              rows={3}
+              placeholder="Jelaskan ringkasan materi atau arahan belajar siswa..."
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              className="textarea"
+            />
+          </div>
+
         </form>
       </Modal>
 

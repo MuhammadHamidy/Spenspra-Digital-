@@ -23,8 +23,9 @@ function buildEncodedSsoUser(user, overrideRole = '') {
 
 function mapPortalRoleForApp(targetApp, user) {
   const roleName = String(user?.roleName || user?.role || user?.role_id || '').toUpperCase();
+  if (roleName === 'ADMIN') return 'ADMIN';
   const isSiswa = roleName.includes('SISWA') || roleName.includes('STUDENT');
-  const isProctor = ['PROKTOR', 'ADMIN_PROKTOR', 'KOORDINATOR_UAS', 'GURU_PROKTOR'].includes(roleName);
+  const isProctor = ['PROKTOR', 'KOORDINATOR_UAS', 'GURU_PROKTOR'].includes(roleName);
   const isKepala = roleName === 'KEPALA_SEKOLAH' || roleName.includes('KEPALA');
 
   if (targetApp === 'elearning') {
@@ -35,13 +36,12 @@ function mapPortalRoleForApp(targetApp, user) {
   if (targetApp === 'rapor') {
     if (isSiswa) return 'SISWA';
     if (isKepala) return 'KEPALA_SEKOLAH';
-    if (roleName === 'ADMIN_RAPOR') return 'ADMIN_RAPOR';
     if (roleName === 'WALI_KELAS') return 'WALI_KELAS';
     return 'GURU';
   }
   if (targetApp === 'perpus') {
     if (isSiswa) return 'SISWA';
-    if (['ADMIN_PERPUS', 'PUSTAKAWAN'].includes(roleName)) return 'ADMIN_PERPUS';
+    if (roleName === 'PUSTAKAWAN') return 'PUSTAKAWAN';
     if (isKepala) return 'KEPALA_SEKOLAH';
     return 'GURU';
   }
@@ -87,7 +87,7 @@ export function buildPortalAppUrl(targetApp, path = '/', user = null) {
  * maupun lintas aplikasi (rapor, elearning/belajar, perpus) dengan SSO callback token.
  */
 export function resolveAdminMenuHref(subMenu, user) {
-  if (!subMenu) return '/admin/hub';
+  if (!subMenu) return { href: '/admin/hub', external: false };
   const targetApp = String(subMenu.target_app || 'sso').toLowerCase();
   const path = subMenu.href || '/';
 
@@ -95,42 +95,11 @@ export function resolveAdminMenuHref(subMenu, user) {
     return { href: path, external: false };
   }
 
-  const token = tokenStorage.getToken() || '';
-  const encodedUser = buildEncodedSsoUser(user);
-
-  if (targetApp === 'rapor') {
-    const raporBase = getDynamicAppUrl(process.env.NEXT_PUBLIC_RAPOR_URL, 'rapor');
-    const redirectParam = path ? `&redirect=${encodeURIComponent(path)}` : '';
+  if (['rapor', 'elearning', 'perpus', 'kesiswaan'].includes(targetApp)) {
+    const labelParam = subMenu.label ? `&title=${encodeURIComponent(subMenu.label)}` : '';
     return {
-      href: `${raporBase}/sso/callback?access_token=${encodeURIComponent(token)}&institution_id=smpn1prambon&sub=${encodeURIComponent(user?.id || '')}&user=${encodedUser}${redirectParam}`,
-      external: true,
-    };
-  }
-
-  if (targetApp === 'elearning') {
-    const belajarBase = getDynamicAppUrl(process.env.NEXT_PUBLIC_ELEARNING_URL, 'belajar');
-    const redirectParam = path ? `&redirect=${encodeURIComponent(path)}` : '';
-    return {
-      href: `${belajarBase}/sso/callback?access_token=${encodeURIComponent(token)}&institution_id=smpn1prambon&sub=${encodeURIComponent(user?.id || '')}&user=${encodedUser}${redirectParam}`,
-      external: true,
-    };
-  }
-
-  if (targetApp === 'perpus') {
-    const perpusBase = getDynamicAppUrl(process.env.NEXT_PUBLIC_PERPUS_URL, 'perpus');
-    const redirectParam = path ? `&redirect=${encodeURIComponent(path)}` : '';
-    return {
-      href: `${perpusBase}/sso/callback?access_token=${encodeURIComponent(token)}&institution_id=smpn1prambon&sub=${encodeURIComponent(user?.id || '')}&user=${encodedUser}${redirectParam}`,
-      external: true,
-    };
-  }
-
-  if (targetApp === 'kesiswaan') {
-    const kesiswaanBase = getDynamicAppUrl(process.env.NEXT_PUBLIC_KESISWAAN_URL, 'kesiswaan');
-    const redirectParam = path ? `&redirect=${encodeURIComponent(path)}` : '';
-    return {
-      href: `${kesiswaanBase}/sso/callback?access_token=${encodeURIComponent(token)}&institution_id=smpn1prambon&sub=${encodeURIComponent(user?.id || '')}&user=${encodedUser}${redirectParam}`,
-      external: true,
+      href: `/admin/modul?app=${encodeURIComponent(targetApp)}&path=${encodeURIComponent(path)}${labelParam}`,
+      external: false,
     };
   }
 

@@ -36,13 +36,13 @@ export const SCHOOL_DAYS = [
 ];
 
 export const ATTENDANCE_STATUSES = [
-  { code: 'HADIR', label: 'Hadir', badgeClass: 'bg-success-50 text-success-800 border-success-300' },
-  { code: 'SAKIT', label: 'Sakit', badgeClass: 'bg-secondary-100 text-secondary-1000 border-secondary-300' },
-  { code: 'IZIN', label: 'Izin', badgeClass: 'bg-primary-100 text-primary-800 border-primary-300' },
-  { code: 'ALPHA', label: 'Alpha', badgeClass: 'bg-danger-50 text-danger-500 border-[#E6B8B3]' },
-  { code: 'TERLAMBAT', label: 'Terlambat', badgeClass: 'bg-accent-100 text-accent-1000 border-accent-300' },
-  { code: 'BOLOS', label: 'Bolos', badgeClass: 'bg-danger-50 text-danger-500 border-[#E6B8B3]' },
-  { code: 'DISPENSASI', label: 'Dispensasi', badgeClass: 'bg-neutral-100 text-neutral-700 border-neutral-300' },
+  { code: 'HADIR', label: 'Hadir', badgeClass: 'badge-success' },
+  { code: 'SAKIT', label: 'Sakit', badgeClass: 'badge-info' },
+  { code: 'IZIN', label: 'Izin', badgeClass: 'badge-primary' },
+  { code: 'ALPHA', label: 'Alpha', badgeClass: 'badge-danger' },
+  { code: 'TERLAMBAT', label: 'Terlambat', badgeClass: 'badge-warning' },
+  { code: 'BOLOS', label: 'Bolos', badgeClass: 'badge-danger' },
+  { code: 'DISPENSASI', label: 'Dispensasi', badgeClass: '' },
 ];
 
 export function dayNameFromNumber(dayNum) {

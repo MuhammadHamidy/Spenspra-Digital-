@@ -299,6 +299,14 @@ func (u *useCase) CreateCourse(ctx context.Context, course *domain.Course) error
 	if course.Code == "" || course.Name == "" {
 		return errors.New("kode dan nama mata pelajaran wajib diisi")
 	}
+	if course.SKS <= 0 {
+		course.SKS = 2
+	}
+	jpMap, err := domain.SanitizeGradeJPMap(course.JPPerGrade)
+	if err != nil {
+		return err
+	}
+	course.JPPerGrade = jpMap
 	if course.ID == "" {
 		course.ID = uuid.New().String()
 	}
@@ -312,6 +320,14 @@ func (u *useCase) UpdateCourse(ctx context.Context, course *domain.Course) error
 	if course.Code == "" || course.Name == "" {
 		return errors.New("kode dan nama mata pelajaran wajib diisi")
 	}
+	if course.SKS <= 0 {
+		course.SKS = 2
+	}
+	jpMap, err := domain.SanitizeGradeJPMap(course.JPPerGrade)
+	if err != nil {
+		return err
+	}
+	course.JPPerGrade = jpMap
 	return u.repo.UpdateCourse(ctx, course)
 }
 

@@ -1,9 +1,20 @@
 'use client';
 
 import React, { useEffect, useState, useMemo, useCallback } from 'react';
+import {
+  ArrowsClockwise,
+  Copy,
+  EnvelopeSimple,
+  Eye,
+  EyeSlash,
+  PaperPlaneTilt,
+  SquaresFour,
+  X,
+} from '@phosphor-icons/react';
 import { accountApiAdapter } from '@/lib/features/auth/infrastructure/accountApiAdapter';
 import { schoolPeopleApi } from '@/lib/features/schoolPeopleApi';
 import ConfirmModal from '@/components/ConfirmModal';
+import { Badge, Button, PageHeader, Panel, Tile } from '@/components/ui';
 
 const CENTRAL_ADMIN_USERNAME = 'Admin_Spenspra';
 
@@ -11,9 +22,10 @@ const APPS = [
   {
     id: 'elearning',
     code: 'elearning',
+    category: 'belajar',
     name: 'Spenspra Belajar (LMS & CBT)',
     status: 'ACTIVE',
-    badge: 'bg-emerald-100 text-emerald-800 border-emerald-200',
+    tone: 'success',
     statusLabel: 'Rilis Aktif',
     roles: [
       { code: 'PROKTOR', label: 'Proktor UAS / ASAS' },
@@ -24,9 +36,10 @@ const APPS = [
   {
     id: 'erapor',
     code: 'erapor',
+    category: 'erapor',
     name: 'e-Rapor SMPN 1 Prambon',
     status: 'ACTIVE',
-    badge: 'bg-emerald-100 text-emerald-800 border-emerald-200',
+    tone: 'success',
     statusLabel: 'Rilis Aktif',
     roles: [
       { code: 'GURU', label: 'Guru (Mapel/Walas)' },
@@ -37,9 +50,10 @@ const APPS = [
   {
     id: 'eperpus',
     code: 'eperpus',
+    category: 'perpus',
     name: 'Perpustakaan Digital Spenspra',
     status: 'ACTIVE',
-    badge: 'bg-emerald-100 text-emerald-800 border-emerald-200',
+    tone: 'success',
     statusLabel: 'Rilis Aktif',
     roles: [
       { code: 'PUSTAKAWAN', label: 'Pustakawan' },
@@ -50,9 +64,10 @@ const APPS = [
   {
     id: 'presensi',
     code: 'presensi',
+    category: 'presensi',
     name: 'Presensi QR Kelas & Guru',
     status: 'ACTIVE',
-    badge: 'bg-emerald-100 text-emerald-800 border-emerald-200',
+    tone: 'success',
     statusLabel: 'Terintegrasi',
     roles: [
       { code: 'GURU', label: 'Guru (Buka Sesi & Scan)' },
@@ -534,61 +549,64 @@ export default function AppAccessMatrixPage() {
   const adminCount = useMemo(() => users.filter((u) => u.category === 'SYSTEM_ADMIN').length, [users]);
 
   return (
-    <div className="max-w-7xl mx-auto space-y-6">
+    <div className="page space-y-6">
       {/* Header */}
-      <div className="border-b border-slate-200 pb-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <h1 className="text-xl font-bold text-slate-900 tracking-tight">
-              Pengguna & Akses Layanan
-            </h1>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Kelola akses layanan Guru, Proktor, Pustakawan, dan Siswa. Kendali Admin Sekolah hanya dimiliki akun pusat.
-            </p>
-          </div>
-          <button
+      <PageHeader
+        badge="Kontrol Akses & Layanan"
+        category="admin"
+        metaBadges={[
+          { label: `${users.length} Pengguna`, category: 'data' },
+        ]}
+        title="Pengguna & Akses Layanan"
+        keyword="Akses Layanan"
+        subtitle="Kelola akses layanan Guru, Proktor, Pustakawan, dan Siswa. Kendali Admin Sekolah hanya dimiliki akun pusat."
+        actions={
+          <Button
+            variant="secondary"
+            size="sm"
             onClick={loadUsers}
             disabled={loading}
-            className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition cursor-pointer"
+            loading={loading}
+            startIcon={<ArrowsClockwise size={16} weight="bold" aria-hidden="true" />}
           >
             Segarkan Data
-          </button>
-        </div>
-      </div>
+          </Button>
+        }
+      />
 
       {savedNotice && (
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-semibold text-emerald-800 flex items-center gap-2 animate-in fade-in">
-          <span>✓</span>
+        <div className="alert alert-success">
           <span>{savedNotice}</span>
         </div>
       )}
 
       {errorMessage && (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-800 flex items-center gap-2">
-          <span>⚠️</span>
+        <div className="alert alert-danger">
           <span>{errorMessage}</span>
         </div>
       )}
 
       {/* Ringkasan Registri Aplikasi */}
-      <div className="grid gap-4 sm:grid-cols-3">
-        {APPS.map((app) => (
-          <div key={app.id} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-slate-900">{app.name}</span>
-              <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold border ${app.badge}`}>
-                {app.statusLabel}
-              </span>
-            </div>
-            <p className="mt-2 text-[11px] text-slate-500">
-              Peran: {app.roles.map((r) => r.label).join(', ')}
-            </p>
-          </div>
-        ))}
-      </div>
+      <Panel icon={<SquaresFour size={20} weight="duotone" />} title="Pengguna & Akses Layanan" className="space-y-4">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {APPS.map((app) => (
+            <Tile key={app.id} category={app.category} className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="list-title">{app.name}</span>
+                <Badge tone={app.tone} className="shrink-0">
+                  {app.statusLabel}
+                </Badge>
+              </div>
+              <p className="card-subtitle">
+                Peran: {app.roles.map((r) => r.label).join(', ')}
+              </p>
+            </Tile>
+          ))}
+        </div>
+      </Panel>
 
       {/* Tab Filter Kategori Pengguna */}
-      <div className="flex border-b border-slate-200 gap-6 text-xs font-bold">
+      <div className="tabs">
         {[
           { key: 'GURU_TENDIK', label: `Guru & Tenaga Kependidikan (${teacherStaffCount})` },
           { key: 'SISWA', label: `Siswa (${studentCount})` },
@@ -597,61 +615,59 @@ export default function AppAccessMatrixPage() {
         ].map((tab) => (
           <button
             key={tab.key}
+            type="button"
             onClick={() => setActiveTabFilter(tab.key)}
-            className={`pb-3 transition relative cursor-pointer ${
-              activeTabFilter === tab.key ? 'text-primary-700' : 'text-slate-500 hover:text-slate-900'
-            }`}
+            className={`tab ${activeTabFilter === tab.key ? 'is-active' : ''}`}
           >
             {tab.label}
-            {activeTabFilter === tab.key && (
-              <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-primary-700 rounded-full" />
-            )}
           </button>
         ))}
       </div>
 
       {/* Tabel Matriks Akses Pengguna */}
-      <div className="rounded-2xl border border-slate-200 bg-white shadow-xs overflow-hidden">
-        <div className="p-4 border-b border-slate-200 bg-slate-50/50 flex flex-col sm:flex-row items-center justify-between gap-3">
-          <div className="flex items-center gap-2 w-full sm:w-auto">
-            <input
-              type="text"
-              placeholder="Cari nama atau NIP/NISN..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="w-full sm:w-72 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-primary-500"
-            />
-          </div>
+      <Panel className="p-0 overflow-hidden">
+        <div className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <input
+            type="text"
+            placeholder="Cari nama atau NIP/NISN..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="input w-full sm:w-72"
+          />
 
-          <span className="text-xs text-slate-500">
+          <span className="hint m-0">
             Menampilkan {filteredUsers.length} pengguna
           </span>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
+        <div className="table-wrap">
+          <table className="table">
             <thead>
-              <tr className="border-b border-slate-200 bg-slate-50 text-slate-600 font-bold uppercase tracking-wider">
-                <th className="py-3 px-4">Nama Pengguna & NIP/NISN</th>
-                <th className="py-3 px-4">Peran Utama SSO</th>
-                <th className="py-3 px-4">Belajar & CBT</th>
-                <th className="py-3 px-4">e-Rapor</th>
-                <th className="py-3 px-4">e-Perpus</th>
-                <th className="py-3 px-4">Presensi</th>
-                <th className="py-3 px-4 text-center">Aksi & Kredensial</th>
+              <tr>
+                <th>Nama Pengguna &amp; NIP/NISN</th>
+                <th>Peran Utama SSO</th>
+                <th>Belajar &amp; CBT</th>
+                <th>e-Rapor</th>
+                <th>e-Perpus</th>
+                <th>Presensi</th>
+                <th className="text-center">Aksi &amp; Kredensial</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan="7" className="py-8 text-center text-slate-400">
-                    Memuat sinkronisasi data master dan akun dari database...
+                  <td colSpan="7" className="text-center py-8">
+                    <span className="list-meta">
+                      Memuat sinkronisasi data master dan akun dari database...
+                    </span>
                   </td>
                 </tr>
               ) : filteredUsers.length === 0 ? (
                 <tr>
-                  <td colSpan="7" className="py-8 text-center text-slate-400">
-                    Tidak ada pengguna dalam kategori ini. Tambahkan data di menu Data Master.
+                  <td colSpan="7" className="text-center py-8">
+                    <span className="list-meta">
+                      Tidak ada pengguna dalam kategori ini. Tambahkan data di menu Data Master.
+                    </span>
                   </td>
                 </tr>
               ) : (
@@ -667,30 +683,22 @@ export default function AppAccessMatrixPage() {
                   const isCentralAdmin = String(u.username || '').toLowerCase() === CENTRAL_ADMIN_USERNAME.toLowerCase();
 
                   return (
-                    <tr key={u.id} className="hover:bg-slate-50/70 transition">
+                    <tr key={u.id}>
                       {/* Kolom 1: Identitas */}
-                      <td className="py-3 px-4">
-                        <p className="font-bold text-slate-900">{u.fullName}</p>
-                        <p className="text-[11px] text-slate-500 font-mono">
-                          {u.nimNip || '-'}
-                        </p>
-                        {u.email && (
-                          <p className="text-[10px] text-slate-400">{u.email}</p>
-                        )}
+                      <td>
+                        <p className="list-title">{u.fullName}</p>
+                        <p className="list-meta">{u.nimNip || '-'}</p>
+                        {u.email && <p className="list-meta">{u.email}</p>}
                       </td>
 
                       {/* Kolom 2: Peran Utama Akun SSO */}
-                      <td className="py-3 px-4">
+                      <td>
                         <div className="space-y-1">
                           <select
                             value={userAccess.ssoRole || 'GURU'}
                             onChange={(e) => handleRoleChange(u.id, 'ssoRole', e.target.value)}
                             disabled={isCentralAdmin}
-                            className={`rounded-lg border px-2 py-1.5 text-xs font-bold focus:outline-none focus:ring-1 focus:ring-primary-500 cursor-pointer ${
-                              isCentralAdmin
-                                ? 'border-blue-300 bg-blue-50 text-blue-900'
-                                : 'border-slate-200 bg-white text-slate-800'
-                            }`}
+                            className="input"
                           >
                             {isCentralAdmin && <option value="ADMIN">Admin Sekolah</option>}
                             <option value="GURU_PROKTOR">Guru + Proktor (2 Akses)</option>
@@ -702,37 +710,35 @@ export default function AppAccessMatrixPage() {
                             <option value="SISWA">Peserta Didik (Siswa)</option>
                           </select>
                           {!u.hasAccount && (
-                            <span className="inline-block rounded-sm bg-amber-50 text-amber-700 px-1.5 py-0.2 text-[10px] font-semibold border border-amber-200">
-                              Belum Aktivasi
-                            </span>
+                            <Badge category="perhatian">Belum Aktivasi</Badge>
                           )}
                         </div>
                       </td>
 
                       {/* Kolom 3: Otorisasi Spenspra Belajar (LMS & CBT) */}
-                      <td className="py-3 px-4">
+                      <td>
                         <select
                           value={userAccess.elearning || 'NONE'}
                           onChange={(e) => handleRoleChange(u.id, 'elearning', e.target.value)}
                           disabled={isCentralAdmin}
-                          className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-primary-500 font-medium"
+                          className="input"
                         >
                           <option value="NONE">Tanpa Akses</option>
                           <option value="GURU_PROKTOR">Guru + Proktor (2 Akses)</option>
                           <option value="PROKTOR">Proktor CBT</option>
                           {isCentralAdmin && <option value="ADMIN">Akses Admin Sekolah</option>}
-                          <option value="GURU">Guru (Materi & CBT)</option>
-                          <option value="SISWA">Siswa (Belajar & Ujian)</option>
+                          <option value="GURU">Guru (Materi &amp; CBT)</option>
+                          <option value="SISWA">Siswa (Belajar &amp; Ujian)</option>
                         </select>
                       </td>
 
                       {/* Kolom 4: Otorisasi e-Rapor */}
-                      <td className="py-3 px-4">
+                      <td>
                         <select
                           value={userAccess.erapor || 'NONE'}
                           onChange={(e) => handleRoleChange(u.id, 'erapor', e.target.value)}
                           disabled={isCentralAdmin}
-                          className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-primary-500 font-medium"
+                          className="input"
                         >
                           <option value="NONE">Tanpa Akses</option>
                           {isCentralAdmin && <option value="ADMIN">Akses Admin Sekolah</option>}
@@ -743,61 +749,65 @@ export default function AppAccessMatrixPage() {
                       </td>
 
                       {/* Kolom 5: Otorisasi e-Perpus */}
-                      <td className="py-3 px-4">
+                      <td>
                         <select
                           value={userAccess.eperpus || 'NONE'}
                           onChange={(e) => handleRoleChange(u.id, 'eperpus', e.target.value)}
                           disabled={isCentralAdmin}
-                          className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-primary-500 font-medium"
+                          className="input"
                         >
                           <option value="NONE">Tanpa Akses</option>
                           {isCentralAdmin && <option value="ADMIN">Akses Admin Sekolah</option>}
                           {userAccess.eperpus === 'PUSTAKAWAN' && <option value="PUSTAKAWAN">Pustakawan</option>}
                           <option value="GURU">Guru (Peminjaman)</option>
-                          <option value="SISWA">Siswa (Riwayat & Pinjam)</option>
+                          <option value="SISWA">Siswa (Riwayat &amp; Pinjam)</option>
                         </select>
                       </td>
 
                       {/* Kolom 6: Otorisasi Presensi (Absen) */}
-                      <td className="py-3 px-4">
+                      <td>
                         <select
                           value={userAccess.presensi || 'NONE'}
                           onChange={(e) => handleRoleChange(u.id, 'presensi', e.target.value)}
                           disabled={isCentralAdmin}
-                          className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-primary-500 font-medium"
+                          className="input"
                         >
                           <option value="NONE">Tanpa Akses</option>
                           {isCentralAdmin && <option value="ADMIN">Akses Admin Sekolah</option>}
-                          <option value="GURU">Guru (Buka Sesi & Scan)</option>
+                          <option value="GURU">Guru (Buka Sesi &amp; Scan)</option>
                           <option value="SISWA">Siswa (Kartu Barcode)</option>
                         </select>
                       </td>
 
-                      {/* Kolom 6: Aksi */}
-                      <td className="py-3 px-4 text-center">
-                        <div className="flex items-center justify-center gap-1.5">
-                          <button
+                      {/* Kolom 7: Aksi */}
+                      <td className="text-center">
+                        <div className="actions justify-center">
+                          <Button
+                            variant="ghost"
+                            size="sm"
                             onClick={() => handleOpenCredentialModal(u)}
-                            className="rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-1 text-[11px] font-bold hover:bg-emerald-100 transition cursor-pointer"
                             title="Kirim detail akun ke pengguna"
                           >
-                            ✉️ Kirim Akun
-                          </button>
-                          <button
+                            Kirim Akun
+                          </Button>
+                          <Button
+                            variant="secondary"
+                            size="sm"
                             onClick={() => handleSaveAccess(u)}
                             disabled={isSaving}
-                            className="rounded-lg bg-primary-700 px-2.5 py-1 text-xs font-bold text-white hover:bg-primary-900 transition disabled:opacity-50 cursor-pointer shadow-2xs"
+                            loading={isSaving}
                             title="Simpan otorisasi ke database"
                           >
                             {isSaving ? 'Menyimpan...' : 'Simpan'}
-                          </button>
-                          <button
+                          </Button>
+                          <Button
+                            variant="danger"
+                            size="sm"
                             onClick={() => handleDeleteUser(u)}
-                            className="rounded-lg border border-rose-200 bg-rose-50 px-2 py-1 text-xs font-bold text-rose-600 hover:bg-rose-100 transition cursor-pointer"
                             title="Hapus dari data master & akun"
                           >
                             Hapus
-                          </button>
+                          </Button>
                         </div>
                       </td>
                     </tr>
@@ -807,185 +817,194 @@ export default function AppAccessMatrixPage() {
             </tbody>
           </table>
         </div>
-      </div>
+      </Panel>
 
       {/* MODAL PENGIRIMAN KREDENSIAL */}
       {credentialModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
-            <div className="flex items-start justify-between">
+        <div className="modal-overlay">
+          <div className="modal">
+            <div className="modal-head">
               <div>
-                <h3 className="text-base font-bold text-slate-900">Kirim Akses Akun SSO</h3>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Kirimkan detail login (Username & Password) kepada {credentialModal.fullName}.
+                <h3 className="card-title">Kirim Akses Akun SSO</h3>
+                <p className="modal-subtitle">
+                  Kirimkan detail login (Username &amp; Password) kepada {credentialModal.fullName}.
                 </p>
               </div>
-              <button
+              <Button
+                variant="ghost"
+                size="sm"
                 onClick={() => setCredentialModal(null)}
-                className="text-slate-400 hover:text-slate-600 text-sm font-bold cursor-pointer"
+                aria-label="Tutup modal"
+                className="btn-icon"
               >
-                ✕
-              </button>
+                <X size={16} weight="bold" aria-hidden="true" />
+              </Button>
             </div>
 
-            <div className="mt-4 rounded-xl border border-blue-100 bg-blue-50/50 p-4 space-y-2 text-xs">
-              <div className="flex justify-between">
-                <span className="text-slate-500">Nama Pengguna:</span>
-                <span className="font-bold text-slate-900">{credentialModal.fullName}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-slate-500">Username SSO:</span>
-                <span className="font-mono font-bold text-blue-700">{credentialModal.username}</span>
-              </div>
-              <div className="pt-1">
-                <label className="block text-slate-700 font-semibold mb-1">
-                  Kata Sandi Akun (Ditentukan oleh Admin):
-                </label>
-                <div className="relative">
-                  <input
-                    type={showPasswordInModal ? 'text' : 'password'}
-                    value={credentialModal.defaultPassword}
-                    onChange={(e) =>
-                      setCredentialModal({ ...credentialModal, defaultPassword: e.target.value })
-                    }
-                    placeholder="Tentukan kata sandi untuk akun ini"
-                    className="w-full rounded-lg border border-slate-300 bg-white pl-3 pr-10 py-2 font-mono text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#4F4399]/15 focus:border-[#4F4399] transition"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPasswordInModal((prev) => !prev)}
-                    className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600 cursor-pointer"
-                    aria-label={showPasswordInModal ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
-                    title={showPasswordInModal ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
-                  >
-                    {showPasswordInModal ? (
-                      <svg
-                        className="w-4 h-4"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        viewBox="0 0 24 24"
-                        aria-hidden="true"
-                      >
-                        <path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49" />
-                        <path d="M14.084 14.158a3 3 0 0 1-4.242-4.242" />
-                        <path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143" />
-                        <path d="m2 2 20 20" />
-                      </svg>
-                    ) : (
-                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                      </svg>
-                    )}
-                  </button>
+            <div className="modal-body space-y-4">
+              <div className="kv-panel text-xs">
+                <div className="kv-row">
+                  <span className="list-meta">Nama Pengguna:</span>
+                  <span className="list-title">{credentialModal.fullName}</span>
                 </div>
-                <div className="flex justify-between items-center mt-1.5">
-                  <p className="text-[10px] text-slate-500">
-                    Kata sandi dibuat langsung oleh Admin (bukan acak).
-                  </p>
-                  <button
-                    type="button"
-                    disabled={savingPassword}
-                    onClick={handleSavePasswordDirect}
-                    className="px-2.5 py-1 rounded bg-[#4F4399] hover:bg-[#3F3278] disabled:opacity-50 text-white font-bold text-[10px] transition shadow-2xs cursor-pointer shrink-0"
-                  >
-                    {savingPassword ? 'Menyimpan...' : '✓ Terapkan Sandi ke Akun'}
-                  </button>
+                <div className="kv-row">
+                  <span className="list-meta">Username SSO:</span>
+                  <Badge category="sso">{credentialModal.username}</Badge>
+                </div>
+                <div className="field pt-1">
+                  <label className="label">Kata Sandi Akun (Ditentukan oleh Admin):</label>
+                  <div className="relative">
+                    <input
+                      type={showPasswordInModal ? 'text' : 'password'}
+                      name="app_access_new_password"
+                      autoComplete="new-password"
+                      value={credentialModal.defaultPassword}
+                      onChange={(e) =>
+                        setCredentialModal({ ...credentialModal, defaultPassword: e.target.value })
+                      }
+                      placeholder="Tentukan kata sandi untuk akun ini"
+                      className="input pr-10"
+                    />
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setShowPasswordInModal((prev) => !prev)}
+                      className="btn-icon absolute right-1 top-1/2 -translate-y-1/2"
+                      aria-label={showPasswordInModal ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
+                      title={showPasswordInModal ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
+                    >
+                      {showPasswordInModal ? (
+                        <EyeSlash size={16} weight="duotone" aria-hidden="true" />
+                      ) : (
+                        <Eye size={16} weight="duotone" aria-hidden="true" />
+                      )}
+                    </Button>
+                  </div>
+                  <div className="flex justify-between items-center gap-2 mt-1.5">
+                    <p className="hint m-0">
+                      Kata sandi dibuat langsung oleh Admin (bukan acak).
+                    </p>
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      disabled={savingPassword}
+                      loading={savingPassword}
+                      onClick={handleSavePasswordDirect}
+                      className="shrink-0"
+                    >
+                      {savingPassword ? 'Menyimpan...' : '✓ Terapkan Sandi ke Akun'}
+                    </Button>
+                  </div>
+                </div>
+                <div className="kv-row">
+                  <span className="list-meta">Email Tujuan:</span>
+                  {credentialModal.email ? (
+                    <span className="list-title">{credentialModal.email}</span>
+                  ) : (
+                    <Badge tone="danger">Belum diisi</Badge>
+                  )}
+                </div>
+                <div className="kv-row">
+                  <span className="list-meta">No. WhatsApp:</span>
+                  <span className="list-title">{credentialModal.phone || 'Belum diisi'}</span>
                 </div>
               </div>
-              <div className="flex justify-between">
-                <span className="text-slate-500">Email Tujuan:</span>
-                <span className={`font-semibold ${credentialModal.email ? 'text-slate-800' : 'text-rose-600'}`}>
-                  {credentialModal.email || 'Belum diisi'}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-slate-500">No. WhatsApp:</span>
-                <span className="font-semibold text-slate-800">{credentialModal.phone || 'Belum diisi'}</span>
+
+              <div className="space-y-2">
+                <p className="label">Pilih Metode Pengiriman:</p>
+
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <Tile
+                    category="akademik"
+                    interactive
+                    disabled={sendingEmail || !credentialModal.email}
+                    onClick={handleSendEmailDirect}
+                    className="text-left disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    <div className="flex items-center gap-2">
+                      <PaperPlaneTilt size={16} weight="duotone" className="text-[var(--tone)] shrink-0" aria-hidden="true" />
+                      <p className="list-title">
+                        {sendingEmail ? 'Sedang Mengirim...' : 'Kirim Email Otomatis'}
+                      </p>
+                    </div>
+                    <p className="list-meta mt-0.5">Kirim notifikasi via server SMTP</p>
+                  </Tile>
+
+                  {/* Dynamic Portal Login URL */}
+                  {(() => {
+                    const portalUrl = typeof window !== 'undefined' ? `${window.location.origin}/login` : 'https://sso.spenspra.com/login';
+                    return (
+                      <>
+                        <Tile
+                          category="data"
+                          interactive
+                          href={`mailto:${credentialModal.email}?subject=Kredensial%20Akun%20SSO%20SMPN%201%20Prambon&body=Yth.%20${encodeURIComponent(
+                            credentialModal.fullName
+                          )},%0A%0ABerikut%20adalah%20informasi%20akses%20akun%20SSO%20SMPN%201%20Prambon%20Anda:%0A- Username:%20${encodeURIComponent(
+                            credentialModal.username
+                          )}%0A- Password:%20${encodeURIComponent(
+                            credentialModal.defaultPassword
+                          )}%0A- Tautan:%20${encodeURIComponent(portalUrl)}%0A%0ASilakan%20login%20dan%20segera%20ganti%20password%20Anda.`}
+                          className="text-left"
+                        >
+                          <div className="flex items-center gap-2">
+                            <EnvelopeSimple size={16} weight="duotone" className="text-[var(--tone)] shrink-0" aria-hidden="true" />
+                            <p className="list-title">Buka Email Client</p>
+                          </div>
+                          <p className="list-meta mt-0.5">Buka via Outlook / Gmail</p>
+                        </Tile>
+
+                        <Tile
+                          category="layanan"
+                          interactive
+                          external
+                          href={`https://wa.me/${(credentialModal.phone || '').replace(/[^0-9]/g, '')}?text=Halo%20${encodeURIComponent(
+                            credentialModal.fullName
+                          )},%20berikut%20adalah%20akun%20SSO%20SMPN%201%20Prambon%20Anda:%0AUsername:%20${encodeURIComponent(
+                            credentialModal.username
+                          )}%0APassword:%20${encodeURIComponent(
+                            credentialModal.defaultPassword
+                          )}%0APortal:%20${encodeURIComponent(portalUrl)}`}
+                          className="text-left"
+                        >
+                          <div className="flex items-center gap-2">
+                            <PaperPlaneTilt size={16} weight="duotone" className="text-[var(--tone)] shrink-0" aria-hidden="true" />
+                            <p className="list-title">Kirim WhatsApp</p>
+                          </div>
+                          <p className="list-meta mt-0.5">Kirimkan format teks via WA Web</p>
+                        </Tile>
+
+                        <Tile
+                          category="perhatian"
+                          interactive
+                          onClick={() => {
+                            const text = `Akun SSO SMPN 1 Prambon:\nNama: ${credentialModal.fullName}\nUsername: ${credentialModal.username}\nPassword: ${credentialModal.defaultPassword}\nPortal: ${portalUrl}`;
+                            navigator.clipboard.writeText(text);
+                            setSavedNotice('Kredensial berhasil disalin ke clipboard!');
+                            setTimeout(() => setSavedNotice(null), 3000);
+                          }}
+                          className="text-left"
+                        >
+                          <div className="flex items-center gap-2">
+                            <Copy size={16} weight="duotone" className="text-[var(--tone)] shrink-0" aria-hidden="true" />
+                            <p className="list-title">Salin Teks</p>
+                          </div>
+                          <p className="list-meta mt-0.5">Salin teks kredensial cepat</p>
+                        </Tile>
+                      </>
+                    );
+                  })()}
+                </div>
               </div>
             </div>
 
-            <div className="mt-4 space-y-2">
-              <p className="text-xs font-bold text-slate-700">Pilih Metode Pengiriman:</p>
-
-              <div className="grid gap-2 sm:grid-cols-2">
-                <button
-                  type="button"
-                  disabled={sendingEmail || !credentialModal.email}
-                  onClick={handleSendEmailDirect}
-                  className="rounded-xl border border-blue-200 bg-blue-50/70 p-3 text-left hover:bg-blue-100/70 transition cursor-pointer disabled:opacity-50"
-                >
-                  <p className="text-xs font-bold text-blue-900">
-                    {sendingEmail ? 'Sedang Mengirim...' : '📨 Kirim Email Otomatis'}
-                  </p>
-                  <p className="text-[10px] text-blue-700 mt-0.5">Kirim notifikasi via server SMTP</p>
-                </button>
-
-                {/* Dynamic Portal Login URL */}
-                {(() => {
-                  const portalUrl = typeof window !== 'undefined' ? `${window.location.origin}/login` : 'https://sso.spenspra.com/login';
-                  return (
-                    <>
-                      <a
-                        href={`mailto:${credentialModal.email}?subject=Kredensial%20Akun%20SSO%20SMPN%201%20Prambon&body=Yth.%20${encodeURIComponent(
-                          credentialModal.fullName
-                        )},%0A%0ABerikut%20adalah%20informasi%20akses%20akun%20SSO%20SMPN%201%20Prambon%20Anda:%0A- Username:%20${encodeURIComponent(
-                          credentialModal.username
-                        )}%0A- Password:%20${encodeURIComponent(
-                          credentialModal.defaultPassword
-                        )}%0A- Tautan:%20${encodeURIComponent(portalUrl)}%0A%0ASilakan%20login%20dan%20segera%20ganti%20password%20Anda.`}
-                        className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-left hover:bg-slate-100 transition cursor-pointer"
-                      >
-                        <p className="text-xs font-bold text-slate-900">✉️ Buka Email Client</p>
-                        <p className="text-[10px] text-slate-600 mt-0.5">Buka via Outlook / Gmail</p>
-                      </a>
-
-                      <a
-                        href={`https://wa.me/${(credentialModal.phone || '').replace(/[^0-9]/g, '')}?text=Halo%20${encodeURIComponent(
-                          credentialModal.fullName
-                        )},%20berikut%20adalah%20akun%20SSO%20SMPN%201%20Prambon%20Anda:%0AUsername:%20${encodeURIComponent(
-                          credentialModal.username
-                        )}%0APassword:%20${encodeURIComponent(
-                          credentialModal.defaultPassword
-                        )}%0APortal:%20${encodeURIComponent(portalUrl)}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 text-left hover:bg-emerald-100/70 transition cursor-pointer"
-                      >
-                        <p className="text-xs font-bold text-emerald-900">💬 Kirim WhatsApp</p>
-                        <p className="text-[10px] text-emerald-700 mt-0.5">Kirimkan format teks via WA Web</p>
-                      </a>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const text = `Akun SSO SMPN 1 Prambon:\nNama: ${credentialModal.fullName}\nUsername: ${credentialModal.username}\nPassword: ${credentialModal.defaultPassword}\nPortal: ${portalUrl}`;
-                          navigator.clipboard.writeText(text);
-                          setSavedNotice('Kredensial berhasil disalin ke clipboard!');
-                          setTimeout(() => setSavedNotice(null), 3000);
-                        }}
-                        className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-left hover:bg-slate-100 transition cursor-pointer"
-                      >
-                        <p className="text-xs font-bold text-slate-900">📋 Salin Teks</p>
-                        <p className="text-[10px] text-slate-600 mt-0.5">Salin teks kredensial cepat</p>
-                      </button>
-                    </>
-                  );
-                })()}
-              </div>
-            </div>
-
-            <div className="mt-5 pt-3 border-t border-slate-100 flex justify-end">
-              <button
-                type="button"
+            <div className="modal-foot">
+              <Button
+                variant="secondary"
                 onClick={() => setCredentialModal(null)}
-                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
               >
                 Tutup
-              </button>
+              </Button>
             </div>
           </div>
         </div>

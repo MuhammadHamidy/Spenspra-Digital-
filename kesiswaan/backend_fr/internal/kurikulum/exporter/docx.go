@@ -56,8 +56,12 @@ func BuildDocxBytes(doc *domain.TeachingDocument, content *domain.TeachingDocume
 	body.WriteString(wordParagraph(doc.Title, true, false, 26))
 	body.WriteString(wordParagraph(fmt.Sprintf("Mata Pelajaran: %s (%s) | Kelas/Tingkat: %s (%s)",
 		doc.SubjectName, doc.SubjectCode, doc.GradeLevel, doc.ClassTargets), false, false, 22))
+	teacherLabel := doc.TeacherName
+	if strings.TrimSpace(content.Identitas.GuruNIP) != "" {
+		teacherLabel = fmt.Sprintf("%s (NIP. %s)", doc.TeacherName, strings.TrimSpace(content.Identitas.GuruNIP))
+	}
 	body.WriteString(wordParagraph(fmt.Sprintf("Tahun Ajaran: %s | Semester: %s | Guru Pengampu: %s",
-		doc.AcademicYear, doc.Semester, doc.TeacherName), false, false, 22))
+		doc.AcademicYear, doc.Semester, teacherLabel), false, false, 22))
 	if content.Identitas.AlokasiWaktu != "" || content.Identitas.MateriPokok != "" {
 		body.WriteString(wordParagraph(fmt.Sprintf("Alokasi Waktu: %s | Materi Pokok: %s | Fase: %s",
 			content.Identitas.AlokasiWaktu, content.Identitas.MateriPokok, content.Identitas.Fase), false, false, 22))
@@ -227,7 +231,9 @@ func BuildPrintableHTML(doc *domain.TeachingDocument, content *domain.TeachingDo
 		var b strings.Builder
 		b.WriteString("<ol>")
 		for _, it := range items {
-			b.WriteString("<li>" + esc(it) + "</li>")
+			b.WriteString("<li>")
+			b.WriteString(esc(it))
+			b.WriteString("</li>")
 		}
 		b.WriteString("</ol>")
 		return b.String()

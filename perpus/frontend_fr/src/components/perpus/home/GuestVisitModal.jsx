@@ -1,6 +1,8 @@
 'use client';
 
 import React, { useState } from 'react';
+import { UserPlus, WarningCircle, X } from '@phosphor-icons/react';
+import { Button } from '@/components/ui';
 import { berandaApi } from '@/lib/features/beranda/berandaApi';
 
 export default function GuestVisitModal({ isOpen, onClose, onSuccess }) {
@@ -39,90 +41,109 @@ export default function GuestVisitModal({ isOpen, onClose, onSuccess }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-in fade-in duration-200">
-      <div className="relative w-full max-w-md bg-white rounded-3xl shadow-2xl p-6 sm:p-8 border border-slate-100">
-        <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-5">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-emerald-100 text-[#2E7D5B] flex items-center justify-center">
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-              </svg>
-            </div>
-            <div>
-              <h3 className="text-lg font-bold text-slate-800 font-sans">Buku Tamu Kunjungan</h3>
-              <p className="text-xs text-slate-500">Pengunjung Luar Sekolah</p>
+    <div
+      className="modal-overlay"
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="guest-visit-modal-title"
+    >
+      <div className="modal modal-sm" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-head">
+          <div className="flex items-center gap-3 min-w-0">
+            <span
+              className="panel-head__icon bg-[var(--success-soft)] text-[var(--success)]"
+              aria-hidden="true"
+            >
+              <UserPlus size={20} weight="duotone" />
+            </span>
+            <div className="min-w-0">
+              <h3 id="guest-visit-modal-title" className="card-title m-0">
+                Buku Tamu Kunjungan
+              </h3>
+              <p className="modal-subtitle m-0">Pengunjung Luar Sekolah</p>
             </div>
           </div>
-          <button
-            type="button"
+          <Button
+            variant="ghost"
+            size="sm"
             onClick={onClose}
-            className="w-8 h-8 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-100 flex items-center justify-center cursor-pointer transition-colors"
+            aria-label="Tutup"
+            className="btn-icon shrink-0"
           >
-            ✕
-          </button>
+            <X size={18} weight="duotone" aria-hidden="true" />
+          </Button>
         </div>
 
-        {errorMsg && (
-          <div className="mb-4 p-3 bg-red-50 border border-red-200 text-red-700 text-xs rounded-xl">
-            {errorMsg}
-          </div>
-        )}
+        <form onSubmit={handleSubmit}>
+          <div className="modal-body">
+            {errorMsg && (
+              <div className="alert alert-danger" role="alert">
+                <WarningCircle
+                  size={18}
+                  weight="duotone"
+                  className="shrink-0 mt-0.5"
+                  aria-hidden="true"
+                />
+                <span>{errorMsg}</span>
+              </div>
+            )}
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1.5">Nama Lengkap</label>
-            <input
-              type="text"
-              required
-              value={namaTamu}
-              onChange={(e) => setNamaTamu(e.target.value)}
-              placeholder="Contoh: Bpk. Suryanto, M.Pd"
-              className="w-full px-4 py-2.5 text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#4B3B78]/40 focus:border-[#4B3B78]"
-            />
+            <div className="field">
+              <label htmlFor="guest-nama" className="label required">
+                Nama Lengkap
+              </label>
+              <input
+                id="guest-nama"
+                type="text"
+                required
+                value={namaTamu}
+                onChange={(e) => setNamaTamu(e.target.value)}
+                placeholder="Contoh: Bpk. Suryanto, M.Pd"
+                className="input"
+              />
+            </div>
+
+            <div className="field">
+              <label htmlFor="guest-asal" className="label required">
+                Asal Instansi / Lembaga
+              </label>
+              <input
+                id="guest-asal"
+                type="text"
+                required
+                value={asalTamu}
+                onChange={(e) => setAsalTamu(e.target.value)}
+                placeholder="Contoh: Dinas Pendidikan / Universitas / Umum"
+                className="input"
+              />
+            </div>
+
+            <div className="field">
+              <label htmlFor="guest-keperluan" className="label">
+                Tujuan / Keperluan
+              </label>
+              <select
+                id="guest-keperluan"
+                value={keperluan}
+                onChange={(e) => setKeperluan(e.target.value)}
+                className="select"
+              >
+                <option value="Kunjungan Dinas / Umum">Kunjungan Dinas / Studi Banding</option>
+                <option value="Riset / Penelitian">Riset / Penelitian</option>
+                <option value="Donasi / Kerjasama Buku">Donasi / Kerjasama Literasi</option>
+                <option value="Lainnya">Lainnya</option>
+              </select>
+            </div>
           </div>
 
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1.5">Asal Instansi / Lembaga</label>
-            <input
-              type="text"
-              required
-              value={asalTamu}
-              onChange={(e) => setAsalTamu(e.target.value)}
-              placeholder="Contoh: Dinas Pendidikan / Universitas / Umum"
-              className="w-full px-4 py-2.5 text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#4B3B78]/40 focus:border-[#4B3B78]"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1.5">Tujuan / Keperluan</label>
-            <select
-              value={keperluan}
-              onChange={(e) => setKeperluan(e.target.value)}
-              className="w-full px-4 py-2.5 text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#4B3B78]/40 focus:border-[#4B3B78]"
-            >
-              <option value="Kunjungan Dinas / Umum">Kunjungan Dinas / Studi Banding</option>
-              <option value="Riset / Penelitian">Riset / Penelitian</option>
-              <option value="Donasi / Kerjasama Buku">Donasi / Kerjasama Literasi</option>
-              <option value="Lainnya">Lainnya</option>
-            </select>
-          </div>
-
-          <div className="pt-2 flex items-center justify-end gap-3">
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={loading}
-              className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer"
-            >
+          <div className="modal-foot">
+            <Button type="button" variant="secondary" onClick={onClose} disabled={loading}>
               Batal
-            </button>
-            <button
-              type="submit"
-              disabled={loading}
-              className="px-5 py-2.5 bg-[#4B3B78] hover:bg-[#3D2E66] text-white text-xs font-semibold rounded-xl shadow-xs hover:shadow-md transition-all cursor-pointer disabled:opacity-50"
-            >
+            </Button>
+            <Button type="submit" variant="primary" loading={loading} disabled={loading}>
               {loading ? 'Menyimpan...' : 'Kirim Presensi Tamu'}
-            </button>
+            </Button>
           </div>
         </form>
       </div>

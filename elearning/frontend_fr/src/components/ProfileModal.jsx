@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { tokenStorage } from '@/lib/common/tokenStorage';
 import { accountApiAdapter } from '@/lib/features/auth/infrastructure/accountApiAdapter';
 
@@ -51,7 +52,7 @@ export default function ProfileModal({
     }
   }, [isOpen, initialTab]);
 
-  if (!isOpen) return null;
+  if (!isOpen || typeof document === 'undefined') return null;
 
   const initials = (fullName || username || 'GR')
     .split(' ')
@@ -164,28 +165,23 @@ export default function ProfileModal({
     }
   };
 
-  return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs transition-opacity animate-in fade-in duration-200"
-      onClick={onClose}
-    >
+  return createPortal(
+    <div className="modal-overlay" onClick={onClose}>
       <div
         role="dialog"
         aria-modal="true"
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-lg bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden transform transition-all flex flex-col max-h-[90vh]"
+        className="modal"
       >
         {/* Header */}
-        <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-gradient-to-r from-slate-50 to-white">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#193D9B] to-[#1E4DBD] text-white font-bold text-sm flex items-center justify-center shadow-sm uppercase">
+        <div className="modal-head">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="service-icon text-sm font-bold uppercase">
               {initials}
             </div>
-            <div>
-              <h3 className="text-base font-bold text-slate-800">
-                Pengaturan Akun & Keamanan
-              </h3>
-              <p className="text-xs text-slate-500">
+            <div className="min-w-0">
+              <div className="truncate">Pengaturan Akun &amp; Keamanan</div>
+              <p className="modal-subtitle truncate">
                 Kelola informasi profil dan kata sandi Anda
               </p>
             </div>
@@ -194,7 +190,7 @@ export default function ProfileModal({
             type="button"
             onClick={onClose}
             aria-label="Tutup"
-            className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+            className="btn btn-ghost btn-sm btn-icon shrink-0"
           >
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
@@ -203,177 +199,141 @@ export default function ProfileModal({
         </div>
 
         {/* Tab Navigasi */}
-        <div className="flex border-b border-slate-200 bg-slate-50/70 px-6 pt-2 gap-2">
-          <button
-            type="button"
-            onClick={() => {
-              setActiveTab('profile');
-              setStatusMessage(null);
-            }}
-            className={`pb-2.5 px-3 text-xs font-semibold border-b-2 transition-all flex items-center gap-2 cursor-pointer ${
-              activeTab === 'profile'
-                ? 'border-[#193D9B] text-[#193D9B]'
-                : 'border-transparent text-slate-500 hover:text-slate-800'
-            }`}
-          >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-            </svg>
-            Update Profile
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setActiveTab('password');
-              setStatusMessage(null);
-            }}
-            className={`pb-2.5 px-3 text-xs font-semibold border-b-2 transition-all flex items-center gap-2 cursor-pointer ${
-              activeTab === 'password'
-                ? 'border-[#193D9B] text-[#193D9B]'
-                : 'border-transparent text-slate-500 hover:text-slate-800'
-            }`}
-          >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-            </svg>
-            Ubah Password
-          </button>
+        <div className="px-5 pt-3 shrink-0">
+          <div className="tabs">
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab('profile');
+                setStatusMessage(null);
+              }}
+              className={`tab ${activeTab === 'profile' ? 'is-active' : ''}`}
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+              </svg>
+              <span>Update Profile</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab('password');
+                setStatusMessage(null);
+              }}
+              className={`tab ${activeTab === 'password' ? 'is-active' : ''}`}
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+              </svg>
+              <span>Ubah Password</span>
+            </button>
+          </div>
         </div>
 
         {/* Body Form */}
-        <div className="p-6 overflow-y-auto space-y-4">
+        <div className="modal-body">
           {statusMessage && (
             <div
-              className={`p-3 rounded-xl text-xs font-medium border flex items-start gap-2 ${
-                statusMessage.type === 'success'
-                  ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                  : 'bg-rose-50 border-rose-200 text-rose-800'
+              className={`alert ${
+                statusMessage.type === 'success' ? 'alert-success' : 'alert-danger'
               }`}
             >
-              <span>{statusMessage.type === 'success' ? '✓' : '⚠️'}</span>
-              <p className="flex-1">{statusMessage.text}</p>
+              <span className="shrink-0">{statusMessage.type === 'success' ? '✓' : '!'}</span>
+              <p className="flex-1 m-0">{statusMessage.text}</p>
             </div>
           )}
 
           {activeTab === 'profile' && (
-            <form onSubmit={handleUpdateProfile} className="space-y-4 text-xs">
-              <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-200/80 space-y-2">
-                <div className="flex justify-between items-center text-slate-500">
-                  <span>Peran Pengguna:</span>
-                  <span className="font-semibold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md border border-blue-200">
-                    {roleName}
-                  </span>
+            <form id="profile-form" onSubmit={handleUpdateProfile} className="form">
+              <div className="doc-box field-full space-y-2">
+                <div className="flex justify-between items-center gap-2">
+                  <span className="hint">Peran Pengguna:</span>
+                  <span className="badge badge-primary">{roleName}</span>
                 </div>
-                <div className="flex justify-between items-center text-slate-500">
-                  <span>NIP / Identitas:</span>
-                  <span className="font-mono font-medium text-slate-700">{nip}</span>
+                <div className="flex justify-between items-center gap-2">
+                  <span className="hint">NIP / Identitas:</span>
+                  <span className="list-title">{nip}</span>
                 </div>
                 {email && (
-                  <div className="flex justify-between items-center text-slate-500">
-                    <span>Email Terdaftar:</span>
-                    <span className="font-medium text-slate-700">{email}</span>
+                  <div className="flex justify-between items-center gap-2">
+                    <span className="hint">Email Terdaftar:</span>
+                    <span className="list-title">{email}</span>
                   </div>
                 )}
               </div>
 
-              <div>
-                <label className="block font-semibold text-slate-700 mb-1">
-                  Nama Lengkap <span className="text-rose-500">*</span>
-                </label>
+              <div className="field field-full">
+                <label className="label required">Nama Lengkap</label>
                 <input
                   type="text"
                   required
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
                   placeholder="Masukkan nama lengkap beserta gelar"
-                  className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#193D9B]/20 focus:border-[#193D9B] transition"
+                  className="input"
                 />
               </div>
 
-              <div>
-                <label className="block font-semibold text-slate-700 mb-1">
-                  Username Akun <span className="text-rose-500">*</span>
-                </label>
+              <div className="field field-full">
+                <label className="label required">Username Akun</label>
                 <input
                   type="text"
                   required
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   placeholder="Username untuk login"
-                  className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#193D9B]/20 focus:border-[#193D9B] transition"
+                  className="input"
                 />
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-semibold text-slate-700 mb-1">
-                    Alamat Email Guru
-                  </label>
-                  <input
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="nama.guru@smpn1prambon.sch.id"
-                    className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#193D9B]/20 focus:border-[#193D9B] transition"
-                  />
-                  <p className="text-[10px] text-slate-400 mt-0.5">Tersinkronisasi ke Superadmin SSO.</p>
-                </div>
-                <div>
-                  <label className="block font-semibold text-slate-700 mb-1">
-                    Nomor WhatsApp / HP
-                  </label>
-                  <input
-                    type="tel"
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    placeholder="08123456789"
-                    className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#193D9B]/20 focus:border-[#193D9B] transition font-mono"
-                  />
-                  <p className="text-[10px] text-slate-400 mt-0.5">Tersinkronisasi ke Superadmin SSO.</p>
-                </div>
+              <div className="field">
+                <label className="label">Alamat Email Guru</label>
+                <input
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="nama.guru@smpn1prambon.sch.id"
+                  className="input"
+                />
+                <span className="hint">Tersinkronisasi ke Superadmin SSO.</span>
               </div>
 
-              <div className="pt-2 flex items-center justify-end gap-2.5">
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="px-4 py-2 rounded-xl border border-slate-300 text-slate-600 hover:bg-slate-50 font-semibold cursor-pointer transition text-xs"
-                >
-                  Batal
-                </button>
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="px-5 py-2 rounded-xl bg-[#193D9B] hover:bg-[#153280] disabled:opacity-50 text-white font-semibold cursor-pointer shadow-sm transition text-xs flex items-center gap-1.5"
-                >
-                  {loading ? 'Menyimpan...' : 'Simpan Profil'}
-                </button>
+              <div className="field">
+                <label className="label">Nomor WhatsApp / HP</label>
+                <input
+                  type="tel"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  placeholder="08123456789"
+                  className="input"
+                />
+                <span className="hint">Tersinkronisasi ke Superadmin SSO.</span>
               </div>
             </form>
           )}
 
           {activeTab === 'password' && (
-            <form onSubmit={handleUpdatePassword} className="space-y-4 text-xs">
-              <div className="bg-amber-50 border border-amber-200/80 rounded-xl p-3 text-amber-800 text-[11px] leading-relaxed">
-                💡 <strong>Catatan Keamanan:</strong> Kata sandi baru minimal memiliki 6 karakter. Pastikan Anda mengingat kata sandi baru untuk login kembali.
+            <form id="password-form" onSubmit={handleUpdatePassword} className="space-y-4">
+              <div className="alert alert-warning">
+                <div>
+                  <strong>Catatan Keamanan:</strong> Kata sandi baru minimal memiliki 6 karakter. Pastikan Anda mengingat kata sandi baru untuk login kembali.
+                </div>
               </div>
 
-              <div>
-                <label className="block font-semibold text-slate-700 mb-1">
-                  Kata Sandi Lama (Opsional / Saat Ini)
-                </label>
-                <div className="relative">
+              <div className="field">
+                <label className="label">Kata Sandi Lama (Opsional / Saat Ini)</label>
+                <div className="relative flex items-center">
                   <input
                     type={showPassword ? 'text' : 'password'}
                     value={oldPassword}
                     onChange={(e) => setOldPassword(e.target.value)}
                     placeholder="Masukkan kata sandi saat ini jika ada"
-                    className="w-full bg-white border border-slate-300 rounded-xl pl-3.5 pr-10 py-2 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#193D9B]/20 focus:border-[#193D9B] transition"
+                    className="input pr-10"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword((prev) => !prev)}
-                    className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600 cursor-pointer"
+                    className="btn btn-ghost btn-sm btn-icon absolute right-1"
                     aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
                   >
                     {showPassword ? (
@@ -393,23 +353,21 @@ export default function ProfileModal({
                 </div>
               </div>
 
-              <div>
-                <label className="block font-semibold text-slate-700 mb-1">
-                  Kata Sandi Baru <span className="text-rose-500">*</span>
-                </label>
-                <div className="relative">
+              <div className="field">
+                <label className="label required">Kata Sandi Baru</label>
+                <div className="relative flex items-center">
                   <input
                     type={showPassword ? 'text' : 'password'}
                     required
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
                     placeholder="Minimal 6 karakter"
-                    className="w-full bg-white border border-slate-300 rounded-xl pl-3.5 pr-10 py-2 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#193D9B]/20 focus:border-[#193D9B] transition"
+                    className="input pr-10"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword((prev) => !prev)}
-                    className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600 cursor-pointer"
+                    className="btn btn-ghost btn-sm btn-icon absolute right-1"
                     aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
                   >
                     {showPassword ? (
@@ -429,23 +387,21 @@ export default function ProfileModal({
                 </div>
               </div>
 
-              <div>
-                <label className="block font-semibold text-slate-700 mb-1">
-                  Konfirmasi Kata Sandi Baru <span className="text-rose-500">*</span>
-                </label>
-                <div className="relative">
+              <div className="field">
+                <label className="label required">Konfirmasi Kata Sandi Baru</label>
+                <div className="relative flex items-center">
                   <input
                     type={showPassword ? 'text' : 'password'}
                     required
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     placeholder="Ketik ulang kata sandi baru"
-                    className="w-full bg-white border border-slate-300 rounded-xl pl-3.5 pr-10 py-2 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#193D9B]/20 focus:border-[#193D9B] transition"
+                    className="input pr-10"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword((prev) => !prev)}
-                    className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600 cursor-pointer"
+                    className="btn btn-ghost btn-sm btn-icon absolute right-1"
                     aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
                   >
                     {showPassword ? (
@@ -464,27 +420,30 @@ export default function ProfileModal({
                   </button>
                 </div>
               </div>
-
-              <div className="pt-2 flex items-center justify-end gap-2.5">
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="px-4 py-2 rounded-xl border border-slate-300 text-slate-600 hover:bg-slate-50 font-semibold cursor-pointer transition text-xs"
-                >
-                  Batal
-                </button>
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="px-5 py-2 rounded-xl bg-[#193D9B] hover:bg-[#153280] disabled:opacity-50 text-white font-semibold cursor-pointer shadow-sm transition text-xs flex items-center gap-1.5"
-                >
-                  {loading ? 'Menyimpan...' : 'Perbarui Kata Sandi'}
-                </button>
-              </div>
             </form>
           )}
         </div>
+
+        {/* Footer */}
+        <div className="modal-foot">
+          <button type="button" onClick={onClose} className="btn btn-secondary">
+            Batal
+          </button>
+          <button
+            type="submit"
+            form={activeTab === 'profile' ? 'profile-form' : 'password-form'}
+            disabled={loading}
+            className="btn btn-primary"
+          >
+            {loading
+              ? 'Menyimpan...'
+              : activeTab === 'profile'
+              ? 'Simpan Profil'
+              : 'Perbarui Kata Sandi'}
+          </button>
+        </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

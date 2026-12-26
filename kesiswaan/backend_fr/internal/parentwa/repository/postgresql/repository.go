@@ -3,6 +3,7 @@ package postgresql
 import (
 	"context"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/spenspra/kesiswaan-be/internal/parentwa/domain"
@@ -11,9 +12,14 @@ import (
 	"gorm.io/gorm/clause"
 )
 
+const scheduleCacheTTL = 5 * time.Minute
+
 type repository struct {
-	db        *gorm.DB
-	ssoClient *ssoclient.Client
+	db           *gorm.DB
+	ssoClient    *ssoclient.Client
+	schedMu      sync.RWMutex
+	schedCache   map[int]domain.ParentWASchedule
+	schedCacheAt time.Time
 }
 
 func NewRepository(db *gorm.DB, ssoClient *ssoclient.Client) domain.Repository {
@@ -40,25 +46,56 @@ func (r *repository) ListSchedules(ctx context.Context) ([]domain.ParentWASchedu
 }
 
 func (r *repository) GetScheduleByDay(ctx context.Context, dayOfWeek int) (*domain.ParentWASchedule, error) {
-	var sched domain.ParentWASchedule
-	if err := r.db.WithContext(ctx).Where("day_of_week = ?", dayOfWeek).First(&sched).Error; err != nil {
-		if err == gorm.ErrRecordNotFound {
+	r.schedMu.RLock()
+	if r.schedCache != nil && time.Since(r.schedCacheAt) < scheduleCacheTTL {
+		sched, ok := r.schedCache[dayOfWeek]
+		r.schedMu.RUnlock()
+		if !ok {
 			return nil, nil
 		}
+		cp := sched
+		return &cp, nil
+	}
+	r.schedMu.RUnlock()
+
+	list, err := r.ListSchedules(ctx)
+	if err != nil {
 		return nil, err
 	}
-	sched.DayName = domain.DayNameFromNumber(sched.DayOfWeek)
-	return &sched, nil
+
+	nextCache := make(map[int]domain.ParentWASchedule, len(list))
+	for _, item := range list {
+		nextCache[item.DayOfWeek] = item
+	}
+
+	r.schedMu.Lock()
+	r.schedCache = nextCache
+	r.schedCacheAt = time.Now()
+	sched, ok := r.schedCache[dayOfWeek]
+	r.schedMu.Unlock()
+
+	if !ok {
+		return nil, nil
+	}
+	cp := sched
+	return &cp, nil
 }
 
 func (r *repository) SaveSchedules(ctx context.Context, items []domain.ParentWASchedule) error {
 	if len(items) == 0 {
 		return nil
 	}
-	return r.db.WithContext(ctx).Clauses(clause.OnConflict{
+	if err := r.db.WithContext(ctx).Clauses(clause.OnConflict{
 		Columns:   []clause.Column{{Name: "day_of_week"}},
 		DoUpdates: clause.AssignmentColumns([]string{"dismissal_time", "is_enabled", "updated_by", "updated_at"}),
-	}).Create(&items).Error
+	}).Create(&items).Error; err != nil {
+		return err
+	}
+	r.schedMu.Lock()
+	r.schedCache = nil
+	r.schedCacheAt = time.Time{}
+	r.schedMu.Unlock()
+	return nil
 }
 
 func (r *repository) GetDailyStudentAttendances(ctx context.Context, reportDate, className string) ([]domain.DailyAttendanceRow, error) {

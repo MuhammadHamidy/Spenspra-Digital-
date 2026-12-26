@@ -1,16 +1,46 @@
 'use client';
 
 import AppShell from '@/components/AppShell';
-import React, { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import Toast from '@/components/Toast';
+import { Badge, Button } from '@/components/ui';
+import {
+  ArrowRight,
+  BookOpenText,
+  CalendarBlank,
+  ChalkboardTeacher,
+  Check,
+  CheckCircle,
+  Clock,
+  DownloadSimple,
+  Info,
+  LockSimple,
+  NotePencil,
+  Plus,
+  QrCode,
+  ShieldCheck,
+  Trash,
+  UsersThree,
+  X,
+} from '@phosphor-icons/react';
+import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import Link from 'next/link';
 import { attendanceApi } from '@/lib/attendanceApi';
+import {
+  ATTITUDE_ASPECTS,
+  ATTITUDE_PREDICATES,
+  ATTITUDE_TRAITS_BY_ASPECT,
+  DAILY_GRADE_CATEGORIES,
+  DAILY_GRADE_TITLE_PRESETS,
+  kesiswaanApi,
+} from '@/lib/kesiswaanApi';
 import { tokenStorage } from '@/lib/tokenStorage';
 import {
   ATTENDANCE_STATUSES,
-  SCHOOL_DAYS,
+  DELIVERY_STATUSES,
   dayNameFromNumber,
   lessonPresensiApi,
 } from '@/lib/lessonPresensiApi';
-import { kurikulumApi, parseDocumentContent } from '@/lib/kurikulumApi';
 
 function todayIso() {
   const now = new Date();
@@ -18,6 +48,14 @@ function todayIso() {
   const m = String(now.getMonth() + 1).padStart(2, '0');
   const d = String(now.getDate()).padStart(2, '0');
   return `${y}-${m}-${d}`;
+}
+
+function formatDateDdMmYyyy(isoDate) {
+  if (!isoDate) return '-';
+  const raw = String(isoDate).slice(0, 10);
+  const parts = raw.split('-');
+  if (parts.length !== 3) return isoDate;
+  return `${parts[2]}/${parts[1]}/${parts[0]}`;
 }
 
 function isoDateToDayOfWeek(dateStr) {
@@ -28,11 +66,77 @@ function isoDateToDayOfWeek(dateStr) {
   return wd === 0 ? 7 : wd;
 }
 
+const CARD_CLS =
+  'bg-[#FFFFFF] border border-[#E3E1F0] rounded-[12px] shadow-[0_1px_3px_rgba(30,27,58,0.06)] p-5 min-w-0';
+
+function getStatusStyle(code) {
+  const up = String(code || '').toUpperCase();
+  if (up === 'HADIR') {
+    return {
+      tone: 'success',
+      pill: 'bg-[#E4F4EC] text-[#12714A] border-[#A8D9BD]',
+      select: 'bg-[#E4F4EC] text-[#12714A] border-[#A8D9BD]',
+    };
+  }
+  if (up === 'TERLAMBAT') {
+    return {
+      tone: 'warning',
+      pill: 'bg-[#FFF1DB] text-[#8F5300] border-[#F0D78D]',
+      select: 'bg-[#FFF1DB] text-[#8F5300] border-[#F0D78D]',
+    };
+  }
+  if (up === 'ALPHA' || up === 'BOLOS') {
+    return {
+      tone: 'danger',
+      pill: 'bg-[#FCE8E9] text-[#C4161C] border-[#E5AAB6]',
+      select: 'bg-[#FCE8E9] text-[#C4161C] border-[#E5AAB6]',
+    };
+  }
+  return {
+    tone: 'info',
+    pill: 'bg-[#E4EFFA] text-[#2F5D8C] border-[#B8D2E8]',
+    select: 'bg-[#E4EFFA] text-[#2F5D8C] border-[#B8D2E8]',
+  };
+}
+
+function CardHeader({ icon, title, subtitle, badges, action }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-[#E3E1F0]">
+      <div className="flex items-center gap-2 min-w-0 flex-1">
+        {icon && (
+          <span
+            className="w-8 h-8 rounded-lg bg-[#EDEAF9] text-[#5B4BA8] inline-flex items-center justify-center shrink-0"
+            aria-hidden="true"
+          >
+            {icon}
+          </span>
+        )}
+        <div className="min-w-0">
+          <h2 className="text-base font-bold text-[#1E1B3A] m-0 leading-snug truncate" title={title}>
+            {title}
+          </h2>
+          {subtitle && (
+            <p className="text-xs text-[#5F5B78] m-0 truncate" title={subtitle}>
+              {subtitle}
+            </p>
+          )}
+        </div>
+      </div>
+      {(badges || action) && (
+        <div className="flex flex-wrap items-center gap-2 shrink-0 w-full md:w-auto justify-start md:justify-end">
+          {badges}
+          {action}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function PresensiJurnalContent() {
   const [currentUser, setCurrentUser] = useState(null);
   const initialPeriod = tokenStorage.getActivePeriod();
-  const [academicYear, setAcademicYear] = useState(initialPeriod.academicYear || '2026/2027');
-  const [semester, setSemester] = useState(initialPeriod.semester || 'GANJIL');
+  const [academicYear, setAcademicYear] = useState(initialPeriod.academicYear);
+  const [semester, setSemester] = useState(initialPeriod.semester);
 
   const [activeTab, setActiveTab] = useState('jurnal'); // 'jurnal' | 'walas'
   const [sessionDate, setSessionDate] = useState(todayIso);
@@ -49,11 +153,22 @@ function PresensiJurnalContent() {
   const [activeDetail, setActiveDetail] = useState(null);
   const [topicSummary, setTopicSummary] = useState('');
   const [cpTpRef, setCpTpRef] = useState('');
-  const [publishedModules, setPublishedModules] = useState([]);
+  const [cpTpOptions, setCpTpOptions] = useState([]);
+  const [selectedDocId, setSelectedDocId] = useState('');
+  const [selectedTps, setSelectedTps] = useState([]);
+  const [suggestedData, setSuggestedData] = useState(null);
+  const [loadingSuggestions, setLoadingSuggestions] = useState(false);
+  const [selectedMeetingId, setSelectedMeetingId] = useState('');
+  const [selectedMeetingNumber, setSelectedMeetingNumber] = useState(0);
+  const [deliveryStatus, setDeliveryStatus] = useState('');
   const [attendanceRows, setAttendanceRows] = useState([]);
   const [qrInput, setQrInput] = useState('');
   const [isSavingJournal, setIsSavingJournal] = useState(false);
   const [isOpeningJournal, setIsOpeningJournal] = useState(false);
+
+  // UI-only states
+  const [showModulDetail, setShowModulDetail] = useState(false);
+  const dateInputRef = useRef(null);
 
   // Modal / Form Buka Pertemuan Manual atau Guru Pengganti
   const [isOpenFormVisible, setIsOpenFormVisible] = useState(false);
@@ -70,6 +185,532 @@ function PresensiJurnalContent() {
   const [syncingWalas, setSyncingWalas] = useState(false);
 
   const [banner, setBanner] = useState(null);
+
+  // Tab Jurnal Nilai Harian & Praktik (Komponen Custom Guru)
+  const [dgClass, setDgClass] = useState('');
+  const [dgSubjectCode, setDgSubjectCode] = useState('');
+  const [dgColumns, setDgColumns] = useState([]);
+  const [dgRows, setDgRows] = useState([]);
+  const [dgAllStudents, setDgAllStudents] = useState([]);
+  const [dgDraftScores, setDgDraftScores] = useState({});
+  const [dgDirtyKeys, setDgDirtyKeys] = useState({});
+  const dgDraftScoresRef = useRef({});
+  const dgDirtyKeysRef = useRef({});
+  const dgLoadedScopeRef = useRef('');
+  const [dgLoading, setDgLoading] = useState(false);
+  const [dgSavingScores, setDgSavingScores] = useState(false);
+  const [dgSyncingRapor, setDgSyncingRapor] = useState(false);
+  const [dgDownloadingPdf, setDgDownloadingPdf] = useState(false);
+  const [isDgColModalOpen, setIsDgColModalOpen] = useState(false);
+  const [editingDgCol, setEditingDgCol] = useState(null);
+  const [dgColForm, setDgColForm] = useState({
+    title: 'Tugas 1',
+    category: 'TUGAS',
+    assessment_date: todayIso(),
+    max_score: 100,
+    notes: '',
+  });
+  const [dgColSaving, setDgColSaving] = useState(false);
+  const [dgColError, setDgColError] = useState('');
+  const [deleteDgColTarget, setDeleteDgColTarget] = useState(null);
+  const [deletingDgCol, setDeletingDgCol] = useState(false);
+
+  const normClassKey = (val) =>
+    String(val || '')
+      .toLowerCase()
+      .trim()
+      .replace(/^kelas\s+/i, '')
+      .replace(/^rombel\s+/i, '')
+      .replace(/[^a-z0-9]/g, '');
+
+  const loadDailyGrades = useCallback(
+    async (clsOverride, subjOverride, { preserveDirty = false, removedColumnId = '' } = {}) => {
+      const targetClass = clsOverride ?? dgClass;
+      const targetSubj = subjOverride ?? dgSubjectCode;
+      if (!targetClass || !targetSubj) {
+        setDgColumns([]);
+        setDgRows([]);
+        dgDraftScoresRef.current = {};
+        dgDirtyKeysRef.current = {};
+        dgLoadedScopeRef.current = '';
+        setDgDraftScores({});
+        setDgDirtyKeys({});
+        return;
+      }
+      const scopeKey = `${academicYear}|${semester}|${targetClass}|${targetSubj}`;
+      setDgLoading(true);
+      try {
+        const subjObj = subjects.find((s) => s.code === targetSubj);
+        const [gridRes, stuList] = await Promise.all([
+          kesiswaanApi.getDailyGradeGrid({
+            academicYear,
+            semester,
+            className: targetClass,
+            subjectCode: targetSubj,
+            subjectName: subjObj?.name || targetSubj,
+          }),
+          dgAllStudents.length > 0
+            ? Promise.resolve(dgAllStudents)
+            : kesiswaanApi.listSchoolPeople('SISWA').catch(() => []),
+        ]);
+        if (dgAllStudents.length === 0 && Array.isArray(stuList) && stuList.length > 0) {
+          setDgAllStudents(stuList);
+        }
+        const cols = gridRes?.success && Array.isArray(gridRes.data?.columns) ? gridRes.data.columns : [];
+        const savedRows = gridRes?.success && Array.isArray(gridRes.data?.rows) ? gridRes.data.rows : [];
+        setDgColumns(cols);
+
+        const targetNorm = normClassKey(targetClass);
+        const roster = (Array.isArray(stuList) ? stuList : []).filter(
+          (s) => normClassKey(s?.class_name) === targetNorm
+        );
+
+        const map = new Map();
+        const nisnToKey = new Map();
+        roster.forEach((s) => {
+          const sid = String(s.id || '').trim();
+          const nisn = String(s.nisn || '').trim();
+          const key = sid || `nisn:${nisn}`;
+          if (!key || key === 'nisn:') return;
+          if (nisn) nisnToKey.set(nisn, key);
+          map.set(key, {
+            student_sso_id: sid,
+            student_nisn: nisn,
+            student_name: String(s.full_name || s.name || '-').trim(),
+            class_name: String(s.class_name || targetClass).trim(),
+            scores: {},
+          });
+        });
+        savedRows.forEach((r) => {
+          const sid = String(r.student_sso_id || '').trim();
+          const nisn = String(r.student_nisn || '').trim();
+          let key = sid || `nisn:${nisn}`;
+          if (!key || key === 'nisn:') return;
+          if (!map.has(key) && nisn && nisnToKey.has(nisn)) {
+            key = nisnToKey.get(nisn);
+          }
+          const prev = map.get(key) || {
+            student_sso_id: sid,
+            student_nisn: nisn,
+            student_name: String(r.student_name || '-').trim(),
+            class_name: String(r.class_name || targetClass).trim(),
+            scores: {},
+          };
+          prev.scores = { ...(prev.scores || {}), ...(r.scores || {}) };
+          map.set(key, prev);
+        });
+
+        const merged = Array.from(map.values()).sort((a, b) =>
+          a.student_name.localeCompare(b.student_name, 'id')
+        );
+        setDgRows(merged);
+
+        const drafts = {};
+        const validColIds = new Set(cols.map((c) => c.id));
+        merged.forEach((r) => {
+          const skey = r.student_sso_id || `nisn:${r.student_nisn}`;
+          cols.forEach((c) => {
+            const val = r.scores?.[c.id];
+            drafts[`${skey}|${c.id}`] = val === null || val === undefined ? '' : String(val);
+          });
+        });
+
+        const shouldPreserve = preserveDirty && dgLoadedScopeRef.current === scopeKey;
+        if (shouldPreserve) {
+          const nextDirty = {};
+          Object.keys(dgDirtyKeysRef.current).forEach((dirtyKey) => {
+            const sepIdx = dirtyKey.lastIndexOf('|');
+            if (sepIdx === -1) return;
+            const colId = dirtyKey.slice(sepIdx + 1);
+            if (removedColumnId && colId === removedColumnId) return;
+            if (!validColIds.has(colId)) return;
+            drafts[dirtyKey] = dgDraftScoresRef.current[dirtyKey] ?? '';
+            nextDirty[dirtyKey] = true;
+          });
+          dgDraftScoresRef.current = drafts;
+          dgDirtyKeysRef.current = nextDirty;
+          setDgDraftScores(drafts);
+          setDgDirtyKeys(nextDirty);
+        } else {
+          dgDraftScoresRef.current = drafts;
+          dgDirtyKeysRef.current = {};
+          setDgDraftScores(drafts);
+          setDgDirtyKeys({});
+        }
+        dgLoadedScopeRef.current = scopeKey;
+      } finally {
+        setDgLoading(false);
+      }
+    },
+    [dgClass, dgSubjectCode, academicYear, semester, subjects, dgAllStudents]
+  );
+
+  useEffect(() => {
+    if (activeTab !== 'nilai') return;
+    let nextCls = dgClass;
+    let nextSubj = dgSubjectCode;
+    if (!nextCls) {
+      nextCls = activeDetail?.journal?.class_name || classes[0] || '';
+      if (nextCls) setDgClass(nextCls);
+    }
+    if (!nextSubj) {
+      nextSubj = activeDetail?.journal?.subject_code || subjects[0]?.code || '';
+      if (nextSubj) setDgSubjectCode(nextSubj);
+    }
+    if (nextCls && nextSubj) {
+      const nextScope = `${academicYear}|${semester}|${nextCls}|${nextSubj}`;
+      loadDailyGrades(nextCls, nextSubj, {
+        preserveDirty: dgLoadedScopeRef.current === nextScope,
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab, dgClass, dgSubjectCode, classes.length, subjects.length]);
+
+  const handleDgScoreChange = (skey, colId, val) => {
+    const key = `${skey}|${colId}`;
+    dgDraftScoresRef.current = { ...dgDraftScoresRef.current, [key]: val };
+    dgDirtyKeysRef.current = { ...dgDirtyKeysRef.current, [key]: true };
+    setDgDraftScores(dgDraftScoresRef.current);
+    setDgDirtyKeys(dgDirtyKeysRef.current);
+  };
+
+  const handleSaveDgScores = async () => {
+    const dirtyList = Object.keys(dgDirtyKeys);
+    if (dirtyList.length === 0 || !dgClass || !dgSubjectCode) return;
+    const subjObj = subjects.find((s) => s.code === dgSubjectCode);
+    const items = [];
+    for (const key of dirtyList) {
+      const [skey, colId] = key.split('|');
+      const row = dgRows.find((r) => (r.student_sso_id || `nisn:${r.student_nisn}`) === skey);
+      if (!row) continue;
+      const raw = String(dgDraftScores[key] ?? '').trim();
+      let score = null;
+      if (raw !== '') {
+        const num = Number(raw);
+        if (Number.isNaN(num)) continue;
+        score = num;
+      }
+      items.push({
+        column_id: colId,
+        student_sso_id: row.student_sso_id,
+        student_nisn: row.student_nisn,
+        student_name: row.student_name,
+        score,
+      });
+    }
+    setDgSavingScores(true);
+    try {
+      const res = await kesiswaanApi.saveDailyGradeScoresBulk({
+        academic_year: academicYear,
+        semester,
+        class_name: dgClass,
+        subject_code: dgSubjectCode,
+        subject_name: subjObj?.name || dgSubjectCode,
+        items,
+      });
+      if (res?.success) {
+        if (res.data?.rapor_sync_error) {
+          setBanner({
+            type: 'warning',
+            message: `Nilai harian berhasil disimpan di Kesiswaan & Portal Siswa, namun sinkronisasi ke e-Rapor gagal: ${res.data.rapor_sync_error}. Gunakan tombol "Sinkron e-Rapor" untuk mencoba ulang.`,
+          });
+        } else {
+          setBanner({
+            type: 'success',
+            message: 'Nilai berhasil disimpan dan otomatis masuk ke e-Rapor & Portal Siswa.',
+          });
+        }
+        await loadDailyGrades(dgClass, dgSubjectCode);
+      } else {
+        setBanner({
+          type: 'error',
+          message: res?.error?.message || 'Gagal menyimpan nilai harian.',
+        });
+      }
+    } finally {
+      setDgSavingScores(false);
+    }
+  };
+
+  const openAddDgColModal = () => {
+    setEditingDgCol(null);
+    setDgColError('');
+    setDgColForm({
+      title: `Tugas ${dgColumns.length + 1}`,
+      category: 'TUGAS',
+      assessment_date: todayIso(),
+      max_score: 100,
+      notes: '',
+    });
+    setIsDgColModalOpen(true);
+  };
+
+  const openEditDgColModal = (col) => {
+    setEditingDgCol(col);
+    setDgColError('');
+    setDgColForm({
+      title: col.title || '',
+      category: col.category || 'TUGAS',
+      assessment_date: col.assessment_date || todayIso(),
+      max_score: col.max_score || 100,
+      notes: col.notes || '',
+    });
+    setIsDgColModalOpen(true);
+  };
+
+  const handleSaveDgCol = async (e) => {
+    e.preventDefault();
+    setDgColError('');
+    if (!dgColForm.title.trim()) {
+      setDgColError('Nama kolom penilaian wajib diisi (misal: Tugas 1, Praktik).');
+      return;
+    }
+    if (!dgClass || !dgSubjectCode) {
+      setDgColError('Pilih kelas dan mata pelajaran terlebih dahulu.');
+      return;
+    }
+    const subjObj = subjects.find((s) => s.code === dgSubjectCode);
+    setDgColSaving(true);
+    try {
+      const payload = {
+        academic_year: academicYear,
+        semester,
+        class_name: dgClass,
+        subject_code: dgSubjectCode,
+        subject_name: subjObj?.name || dgSubjectCode,
+        title: dgColForm.title.trim(),
+        category: dgColForm.category,
+        assessment_date: dgColForm.assessment_date,
+        max_score: Number(dgColForm.max_score) || 100,
+        notes: dgColForm.notes.trim(),
+      };
+      const res = editingDgCol
+        ? await kesiswaanApi.updateDailyGradeColumn(editingDgCol.id, payload)
+        : await kesiswaanApi.createDailyGradeColumn(payload);
+      if (res?.success) {
+        const pendingCount = Object.keys(dgDirtyKeysRef.current).length;
+        setIsDgColModalOpen(false);
+        const baseMsg = editingDgCol
+          ? 'Kolom penilaian custom berhasil diperbarui.'
+          : 'Kolom penilaian custom berhasil ditambahkan.';
+        setBanner({
+          type: 'success',
+          message:
+            pendingCount > 0
+              ? `${baseMsg} Nilai yang sudah Anda isi tetap dipertahankan — klik Simpan Nilai untuk menyimpan.`
+              : baseMsg,
+        });
+        await loadDailyGrades(dgClass, dgSubjectCode, { preserveDirty: true });
+      } else {
+        setDgColError(res?.error?.message || 'Gagal menyimpan kolom penilaian.');
+      }
+    } finally {
+      setDgColSaving(false);
+    }
+  };
+
+  const handleConfirmDeleteDgCol = async () => {
+    if (!deleteDgColTarget) return;
+    setDeletingDgCol(true);
+    try {
+      const removedId = deleteDgColTarget.id;
+      const res = await kesiswaanApi.deleteDailyGradeColumn(removedId);
+      if (res?.success) {
+        setDeleteDgColTarget(null);
+        setBanner({ type: 'success', message: 'Kolom penilaian beserta nilainya berhasil dihapus.' });
+        await loadDailyGrades(dgClass, dgSubjectCode, {
+          preserveDirty: true,
+          removedColumnId: removedId,
+        });
+      } else {
+        setBanner({ type: 'error', message: res?.error?.message || 'Gagal menghapus kolom penilaian.' });
+      }
+    } finally {
+      setDeletingDgCol(false);
+    }
+  };
+
+  const handleSyncDgToRapor = async () => {
+    if (!dgClass || !dgSubjectCode) return;
+    const subjObj = subjects.find((s) => s.code === dgSubjectCode);
+    setDgSyncingRapor(true);
+    try {
+      const res = await kesiswaanApi.syncDailyGradesToRapor({
+        academic_year: academicYear,
+        semester,
+        class_name: dgClass,
+        subject_code: dgSubjectCode,
+        subject_name: subjObj?.name || dgSubjectCode,
+      });
+      if (res?.success) {
+        const count = res?.data?.synced_count ?? 0;
+        setBanner({
+          type: 'success',
+          message: `${count} nilai harian & praktik berhasil disinkronkan ke e-Rapor.`,
+        });
+      } else {
+        setBanner({
+          type: 'error',
+          message: res?.error?.message || 'Gagal menyinkronkan nilai ke e-Rapor.',
+        });
+      }
+    } finally {
+      setDgSyncingRapor(false);
+    }
+  };
+
+  const handleDownloadDgPdf = async () => {
+    if (!dgClass || !dgSubjectCode) return;
+    const subjObj = subjects.find((s) => s.code === dgSubjectCode);
+    setDgDownloadingPdf(true);
+    try {
+      const res = await kesiswaanApi.downloadDailyGradeJournalPDF({
+        academicYear,
+        semester,
+        className: dgClass,
+        subjectCode: dgSubjectCode,
+        subjectName: subjObj?.name || dgSubjectCode,
+      });
+      if (!res?.success) {
+        setBanner({ type: 'error', message: res?.error?.message || 'Gagal mengunduh PDF Jurnal Nilai Harian.' });
+      }
+    } finally {
+      setDgDownloadingPdf(false);
+    }
+  };
+
+  // Quick Jurnal Sikap modal state (terhubung dengan sesi pembelajaran aktif)
+  const [sikapTarget, setSikapTarget] = useState(null);
+  const [sikapForm, setSikapForm] = useState({
+    aspect: 'SOSIAL',
+    attitude_trait: 'Disiplin',
+    predicate: 'SANGAT_BAIK',
+    behavior_note: '',
+    follow_up: '',
+  });
+  const [savingSikap, setSavingSikap] = useState(false);
+  const [sikapError, setSikapError] = useState('');
+
+  // Unified Export PDF Jurnal modal (3-in-1 Terpadu / Pembelajaran / Sikap)
+  const [isExportModalOpen, setIsExportModalOpen] = useState(false);
+  const [exportType, setExportType] = useState('COMBINED');
+  const [exportClass, setExportClass] = useState('');
+  const [exportSubjectCode, setExportSubjectCode] = useState('');
+  const [exportDateFrom, setExportDateFrom] = useState('');
+  const [exportDateTo, setExportDateTo] = useState('');
+  const [isExportingPdf, setIsExportingPdf] = useState(false);
+
+  const openExportModal = () => {
+    const j = activeDetail?.journal;
+    setExportType('COMBINED');
+    setExportClass(j?.class_name || '');
+    setExportSubjectCode(j?.subject_code || '');
+    setExportDateFrom('');
+    setExportDateTo('');
+    setIsExportModalOpen(true);
+  };
+
+  const handleDownloadJournalPdf = async (e) => {
+    e.preventDefault();
+    setIsExportingPdf(true);
+    try {
+      const subjObj = subjects.find((s) => s.code === exportSubjectCode);
+      const payload = {
+        academicYear,
+        semester,
+        className: exportClass,
+        subjectCode: exportSubjectCode,
+        subjectName: subjObj?.name || '',
+        dateFrom: exportDateFrom,
+        dateTo: exportDateTo,
+      };
+      let res;
+      if (exportType === 'PEMBELAJARAN') {
+        res = await lessonPresensiApi.downloadLessonJournalPDF(payload);
+      } else if (exportType === 'SIKAP') {
+        res = await kesiswaanApi.downloadAttitudeJournalPDF(payload);
+      } else if (exportType === 'NILAI') {
+        res = await kesiswaanApi.downloadDailyGradeJournalPDF(payload);
+      } else {
+        res = await lessonPresensiApi.downloadCombinedJournalPDF(payload);
+      }
+      if (res?.success) {
+        setBanner({
+          type: 'success',
+          message: `Dokumen PDF (${res.filename || 'Jurnal'}) berhasil diunduh.`,
+        });
+        setIsExportModalOpen(false);
+      } else {
+        setBanner({
+          type: 'error',
+          message: res?.error?.message || 'Gagal mengunduh dokumen PDF jurnal.',
+        });
+      }
+    } finally {
+      setIsExportingPdf(false);
+    }
+  };
+
+  const openQuickSikapModal = (row) => {
+    setSikapError('');
+    setSikapTarget(row);
+    setSikapForm({
+      aspect: 'SOSIAL',
+      attitude_trait: 'Disiplin',
+      predicate: 'SANGAT_BAIK',
+      behavior_note: '',
+      follow_up: '',
+    });
+  };
+
+  const handleSaveQuickSikap = async (e) => {
+    e.preventDefault();
+    if (!sikapTarget || !activeDetail?.journal) return;
+    setSikapError('');
+    if (!sikapForm.attitude_trait.trim()) {
+      setSikapError('Butir sikap wajib diisi.');
+      return;
+    }
+    if (!sikapForm.behavior_note.trim()) {
+      setSikapError('Catatan perilaku wajib diisi.');
+      return;
+    }
+    setSavingSikap(true);
+    try {
+      const j = activeDetail.journal;
+      const res = await kesiswaanApi.createAttitudeJournal({
+        academic_year: j.academic_year || academicYear,
+        semester: j.semester || semester,
+        journal_date: String(j.session_date || sessionDate).slice(0, 10),
+        lesson_time: j.period_number ? `JP ${j.period_number}` : '',
+        lesson_journal_id: j.id || '',
+        student_sso_id: sikapTarget.student_sso_id || '',
+        student_nisn: sikapTarget.student_nisn || '',
+        student_name: sikapTarget.student_name || '',
+        class_name: j.class_name || '',
+        subject_code: j.subject_code || '',
+        subject_name: j.subject_name || j.subject_code || 'Umum / Pembiasaan',
+        aspect: sikapForm.aspect,
+        attitude_trait: sikapForm.attitude_trait.trim(),
+        predicate: sikapForm.predicate,
+        behavior_note: sikapForm.behavior_note.trim(),
+        follow_up: sikapForm.follow_up.trim(),
+      });
+      if (res?.success) {
+        setBanner({
+          type: 'success',
+          message: `Catatan sikap untuk ${sikapTarget.student_name} berhasil disimpan dan langsung terlihat di Portal Siswa.`,
+        });
+        setSikapTarget(null);
+      } else {
+        setSikapError(res?.error?.message || 'Gagal menyimpan catatan sikap.');
+      }
+    } catch (err) {
+      setSikapError(err?.message || 'Terjadi kesalahan saat menyimpan catatan sikap.');
+    } finally {
+      setSavingSikap(false);
+    }
+  };
 
   const roleStr = String(currentUser?.role || currentUser?.roleName || '').toUpperCase();
   const isReadOnlyRole = roleStr.includes('KEPALA');
@@ -148,28 +789,62 @@ function PresensiJurnalContent() {
     loadDailyBoard();
   }, [loadDailyBoard]);
 
+  const loadSuggestedMeetingsForJournal = useCallback(
+    async (journal, { allowPrefill = false } = {}) => {
+      if (!journal) return;
+      setLoadingSuggestions(true);
+      try {
+        const res = await lessonPresensiApi.getSuggestedMeetings({
+          className: journal.class_name || '',
+          subjectCode: journal.subject_code || '',
+          subjectName: journal.subject_name || '',
+          academicYear: journal.academic_year || academicYear,
+          semester: journal.semester || semester,
+        });
+        if (res?.success && res.data) {
+          setSuggestedData(res.data);
+          const rec = res.data.suggested;
+          if (allowPrefill && rec) {
+            if (!journal.meeting_id) {
+              setSelectedMeetingId(rec.meeting_id || '');
+              setSelectedMeetingNumber(rec.meeting_number || 0);
+            }
+            if (!journal.teaching_doc_id && rec.document_id) {
+              setSelectedDocId(rec.document_id);
+            }
+            if (!String(journal.topic_summary || '').trim() && (rec.material || rec.focus)) {
+              setTopicSummary(rec.material || rec.focus);
+            }
+            if (!String(journal.cp_tp_ref || '').trim()) {
+              setCpTpRef(
+                `[${rec.doc_type}] ${rec.document_title} — Pertemuan ${rec.meeting_number}${rec.objective ? `: ${rec.objective}` : ''}`
+              );
+            }
+          }
+        } else {
+          setSuggestedData(null);
+        }
+      } catch {
+        setSuggestedData(null);
+      } finally {
+        setLoadingSuggestions(false);
+      }
+    },
+    [academicYear, semester]
+  );
+
   const applyJournalDetail = (detail) => {
     if (!detail?.journal) return;
     setActiveDetail(detail);
+    setShowModulDetail(false);
     setTopicSummary(detail.journal.topic_summary || '');
     setCpTpRef(detail.journal.cp_tp_ref || '');
+    setSelectedDocId(detail.journal.teaching_doc_id || '');
+    setSelectedMeetingId(detail.journal.meeting_id || '');
+    setSelectedMeetingNumber(Number(detail.journal.meeting_number) || 0);
+    setDeliveryStatus(detail.journal.delivery_status || '');
+    setSelectedTps([]);
     setAttendanceRows(Array.isArray(detail.attendances) ? detail.attendances : []);
-    if (detail.journal.subject_code) {
-      kurikulumApi
-        .listDocuments({
-          academicYear: detail.journal.academic_year || academicYear,
-          semester: detail.journal.semester || semester,
-          subjectCode: detail.journal.subject_code,
-          status: 'PUBLISHED',
-          scope: 'all',
-        })
-        .then((res) => {
-          setPublishedModules(res?.success && Array.isArray(res.data) ? res.data : []);
-        })
-        .catch(() => setPublishedModules([]));
-    } else {
-      setPublishedModules([]);
-    }
   };
 
   const handleOpenScheduleJournal = async (sched) => {
@@ -191,6 +866,7 @@ function PresensiJurnalContent() {
         class_name: sched.class_name,
         subject_code: sched.subject_code,
         subject_name: sched.subject_name,
+        skip_module_autofill: true,
         is_substitute: Boolean(isOtherTeacher && (piketMode || dutyStatus?.is_duty_today)),
         substitute_reason:
           isOtherTeacher && dutyStatus?.is_duty_today ? 'Dibuka oleh Guru Piket Harian' : '',
@@ -229,6 +905,7 @@ function PresensiJurnalContent() {
         class_name: manualClass,
         subject_code: manualSubject,
         subject_name: subjObj?.name || manualSubject,
+        skip_module_autofill: true,
         is_substitute: manualSubstitute || piketMode,
         substitute_reason: manualSubReason,
       });
@@ -277,6 +954,7 @@ function PresensiJurnalContent() {
       const res = await lessonPresensiApi.saveJournalAttendances(activeDetail.journal.id, {
         topic_summary: topicSummary,
         cp_tp_ref: cpTpRef,
+        delivery_status: deliveryStatus || '',
         attendances: attendanceRows.map((r) => ({
           student_sso_id: r.student_sso_id,
           student_nisn: r.student_nisn,
@@ -377,608 +1055,1666 @@ function PresensiJurnalContent() {
     }
   };
 
+  const scheduleIds = useMemo(() => new Set(schedules.map((s) => s.id)), [schedules]);
+  const extraJournals = useMemo(
+    () => journals.filter((j) => !j.schedule_id || !scheduleIds.has(j.schedule_id)),
+    [journals, scheduleIds]
+  );
+
+  // Gabungkan jadwal dan jurnal tanggal ini menjadi satu daftar sesi berurutan.
+  const combinedSessions = useMemo(() => {
+    const fromSchedules = schedules.map((sched) => {
+      const existing = journals.find((j) => j.schedule_id === sched.id) || null;
+      return {
+        key: `sched-${sched.id}`,
+        period_number: Number(sched.period_number) || 0,
+        timeLabel: sched.start_time && sched.end_time ? `${sched.start_time}–${sched.end_time}` : '',
+        class_name: sched.class_name,
+        subject_name: sched.subject_name || sched.subject_code,
+        teacher_label: sched.teacher_name || sched.teacher_sso_id || '-',
+        is_substitute: Boolean(existing?.is_substitute),
+        schedule: sched,
+        journal: existing,
+        status: existing?.status || 'NOT_OPENED',
+      };
+    });
+
+    const fromExtra = extraJournals.map((j) => ({
+      key: `jr-${j.id}`,
+      period_number: Number(j.period_number) || 0,
+      timeLabel: j.start_time && j.end_time ? `${j.start_time}–${j.end_time}` : 'Manual',
+      class_name: j.class_name,
+      subject_name: j.subject_name || j.subject_code,
+      teacher_label: j.recorded_by_teacher_name || j.recorded_by_teacher_id || '-',
+      is_substitute: Boolean(j.is_substitute),
+      schedule: null,
+      journal: j,
+      status: j.status || 'OPEN',
+    }));
+
+    return [...fromSchedules, ...fromExtra].sort((a, b) => a.period_number - b.period_number);
+  }, [schedules, journals, extraJournals]);
+
+  const statusSummary = useMemo(() => {
+    const counts = {};
+    ATTENDANCE_STATUSES.forEach((st) => {
+      counts[st.code] = 0;
+    });
+    attendanceRows.forEach((row) => {
+      const code = String(row.status || '').toUpperCase();
+      counts[code] = (counts[code] || 0) + 1;
+    });
+    return counts;
+  }, [attendanceRows]);
+
+  const activeMeeting = useMemo(() => {
+    if (!suggestedData?.meetings?.length) return null;
+    return (
+      suggestedData.meetings.find((m) => m.meeting_id === selectedMeetingId) ||
+      suggestedData.suggested ||
+      suggestedData.meetings[0]
+    );
+  }, [suggestedData, selectedMeetingId]);
+
+  const activeDoc = useMemo(
+    () => cpTpOptions.find((d) => d.id === selectedDocId) || null,
+    [cpTpOptions, selectedDocId]
+  );
+
+  const labelForDelivery = (st) =>
+    st === 'SELESAI' ? 'Selesai' : st === 'SEBAGIAN' ? 'Sebagian' : 'Belum';
+  const toneForDelivery = (st) =>
+    st === 'SELESAI' ? 'success' : st === 'SEBAGIAN' ? 'warning' : 'danger';
+
+  const canTogglePiket = Boolean(dutyStatus?.is_duty_today || isAdminRole);
+
   return (
-    <div className="space-y-6 pb-12">
-      {/* Header Utama */}
-      <section className="rounded-xl border border-neutral-300 bg-white p-5 sm:p-6 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="space-y-1.5">
+    <div
+      className="w-full max-w-[1280px] mx-auto px-4 md:px-6 py-6 space-y-4"
+      style={{ fontFamily: 'Poppins, system-ui, -apple-system, sans-serif', color: '#1E1B3A' }}
+    >
+      <Toast banner={banner} onClose={() => setBanner(null)} />
+
+      {/* 1. HEADER: Judul satu warna, deskripsi 1 baris, tab aktif tegas */}
+      <header className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4">
+        <div className="min-w-0 space-y-2">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-primary-100 text-primary-800 border border-primary-300">
-              <span className="w-1.5 h-1.5 rounded-full bg-primary-500" />
-              <span>Presensi Mapel &amp; Jurnal Mengajar</span>
-            </span>
-            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-neutral-100 text-neutral-700 border border-neutral-300">
+            <Badge tone="primary">Presensi Mapel &amp; Jurnal Mengajar</Badge>
+            <Badge tone="info">
               {dayNameFromNumber(dayOfWeek)} · T.A {academicYear} ({semester})
-            </span>
+            </Badge>
             {dutyStatus?.is_duty_today && (
-              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-secondary-100 text-secondary-1000 border border-secondary-300">
-                Anda Bertugas sebagai Guru Piket Hari Ini
-              </span>
+              <Badge tone="success">Guru Piket Hari Ini</Badge>
             )}
           </div>
-          <h1 className="text-xl sm:text-2xl font-bold text-neutral-1000 tracking-tight">
+          <h1 className="text-2xl font-bold text-[#1E1B3A] m-0 leading-tight">
             Presensi Per Jam Pelajaran &amp; Mode Guru Piket
           </h1>
-          <p className="text-xs text-neutral-700">
-            Buka pertemuan kelas, scan QR atau catat 7 status kehadiran, isi jurnal CP/TP, serta bantu guru lain saat bertugas piket.
+          <p
+            className="text-sm text-[#5F5B78] m-0 truncate"
+            title="Catat kehadiran siswa per jam pelajaran, tulis catatan pembelajaran hari ini, dan kelola mode guru piket."
+          >
+            Catat kehadiran siswa per jam pelajaran, tulis catatan pembelajaran hari ini, dan kelola mode guru piket.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <nav
+          aria-label="Navigasi Presensi"
+          className="inline-flex flex-col sm:flex-row gap-1 p-1 rounded-[12px] bg-[#EDEAF9] border border-[#E3E1F0] shrink-0 w-full lg:w-auto"
+        >
           <button
             type="button"
             onClick={() => setActiveTab('jurnal')}
-            className={`px-3.5 py-2 rounded-md text-xs font-bold cursor-pointer ${
+            className={`h-10 px-4 rounded-lg text-sm border-0 cursor-pointer transition-colors whitespace-nowrap ${
               activeTab === 'jurnal'
-                ? 'bg-primary-500 text-white'
-                : 'bg-neutral-100 text-neutral-700 border border-neutral-300'
+                ? 'bg-[#5B4BA8] text-white font-semibold shadow-sm'
+                : 'bg-transparent text-[#5F5B78] font-medium hover:text-[#1E1B3A]'
             }`}
           >
             Pertemuan &amp; Jurnal JP
           </button>
           <button
             type="button"
+            onClick={() => setActiveTab('nilai')}
+            className={`h-10 px-4 rounded-lg text-sm border-0 cursor-pointer transition-colors whitespace-nowrap ${
+              activeTab === 'nilai'
+                ? 'bg-[#5B4BA8] text-white font-semibold shadow-sm'
+                : 'bg-transparent text-[#5F5B78] font-medium hover:text-[#1E1B3A]'
+            }`}
+          >
+            Jurnal Nilai (Custom)
+          </button>
+          <button
+            type="button"
             onClick={() => setActiveTab('walas')}
-            className={`px-3.5 py-2 rounded-md text-xs font-bold cursor-pointer ${
+            className={`h-10 px-4 rounded-lg text-sm border-0 cursor-pointer transition-colors whitespace-nowrap ${
               activeTab === 'walas'
-                ? 'bg-primary-500 text-white'
-                : 'bg-neutral-100 text-neutral-700 border border-neutral-300'
+                ? 'bg-[#5B4BA8] text-white font-semibold shadow-sm'
+                : 'bg-transparent text-[#5F5B78] font-medium hover:text-[#1E1B3A]'
             }`}
           >
             Usulan S/I/A Wali Kelas
           </button>
-        </div>
-      </section>
-
-      {banner && (
-        <div
-          className={`rounded-lg border px-4 py-3 text-xs font-semibold flex items-center justify-between gap-3 ${
-            banner.type === 'success'
-              ? 'border-success-300 bg-success-50 text-success-800'
-              : 'border-[#E6B8B3] bg-danger-50 text-danger-500'
-          }`}
-        >
-          <span>{banner.message}</span>
-          <button type="button" onClick={() => setBanner(null)} className="underline text-[11px] font-bold cursor-pointer">
-            Tutup
-          </button>
-        </div>
-      )}
+        </nav>
+      </header>
 
       {activeTab === 'jurnal' && (
         <>
-          {/* Kontrol Tanggal & Mode Piket */}
-          <section className="rounded-lg border border-neutral-300 bg-white p-4 sm:p-5 shadow-xs flex flex-col md:flex-row md:items-end justify-between gap-4">
-            <div className="flex flex-wrap items-end gap-3">
-              <div>
-                <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">
-                  Tanggal Pertemuan
-                </label>
-                <input
-                  type="date"
-                  value={sessionDate}
-                  onChange={(e) => setSessionDate(e.target.value)}
-                  className="rounded-md border border-neutral-300 px-3 py-2 text-xs font-semibold text-neutral-1000"
-                />
+          {/* 2. TOOLBAR SATU BARIS */}
+          <section className={`${CARD_CLS} py-4`}>
+            <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+              <div className="flex flex-col sm:flex-row sm:items-center gap-4 min-w-0">
+                {/* Input tanggal DD/MM/YYYY */}
+                <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                  <label
+                    htmlFor="jr-date"
+                    className="text-xs font-semibold text-[#5F5B78] whitespace-nowrap"
+                  >
+                    Tanggal Pertemuan
+                  </label>
+                  <div
+                    className="relative inline-flex items-center justify-between gap-2 h-10 min-w-[168px] px-3 rounded-lg bg-white border border-[#C9C5E0] hover:border-[#5B4BA8] text-sm font-medium text-[#1E1B3A] cursor-pointer"
+                    onClick={() => {
+                      if (dateInputRef.current?.showPicker) {
+                        try {
+                          dateInputRef.current.showPicker();
+                        } catch {
+                          dateInputRef.current.focus();
+                        }
+                      } else {
+                        dateInputRef.current?.focus();
+                      }
+                    }}
+                  >
+                    <span className="tabular-nums">{formatDateDdMmYyyy(sessionDate)}</span>
+                    <CalendarBlank size={18} weight="duotone" className="text-[#5B4BA8] shrink-0" aria-hidden="true" />
+                    <input
+                      ref={dateInputRef}
+                      id="jr-date"
+                      type="date"
+                      value={sessionDate}
+                      onChange={(e) => setSessionDate(e.target.value)}
+                      aria-label="Tanggal Pertemuan"
+                      className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                    />
+                  </div>
+                </div>
+
+                {/* Toggle Mode Guru Piket */}
+                {canTogglePiket && (
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={piketMode}
+                    onClick={() => setPiketMode((v) => !v)}
+                    className={`h-10 px-3 rounded-lg border inline-flex items-center gap-2.5 text-sm font-medium cursor-pointer transition-colors w-full sm:w-auto justify-between sm:justify-start ${
+                      piketMode
+                        ? 'bg-[#EDEAF9] border-[#5B4BA8] text-[#5B4BA8]'
+                        : 'bg-white border-[#E3E1F0] text-[#1E1B3A] hover:border-[#5B4BA8]'
+                    }`}
+                  >
+                    <span className="inline-flex items-center gap-2 whitespace-nowrap">
+                      <ShieldCheck size={18} weight="duotone" className="text-[#5B4BA8] shrink-0" aria-hidden="true" />
+                      <span>Mode Guru Piket</span>
+                    </span>
+                    <span
+                      className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors ${
+                        piketMode ? 'bg-[#5B4BA8]' : 'bg-[#C9C5E0]'
+                      }`}
+                      aria-hidden="true"
+                    >
+                      <span
+                        className={`inline-block h-3.5 w-3.5 rounded-full bg-white transition-transform ${
+                          piketMode ? 'translate-x-[18px]' : 'translate-x-[3px]'
+                        }`}
+                      />
+                    </span>
+                  </button>
+                )}
               </div>
 
-              {(dutyStatus?.is_duty_today || isAdminRole) && (
-                <button
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full md:w-auto shrink-0">
+                <Button
                   type="button"
-                  onClick={() => setPiketMode((v) => !v)}
-                  className={`px-3.5 py-2 rounded-md border text-xs font-bold cursor-pointer ${
-                    piketMode
-                      ? 'border-secondary-500 bg-secondary-100 text-secondary-1000'
-                      : 'border-neutral-300 bg-neutral-100 text-neutral-700'
-                  }`}
+                  variant="secondary"
+                  size="md"
+                  className="h-10 w-full sm:w-auto shrink-0"
+                  startIcon={<DownloadSimple size={16} weight="bold" />}
+                  onClick={openExportModal}
                 >
-                  {piketMode ? 'Mode Guru Piket Aktif (Semua Kelas) ✓' : 'Aktifkan Mode Guru Piket / Pengganti'}
-                </button>
-              )}
+                  Unduh PDF Jurnal
+                </Button>
+                {!isReadOnlyRole && (
+                  <Button
+                    variant="primary"
+                    size="md"
+                    className="h-10 w-full sm:w-auto shrink-0"
+                    startIcon={<Plus size={16} weight="bold" />}
+                    onClick={() => setIsOpenFormVisible(true)}
+                  >
+                    Buka Pertemuan Manual
+                  </Button>
+                )}
+              </div>
             </div>
-
-            {!isReadOnlyRole && (
-              <button
-                type="button"
-                onClick={() => setIsOpenFormVisible((v) => !v)}
-                className="px-4 py-2 rounded-md bg-primary-500 text-xs font-bold text-white hover:bg-primary-700 cursor-pointer self-start md:self-auto"
-              >
-                {isOpenFormVisible ? 'Tutup Form Manual' : '+ Buka Pertemuan / Pengganti Manual'}
-              </button>
-            )}
           </section>
 
-          {/* Form Buka Pertemuan Manual */}
+          {/* MODAL BUKA PERTEMUAN MANUAL */}
           {isOpenFormVisible && !isReadOnlyRole && (
-            <form
-              onSubmit={handleOpenManualJournal}
-              className="rounded-lg border border-primary-300 bg-primary-50 p-5 space-y-4"
+            <div
+              className="modal-overlay"
+              onMouseDown={(e) => {
+                if (e.target === e.currentTarget) setIsOpenFormVisible(false);
+              }}
             >
-              <h3 className="text-sm font-bold text-neutral-1000">Buka Pertemuan Kelas / Pengganti Manual</h3>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                <div>
-                  <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">Kelas</label>
-                  <select
-                    value={manualClass}
-                    onChange={(e) => setManualClass(e.target.value)}
-                    className="w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-xs font-semibold"
+              <form
+                onSubmit={handleOpenManualJournal}
+                className="modal modal-lg"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="jr-manual-title"
+              >
+                <div className="modal-head" id="jr-manual-title">
+                  <span>Buka Pertemuan Kelas / Pengganti Manual</span>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setIsOpenFormVisible(false)}
+                    className="btn-icon"
+                    aria-label="Tutup"
                   >
-                    {classes.map((c) => (
-                      <option key={c} value={c}>Kelas {c}</option>
-                    ))}
-                  </select>
+                    <X size={16} weight="duotone" />
+                  </Button>
                 </div>
-                <div>
-                  <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">Mata Pelajaran</label>
-                  <select
-                    value={manualSubject}
-                    onChange={(e) => setManualSubject(e.target.value)}
-                    className="w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-xs font-semibold"
-                  >
-                    {subjects.map((s) => (
-                      <option key={s.code} value={s.code}>{s.name} ({s.code})</option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">Jam Pelajaran Ke-</label>
-                  <input
-                    type="number"
-                    min="1"
-                    max="12"
-                    value={manualPeriod}
-                    onChange={(e) => setManualPeriod(e.target.value)}
-                    className="w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-xs font-semibold"
-                  />
-                </div>
-                <div className="flex items-center pt-5">
-                  <label className="inline-flex items-center gap-2 text-xs font-semibold text-neutral-1000 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={manualSubstitute || piketMode}
-                      onChange={(e) => setManualSubstitute(e.target.checked)}
-                    />
-                    <span>Sebagai Guru Pengganti / Piket</span>
-                  </label>
-                </div>
-              </div>
-
-              {(manualSubstitute || piketMode) && (
-                <div>
-                  <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">
-                    Alasan Penggantian / Catatan Piket
-                  </label>
-                  <input
-                    type="text"
-                    value={manualSubReason}
-                    onChange={(e) => setManualSubReason(e.target.value)}
-                    placeholder="Contoh: Menggantikan guru mapel berhalangan hadir / tugas luar"
-                    className="w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-xs"
-                  />
-                </div>
-              )}
-
-              <div className="flex justify-end">
-                <button
-                  type="submit"
-                  disabled={isOpeningJournal}
-                  className="px-4 py-2 rounded-md bg-primary-500 text-xs font-bold text-white hover:bg-primary-700 disabled:opacity-50 cursor-pointer"
-                >
-                  {isOpeningJournal ? 'Membuka Pertemuan...' : 'Buka & Mulai Presensi'}
-                </button>
-              </div>
-            </form>
-          )}
-
-          {/* Grid 2 Kolom: Jadwal & Riwayat Jurnal vs Detail Jurnal Aktif */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-            {/* Kiri: Jadwal Hari Ini & Jurnal Terbuka */}
-            <div className="lg:col-span-5 space-y-4">
-              <div className="rounded-lg border border-neutral-300 bg-white p-4 shadow-xs space-y-3">
-                <div className="flex items-center justify-between">
-                  <h2 className="text-sm font-bold text-neutral-1000">
-                    Jadwal Hari {dayNameFromNumber(dayOfWeek)}
-                  </h2>
-                  <span className="text-[11px] text-neutral-700">{schedules.length} jam</span>
-                </div>
-
-                {loadingList ? (
-                  <p className="text-xs text-neutral-700 py-4">Memuat jadwal mengajar...</p>
-                ) : schedules.length === 0 ? (
-                  <p className="text-xs text-neutral-700 py-4">
-                    Belum ada jadwal pelajaran yang di-plot untuk hari {dayNameFromNumber(dayOfWeek)}. Gunakan tombol Buka Pertemuan Manual atau atur jadwal di menu Jadwal &amp; Guru Piket.
-                  </p>
-                ) : (
-                  <div className="space-y-2.5">
-                    {schedules.map((sched) => {
-                      const existing = journals.find((j) => j.schedule_id === sched.id);
-                      return (
-                        <div
-                          key={sched.id}
-                          className="rounded-[10px] border border-neutral-300 bg-neutral-100 p-3 flex items-center justify-between gap-3"
-                        >
-                          <div className="space-y-0.5 min-w-0">
-                            <div className="flex items-center gap-1.5">
-                              <span className="px-2 py-0.5 rounded-sm text-[10px] font-bold bg-primary-100 text-primary-800">
-                                JP {sched.period_number} ({sched.start_time}-{sched.end_time})
-                              </span>
-                              <span className="text-xs font-bold text-neutral-1000">Kelas {sched.class_name}</span>
-                            </div>
-                            <p className="text-xs font-semibold text-neutral-1000 truncate">
-                              {sched.subject_name || sched.subject_code}
-                            </p>
-                            <p className="text-[11px] text-neutral-700 truncate">
-                              Pengampu: {sched.teacher_name || sched.teacher_sso_id}
-                            </p>
-                          </div>
-
-                          <button
-                            type="button"
-                            disabled={isOpeningJournal || (isReadOnlyRole && !existing)}
-                            onClick={() =>
-                              existing ? handleSelectJournal(existing.id) : handleOpenScheduleJournal(sched)
-                            }
-                            className={`px-3 py-1.5 rounded-md text-[11px] font-bold shrink-0 cursor-pointer ${
-                              existing
-                                ? 'bg-secondary-100 text-secondary-1000 border border-secondary-300'
-                                : 'bg-primary-500 text-white hover:bg-primary-700'
-                            }`}
-                          >
-                            {existing ? 'Lanjutkan' : 'Buka Pertemuan'}
-                          </button>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-
-              <div className="rounded-lg border border-neutral-300 bg-white p-4 shadow-xs space-y-3">
-                <div className="flex items-center justify-between">
-                  <h2 className="text-sm font-bold text-neutral-1000">Jurnal Pertemuan Tanggal Ini</h2>
-                  <span className="text-[11px] text-neutral-700">{journals.length} sesi</span>
-                </div>
-
-                {journals.length === 0 ? (
-                  <p className="text-xs text-neutral-700 py-3">Belum ada pertemuan dibuka pada {sessionDate}.</p>
-                ) : (
-                  <div className="space-y-2">
-                    {journals.map((j) => {
-                      const isSelected = activeDetail?.journal?.id === j.id;
-                      return (
-                        <button
-                          key={j.id}
-                          type="button"
-                          onClick={() => handleSelectJournal(j.id)}
-                          className={`w-full text-left rounded-[10px] border p-3 transition cursor-pointer ${
-                            isSelected
-                              ? 'border-primary-500 bg-primary-100/40'
-                              : 'border-neutral-300 bg-white hover:bg-primary-50'
-                          }`}
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-xs font-bold text-neutral-1000">
-                              Kelas {j.class_name} · {j.subject_name || j.subject_code} (JP {j.period_number})
-                            </span>
-                            <span
-                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                                j.status === 'CLOSED'
-                                  ? 'bg-success-50 text-success-800'
-                                  : 'bg-accent-100 text-accent-1000'
-                              }`}
-                            >
-                              {j.status}
-                            </span>
-                          </div>
-                          {j.is_substitute && (
-                            <p className="text-[10px] font-semibold text-secondary-500 mt-1">
-                              Mode Guru Piket / Pengganti: {j.recorded_by_teacher_name || j.recorded_by_teacher_id}
-                            </p>
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Kanan: Detail Jurnal & Presensi 7 Status */}
-            <div className="lg:col-span-7">
-              {!activeDetail?.journal ? (
-                <div className="rounded-lg border border-dashed border-neutral-300 bg-white p-10 text-center space-y-2">
-                  <p className="text-sm font-bold text-neutral-1000">Pilih atau Buka Pertemuan Terlebih Dahulu</p>
-                  <p className="text-xs text-neutral-700 max-w-md mx-auto">
-                    Klik <strong>Buka Pertemuan</strong> pada jadwal hari ini atau pilih salah satu jurnal pertemuan untuk mengisi materi pokok CP/TP dan status kehadiran siswa.
-                  </p>
-                </div>
-              ) : (
-                <div className="rounded-lg border border-neutral-300 bg-white p-5 shadow-xs space-y-5">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-neutral-300">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-primary-100 text-primary-800">
-                          Kelas {activeDetail.journal.class_name} · JP {activeDetail.journal.period_number}
-                        </span>
-                        {activeDetail.journal.is_substitute && (
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-secondary-100 text-secondary-1000">
-                            Guru Piket / Pengganti
-                          </span>
-                        )}
-                      </div>
-                      <h3 className="text-base font-bold text-neutral-1000 mt-1">
-                        {activeDetail.journal.subject_name || activeDetail.journal.subject_code}
-                      </h3>
-                      <p className="text-[11px] text-neutral-700">
-                        Tanggal: {activeDetail.journal.session_date} · Pencatat: {activeDetail.journal.recorded_by_teacher_name || activeDetail.journal.recorded_by_teacher_id}
-                      </p>
-                    </div>
-
-                    {!isReadOnlyRole && activeDetail.journal.status !== 'CLOSED' && (
-                      <button
-                        type="button"
-                        onClick={handleCloseJournal}
-                        className="px-3 py-1.5 rounded-md border border-success-300 bg-success-50 text-xs font-bold text-success-800 hover:bg-[#ebf8f0] cursor-pointer self-start"
-                      >
-                        Tutup Pertemuan (Selesai)
-                      </button>
-                    )}
-                  </div>
-
-                  {/* Selektor Modul Ajar / RPP Terbit (FR-02 -> FR-03) */}
-                  {!isReadOnlyRole && publishedModules.length > 0 && (
-                    <div className="rounded-[10px] border border-primary-300 bg-primary-50 p-3 space-y-1.5">
-                      <label className="block text-[11px] font-bold text-primary-800 uppercase">
-                        Tautkan Modul Ajar / CP-TP Terbit (Opsional)
-                      </label>
+                <div className="modal-body">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="field">
+                      <label htmlFor="jr-m-kelas" className="label required text-xs">Kelas</label>
                       <select
-                        defaultValue=""
-                        onChange={(e) => {
-                          const doc = publishedModules.find((d) => d.id === e.target.value);
-                          if (!doc) return;
-                          const parsed = parseDocumentContent(doc.content_json);
-                          const tpText =
-                            Array.isArray(parsed.tujuan_pembelajaran) && parsed.tujuan_pembelajaran.length > 0
-                              ? parsed.tujuan_pembelajaran[0]
-                              : parsed.capaian_pembelajaran || '';
-                          setCpTpRef(`${doc.doc_type}: ${doc.title}`);
-                          if (!topicSummary.trim() && (parsed.identitas?.materi_pokok || tpText)) {
-                            setTopicSummary(parsed.identitas?.materi_pokok || tpText);
-                          }
-                        }}
-                        className="w-full rounded-md border border-neutral-300 bg-white px-3 py-1.5 text-xs font-semibold text-neutral-1000"
+                        id="jr-m-kelas"
+                        value={manualClass}
+                        onChange={(e) => setManualClass(e.target.value)}
+                        className="select h-10 text-sm"
                       >
-                        <option value="">-- Pilih Modul Ajar / RPP / CP-TP PUBLISHED --</option>
-                        {publishedModules.map((doc) => (
-                          <option key={doc.id} value={doc.id}>
-                            [{doc.doc_type} Kls {doc.grade_level}] {doc.title} ({doc.teacher_name || 'Guru'})
-                          </option>
+                        {classes.map((c) => (
+                          <option key={c} value={c}>Kelas {c}</option>
                         ))}
                       </select>
                     </div>
-                  )}
-
-                  {/* Jurnal Materi & CP/TP */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">
-                        Materi Pokok / Ringkasan Kegiatan
-                      </label>
+                    <div className="field">
+                      <label htmlFor="jr-m-mapel" className="label required text-xs">Mata Pelajaran</label>
+                      <select
+                        id="jr-m-mapel"
+                        value={manualSubject}
+                        onChange={(e) => setManualSubject(e.target.value)}
+                        className="select h-10 text-sm"
+                      >
+                        {subjects.map((s) => (
+                          <option key={s.code} value={s.code}>{s.name} ({s.code})</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="field">
+                      <label htmlFor="jr-m-jp" className="label required text-xs">Jam Pelajaran Ke-</label>
                       <input
-                        type="text"
-                        disabled={isReadOnlyRole}
-                        value={topicSummary}
-                        onChange={(e) => setTopicSummary(e.target.value)}
-                        placeholder="Ringkasan materi yang diajarkan hari ini..."
-                        className="w-full rounded-md border border-neutral-300 px-3 py-2 text-xs"
+                        id="jr-m-jp"
+                        type="number"
+                        min="1"
+                        max="12"
+                        placeholder="Contoh: 1"
+                        value={manualPeriod}
+                        onChange={(e) => setManualPeriod(e.target.value)}
+                        className="input h-10 text-sm"
                       />
                     </div>
-                    <div>
-                      <label className="block text-[11px] font-bold text-neutral-700 uppercase mb-1">
-                        Referensi CP / TP / Modul Ajar
+                    <div className="field justify-end">
+                      <label className="check h-10">
+                        <input
+                          type="checkbox"
+                          checked={manualSubstitute || piketMode}
+                          onChange={(e) => setManualSubstitute(e.target.checked)}
+                        />
+                        <span className="text-sm">Sebagai Guru Pengganti / Piket</span>
+                      </label>
+                    </div>
+
+                    {(manualSubstitute || piketMode) && (
+                      <div className="field sm:col-span-2">
+                        <label htmlFor="jr-m-alasan" className="label text-xs">Alasan Penggantian / Catatan Piket</label>
+                        <input
+                          id="jr-m-alasan"
+                          type="text"
+                          value={manualSubReason}
+                          onChange={(e) => setManualSubReason(e.target.value)}
+                          placeholder="Contoh: Menggantikan guru mapel berhalangan hadir / tugas luar"
+                          className="input h-10 text-sm"
+                        />
+                      </div>
+                    )}
+                  </div>
+                </div>
+                <div className="modal-foot">
+                  <Button
+                    variant="secondary"
+                    className="h-10 w-full sm:w-auto"
+                    onClick={() => setIsOpenFormVisible(false)}
+                  >
+                    Batal
+                  </Button>
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    className="h-10 w-full sm:w-auto"
+                    loading={isOpeningJournal}
+                  >
+                    {isOpeningJournal ? 'Membuka Pertemuan...' : 'Buka & Mulai Presensi'}
+                  </Button>
+                </div>
+              </form>
+            </div>
+          )}
+
+          {/* 3. DUA KOLOM: Sidebar Kiri 300px + Konten Kanan 1fr */}
+          <div className="grid grid-cols-1 md:grid-cols-[300px_minmax(0,1fr)] gap-4 items-start">
+            {/* SIDEBAR KIRI: Gabungan Jadwal & Jurnal */}
+            <aside className={`${CARD_CLS} space-y-4`}>
+              <CardHeader
+                icon={<Clock size={18} weight="duotone" />}
+                title="Daftar Sesi"
+                subtitle={`${dayNameFromNumber(dayOfWeek)}, ${formatDateDdMmYyyy(sessionDate)}`}
+                badges={<Badge tone="primary">{combinedSessions.length}</Badge>}
+              />
+
+              {loadingList ? (
+                <div className="flex flex-col items-center justify-center gap-2 py-8 text-sm text-[#5F5B78]">
+                  <span className="spinner" aria-hidden="true" />
+                  <span>Memuat daftar sesi...</span>
+                </div>
+              ) : combinedSessions.length === 0 ? (
+                <div className="rounded-[10px] border border-dashed border-[#C9C5E0] bg-[#F3F2FC] p-4 text-center space-y-3">
+                  <p className="text-sm text-[#5F5B78] m-0">
+                    Belum ada jadwal atau sesi pada {formatDateDdMmYyyy(sessionDate)}.
+                  </p>
+                  {!isReadOnlyRole && (
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      className="h-10 w-full"
+                      startIcon={<Plus size={16} weight="bold" />}
+                      onClick={() => setIsOpenFormVisible(true)}
+                    >
+                      Buka Pertemuan Manual
+                    </Button>
+                  )}
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {combinedSessions.map((item) => {
+                    const isSelected = Boolean(item.journal && activeDetail?.journal?.id === item.journal.id);
+                    const statusLabel =
+                      item.status === 'CLOSED'
+                        ? 'Selesai'
+                        : item.status === 'OPEN'
+                        ? 'Aktif'
+                        : 'Belum Dibuka';
+                    const statusTone =
+                      item.status === 'CLOSED'
+                        ? 'success'
+                        : item.status === 'OPEN'
+                        ? 'warning'
+                        : 'info';
+
+                    return (
+                      <button
+                        key={item.key}
+                        type="button"
+                        disabled={isOpeningJournal || (isReadOnlyRole && !item.journal)}
+                        onClick={() =>
+                          item.journal
+                            ? handleSelectJournal(item.journal.id)
+                            : handleOpenScheduleJournal(item.schedule)
+                        }
+                        className={`w-full text-left rounded-[10px] p-3 border cursor-pointer transition-colors disabled:opacity-60 disabled:cursor-not-allowed space-y-1.5 ${
+                          isSelected
+                            ? 'bg-[#EDEAF9] border-[#5B4BA8] border-l-4 shadow-sm'
+                            : 'bg-white border-[#E3E1F0] hover:border-[#5B4BA8] hover:bg-[#F3F2FC]'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-semibold text-[#5B4BA8] tabular-nums whitespace-nowrap">
+                            JP {item.period_number}
+                            {item.timeLabel ? ` · ${item.timeLabel}` : ''}
+                          </span>
+                          <Badge tone={statusTone}>{statusLabel}</Badge>
+                        </div>
+
+                        <p
+                          className={`text-sm font-semibold m-0 truncate ${
+                            isSelected ? 'text-[#5B4BA8]' : 'text-[#1E1B3A]'
+                          }`}
+                          title={item.subject_name}
+                        >
+                          {item.subject_name}
+                        </p>
+
+                        <div className="flex items-center justify-between gap-2 text-xs text-[#5F5B78]">
+                          <span className="font-medium shrink-0">Kelas {item.class_name}</span>
+                          <span className="truncate" title={item.teacher_label}>
+                            {item.teacher_label}
+                          </span>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </aside>
+
+            {/* PANEL PERTEMUAN (KANAN) */}
+            <main className="min-w-0 space-y-4">
+              {!activeDetail?.journal ? (
+                <section className={`${CARD_CLS} text-center py-10 space-y-3`}>
+                  <div className="w-12 h-12 rounded-[12px] bg-[#EDEAF9] text-[#5B4BA8] inline-flex items-center justify-center mx-auto">
+                    <BookOpenText size={24} weight="duotone" aria-hidden="true" />
+                  </div>
+                  <h2 className="text-base font-bold text-[#1E1B3A] m-0">
+                    Pilih atau Buka Pertemuan Terlebih Dahulu
+                  </h2>
+                  <p className="text-sm text-[#5F5B78] max-w-md mx-auto m-0">
+                    Pilih salah satu sesi di daftar sebelah kiri atau buka pertemuan manual untuk mulai mencatat jurnal mengajar dan presensi siswa.
+                  </p>
+                  {!isReadOnlyRole && (
+                    <div className="pt-2">
+                      <Button
+                        variant="primary"
+                        className="h-10 w-full sm:w-auto"
+                        startIcon={<Plus size={16} weight="bold" />}
+                        onClick={() => setIsOpenFormVisible(true)}
+                      >
+                        Buka Pertemuan Manual
+                      </Button>
+                    </div>
+                  )}
+                </section>
+              ) : (
+                <>
+                  {/* A. INFO SESI */}
+                  <section className={`${CARD_CLS} space-y-4`}>
+                    <CardHeader
+                      icon={<BookOpenText size={18} weight="duotone" />}
+                      title={activeDetail.journal.subject_name || activeDetail.journal.subject_code}
+                      subtitle={`Sesi Jam Pelajaran ke-${activeDetail.journal.period_number} · Kelas ${activeDetail.journal.class_name}`}
+                      badges={
+                        <>
+                          <Badge tone={activeDetail.journal.status === 'CLOSED' ? 'success' : 'warning'}>
+                            {activeDetail.journal.status === 'CLOSED' ? 'Selesai' : 'Aktif'}
+                          </Badge>
+                          {activeDetail.journal.is_substitute && (
+                            <Badge tone="info">Guru Piket</Badge>
+                          )}
+                        </>
+                      }
+                      action={
+                        !isReadOnlyRole &&
+                        activeDetail.journal.status !== 'CLOSED' && (
+                          <Button
+                            variant="danger"
+                            className="h-10 w-full md:w-auto"
+                            startIcon={<LockSimple size={16} weight="duotone" />}
+                            onClick={handleCloseJournal}
+                          >
+                            Tutup Pertemuan (Selesai)
+                          </Button>
+                        )
+                      }
+                    />
+
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                      <div className="rounded-lg bg-[#F3F2FC] border border-[#E3E1F0] px-3 py-2 min-w-0">
+                        <span className="block text-xs text-[#5F5B78]">Kelas</span>
+                        <span className="block text-sm font-semibold text-[#1E1B3A] truncate">
+                          Kelas {activeDetail.journal.class_name}
+                        </span>
+                      </div>
+                      <div className="rounded-lg bg-[#F3F2FC] border border-[#E3E1F0] px-3 py-2 min-w-0">
+                        <span className="block text-xs text-[#5F5B78]">Jam Pelajaran</span>
+                        <span className="block text-sm font-semibold text-[#1E1B3A] tabular-nums">
+                          JP {activeDetail.journal.period_number}
+                        </span>
+                      </div>
+                      <div className="rounded-lg bg-[#F3F2FC] border border-[#E3E1F0] px-3 py-2 min-w-0">
+                        <span className="block text-xs text-[#5F5B78]">Tanggal</span>
+                        <span className="block text-sm font-semibold text-[#1E1B3A] tabular-nums">
+                          {formatDateDdMmYyyy(activeDetail.journal.session_date)}
+                        </span>
+                      </div>
+                      <div className="rounded-lg bg-[#F3F2FC] border border-[#E3E1F0] px-3 py-2 min-w-0">
+                        <span className="block text-xs text-[#5F5B78]">Pencatat</span>
+                        <span
+                          className="block text-sm font-semibold text-[#1E1B3A] truncate"
+                          title={
+                            activeDetail.journal.recorded_by_teacher_name ||
+                            activeDetail.journal.recorded_by_teacher_id
+                          }
+                        >
+                          {activeDetail.journal.recorded_by_teacher_name ||
+                            activeDetail.journal.recorded_by_teacher_id}
+                        </span>
+                      </div>
+                    </div>
+                  </section>
+
+                  {/* B. CATATAN PEMBELAJARAN (DIISI SENDIRI OLEH GURU) */}
+                  <section className={`${CARD_CLS} space-y-4`}>
+                    <CardHeader
+                      icon={<ChalkboardTeacher size={18} weight="duotone" />}
+                      title="Catatan Pembelajaran"
+                      subtitle="Tulis langsung catatan kegiatan belajar mengajar, materi yang dibahas, tugas/PR, atau kendala kelas hari ini."
+                    />
+
+                    <div className="field">
+                      <label htmlFor="jr-cptp" className="text-xs font-semibold text-[#1E1B3A]">
+                        Topik / Materi Hari Ini (Opsional)
                       </label>
                       <input
+                        id="jr-cptp"
                         type="text"
                         disabled={isReadOnlyRole}
                         value={cpTpRef}
+                        title={cpTpRef}
                         onChange={(e) => setCpTpRef(e.target.value)}
-                        placeholder="Kode TP atau tautan modul ajar..."
-                        className="w-full rounded-md border border-neutral-300 px-3 py-2 text-xs"
+                        placeholder="Contoh: Bab 2 Teks Diskusi / Praktikum / Latihan Soal (opsional)"
+                        className="input h-10 text-sm"
                       />
                     </div>
-                  </div>
 
-                  {/* Quick Scan QR & Batch Hadir */}
-                  {!isReadOnlyRole && (
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 bg-neutral-100 p-3 rounded-[10px] border border-neutral-300">
-                      <form onSubmit={handleScanQR} className="flex items-center gap-2 flex-1">
-                        <input
-                          type="text"
-                          value={qrInput}
-                          onChange={(e) => setQrInput(e.target.value)}
-                          placeholder="Scan QR Token atau ketik NISN siswa..."
-                          className="flex-1 rounded-md border border-neutral-300 bg-white px-3 py-1.5 text-xs"
-                        />
-                        <button
-                          type="submit"
-                          className="px-3 py-1.5 rounded-md bg-secondary-500 text-xs font-bold text-white cursor-pointer"
-                        >
-                          Scan Hadir
-                        </button>
-                      </form>
-                      <button
-                        type="button"
-                        onClick={handleMarkAllHadir}
-                        className="px-3 py-1.5 rounded-md border border-success-300 bg-success-50 text-xs font-bold text-success-800 cursor-pointer"
-                      >
-                        Tandai Semua Hadir
-                      </button>
+                    <div className="field">
+                      <label htmlFor="jr-topic" className="text-xs font-semibold text-[#1E1B3A]">
+                        Catatan Pembelajaran
+                      </label>
+                      <textarea
+                        id="jr-topic"
+                        rows={4}
+                        disabled={isReadOnlyRole}
+                        value={topicSummary}
+                        onChange={(e) => setTopicSummary(e.target.value)}
+                        placeholder="Tuliskan catatan jalannya pembelajaran hari ini: ringkasan materi yang diajarkan, aktivitas siswa, tugas/PR, atau kendala di kelas..."
+                        className="textarea text-sm"
+                      />
                     </div>
-                  )}
 
-                  {/* Tabel Presensi 7 Status */}
-                  <div className="overflow-x-auto rounded-[10px] border border-neutral-300">
-                    <table className="w-full text-left border-collapse text-xs">
-                      <thead className="bg-neutral-100 text-neutral-700 border-b border-neutral-300">
-                        <tr>
-                          <th className="px-3 py-2.5 font-bold w-10 text-center">No</th>
-                          <th className="px-3 py-2.5 font-bold">Nama Siswa &amp; NISN</th>
-                          <th className="px-3 py-2.5 font-bold w-40">Status Kehadiran</th>
-                          <th className="px-3 py-2.5 font-bold">Catatan</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-neutral-300">
-                        {attendanceRows.length === 0 ? (
-                          <tr>
-                            <td colSpan={4} className="px-4 py-8 text-center text-neutral-700">
-                              Belum ada daftar siswa aktif untuk kelas ini.
-                            </td>
+                    {!isReadOnlyRole && (
+                      <div className="space-y-2">
+                        <span className="block text-xs font-semibold text-[#1E1B3A]">
+                          Status Keterlaksanaan Pertemuan (Opsional)
+                        </span>
+                        <div className="flex flex-wrap gap-2">
+                          {DELIVERY_STATUSES.map((ds) => {
+                            const isActive = deliveryStatus === ds.code;
+                            return (
+                              <button
+                                key={ds.code}
+                                type="button"
+                                onClick={() => setDeliveryStatus(ds.code)}
+                                className={`h-10 px-4 rounded-lg text-sm font-medium border inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                                  isActive
+                                    ? 'bg-[#5B4BA8] text-white border-[#5B4BA8] font-semibold'
+                                    : 'bg-white text-[#5F5B78] border-[#E3E1F0] hover:border-[#5B4BA8] hover:text-[#1E1B3A]'
+                                }`}
+                              >
+                                {isActive && <Check size={14} weight="bold" aria-hidden="true" />}
+                                <span>{ds.label}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+                  </section>
+
+                  {/* C. PRESENSI SISWA */}
+                  <section className={`${CARD_CLS} space-y-4 overflow-visible`}>
+                    <CardHeader
+                      icon={<UsersThree size={18} weight="duotone" />}
+                      title="Presensi Siswa"
+                      subtitle="Scan QR/NISN atau ubah status kehadiran masing-masing siswa."
+                      badges={<Badge tone="primary">{attendanceRows.length} siswa</Badge>}
+                    />
+
+                    {/* Input scan QR/NISN + tombol */}
+                    {!isReadOnlyRole && (
+                      <div className="flex flex-col md:flex-row gap-2">
+                        <form
+                          onSubmit={handleScanQR}
+                          className="flex flex-col sm:flex-row gap-2 flex-1 min-w-0"
+                        >
+                          <input
+                            type="text"
+                            value={qrInput}
+                            onChange={(e) => setQrInput(e.target.value)}
+                            placeholder="Scan QR Token atau ketik NISN siswa..."
+                            className="input h-10 text-sm flex-1 min-w-0"
+                            aria-label="Scan QR Token atau ketik NISN siswa"
+                          />
+                          <Button
+                            type="submit"
+                            variant="tone"
+                            tone="success"
+                            className="h-10 w-full sm:w-auto shrink-0"
+                            startIcon={<QrCode size={16} weight="duotone" />}
+                          >
+                            Scan Hadir
+                          </Button>
+                        </form>
+                        <Button
+                          variant="secondary"
+                          className="h-10 w-full md:w-auto shrink-0"
+                          startIcon={<CheckCircle size={16} weight="duotone" />}
+                          onClick={handleMarkAllHadir}
+                        >
+                          Tandai Semua Hadir
+                        </Button>
+                      </div>
+                    )}
+
+                    {/* Ringkasan jumlah per status */}
+                    <div className="flex flex-wrap items-center gap-2" aria-label="Ringkasan jumlah kehadiran per status">
+                      {ATTENDANCE_STATUSES.map((st) => {
+                        const style = getStatusStyle(st.code);
+                        return (
+                          <span
+                            key={st.code}
+                            className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-full border text-xs font-semibold tabular-nums ${style.pill}`}
+                          >
+                            <span>{st.label}</span>
+                            <span>{statusSummary[st.code] || 0}</span>
+                          </span>
+                        );
+                      })}
+                    </div>
+
+                    {/* Tabel Siswa Desktop (>= 768px) dengan sticky header */}
+                    <div className="hidden md:block border border-[#E3E1F0] rounded-[12px] overflow-auto max-h-[480px]">
+                      <table className="w-full border-collapse text-sm">
+                        <thead className="sticky top-0 z-10 bg-[#EDEAF9]">
+                          <tr className="text-left text-xs font-semibold uppercase tracking-wide text-[#5F5B78]">
+                            <th className="py-3 px-4 w-14">No</th>
+                            <th className="py-3 px-4">Nama &amp; NISN</th>
+                            <th className="py-3 px-4 w-48">Status</th>
+                            <th className="py-3 px-4">Catatan</th>
+                            {!isReadOnlyRole && <th className="py-3 px-4 w-32 text-right">Sikap</th>}
                           </tr>
-                        ) : (
-                          attendanceRows.map((row, idx) => (
-                            <tr key={row.student_sso_id} className="hover:bg-primary-50">
-                              <td className="px-3 py-2 text-center font-semibold text-neutral-700">{idx + 1}</td>
-                              <td className="px-3 py-2">
-                                <div className="font-bold text-neutral-1000">{row.student_name}</div>
-                                <div className="text-[10px] font-mono text-neutral-700">NISN: {row.student_nisn || '-'}</div>
-                              </td>
-                              <td className="px-3 py-2">
-                                <select
-                                  disabled={isReadOnlyRole}
-                                  value={row.status}
-                                  onChange={(e) =>
-                                    handleUpdateStudentStatus(row.student_sso_id, 'status', e.target.value)
-                                  }
-                                  className="w-full rounded-sm border border-neutral-300 bg-white px-2 py-1.5 text-xs font-bold text-neutral-1000"
-                                >
-                                  {ATTENDANCE_STATUSES.map((st) => (
-                                    <option key={st.code} value={st.code}>
-                                      {st.label}
-                                    </option>
-                                  ))}
-                                </select>
-                              </td>
-                              <td className="px-3 py-2">
-                                <input
-                                  type="text"
-                                  disabled={isReadOnlyRole}
-                                  value={row.reason_note || ''}
-                                  onChange={(e) =>
-                                    handleUpdateStudentStatus(row.student_sso_id, 'reason_note', e.target.value)
-                                  }
-                                  placeholder="Keterangan opsional..."
-                                  className="w-full rounded-sm border border-neutral-300 px-2.5 py-1.5 text-xs"
-                                />
+                        </thead>
+                        <tbody>
+                          {attendanceRows.length === 0 ? (
+                            <tr>
+                              <td colSpan={isReadOnlyRole ? 4 : 5} className="py-8 px-4 text-center text-sm text-[#5F5B78]">
+                                Belum ada daftar siswa aktif untuk kelas ini.
                               </td>
                             </tr>
-                          ))
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
-
-                  {!isReadOnlyRole && (
-                    <div className="flex items-center justify-end">
-                      <button
-                        type="button"
-                        disabled={isSavingJournal}
-                        onClick={handleSaveAttendances}
-                        className="px-5 py-2 rounded-md bg-primary-500 text-xs font-bold text-white hover:bg-primary-700 disabled:opacity-50 cursor-pointer"
-                      >
-                        {isSavingJournal ? 'Menyimpan...' : 'Simpan Presensi & Jurnal'}
-                      </button>
+                          ) : (
+                            attendanceRows.map((row, idx) => {
+                              const stStyle = getStatusStyle(row.status);
+                              return (
+                                <tr
+                                  key={row.student_sso_id}
+                                  className="border-t border-[#E3E1F0] hover:bg-[#F3F2FC] transition-colors"
+                                >
+                                  <td className="py-2.5 px-4 tabular-nums text-[#5F5B78]">{idx + 1}</td>
+                                  <td className="py-2.5 px-4">
+                                    <div className="font-semibold text-[#1E1B3A]" title={row.student_name}>
+                                      {row.student_name}
+                                    </div>
+                                    <div className="text-xs text-[#5F5B78] tabular-nums">
+                                      NISN: {row.student_nisn || '-'}
+                                    </div>
+                                  </td>
+                                  <td className="py-2.5 px-4">
+                                    <select
+                                      disabled={isReadOnlyRole}
+                                      value={row.status}
+                                      aria-label={`Status kehadiran ${row.student_name}`}
+                                      onChange={(e) =>
+                                        handleUpdateStudentStatus(
+                                          row.student_sso_id,
+                                          'status',
+                                          e.target.value
+                                        )
+                                      }
+                                      className={`w-full h-10 px-3 rounded-lg border text-sm font-semibold cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#5B4BA8]/30 disabled:opacity-70 ${stStyle.select}`}
+                                    >
+                                      {ATTENDANCE_STATUSES.map((st) => (
+                                        <option key={st.code} value={st.code} className="bg-white text-[#1E1B3A]">
+                                          {st.label}
+                                        </option>
+                                      ))}
+                                    </select>
+                                  </td>
+                                  <td className="py-2.5 px-4">
+                                    <input
+                                      type="text"
+                                      disabled={isReadOnlyRole}
+                                      value={row.reason_note || ''}
+                                      title={row.reason_note || ''}
+                                      aria-label={`Catatan ${row.student_name}`}
+                                      onChange={(e) =>
+                                        handleUpdateStudentStatus(
+                                          row.student_sso_id,
+                                          'reason_note',
+                                          e.target.value
+                                        )
+                                      }
+                                      placeholder="Keterangan opsional..."
+                                      className="input h-10 text-sm"
+                                    />
+                                  </td>
+                                  {!isReadOnlyRole && (
+                                    <td className="py-2.5 px-4 text-right whitespace-nowrap">
+                                      <Button
+                                        type="button"
+                                        variant="secondary"
+                                        size="sm"
+                                        onClick={() => openQuickSikapModal(row)}
+                                        startIcon={<NotePencil size={14} weight="duotone" aria-hidden="true" />}
+                                      >
+                                        Catat Sikap
+                                      </Button>
+                                    </td>
+                                  )}
+                                </tr>
+                              );
+                            })
+                          )}
+                        </tbody>
+                      </table>
                     </div>
-                  )}
-                </div>
+
+                    {/* Kartu per Siswa Mobile (< 768px) */}
+                    <div className="md:hidden space-y-2">
+                      {attendanceRows.length === 0 ? (
+                        <div className="rounded-[10px] border border-dashed border-[#C9C5E0] bg-[#F3F2FC] p-4 text-center text-sm text-[#5F5B78]">
+                          Belum ada daftar siswa aktif untuk kelas ini.
+                        </div>
+                      ) : (
+                        attendanceRows.map((row, idx) => {
+                          const stStyle = getStatusStyle(row.status);
+                          const stLabel =
+                            ATTENDANCE_STATUSES.find((s) => s.code === row.status)?.label || row.status;
+                          return (
+                            <div
+                              key={row.student_sso_id}
+                              className="rounded-[12px] border border-[#E3E1F0] bg-white p-4 space-y-3"
+                            >
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="min-w-0">
+                                  <div className="text-sm font-semibold text-[#1E1B3A]">
+                                    {idx + 1}. {row.student_name}
+                                  </div>
+                                  <div className="text-xs text-[#5F5B78] tabular-nums">
+                                    NISN: {row.student_nisn || '-'}
+                                  </div>
+                                </div>
+                                <Badge tone={stStyle.tone}>{stLabel}</Badge>
+                              </div>
+
+                              <div className="space-y-2">
+                                <div className="field">
+                                  <label className="text-xs font-medium text-[#5F5B78]">Status</label>
+                                  <select
+                                    disabled={isReadOnlyRole}
+                                    value={row.status}
+                                    aria-label={`Status kehadiran ${row.student_name}`}
+                                    onChange={(e) =>
+                                      handleUpdateStudentStatus(
+                                        row.student_sso_id,
+                                        'status',
+                                        e.target.value
+                                      )
+                                    }
+                                    className={`w-full h-10 px-3 rounded-lg border text-sm font-semibold ${stStyle.select}`}
+                                  >
+                                    {ATTENDANCE_STATUSES.map((st) => (
+                                      <option key={st.code} value={st.code} className="bg-white text-[#1E1B3A]">
+                                        {st.label}
+                                      </option>
+                                    ))}
+                                  </select>
+                                </div>
+                                <div className="field">
+                                  <label className="text-xs font-medium text-[#5F5B78]">Catatan</label>
+                                  <input
+                                    type="text"
+                                    disabled={isReadOnlyRole}
+                                    value={row.reason_note || ''}
+                                    title={row.reason_note || ''}
+                                    aria-label={`Catatan ${row.student_name}`}
+                                    onChange={(e) =>
+                                      handleUpdateStudentStatus(
+                                        row.student_sso_id,
+                                        'reason_note',
+                                        e.target.value
+                                      )
+                                    }
+                                    placeholder="Keterangan opsional..."
+                                    className="input h-10 text-sm"
+                                  />
+                                </div>
+                                {!isReadOnlyRole && (
+                                  <Button
+                                    type="button"
+                                    variant="secondary"
+                                    size="sm"
+                                    className="w-full"
+                                    onClick={() => openQuickSikapModal(row)}
+                                    startIcon={<NotePencil size={14} weight="duotone" aria-hidden="true" />}
+                                  >
+                                    Catat Sikap Siswa
+                                  </Button>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })
+                      )}
+                    </div>
+
+                    {/* Sticky Action Bar bawah panel */}
+                    {!isReadOnlyRole && (
+                      <div className="sticky bottom-0 z-20 -mx-5 -mb-5 mt-4 px-5 py-3 bg-[#FFFFFF]/95 backdrop-blur border-t border-[#E3E1F0] rounded-b-[12px] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                        <span className="text-xs text-[#5F5B78]">
+                          {attendanceRows.length} siswa tercatat · Hadir: {statusSummary.HADIR || 0} · Tidak hadir:{' '}
+                          {(statusSummary.SAKIT || 0) +
+                            (statusSummary.IZIN || 0) +
+                            (statusSummary.ALPHA || 0) +
+                            (statusSummary.BOLOS || 0)}
+                        </span>
+                        <Button
+                          variant="primary"
+                          loading={isSavingJournal}
+                          className="h-10 w-full sm:w-auto shrink-0"
+                          startIcon={<CheckCircle size={16} weight="duotone" />}
+                          onClick={handleSaveAttendances}
+                        >
+                          {isSavingJournal ? 'Menyimpan...' : 'Simpan Presensi & Jurnal'}
+                        </Button>
+                      </div>
+                    )}
+                  </section>
+                </>
               )}
-            </div>
+            </main>
           </div>
         </>
       )}
 
-      {activeTab === 'walas' && (
-        <section className="rounded-lg border border-neutral-300 bg-white p-5 shadow-xs space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <h2 className="text-base font-bold text-neutral-1000">
-                Usulan Agregat Harian S/I/A untuk Wali Kelas
-              </h2>
-              <p className="text-xs text-neutral-700">
-                Presensi per jam pelajaran dideduplikasi per hari tanggal pertemuan (Alpha 3 JP dalam 1 hari = 1 hari Alfa).
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
+      {activeTab === 'nilai' && (
+        <section className={`${CARD_CLS} space-y-4`}>
+          <CardHeader
+            icon={<BookOpenText size={18} weight="duotone" />}
+            title="Jurnal Nilai Harian & Praktik (Komponen Custom)"
+            subtitle="Tambah kolom penilaian bebas seperti Tugas 1, Praktik, Kuis, atau Proyek. e-Rapor digunakan khusus untuk UTS, UAS, dan TKA."
+            action={
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  disabled={!dgClass || !dgSubjectCode || dgDownloadingPdf}
+                  loading={dgDownloadingPdf}
+                  startIcon={<DownloadSimple size={15} weight="bold" />}
+                  onClick={handleDownloadDgPdf}
+                >
+                  Unduh PDF
+                </Button>
+                {!isReadOnlyRole && (
+                  <>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      disabled={!dgClass || !dgSubjectCode || dgColumns.length === 0 || dgSyncingRapor}
+                      loading={dgSyncingRapor}
+                      startIcon={<ShieldCheck size={15} weight="duotone" />}
+                      onClick={handleSyncDgToRapor}
+                    >
+                      {dgSyncingRapor ? 'Menyinkronkan...' : 'Sinkron e-Rapor'}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      disabled={!dgClass || !dgSubjectCode}
+                      startIcon={<Plus size={15} weight="bold" />}
+                      onClick={openAddDgColModal}
+                    >
+                      Tambah Kolom Nilai
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="primary"
+                      size="sm"
+                      disabled={Object.keys(dgDirtyKeys).length === 0 || dgSavingScores}
+                      loading={dgSavingScores}
+                      startIcon={<CheckCircle size={15} weight="duotone" />}
+                      onClick={handleSaveDgScores}
+                    >
+                      {dgSavingScores
+                        ? 'Menyimpan...'
+                        : Object.keys(dgDirtyKeys).length > 0
+                        ? `Simpan Nilai (${Object.keys(dgDirtyKeys).length})`
+                        : 'Simpan Nilai'}
+                    </Button>
+                  </>
+                )}
+              </div>
+            }
+          />
+
+          <div className="flex flex-col sm:flex-row gap-3">
+            <div className="field flex-1">
+              <label className="text-xs font-semibold text-[#1E1B3A]">Kelas / Rombel</label>
               <select
-                value={walasClass}
-                onChange={(e) => setWalasClass(e.target.value)}
-                className="rounded-md border border-neutral-300 bg-white px-3 py-2 text-xs font-semibold"
+                className="select h-10 text-sm"
+                value={dgClass}
+                onChange={(e) => setDgClass(e.target.value)}
               >
+                <option value="">-- Pilih Kelas --</option>
                 {classes.map((c) => (
                   <option key={c} value={c}>Kelas {c}</option>
                 ))}
               </select>
-              {!isReadOnlyRole && (
-                <button
-                  type="button"
-                  disabled={syncingWalas || walasRecap.length === 0}
-                  onClick={handleSyncWalas}
-                  className="px-4 py-2 rounded-md bg-primary-500 text-xs font-bold text-white hover:bg-primary-700 disabled:opacity-50 cursor-pointer"
-                >
-                  {syncingWalas ? 'Menyinkronkan...' : 'Sinkronkan ke Rekap Rapor Wali Kelas'}
-                </button>
-              )}
+            </div>
+            <div className="field flex-1">
+              <label className="text-xs font-semibold text-[#1E1B3A]">Mata Pelajaran</label>
+              <select
+                className="select h-10 text-sm"
+                value={dgSubjectCode}
+                onChange={(e) => setDgSubjectCode(e.target.value)}
+              >
+                <option value="">-- Pilih Mata Pelajaran --</option>
+                {subjects.map((s) => (
+                  <option key={s.code} value={s.code}>{s.name} ({s.code})</option>
+                ))}
+              </select>
             </div>
           </div>
 
-          <div className="overflow-x-auto rounded-[10px] border border-neutral-300">
-            <table className="w-full text-left border-collapse text-xs">
-              <thead className="bg-neutral-100 text-neutral-700 border-b border-neutral-300">
-                <tr>
-                  <th className="px-3 py-3 font-bold">Siswa</th>
-                  <th className="px-3 py-3 font-bold text-center">Hadir (Hari)</th>
-                  <th className="px-3 py-3 font-bold text-center">Sakit (Hari)</th>
-                  <th className="px-3 py-3 font-bold text-center">Izin (Hari)</th>
-                  <th className="px-3 py-3 font-bold text-center">Alfa (Hari)</th>
-                  <th className="px-3 py-3 font-bold text-center">Terlambat (JP)</th>
-                  <th className="px-3 py-3 font-bold text-center">Bolos (JP)</th>
-                  <th className="px-3 py-3 font-bold text-center">Total JP</th>
+          <div className="alert alert-info">
+            <span>
+              Nilai harian &amp; praktik yang disimpan di sini otomatis masuk ke <strong>e-Rapor</strong> (komponen <strong>Tugas / Keaktifan</strong>), langsung terlihat di Portal Siswa (tab <strong>Nilai</strong>), dan termuat di <strong>Bagian III PDF Buku Jurnal Guru Terpadu (3-in-1)</strong>.
+            </span>
+          </div>
+
+          {dgLoading ? (
+            <div className="empty">Memuat daftar siswa dan kolom penilaian custom...</div>
+          ) : !dgClass || !dgSubjectCode ? (
+            <div className="empty">Pilih kelas dan mata pelajaran terlebih dahulu untuk membuka jurnal nilai harian.</div>
+          ) : dgColumns.length === 0 ? (
+            <div className="empty space-y-2">
+              <p className="list-title">Belum Ada Kolom Penilaian Custom</p>
+              <p className="list-meta max-w-md mx-auto">
+                Klik tombol <strong>Tambah Kolom Nilai</strong> untuk membuat kolom bebas seperti <em>Tugas 1</em>, <em>Praktik</em>, <em>Kuis</em>, atau <em>Proyek</em>.
+              </p>
+            </div>
+          ) : (
+            <div className="border border-[#E3E1F0] rounded-[12px] overflow-auto max-h-[540px]">
+              <table className="w-full border-collapse text-sm">
+                <thead className="sticky top-0 z-10 bg-[#EDEAF9]">
+                  <tr className="text-left text-xs font-semibold uppercase tracking-wide text-[#5F5B78]">
+                    <th className="py-3 px-3 w-12">No</th>
+                    <th className="py-3 px-3 min-w-[200px]">Nama &amp; NISN</th>
+                    {dgColumns.map((col) => (
+                      <th key={col.id} className="py-2.5 px-3 min-w-[148px] text-center">
+                        <div className="flex flex-col items-center gap-1">
+                          <span className="text-[#1E1B3A] font-bold normal-case text-xs">{col.title}</span>
+                          <div className="flex items-center gap-1">
+                            <Badge tone="primary">{col.category || 'TUGAS'}</Badge>
+                            {!isReadOnlyRole && (
+                              <>
+                                <button
+                                  type="button"
+                                  title="Edit kolom"
+                                  onClick={() => openEditDgColModal(col)}
+                                  className="btn btn-ghost btn-sm !h-6 !w-6 !p-0"
+                                >
+                                  <NotePencil size={13} weight="duotone" />
+                                </button>
+                                <button
+                                  type="button"
+                                  title="Hapus kolom"
+                                  onClick={() => setDeleteDgColTarget(col)}
+                                  className="btn btn-ghost btn-sm !h-6 !w-6 !p-0 text-[#C4161C]"
+                                >
+                                  <Trash size={13} weight="duotone" />
+                                </button>
+                              </>
+                            )}
+                          </div>
+                          <span className="text-[11px] font-normal text-[#5F5B78] normal-case">
+                            {col.assessment_date}
+                          </span>
+                        </div>
+                      </th>
+                    ))}
+                    <th className="py-3 px-3 w-24 text-center">Rata-rata</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {dgRows.length === 0 ? (
+                    <tr>
+                      <td colSpan={dgColumns.length + 3} className="py-8 text-center text-[#5F5B78]">
+                        Belum ada siswa terdaftar di Kelas {dgClass}.
+                      </td>
+                    </tr>
+                  ) : (
+                    dgRows.map((row, idx) => {
+                      const skey = row.student_sso_id || `nisn:${row.student_nisn}`;
+                      let sum = 0;
+                      let cnt = 0;
+                      dgColumns.forEach((c) => {
+                        const raw = String(dgDraftScores[`${skey}|${c.id}`] ?? '').trim();
+                        if (raw !== '') {
+                          const n = Number(raw);
+                          if (!Number.isNaN(n)) {
+                            sum += n;
+                            cnt++;
+                          }
+                        }
+                      });
+                      const avgText = cnt > 0 ? (Math.round((sum / cnt) * 100) / 100).toFixed(2) : '-';
+                      return (
+                        <tr key={skey} className="border-t border-[#E3E1F0] hover:bg-[#F3F2FC]">
+                          <td className="py-2 px-3 tabular-nums text-[#5F5B78]">{idx + 1}</td>
+                          <td className="py-2 px-3">
+                            <div className="font-semibold text-[#1E1B3A]">{row.student_name}</div>
+                            <div className="text-xs text-[#5F5B78] tabular-nums">NISN: {row.student_nisn || '-'}</div>
+                          </td>
+                          {dgColumns.map((col) => {
+                            const key = `${skey}|${col.id}`;
+                            const isDirty = Boolean(dgDirtyKeys[key]);
+                            return (
+                              <td key={col.id} className="py-2 px-3 text-center">
+                                <input
+                                  type="number"
+                                  min="0"
+                                  max={col.max_score || 100}
+                                  step="0.5"
+                                  disabled={isReadOnlyRole}
+                                  value={dgDraftScores[key] ?? ''}
+                                  onChange={(e) => handleDgScoreChange(skey, col.id, e.target.value)}
+                                  placeholder="-"
+                                  className={`input h-9 w-24 text-center text-sm mx-auto ${
+                                    isDirty ? 'border-[#5B4BA8] bg-[#EDEAF9]' : ''
+                                  }`}
+                                />
+                              </td>
+                            );
+                          })}
+                          <td className="py-2 px-3 text-center font-bold text-[#1E1B3A] tabular-nums">
+                            {avgText}
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      )}
+
+      {activeTab === 'walas' && (
+        <section className={`${CARD_CLS} space-y-4`}>
+          <CardHeader
+            icon={<UsersThree size={18} weight="duotone" />}
+            title="Usulan Agregat Harian S/I/A untuk Wali Kelas"
+            subtitle="Presensi per jam pelajaran dideduplikasi per hari tanggal pertemuan (Alpha 3 JP dalam 1 hari = 1 hari Alfa)."
+            action={
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full md:w-auto">
+                <select
+                  value={walasClass}
+                  onChange={(e) => setWalasClass(e.target.value)}
+                  className="select h-10 text-sm w-full sm:w-auto min-w-[140px]"
+                  aria-label="Pilih kelas rekap wali kelas"
+                >
+                  {classes.map((c) => (
+                    <option key={c} value={c}>Kelas {c}</option>
+                  ))}
+                </select>
+                {!isReadOnlyRole && (
+                  <Button
+                    variant="primary"
+                    disabled={walasRecap.length === 0}
+                    loading={syncingWalas}
+                    className="h-10 w-full sm:w-auto shrink-0"
+                    onClick={handleSyncWalas}
+                  >
+                    {syncingWalas ? 'Menyinkronkan...' : 'Sinkronkan ke Rekap Rapor Wali Kelas'}
+                  </Button>
+                )}
+              </div>
+            }
+          />
+
+          {/* Tabel Desktop */}
+          <div className="hidden md:block border border-[#E3E1F0] rounded-[12px] overflow-auto max-h-[520px]">
+            <table className="w-full border-collapse text-sm">
+              <thead className="sticky top-0 z-10 bg-[#EDEAF9]">
+                <tr className="text-left text-xs font-semibold uppercase tracking-wide text-[#5F5B78]">
+                  <th className="py-3 px-4">Siswa</th>
+                  <th className="py-3 px-4">Hadir (Hari)</th>
+                  <th className="py-3 px-4">Sakit (Hari)</th>
+                  <th className="py-3 px-4">Izin (Hari)</th>
+                  <th className="py-3 px-4">Alfa (Hari)</th>
+                  <th className="py-3 px-4">Terlambat (JP)</th>
+                  <th className="py-3 px-4">Bolos (JP)</th>
+                  <th className="py-3 px-4">Total JP</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-neutral-300">
+              <tbody>
                 {loadingWalas ? (
                   <tr>
-                    <td colSpan={8} className="px-4 py-10 text-center text-neutral-700">
+                    <td colSpan={8} className="py-8 px-4 text-center text-sm text-[#5F5B78]">
                       Menghitung agregasi harian dari jurnal presensi JP...
                     </td>
                   </tr>
                 ) : walasRecap.length === 0 ? (
                   <tr>
-                    <td colSpan={8} className="px-4 py-10 text-center text-neutral-700">
+                    <td colSpan={8} className="py-8 px-4 text-center text-sm text-[#5F5B78]">
                       Belum ada catatan jurnal presensi pada kelas {walasClass || '-'} semester ini.
                     </td>
                   </tr>
                 ) : (
                   walasRecap.map((row) => (
-                    <tr key={row.student_id} className="hover:bg-primary-50">
-                      <td className="px-3 py-2.5">
-                        <div className="font-bold text-neutral-1000">{row.student_name}</div>
-                        <div className="text-[10px] font-mono text-neutral-700">NISN: {row.nisn || '-'}</div>
+                    <tr
+                      key={row.student_id}
+                      className="border-t border-[#E3E1F0] hover:bg-[#F3F2FC] transition-colors"
+                    >
+                      <td className="py-2.5 px-4">
+                        <div className="font-semibold text-[#1E1B3A]">{row.student_name}</div>
+                        <div className="text-xs text-[#5F5B78] tabular-nums">NISN: {row.nisn || '-'}</div>
                       </td>
-                      <td className="px-3 py-2.5 text-center font-bold text-success-500">{row.hadir}</td>
-                      <td className="px-3 py-2.5 text-center font-semibold text-secondary-500">{row.sakit}</td>
-                      <td className="px-3 py-2.5 text-center font-semibold text-primary-500">{row.izin}</td>
-                      <td className="px-3 py-2.5 text-center font-bold text-danger-500">{row.alfa}</td>
-                      <td className="px-3 py-2.5 text-center">{row.terlambat_jp}</td>
-                      <td className="px-3 py-2.5 text-center font-semibold text-danger-500">{row.bolos_jp}</td>
-                      <td className="px-3 py-2.5 text-center text-neutral-700">{row.total_jp}</td>
+                      <td className="py-2.5 px-4"><Badge tone="success">{row.hadir}</Badge></td>
+                      <td className="py-2.5 px-4"><Badge tone="info">{row.sakit}</Badge></td>
+                      <td className="py-2.5 px-4"><Badge tone="info">{row.izin}</Badge></td>
+                      <td className="py-2.5 px-4"><Badge tone="danger">{row.alfa}</Badge></td>
+                      <td className="py-2.5 px-4 tabular-nums">{row.terlambat_jp}</td>
+                      <td className="py-2.5 px-4"><Badge tone="danger">{row.bolos_jp}</Badge></td>
+                      <td className="py-2.5 px-4 tabular-nums font-semibold">{row.total_jp}</td>
                     </tr>
                   ))
                 )}
               </tbody>
             </table>
           </div>
+
+          {/* Kartu Mobile (< 768px) */}
+          <div className="md:hidden space-y-2">
+            {loadingWalas ? (
+              <div className="rounded-[10px] border border-dashed border-[#C9C5E0] bg-[#F3F2FC] p-4 text-center text-sm text-[#5F5B78]">
+                Menghitung agregasi harian dari jurnal presensi JP...
+              </div>
+            ) : walasRecap.length === 0 ? (
+              <div className="rounded-[10px] border border-dashed border-[#C9C5E0] bg-[#F3F2FC] p-4 text-center text-sm text-[#5F5B78]">
+                Belum ada catatan jurnal presensi pada kelas {walasClass || '-'} semester ini.
+              </div>
+            ) : (
+              walasRecap.map((row) => (
+                <div
+                  key={row.student_id}
+                  className="rounded-[12px] border border-[#E3E1F0] bg-white p-4 space-y-2"
+                >
+                  <div>
+                    <div className="text-sm font-semibold text-[#1E1B3A]">{row.student_name}</div>
+                    <div className="text-xs text-[#5F5B78] tabular-nums">NISN: {row.nisn || '-'}</div>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <Badge tone="success">Hadir: {row.hadir}</Badge>
+                    <Badge tone="info">Sakit: {row.sakit}</Badge>
+                    <Badge tone="info">Izin: {row.izin}</Badge>
+                    <Badge tone="danger">Alfa: {row.alfa}</Badge>
+                    <Badge tone="warning">Terlambat: {row.terlambat_jp} JP</Badge>
+                    <Badge tone="danger">Bolos: {row.bolos_jp} JP</Badge>
+                  </div>
+                  <div className="text-xs text-[#5F5B78] tabular-nums">
+                    Total tercatat: <strong className="text-[#1E1B3A]">{row.total_jp} JP</strong>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
         </section>
       )}
+
+      {sikapTarget &&
+        typeof document !== 'undefined' &&
+        activeDetail?.journal &&
+        createPortal(
+          <div
+            className="modal-overlay"
+            onMouseDown={(e) => {
+              if (e.target === e.currentTarget && !savingSikap) setSikapTarget(null);
+            }}
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="quick-sikap-title"
+              className="modal modal-lg"
+            >
+              <div className="modal-head">
+                <div className="min-w-0">
+                  <div id="quick-sikap-title">Catat Sikap — {sikapTarget.student_name}</div>
+                  <p className="modal-subtitle truncate">
+                    Kelas {activeDetail.journal.class_name} · {activeDetail.journal.subject_name || activeDetail.journal.subject_code} · JP {activeDetail.journal.period_number} ({formatDateDdMmYyyy(activeDetail.journal.session_date)})
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => !savingSikap && setSikapTarget(null)}
+                  className="btn btn-ghost btn-sm btn-icon shrink-0"
+                  aria-label="Tutup modal"
+                >
+                  <X size={18} weight="bold" aria-hidden="true" />
+                </button>
+              </div>
+              <form onSubmit={handleSaveQuickSikap} className="flex flex-col flex-1 min-h-0">
+                <div className="modal-body space-y-4">
+                  {sikapError && (
+                    <div className="alert alert-danger">
+                      <span>{sikapError}</span>
+                    </div>
+                  )}
+                  <div className="field">
+                    <label className="label required">Kategori Perilaku</label>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {ATTITUDE_PREDICATES.map((p) => {
+                        const active = sikapForm.predicate === p.code;
+                        return (
+                          <button
+                            key={p.code}
+                            type="button"
+                            onClick={() => setSikapForm((prev) => ({ ...prev, predicate: p.code }))}
+                            className={`btn ${
+                              active
+                                ? p.code === 'SANGAT_BAIK'
+                                  ? 'btn-primary'
+                                  : 'btn-danger'
+                                : 'btn-secondary'
+                            }`}
+                          >
+                            {p.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="field">
+                      <label className="label required">Aspek Sikap</label>
+                      <select
+                        className="select"
+                        value={sikapForm.aspect}
+                        onChange={(e) => {
+                          const nextAspect = e.target.value;
+                          const defaults = ATTITUDE_TRAITS_BY_ASPECT[nextAspect] || [];
+                          setSikapForm((prev) => ({
+                            ...prev,
+                            aspect: nextAspect,
+                            attitude_trait: defaults[0] || '',
+                          }));
+                        }}
+                      >
+                        {ATTITUDE_ASPECTS.map((a) => (
+                          <option key={a.code} value={a.code}>{a.label}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="field">
+                      <label className="label required">Butir Sikap</label>
+                      <input
+                        type="text"
+                        required
+                        className="input"
+                        value={sikapForm.attitude_trait}
+                        onChange={(e) => setSikapForm((prev) => ({ ...prev, attitude_trait: e.target.value }))}
+                        placeholder="Disiplin, Jujur, Santun..."
+                      />
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {(ATTITUDE_TRAITS_BY_ASPECT[sikapForm.aspect] || []).map((trait) => (
+                      <button
+                        key={trait}
+                        type="button"
+                        onClick={() => setSikapForm((prev) => ({ ...prev, attitude_trait: trait }))}
+                        className={`btn btn-sm ${sikapForm.attitude_trait === trait ? 'btn-primary' : 'btn-secondary'}`}
+                      >
+                        {trait}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="field">
+                    <label className="label required">Catatan Perilaku</label>
+                    <textarea
+                      rows={3}
+                      required
+                      className="textarea"
+                      value={sikapForm.behavior_note}
+                      onChange={(e) => setSikapForm((prev) => ({ ...prev, behavior_note: e.target.value }))}
+                      placeholder="Tuliskan perilaku siswa yang diamati pada sesi pembelajaran ini..."
+                    />
+                  </div>
+                  <div className="field">
+                    <label className="label">Tindak Lanjut / Apresiasi (Opsional)</label>
+                    <input
+                      type="text"
+                      className="input"
+                      value={sikapForm.follow_up}
+                      onChange={(e) => setSikapForm((prev) => ({ ...prev, follow_up: e.target.value }))}
+                      placeholder="Contoh: Apresiasi lisan / Pembinaan"
+                    />
+                  </div>
+                </div>
+                <div className="modal-foot">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    disabled={savingSikap}
+                    onClick={() => setSikapTarget(null)}
+                  >
+                    Batal
+                  </Button>
+                  <Button type="submit" variant="primary" loading={savingSikap}>
+                    Simpan Catatan Sikap
+                  </Button>
+                </div>
+              </form>
+            </div>
+          </div>,
+          document.body
+        )}
+      {isExportModalOpen &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            className="modal-overlay"
+            onMouseDown={(e) => {
+              if (e.target === e.currentTarget && !isExportingPdf) setIsExportModalOpen(false);
+            }}
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="export-jurnal-title"
+              className="modal modal-lg"
+            >
+              <div className="modal-head">
+                <div className="min-w-0">
+                  <div id="export-jurnal-title">Unduh Dokumentasi Jurnal (PDF)</div>
+                  <p className="modal-subtitle">
+                    Pilih PDF terpadu 3-in-1 (Pembelajaran + Sikap + Nilai) atau unduh per jurnal.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => !isExportingPdf && setIsExportModalOpen(false)}
+                  className="btn btn-ghost btn-sm btn-icon shrink-0"
+                  aria-label="Tutup modal"
+                >
+                  <X size={18} weight="bold" aria-hidden="true" />
+                </button>
+              </div>
+              <form onSubmit={handleDownloadJournalPdf} className="flex flex-col flex-1 min-h-0">
+                <div className="modal-body space-y-4">
+                  <div className="field">
+                    <label className="label required">Jenis Dokumen PDF</label>
+                    <div className="grid grid-cols-1 gap-2">
+                      {[
+                        {
+                          code: 'COMBINED',
+                          title: 'Buku Jurnal Guru Terpadu (3-in-1 PDF)',
+                          desc: 'Menggabungkan Jurnal Pembelajaran & Presensi, Jurnal Catatan Sikap, dan Jurnal Nilai Harian Custom dalam 1 file PDF.',
+                        },
+                        {
+                          code: 'PEMBELAJARAN',
+                          title: 'Jurnal Pembelajaran & Presensi (PDF)',
+                          desc: 'Rekap tanggal, JP, catatan pembelajaran, topik/materi, serta kehadiran H/S/I/A siswa.',
+                        },
+                        {
+                          code: 'SIKAP',
+                          title: 'Jurnal Catatan Sikap Siswa (PDF)',
+                          desc: 'Rekap catatan perilaku sangat baik & perilaku tidak baik beserta waktu pembelajaran.',
+                        },
+                        {
+                          code: 'NILAI',
+                          title: 'Jurnal Nilai Harian & Praktik (PDF)',
+                          desc: 'Daftar nilai komponen custom (Tugas 1, Praktik, Kuis, Proyek, dll.) beserta rata-rata siswa.',
+                        },
+                      ].map((opt) => (
+                        <button
+                          key={opt.code}
+                          type="button"
+                          onClick={() => setExportType(opt.code)}
+                          className={`choice-card ${exportType === opt.code ? 'is-active' : ''}`}
+                        >
+                          <span className="list-title">{opt.title}</span>
+                          <span className="list-meta">{opt.desc}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="field">
+                      <label className="label">Kelas / Rombel</label>
+                      <select
+                        className="select"
+                        value={exportClass}
+                        onChange={(e) => setExportClass(e.target.value)}
+                      >
+                        <option value="">Semua Kelas</option>
+                        {classes.map((c) => (
+                          <option key={c} value={c}>Kelas {c}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="field">
+                      <label className="label">Mata Pelajaran</label>
+                      <select
+                        className="select"
+                        value={exportSubjectCode}
+                        onChange={(e) => setExportSubjectCode(e.target.value)}
+                      >
+                        <option value="">Semua Mata Pelajaran</option>
+                        {subjects.map((s) => (
+                          <option key={s.code} value={s.code}>{s.name} ({s.code})</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="field">
+                      <label className="label">Dari Tanggal (Opsional)</label>
+                      <input
+                        type="date"
+                        className="input"
+                        value={exportDateFrom}
+                        onChange={(e) => setExportDateFrom(e.target.value)}
+                      />
+                    </div>
+                    <div className="field">
+                      <label className="label">Sampai Tanggal (Opsional)</label>
+                      <input
+                        type="date"
+                        className="input"
+                        value={exportDateTo}
+                        onChange={(e) => setExportDateTo(e.target.value)}
+                      />
+                    </div>
+                  </div>
+
+                  {exportType === 'COMBINED' && (!exportClass || !exportSubjectCode) && (
+                    <div className="alert alert-info">
+                      <span>
+                        Tips: Pilih <strong>Kelas</strong> dan <strong>Mata Pelajaran</strong> agar Bagian III (Daftar Nilai Komponen dari e-Rapor) ikut termuat otomatis dalam PDF gabungan.
+                      </span>
+                    </div>
+                  )}
+                </div>
+                <div className="modal-foot">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    disabled={isExportingPdf}
+                    onClick={() => setIsExportModalOpen(false)}
+                  >
+                    Batal
+                  </Button>
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    loading={isExportingPdf}
+                    startIcon={<DownloadSimple size={16} weight="bold" />}
+                  >
+                    {isExportingPdf ? 'Menyiapkan PDF...' : 'Unduh File PDF'}
+                  </Button>
+                </div>
+              </form>
+            </div>
+          </div>,
+          document.body
+        )}
+      {isDgColModalOpen &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            className="modal-overlay"
+            onMouseDown={(e) => {
+              if (e.target === e.currentTarget && !dgColSaving) setIsDgColModalOpen(false);
+            }}
+          >
+            <div role="dialog" aria-modal="true" className="modal modal-sm">
+              <div className="modal-head">
+                <span>{editingDgCol ? 'Edit Kolom Penilaian Custom' : 'Tambah Kolom Penilaian Custom'}</span>
+                <button
+                  type="button"
+                  onClick={() => !dgColSaving && setIsDgColModalOpen(false)}
+                  className="btn btn-ghost btn-sm btn-icon shrink-0"
+                  aria-label="Tutup modal"
+                >
+                  <X size={18} weight="bold" aria-hidden="true" />
+                </button>
+              </div>
+              <form onSubmit={handleSaveDgCol} className="flex flex-col flex-1 min-h-0">
+                <div className="modal-body space-y-3">
+                  {dgColError && <div className="alert alert-danger"><span>{dgColError}</span></div>}
+                  <div className="field">
+                    <label className="label required">Nama Kolom Penilaian</label>
+                    <div className="flex flex-wrap gap-1.5 mb-1.5">
+                      {DAILY_GRADE_TITLE_PRESETS.map((preset) => (
+                        <button
+                          key={preset}
+                          type="button"
+                          onClick={() => setDgColForm((p) => ({ ...p, title: preset }))}
+                          className={`btn btn-sm ${dgColForm.title === preset ? 'btn-primary' : 'btn-secondary'}`}
+                        >
+                          {preset}
+                        </button>
+                      ))}
+                    </div>
+                    <input
+                      type="text"
+                      required
+                      className="input"
+                      placeholder="Misal: Tugas 1, Praktik, Kuis, Proyek..."
+                      value={dgColForm.title}
+                      onChange={(e) => setDgColForm((p) => ({ ...p, title: e.target.value }))}
+                    />
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="field">
+                      <label className="label">Kategori</label>
+                      <select
+                        className="select"
+                        value={dgColForm.category}
+                        onChange={(e) => setDgColForm((p) => ({ ...p, category: e.target.value }))}
+                      >
+                        {DAILY_GRADE_CATEGORIES.map((c) => (
+                          <option key={c.code} value={c.code}>{c.label}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="field">
+                      <label className="label">Tanggal Penilaian</label>
+                      <input
+                        type="date"
+                        className="input"
+                        value={dgColForm.assessment_date}
+                        onChange={(e) => setDgColForm((p) => ({ ...p, assessment_date: e.target.value }))}
+                      />
+                    </div>
+                  </div>
+                  <div className="field">
+                    <label className="label">Skor Maksimal</label>
+                    <input
+                      type="number"
+                      min="1"
+                      max="1000"
+                      className="input"
+                      value={dgColForm.max_score}
+                      onChange={(e) => setDgColForm((p) => ({ ...p, max_score: e.target.value }))}
+                    />
+                  </div>
+                  <div className="field">
+                    <label className="label">Keterangan (Opsional)</label>
+                    <input
+                      type="text"
+                      className="input"
+                      placeholder="Deskripsi singkat tugas / praktik..."
+                      value={dgColForm.notes}
+                      onChange={(e) => setDgColForm((p) => ({ ...p, notes: e.target.value }))}
+                    />
+                  </div>
+                </div>
+                <div className="modal-foot">
+                  <Button type="button" variant="secondary" disabled={dgColSaving} onClick={() => setIsDgColModalOpen(false)}>
+                    Batal
+                  </Button>
+                  <Button type="submit" variant="primary" loading={dgColSaving}>
+                    {editingDgCol ? 'Simpan Perubahan' : 'Buat Kolom'}
+                  </Button>
+                </div>
+              </form>
+            </div>
+          </div>,
+          document.body
+        )}
+
+      {deleteDgColTarget &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div className="modal-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget && !deletingDgCol) setDeleteDgColTarget(null); }}>
+            <div role="dialog" aria-modal="true" className="modal modal-sm">
+              <div className="modal-head">
+                <span>Hapus Kolom Penilaian?</span>
+              </div>
+              <div className="modal-body">
+                <p className="m-0">
+                  Kolom <strong>{deleteDgColTarget.title}</strong> beserta seluruh nilai siswa di dalamnya akan dihapus permanen.
+                </p>
+              </div>
+              <div className="modal-foot">
+                <Button type="button" variant="secondary" disabled={deletingDgCol} onClick={() => setDeleteDgColTarget(null)}>
+                  Batal
+                </Button>
+                <Button type="button" variant="danger" loading={deletingDgCol} onClick={handleConfirmDeleteDgCol}>
+                  Ya, Hapus
+                </Button>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
     </div>
   );
 }
@@ -987,14 +2723,14 @@ export default function PresensiJurnalPage() {
   return (
     <AppShell>
       <Suspense
-      fallback={
-        <div className="rounded-lg border border-neutral-300 bg-white p-8 text-center text-xs text-neutral-700">
-          Memuat halaman presensi &amp; jurnal mengajar...
-        </div>
-      }
-    >
-      <PresensiJurnalContent />
-    </Suspense>
+        fallback={
+          <div className="page">
+            <div className="empty">Memuat halaman presensi &amp; jurnal mengajar...</div>
+          </div>
+        }
+      >
+        <PresensiJurnalContent />
+      </Suspense>
     </AppShell>
   );
 }

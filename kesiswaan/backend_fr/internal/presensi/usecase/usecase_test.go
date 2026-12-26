@@ -1,9 +1,11 @@
 package usecase_test
 
 import (
+	"context"
 	"testing"
 
 	"github.com/spenspra/kesiswaan-be/internal/presensi/domain"
+	"github.com/spenspra/kesiswaan-be/internal/presensi/usecase"
 )
 
 func TestValidateJournalAccess_ScheduledTeacherAllowed(t *testing.T) {
@@ -82,5 +84,137 @@ func TestAggregateWalasDailySIA_DeduplicatesPerDay(t *testing.T) {
 	s2 := suggestions[1]
 	if s2.StudentName != "Budi" || s2.DaysSakit != 1 || s2.DaysAlpha != 0 || s2.TotalDays != 1 || s2.TotalJP != 2 {
 		t.Fatalf("unexpected aggregation for Budi: %+v", s2)
+	}
+}
+
+type mockPresensiRepo struct {
+	teachers        []domain.TeacherRef
+	upsertedSchedules []*domain.LessonSchedule
+}
+
+func (m *mockPresensiRepo) ListSchedules(ctx context.Context, f domain.ScheduleFilter) ([]domain.LessonSchedule, error) {
+	return nil, nil
+}
+func (m *mockPresensiRepo) GetScheduleByID(ctx context.Context, id string) (*domain.LessonSchedule, error) {
+	return nil, nil
+}
+func (m *mockPresensiRepo) UpsertSchedule(ctx context.Context, s *domain.LessonSchedule) error {
+	m.upsertedSchedules = append(m.upsertedSchedules, s)
+	return nil
+}
+func (m *mockPresensiRepo) DeleteSchedule(ctx context.Context, id string) error { return nil }
+func (m *mockPresensiRepo) ListTeachers(ctx context.Context) ([]domain.TeacherRef, error) {
+	return m.teachers, nil
+}
+func (m *mockPresensiRepo) ListDutySchedules(ctx context.Context, academicYear, semester string, dayOfWeek int) ([]domain.DutyTeacherSchedule, error) {
+	return nil, nil
+}
+func (m *mockPresensiRepo) IsTeacherOnDuty(ctx context.Context, academicYear, semester string, dayOfWeek int, teacherID string) (bool, error) {
+	return false, nil
+}
+func (m *mockPresensiRepo) UpsertDutySchedule(ctx context.Context, d *domain.DutyTeacherSchedule) error {
+	return nil
+}
+func (m *mockPresensiRepo) DeleteDutySchedule(ctx context.Context, id string) error { return nil }
+func (m *mockPresensiRepo) FindExistingJournal(ctx context.Context, scheduleID, sessionDate, className, subjectCode string, periodNumber int) (*domain.LessonJournal, error) {
+	return nil, nil
+}
+func (m *mockPresensiRepo) CreateJournalWithAttendances(ctx context.Context, journal *domain.LessonJournal, attendances []domain.LessonAttendance) error {
+	return nil
+}
+func (m *mockPresensiRepo) ListClassStudents(ctx context.Context, className string) ([]domain.StudentAccountRef, error) {
+	return nil, nil
+}
+func (m *mockPresensiRepo) GetJournalByID(ctx context.Context, id string) (*domain.LessonJournal, error) {
+	return nil, nil
+}
+func (m *mockPresensiRepo) GetJournalAttendances(ctx context.Context, journalID string) ([]domain.LessonAttendance, error) {
+	return nil, nil
+}
+func (m *mockPresensiRepo) ListJournals(ctx context.Context, f domain.JournalFilter) ([]domain.LessonJournal, error) {
+	return nil, nil
+}
+func (m *mockPresensiRepo) UpdateJournalAndAttendances(ctx context.Context, journalID, topicSummary, cpTpRef string, teachingDocID, meetingID *string, meetingNumber int, deliveryStatus string, items []domain.LessonAttendance) error {
+	return nil
+}
+func (m *mockPresensiRepo) CloseJournal(ctx context.Context, journalID, actorID string) error {
+	return nil
+}
+func (m *mockPresensiRepo) ListClassMeetingProgress(ctx context.Context, className, subjectCode string) ([]domain.MeetingProgressRow, error) {
+	return nil, nil
+}
+func (m *mockPresensiRepo) ListCpTpOptions(ctx context.Context, subjectCode, className, academicYear, semester, teacherID string) ([]domain.TeachingDocCpTpOption, error) {
+	return nil, nil
+}
+func (m *mockPresensiRepo) GetStudentLearningLog(ctx context.Context, studentID, nisn, className, academicYear, semester, sessionDate, dateFrom, dateTo string, limit int) (*domain.StudentLearningLogResponse, error) {
+	return nil, nil
+}
+func (m *mockPresensiRepo) ResolveStudentByScanToken(ctx context.Context, token string) (*domain.StudentAccountRef, error) {
+	return nil, nil
+}
+func (m *mockPresensiRepo) UpsertSingleAttendance(ctx context.Context, att *domain.LessonAttendance) error {
+	return nil
+}
+func (m *mockPresensiRepo) GetAttendanceRecapSources(ctx context.Context, className, academicYear, semester string) ([]domain.AttendanceRecapSource, error) {
+	return nil, nil
+}
+func (m *mockPresensiRepo) SyncWalasAttendancesToRapor(ctx context.Context, rows []*domain.StudentRaporAttendance) error {
+	return nil
+}
+
+func TestParseDayOfWeekAndExtractGradeLevel(t *testing.T) {
+	if domain.ParseDayOfWeek("Senin") != 1 || domain.ParseDayOfWeek("jumat") != 5 || domain.ParseDayOfWeek("99") != 0 {
+		t.Fatalf("unexpected ParseDayOfWeek behavior")
+	}
+	if domain.ExtractGradeLevel("Kelas VII-A") != "7" || domain.ExtractGradeLevel("VIII-B") != "8" || domain.ExtractGradeLevel("9A") != "9" {
+		t.Fatalf("unexpected ExtractGradeLevel result")
+	}
+}
+
+func TestParseScheduleFile_CSVWithBOMAndSemicolon(t *testing.T) {
+	csvData := append([]byte{0xEF, 0xBB, 0xBF}, []byte("Hari;JP;Jam Mulai;Jam Selesai;Kelas;Kode Mapel;Nama Mapel;Nama Guru;Ruang\nSenin;1;07:00;07:40;VII-A;MTK;Matematika;Budi Santoso;R.7A\n")...)
+	rows, err := usecase.ParseScheduleFile("jadwal.csv", csvData)
+	if err != nil {
+		t.Fatalf("unexpected error parsing CSV: %v", err)
+	}
+	if len(rows) != 1 || rows[0].DayOfWeek != 1 || rows[0].PeriodNumber != 1 || rows[0].ClassName != "VII-A" || rows[0].TeacherQuery != "Budi Santoso" {
+		t.Fatalf("unexpected parsed row: %+v", rows)
+	}
+}
+
+func TestImportSchedules_MatchesTeacherDryRunAndImport(t *testing.T) {
+	repo := &mockPresensiRepo{
+		teachers: []domain.TeacherRef{
+			{ID: "guru-1", NIP: "198801", FullName: "Budi Santoso, S.Pd."},
+		},
+	}
+	uc := usecase.NewUseCase(repo)
+
+	req := domain.BulkScheduleImportRequest{
+		AcademicYear: "2026/2027",
+		Semester:     "GANJIL",
+		DryRun:       true,
+		Rows: []domain.BulkScheduleRow{
+			{RowNumber: 2, Day: "Senin", PeriodNumber: 1, ClassName: "VII-A", SubjectCode: "MTK", SubjectName: "Matematika", TeacherQuery: "Budi Santoso"},
+			{RowNumber: 3, Day: "Senin", PeriodNumber: 1, ClassName: "VII-A", SubjectCode: "BIND", SubjectName: "B. Indo", TeacherQuery: "Budi Santoso"},
+			{RowNumber: 4, Day: "Selasa", PeriodNumber: 2, ClassName: "VII-A", SubjectCode: "IPA", SubjectName: "IPA", TeacherQuery: "Guru Fiktif"},
+		},
+	}
+	dryRes, err := uc.ImportSchedules(context.Background(), req)
+	if err != nil {
+		t.Fatalf("unexpected error in dry-run: %v", err)
+	}
+	if dryRes.ValidCount != 1 || dryRes.ErrorCount != 2 || dryRes.ImportedCount != 0 || len(repo.upsertedSchedules) != 0 {
+		t.Fatalf("unexpected dry-run result: %+v", dryRes)
+	}
+
+	req.DryRun = false
+	req.Rows = req.Rows[:1]
+	impRes, err := uc.ImportSchedules(context.Background(), req)
+	if err != nil {
+		t.Fatalf("unexpected error in import: %v", err)
+	}
+	if impRes.ImportedCount != 1 || len(repo.upsertedSchedules) != 1 || repo.upsertedSchedules[0].TeacherSsoID != "guru-1" {
+		t.Fatalf("unexpected import result: %+v", impRes)
 	}
 }

@@ -3,6 +3,7 @@ package postgresql
 import (
 	"context"
 	"errors"
+	"fmt"
 	"sort"
 	"strings"
 	"time"
@@ -345,7 +346,13 @@ func (r *repository) CreateClass(ctx context.Context, class *domain.Class) error
 		class.ID = uuid.New().String()
 	}
 	if class.AcademicYear == "" {
-		class.AcademicYear = "2025/2026"
+		now := time.Now()
+		y := now.Year()
+		if now.Month() >= time.July {
+			class.AcademicYear = fmt.Sprintf("%d/%d", y, y+1)
+		} else {
+			class.AcademicYear = fmt.Sprintf("%d/%d", y-1, y)
+		}
 	}
 	data := map[string]interface{}{
 		"id":                  class.ID,

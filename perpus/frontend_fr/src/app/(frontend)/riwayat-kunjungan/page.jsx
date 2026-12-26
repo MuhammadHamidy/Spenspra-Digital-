@@ -1,14 +1,27 @@
 'use client';
 
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import Link from 'next/link';
+import {
+  ArrowRight,
+  BookBookmark,
+  BookOpenText,
+  CalendarCheck,
+  ChalkboardTeacher,
+  CheckCircle,
+  ClockCounterClockwise,
+  MagnifyingGlass,
+  QrCode,
+  Sparkle,
+  UserCircle,
+} from '@phosphor-icons/react';
 import Navbar from '@/components/perpus/home/Navbar';
 import PerpusFooterMain from '@/components/perpus/home/PerpusFooterMain';
+import { Badge, Button, PageHeader, Panel, StatCard, Tile } from '@/components/ui';
+import { useRevealOnScroll } from '@/components/MotionPrimitives';
 import { tokenStorage } from '@/lib/common/tokenStorage';
 import { attendanceApi } from '@/lib/features/library/api/attendanceApi';
 import { berandaApi } from '@/lib/features/beranda/berandaApi';
 import { getStudentActiveSessionToday } from '@/components/perpus/StudentPerpus';
-import CircularProgress from '@mui/material/CircularProgress';
 
 function formatDateIndo(dateStr) {
   if (!dateStr) return '-';
@@ -48,7 +61,9 @@ export default function RiwayatKunjunganPage() {
   const [purposeFilter, setPurposeFilter] = useState('ALL');
   const [activeSessionToday, setActiveSessionToday] = useState(null);
 
-  // Muat data sesi pengguna
+  const statsReveal = useRevealOnScroll(0.05);
+  const detailReveal = useRevealOnScroll(0.05);
+
   const loadUserAndVisits = useCallback(async () => {
     setLoading(true);
     let currentUser = null;
@@ -59,7 +74,9 @@ export default function RiwayatKunjunganPage() {
         currentUser = session;
         setUser(session);
       }
-    } catch (e) {}
+    } catch {
+      // fallback to local tokenStorage
+    }
 
     if (!currentUser) {
       const local = tokenStorage.getUser();
@@ -80,13 +97,11 @@ export default function RiwayatKunjunganPage() {
     const studentNisn = currentUser?.nisn || '';
     const studentName = currentUser?.nama || '';
 
-    // Cek sesi aktif hari ini
     if (studentId) {
       const todaySession = getStudentActiveSessionToday(studentId);
       setActiveSessionToday(todaySession);
     }
 
-    // Ambil data kunjungan dari backend API
     let apiLogs = [];
     try {
       const res = await attendanceApi.getAttendances(studentId, '');
@@ -97,7 +112,6 @@ export default function RiwayatKunjunganPage() {
       console.warn('Gagal memuat log presensi dari backend:', err);
     }
 
-    // Ambil fallback data dari localStorage (Kiosk / Presensi Mandiri)
     let localLogs = [];
     try {
       const stored = localStorage.getItem('lib_attendance_logs');
@@ -112,9 +126,10 @@ export default function RiwayatKunjunganPage() {
           });
         }
       }
-    } catch (e) {}
+    } catch {
+      // ignore storage errors
+    }
 
-    // Gabungkan data backend & lokal secara deduplicated
     const combined = [...apiLogs];
     const existingIds = new Set(apiLogs.map((l) => String(l.id)));
 
@@ -134,7 +149,6 @@ export default function RiwayatKunjunganPage() {
       }
     });
 
-    // Jika belum ada data sama sekali, tambahkan demo log untuk siswa yang login
     if (combined.length === 0 && currentUser) {
       const now = new Date();
       combined.push(
@@ -159,7 +173,6 @@ export default function RiwayatKunjunganPage() {
       );
     }
 
-    // Urutkan dari yang paling baru
     combined.sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
     setVisits(combined);
     setLoading(false);
@@ -169,7 +182,6 @@ export default function RiwayatKunjunganPage() {
     loadUserAndVisits();
   }, [loadUserAndVisits]);
 
-  // Filter hasil kunjungan
   const filteredVisits = useMemo(() => {
     return visits.filter((v) => {
       if (purposeFilter !== 'ALL') {
@@ -187,7 +199,6 @@ export default function RiwayatKunjunganPage() {
     });
   }, [visits, purposeFilter, search]);
 
-  // Statistik Kunjungan
   const stats = useMemo(() => {
     const total = visits.length;
     let bacaCount = 0;
@@ -196,9 +207,9 @@ export default function RiwayatKunjunganPage() {
 
     visits.forEach((v) => {
       const p = (v.purpose || '').toUpperCase();
-      if (p.includes('BACA')) bacaCount++;
-      else if (p.includes('PINJAM')) pinjamCount++;
-      else belajarCount++;
+      if (p.includes('BACA')) bacaCount += 1;
+      else if (p.includes('PINJAM')) pinjamCount += 1;
+      else belajarCount += 1;
     });
 
     const favorite =
@@ -214,107 +225,150 @@ export default function RiwayatKunjunganPage() {
   }, [visits]);
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col justify-between font-sans selection:bg-[#4B3B78] selection:text-white">
-      {/* Top Navbar */}
-      <Navbar user={user} />
+    <div className="min-h-screen flex flex-col justify-between bg-[var(--bg)] text-[var(--text)]">
+      <div>
+        <Navbar user={user} />
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full flex-1">
-        {/* Breadcrumb & Navigation Back */}
-        <div className="flex items-center gap-2 text-xs text-slate-500 mb-6">
-          <Link href="/" className="hover:text-[#4B3B78] transition">
-            Beranda
-          </Link>
-          <span>/</span>
-          <span className="font-semibold text-slate-800">Riwayat Sesi Kunjungan</span>
-        </div>
+        <main className="page">
+          <PageHeader
+            badge="Log Kehadiran & Sesi Perpustakaan Siswa"
+            category="presensi"
+            metaBadges={
+              user
+                ? [
+                    {
+                      label: `${user.nama} · ${user.kelas_atau_jabatan || 'Siswa Spenspra'}`,
+                      tone: 'info',
+                    },
+                    {
+                      label: activeSessionToday ? 'Sesi Hari Ini Aktif' : 'Anggota Terverifikasi',
+                      tone: activeSessionToday ? 'success' : 'primary',
+                    },
+                  ]
+                : []
+            }
+            title="Riwayat Kunjungan Perpustakaan"
+            keyword="Kunjungan"
+            subtitle="Catatan riwayat kedatangan, aktivitas membaca, dan sesi belajar Anda di Perpustakaan SMPN 1 Prambon yang tercatat otomatis via barcode kartu pelajar."
+            actions={
+              <Button
+                variant="secondary"
+                size="sm"
+                href="/absensi"
+                startIcon={<CalendarCheck size={16} weight="duotone" />}
+              >
+                Tabel Absensi
+              </Button>
+            }
+          />
 
-        {/* Hero Section Banner */}
-        <div className="bg-gradient-to-r from-[#4B3B78] via-[#3E3063] to-[#2D2149] rounded-3xl p-6 sm:p-8 text-white shadow-xl relative overflow-hidden mb-8">
-          <div className="absolute right-0 top-0 w-80 h-80 bg-white/5 rounded-full blur-3xl pointer-events-none" />
-          <div className="relative z-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
-            <div className="space-y-2 max-w-xl">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 backdrop-blur-md text-[11px] font-semibold text-purple-200 border border-white/10">
-                <span>📚</span>
-                <span>Log Kehadiran & Sesi Perpustakaan Siswa</span>
-              </div>
-              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-                Riwayat Kunjungan Perpustakaan
-              </h1>
-              <p className="text-xs sm:text-sm text-purple-100/90 leading-relaxed">
-                Catatan riwayat kedatangan, aktivitas membaca, dan sesi belajar Anda di Perpustakaan SMPN 1 Prambon yang tercatat otomatis via barcode kartu pelajar.
-              </p>
-            </div>
+          <section
+            ref={statsReveal.ref}
+            className={`stats-grid reveal ${statsReveal.visible ? 'is-visible' : ''}`}
+          >
+            <StatCard
+              label="Total Kunjungan"
+              value={stats.total}
+              hint="Tercatat di sistem"
+              category="presensi"
+              loading={loading}
+              icon={<CalendarCheck size={24} weight="duotone" />}
+            />
+            <StatCard
+              label="Sesi Membaca"
+              value={stats.bacaCount}
+              hint="Membaca di ruang baca"
+              category="perpus"
+              loading={loading}
+              icon={<BookOpenText size={24} weight="duotone" />}
+            />
+            <StatCard
+              label="Peminjaman Buku"
+              value={stats.pinjamCount}
+              hint="Sirkulasi pinjam & kembali"
+              category="siswa"
+              loading={loading}
+              icon={<BookBookmark size={24} weight="duotone" />}
+            />
+            <StatCard
+              label="Pembelajaran Kelas"
+              value={stats.belajarCount}
+              hint="Kegiatan belajar bersama"
+              category="akademik"
+              loading={loading}
+              icon={<ChalkboardTeacher size={24} weight="duotone" />}
+            />
+          </section>
 
-            {/* Profile Quick Pill */}
-            {user && (
-              <div className="bg-white/10 backdrop-blur-md border border-white/20 p-4 rounded-2xl flex items-center gap-3 shrink-0">
-                <div className="w-12 h-12 rounded-xl bg-purple-200/20 text-white flex items-center justify-center font-bold text-xl border border-white/20">
-                  {user.foto ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={user.foto} alt={user.nama} className="w-full h-full object-cover rounded-xl" />
-                  ) : (
-                    user.nama ? user.nama.charAt(0).toUpperCase() : 'S'
-                  )}
-                </div>
-                <div>
-                  <h3 className="text-sm font-bold leading-tight">{user.nama}</h3>
-                  <p className="text-[11px] text-purple-200">{user.kelas_atau_jabatan || 'Siswa Spenspra'}</p>
-                  <span className="inline-block mt-1 text-[9px] font-bold px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
-                    {activeSessionToday ? 'Sesi Hari Ini Aktif' : 'Anggota Terverifikasi'}
+          <div
+            ref={detailReveal.ref}
+            className={`space-y-6 reveal reveal-d1 ${detailReveal.visible ? 'is-visible' : ''}`}
+          >
+            <Panel
+              title="Ringkasan Status Kunjungan"
+              subtitle="Informasi kunjungan terakhir, aktivitas favorit, dan status presensi hari ini."
+              icon={<UserCircle size={20} weight="duotone" />}
+            >
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <Tile category="presensi" className="space-y-1">
+                  <span className="hint m-0 uppercase tracking-wider font-semibold">
+                    Terakhir Berkunjung
                   </span>
-                </div>
+                  <p className="list-title m-0 truncate" title={stats.lastVisit}>
+                    {stats.lastVisit}
+                  </p>
+                  <span className="list-meta m-0 block">Presensi otomatis</span>
+                </Tile>
+
+                <Tile category="akademik" className="space-y-1">
+                  <span className="hint m-0 uppercase tracking-wider font-semibold">
+                    Aktivitas Terbanyak
+                  </span>
+                  <p className="list-title m-0 truncate">{stats.favorite}</p>
+                  <span className="list-meta m-0 block">
+                    {stats.bacaCount}x Membaca · {stats.pinjamCount}x Pinjam
+                  </span>
+                </Tile>
+
+                <Tile category={activeSessionToday ? 'perpus' : 'presensi'} className="space-y-1">
+                  <span className="hint m-0 uppercase tracking-wider font-semibold">
+                    Status Hari Ini
+                  </span>
+                  <p className="list-title m-0">
+                    {activeSessionToday ? `Hadir pk ${activeSessionToday.time}` : 'Belum Presensi Hari Ini'}
+                  </p>
+                  <span className="list-meta m-0 block">
+                    {activeSessionToday ? 'Presensi terekam' : 'Scan kartu saat tiba di perpus'}
+                  </span>
+                </Tile>
               </div>
-            )}
-          </div>
-        </div>
+            </Panel>
 
-        {/* 4 Cards Summary */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-          <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-xs space-y-1">
-            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Total Kunjungan</span>
-            <p className="text-2xl font-black text-slate-900 tabular-nums">{stats.total} kali</p>
-            <span className="text-[11px] text-slate-500 font-medium">Tercatat di sistem</span>
-          </div>
-
-          <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-xs space-y-1">
-            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Terakhir Berkunjung</span>
-            <p className="text-sm font-bold text-slate-900 truncate" title={stats.lastVisit}>
-              {stats.lastVisit}
-            </p>
-            <span className="text-[11px] text-emerald-600 font-medium">Presensi otomatis</span>
-          </div>
-
-          <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-xs space-y-1">
-            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Aktivitas Terbanyak</span>
-            <p className="text-sm font-bold text-[#4B3B78] truncate">{stats.favorite}</p>
-            <span className="text-[11px] text-slate-500 font-medium">{stats.bacaCount}x Membaca • {stats.pinjamCount}x Pinjam</span>
-          </div>
-
-          <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-xs space-y-1">
-            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Status Hari Ini</span>
-            <p className="text-sm font-bold text-emerald-700">
-              {activeSessionToday ? `Hadir pk ${activeSessionToday.time}` : 'Belum Presensi Hari Ini'}
-            </p>
-            <span className="text-[11px] text-slate-500 font-medium">
-              {activeSessionToday ? 'Presensi terekam' : 'Scan kartu saat tiba di perpus'}
-            </span>
-          </div>
-        </div>
-
-        {/* Filters & Table Card */}
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
-          {/* Header & Filter Controls */}
-          <div className="p-4 sm:p-6 border-b border-slate-100 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-            <div>
-              <h2 className="text-base font-bold text-slate-900">Daftar Sesi Kehadiran</h2>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Menampilkan {filteredVisits.length} sesi kunjungan perpustakaan
-              </p>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
-              {/* Filter Tabs */}
-              <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl text-xs font-semibold">
+            <Panel
+              title="Daftar Sesi Kehadiran"
+              subtitle={`Menampilkan ${filteredVisits.length} sesi kunjungan perpustakaan`}
+              icon={<ClockCounterClockwise size={20} weight="duotone" />}
+              action={
+                <div className="toolbar">
+                  <div className="relative">
+                    <MagnifyingGlass
+                      size={16}
+                      weight="duotone"
+                      className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)] pointer-events-none"
+                    />
+                    <input
+                      type="text"
+                      aria-label="Cari tanggal atau catatan kunjungan"
+                      placeholder="Cari tanggal / catatan..."
+                      value={search}
+                      onChange={(e) => setSearch(e.target.value)}
+                      className="input pl-9"
+                    />
+                  </div>
+                </div>
+              }
+            >
+              <div className="tabs" role="tablist">
                 {[
                   { id: 'ALL', label: 'Semua' },
                   { id: 'MEMBACA', label: 'Membaca' },
@@ -324,124 +378,124 @@ export default function RiwayatKunjunganPage() {
                   <button
                     key={tab.id}
                     type="button"
+                    role="tab"
+                    aria-selected={purposeFilter === tab.id}
                     onClick={() => setPurposeFilter(tab.id)}
-                    className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
-                      purposeFilter === tab.id
-                        ? 'bg-white text-[#4B3B78] font-bold shadow-xs'
-                        : 'text-slate-600 hover:text-slate-900'
-                    }`}
+                    className={`tab ${purposeFilter === tab.id ? 'is-active' : ''}`}
                   >
                     {tab.label}
                   </button>
                 ))}
               </div>
 
-              {/* Search Box */}
-              <div className="relative w-full sm:w-56">
-                <input
-                  type="text"
-                  placeholder="Cari tanggal / catatan..."
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  className="w-full pl-8 pr-3 py-1.5 rounded-xl border border-slate-200 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#4B3B78]"
-                />
-                <span className="absolute left-2.5 top-2 text-slate-400 text-xs">🔍</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Table Content */}
-          {loading ? (
-            <div className="py-20 flex flex-col items-center justify-center gap-3">
-              <CircularProgress size={32} sx={{ color: '#4B3B78' }} />
-              <p className="text-xs text-slate-500">Memuat riwayat sesi kunjungan...</p>
-            </div>
-          ) : filteredVisits.length === 0 ? (
-            <div className="py-16 text-center px-4">
-              <div className="w-14 h-14 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3 text-2xl">
-                📖
-              </div>
-              <h3 className="text-sm font-bold text-slate-800">Belum Ada Riwayat Kunjungan</h3>
-              <p className="text-xs text-slate-500 max-w-sm mx-auto mt-1 mb-4 leading-relaxed">
-                Scan barcode kartu pelajar Anda saat berkunjung ke perpustakaan untuk mencatat kehadiran dan durasi membaca Anda secara otomatis.
-              </p>
-              <Link
-                href="/bibliografi"
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#4B3B78] hover:bg-[#3E3063] text-white text-xs font-semibold shadow-xs transition"
-              >
-                <span>Jelajahi Katalog Buku</span>
-                <span>→</span>
-              </Link>
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase tracking-wider font-semibold text-[10px]">
-                  <tr>
-                    <th className="px-6 py-3.5">Tanggal & Hari</th>
-                    <th className="px-6 py-3.5">Waktu Masuk</th>
-                    <th className="px-6 py-3.5">Keperluan Kunjungan</th>
-                    <th className="px-6 py-3.5">Metode Presensi</th>
-                    <th className="px-6 py-3.5">Catatan / Detail</th>
-                    <th className="px-6 py-3.5 text-center">Status Sesi</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {filteredVisits.map((item) => {
-                    const purposeUpper = (item.purpose || '').toUpperCase();
-                    const isMembaca = purposeUpper.includes('BACA');
-                    const isPinjam = purposeUpper.includes('PINJAM');
-                    const isBelajar = purposeUpper.includes('AJAR') || purposeUpper.includes('KELAS');
-
-                    return (
-                      <tr key={item.id} className="hover:bg-slate-50/80 transition-colors">
-                        <td className="px-6 py-4 font-semibold text-slate-800 whitespace-nowrap">
-                          {formatDateIndo(item.created_at)}
-                        </td>
-                        <td className="px-6 py-4 font-mono text-slate-600 whitespace-nowrap">
-                          {formatTimeIndo(item.created_at)} WIB
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap">
-                          <span
-                            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border ${
-                              isMembaca
-                                ? 'bg-purple-50 text-purple-700 border-purple-200'
-                                : isPinjam
-                                ? 'bg-blue-50 text-blue-700 border-blue-200'
-                                : isBelajar
-                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                : 'bg-slate-100 text-slate-700 border-slate-200'
-                            }`}
-                          >
-                            <span>{isMembaca ? '📖' : isPinjam ? '📦' : isBelajar ? '🎓' : '🤝'}</span>
-                            <span>{item.purpose || 'Membaca'}</span>
-                          </span>
-                        </td>
-                        <td className="px-6 py-4 text-slate-600 whitespace-nowrap">
-                          <span className="inline-flex items-center gap-1 text-[11px] font-medium bg-slate-100 px-2.5 py-0.5 rounded-md text-slate-700">
-                            <span>📷</span>
-                            <span>Barcode Siswa</span>
-                          </span>
-                        </td>
-                        <td className="px-6 py-4 text-slate-500 max-w-xs truncate">
-                          {item.notes || 'Kunjungan rutin siswa'}
-                        </td>
-                        <td className="px-6 py-4 text-center whitespace-nowrap">
-                          <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                            Selesai (Hadir)
-                          </span>
-                        </td>
+              {loading ? (
+                <div className="kv-panel">
+                  <div className="skeleton h-10 w-full" />
+                  {[...Array(4)].map((_, i) => (
+                    <div key={i} className="skeleton h-12 w-full" />
+                  ))}
+                </div>
+              ) : filteredVisits.length === 0 ? (
+                <Tile category="presensi" className="text-center py-10 space-y-4">
+                  <div className="flex justify-center">
+                    <span className="tile__icon">
+                      <BookOpenText size={24} weight="duotone" />
+                    </span>
+                  </div>
+                  <div className="space-y-1 max-w-md mx-auto">
+                    <h3 className="list-title m-0">Belum Ada Riwayat Kunjungan</h3>
+                    <p className="list-meta m-0">
+                      Scan barcode kartu pelajar Anda saat berkunjung ke perpustakaan untuk mencatat kehadiran dan durasi membaca Anda secara otomatis.
+                    </p>
+                  </div>
+                  <div className="flex justify-center">
+                    <Button
+                      variant="tone"
+                      category="presensi"
+                      href="/bibliografi"
+                      endIcon={<ArrowRight size={14} weight="duotone" />}
+                    >
+                      Jelajahi Katalog Buku
+                    </Button>
+                  </div>
+                </Tile>
+              ) : (
+                <div className="overflow-x-auto rounded-[var(--radius-card)] border border-[var(--border)]">
+                  <table className="table">
+                    <thead>
+                      <tr>
+                        <th scope="col">Tanggal &amp; Hari</th>
+                        <th scope="col">Waktu Masuk</th>
+                        <th scope="col">Keperluan Kunjungan</th>
+                        <th scope="col">Metode Presensi</th>
+                        <th scope="col">Catatan / Detail</th>
+                        <th scope="col" className="text-center">Status Sesi</th>
                       </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-      </main>
+                    </thead>
+                    <tbody>
+                      {filteredVisits.map((item) => {
+                        const purposeUpper = (item.purpose || '').toUpperCase();
+                        const isMembaca = purposeUpper.includes('BACA');
+                        const isPinjam = purposeUpper.includes('PINJAM');
+                        const isBelajar = purposeUpper.includes('AJAR') || purposeUpper.includes('KELAS');
 
-      {/* Footer Utama */}
+                        const purposeTone = isMembaca
+                          ? 'success'
+                          : isPinjam
+                          ? 'info'
+                          : isBelajar
+                          ? 'primary'
+                          : 'warning';
+
+                        const PurposeIcon = isMembaca
+                          ? BookOpenText
+                          : isPinjam
+                          ? BookBookmark
+                          : isBelajar
+                          ? ChalkboardTeacher
+                          : Sparkle;
+
+                        return (
+                          <tr key={item.id}>
+                            <td className="font-semibold whitespace-nowrap">
+                              {formatDateIndo(item.created_at)}
+                            </td>
+                            <td className="text-[var(--text-muted)] whitespace-nowrap tabular-nums">
+                              {formatTimeIndo(item.created_at)} WIB
+                            </td>
+                            <td className="whitespace-nowrap">
+                              <Badge tone={purposeTone}>
+                                <PurposeIcon size={14} weight="duotone" />
+                                <span>{item.purpose || 'Membaca'}</span>
+                              </Badge>
+                            </td>
+                            <td className="whitespace-nowrap">
+                              <Badge category="presensi">
+                                <QrCode size={14} weight="duotone" />
+                                <span>Barcode Siswa</span>
+                              </Badge>
+                            </td>
+                            <td className="text-[var(--text-muted)] max-w-xs truncate">
+                              {item.notes || 'Kunjungan rutin siswa'}
+                            </td>
+                            <td className="text-center whitespace-nowrap">
+                              <Badge category="perpus">
+                                <CheckCircle size={14} weight="duotone" />
+                                <span>Selesai (Hadir)</span>
+                              </Badge>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </Panel>
+          </div>
+        </main>
+      </div>
+
       <PerpusFooterMain />
     </div>
   );

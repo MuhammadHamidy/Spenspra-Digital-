@@ -28,8 +28,9 @@ type CalendarEvent struct {
 	EndDate       string    `gorm:"column:end_date;type:varchar(10);not null" json:"end_date"`
 	StartTime     string    `gorm:"column:start_time;type:varchar(5);not null;default:''" json:"start_time"`
 	EndTime       string    `gorm:"column:end_time;type:varchar(5);not null;default:''" json:"end_time"`
-	IsAllDay      bool      `gorm:"column:is_all_day;not null;default:true" json:"is_all_day"`
-	Location      string    `gorm:"column:location;type:varchar(255);not null;default:''" json:"location"`
+	IsAllDay       bool      `gorm:"column:is_all_day;not null;default:true" json:"is_all_day"`
+	IsNonEffective bool      `gorm:"column:is_non_effective;not null;default:false" json:"is_non_effective"`
+	Location       string    `gorm:"column:location;type:varchar(255);not null;default:''" json:"location"`
 	AcademicYear  string    `gorm:"column:academic_year;type:varchar(32);not null;default:''" json:"academic_year"`
 	Semester      string    `gorm:"column:semester;type:varchar(16);not null;default:''" json:"semester"`
 	CreatedByID   string    `gorm:"column:created_by_id;type:varchar(128);not null;default:''" json:"created_by_id"`
@@ -51,8 +52,9 @@ type SaveEventRequest struct {
 	EndDate      string `json:"end_date"`
 	StartTime    string `json:"start_time"`
 	EndTime      string `json:"end_time"`
-	IsAllDay     bool   `json:"is_all_day"`
-	Location     string `json:"location"`
+	IsAllDay       bool   `json:"is_all_day"`
+	IsNonEffective *bool  `json:"is_non_effective,omitempty"`
+	Location       string `json:"location"`
 	AcademicYear string `json:"academic_year"`
 	Semester     string `json:"semester"`
 }
@@ -94,6 +96,12 @@ func NormalizeCategory(raw string) string {
 	}
 }
 
+// DefaultIsNonEffective mengembalikan default apakah kategori mengurangi hari efektif:
+// ya (true) untuk Hari Libur & Cuti, tidak (false) untuk kategori lain.
+func DefaultIsNonEffective(category string) bool {
+	return NormalizeCategory(category) == CategoryLibur
+}
+
 func NormalizeAudience(raw string) string {
 	switch strings.ToUpper(strings.TrimSpace(raw)) {
 	case AudienceGuru:
@@ -106,7 +114,7 @@ func NormalizeAudience(raw string) string {
 }
 
 // AllowedAudiencesForRole returns the target audiences visible for a given role.
-// Returning nil means all audiences are visible (e.g., Admin / Super Admin / Kepala Sekolah).
+// Returning nil means all audiences are visible (e.g., Admin or Kepala Sekolah).
 func AllowedAudiencesForRole(role string) []string {
 	r := strings.ToUpper(strings.TrimSpace(role))
 	if r == "" {

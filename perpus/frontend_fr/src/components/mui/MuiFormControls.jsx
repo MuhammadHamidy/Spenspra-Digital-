@@ -12,30 +12,30 @@ import { styled } from '@mui/material/styles';
 export const StyledTextField = styled(TextField)(() => ({
   '& .MuiOutlinedInput-root': {
     backgroundColor: '#FFFFFF',
-    borderRadius: '12px',
-    transition: 'all 0.15s ease',
+    borderRadius: '10px',
+    transition: 'border-color 120ms ease, box-shadow 120ms ease',
     '& fieldset': {
-      borderColor: '#B3CFE5',
+      borderColor: '#E3E1F0',
     },
     '&:hover fieldset': {
-      borderColor: '#4A7FA7',
+      borderColor: '#BCB2E8',
     },
     '&.Mui-focused fieldset': {
-      borderColor: '#1A3D63',
-      borderWidth: '2px',
+      borderColor: '#7B6FD0',
+      borderWidth: '1px',
     },
   },
   '& .MuiInputLabel-root': {
-    color: '#4A7FA7',
+    color: '#5F5B78',
     fontWeight: 600,
     fontSize: '0.875rem',
     '&.Mui-focused': {
-      color: '#1A3D63',
+      color: '#5B4BA8',
       fontWeight: 700,
     },
   },
   '& .MuiInputBase-input': {
-    color: '#0A1931',
+    color: '#1E1B3A',
     fontWeight: 600,
     fontSize: '0.875rem',
   },
@@ -61,7 +61,7 @@ export function MuiSearchInput({
         input: {
           startAdornment: (
             <InputAdornment position="start">
-              <SearchIcon sx={{ color: '#4A7FA7', fontSize: 20 }} />
+              <SearchIcon sx={{ color: '#5B4BA8', fontSize: 20 }} />
             </InputAdornment>
           ),
         },
@@ -86,10 +86,10 @@ export function MuiSelectField({
       {label && (
         <InputLabel
           sx={{
-            color: '#4A7FA7',
+            color: '#5F5B78',
             fontWeight: 600,
             fontSize: '0.875rem',
-            '&.Mui-focused': { color: '#1A3D63', fontWeight: 700 },
+            '&.Mui-focused': { color: '#5B4BA8', fontWeight: 700 },
           }}
         >
           {label}
@@ -101,18 +101,18 @@ export function MuiSelectField({
         onChange={onChange}
         sx={{
           backgroundColor: '#FFFFFF',
-          borderRadius: '12px',
+          borderRadius: '10px',
           fontWeight: 600,
-          color: '#0A1931',
+          color: '#1E1B3A',
           '& .MuiOutlinedInput-notchedOutline': {
-            borderColor: '#B3CFE5',
+            borderColor: '#E3E1F0',
           },
           '&:hover .MuiOutlinedInput-notchedOutline': {
-            borderColor: '#4A7FA7',
+            borderColor: '#BCB2E8',
           },
           '&.Mui-focused .MuiOutlinedInput-notchedOutline': {
-            borderColor: '#1A3D63',
-            borderWidth: '2px',
+            borderColor: '#7B6FD0',
+            borderWidth: '1px',
           },
         }}
         {...props}

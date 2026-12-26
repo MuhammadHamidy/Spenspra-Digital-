@@ -2,7 +2,8 @@
 
 import React, { useState } from 'react';
 import dynamic from 'next/dynamic';
-import Button from '@/components/Button';
+import { ArrowCounterClockwise } from '@phosphor-icons/react';
+import { Button, PageHeader, Panel } from '@/components/ui';
 import { schoolImportApi } from '@/lib/features/schoolImportApi';
 import ImportTabs from '@/features/import/components/ImportTabs';
 import TemplateGuideCard from '@/features/import/components/TemplateGuideCard';
@@ -90,34 +91,35 @@ export default function BulkImportExcelPage() {
   };
 
   return (
-    <div className="max-w-5xl mx-auto space-y-6">
+    <div className="page space-y-6">
       {/* 1. Header */}
-      <div className="border-b border-slate-200 pb-4 flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-bold text-slate-900 tracking-tight">
-            Import Data Siswa dan Guru
-          </h1>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Unggah berkas Excel untuk menambahkan data ratusan siswa dan guru sekaligus secara otomatis ke sistem.
-          </p>
-        </div>
-
-        {result && (
-          <Button
-            variant="danger"
-            size="sm"
-            onClick={() => setIsRollbackModalOpen(true)}
-          >
-            Batalkan Impor Terakhir
-          </Button>
-        )}
-      </div>
+      <PageHeader
+        badge="Data Master · Impor Massal"
+        category="data"
+        title="Import Data Siswa dan Guru"
+        keyword="Siswa dan Guru"
+        subtitle="Unggah berkas Excel untuk menambahkan data ratusan siswa dan guru sekaligus secara otomatis ke sistem."
+        actions={
+          result ? (
+            <Button
+              variant="danger"
+              size="sm"
+              onClick={() => setIsRollbackModalOpen(true)}
+              startIcon={<ArrowCounterClockwise size={16} weight="bold" aria-hidden="true" />}
+            >
+              Batalkan Impor Terakhir
+            </Button>
+          ) : null
+        }
+      />
 
       {/* 2. Tab Selection */}
-      <ImportTabs activeTab={activeTab} onTabChange={handleTabChange} />
+      <Panel>
+        <ImportTabs activeTab={activeTab} onTabChange={handleTabChange} />
+      </Panel>
 
       {/* 3. 2-Step Card Workflow */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <TemplateGuideCard
           activeTab={activeTab}
           onDownloadTemplate={handleDownloadTemplate}
@@ -144,7 +146,7 @@ export default function BulkImportExcelPage() {
           onClose={() => setIsRollbackModalOpen(false)}
           title="Konfirmasi Pembatalan Impor"
           footer={
-            <div className="flex gap-2">
+            <div className="actions">
               <Button
                 variant="secondary"
                 size="sm"
@@ -166,7 +168,7 @@ export default function BulkImportExcelPage() {
             </div>
           }
         >
-          <p className="text-xs text-slate-600 leading-relaxed">
+          <p className="list-meta">
             Apakah Anda yakin ingin membatalkan impor terakhir? Tindakan ini akan menghapus data yang baru saja dimasukkan ke dalam sistem.
           </p>
         </Modal>

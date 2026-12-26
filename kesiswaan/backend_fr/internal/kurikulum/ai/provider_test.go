@@ -181,3 +181,16 @@ func TestChatAssist_ParsesRealUsageMetadataAndUsesChatModel(t *testing.T) {
 		t.Fatalf("expected real usageMetadata (145, 55, 200), got %+v", usage)
 	}
 }
+
+func TestNewLocalOnlyProvider_IgnoresGeminiKeys(t *testing.T) {
+	t.Setenv("GEMINI_API_KEY", "should-not-be-used")
+	t.Setenv("AI_API_KEY", "should-not-be-used")
+	p := NewLocalOnlyProvider()
+	prov, model, ready := p.ProviderInfo()
+	if ready {
+		t.Fatalf("expected ready=false for local-only provider even when Gemini keys are set, got provider=%q model=%q", prov, model)
+	}
+	if prov != "local-only" {
+		t.Fatalf("expected provider=local-only, got %q", prov)
+	}
+}

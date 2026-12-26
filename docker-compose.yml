@@ -3,7 +3,7 @@ services:
     image: postgres:15-alpine
     container_name: spenspra-postgres
     restart: unless-stopped
-    command: ["postgres", "-c", "max_connections=300", "-c", "shared_buffers=512MB", "-c", "effective_cache_size=1536MB", "-c", "work_mem=8MB"]
+    command: ["postgres", "-c", "max_connections=500", "-c", "shared_buffers=512MB", "-c", "effective_cache_size=1536MB", "-c", "work_mem=8MB"]
     environment:
       POSTGRES_USER: ${DB_USER:-user}
       POSTGRES_PASSWORD: ${DB_PASSWORD:-change-me}
@@ -22,7 +22,7 @@ services:
       resources:
         limits:
           cpus: '1.5'
-          memory: 2G
+          memory: 2.5G
         reservations:
           memory: 512M
     networks: [spenspra]
@@ -93,7 +93,7 @@ services:
       resources:
         limits:
           cpus: '1.5'
-          memory: 768M
+          memory: 1536M
     ulimits:
       nofile:
         soft: 65535
@@ -187,16 +187,13 @@ services:
       APP_REDIS_PASSWORD: "${REDIS_PASSWORD:-}"
       APP_REDIS_DB: 1
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET wajib diisi di .env.docker}
+      INTERNAL_SYNC_KEY: ${INTERNAL_SYNC_KEY:-}
       APP_LOG_LEVEL: info
       APP_LOG_FORMAT: json
       APP_SERVICE_NAME: rapor
       WA_API_KEY: ${WA_API_KEY:-}
       SSO_API_URL: http://sso-api:8080
       JWT_PUBLIC_KEY_PATH: /keys/jwt_public.pem
-      AI_PROVIDER: ${AI_PROVIDER:-gemini}
-      AI_API_KEY: ${AI_API_KEY:-${GEMINI_API_KEY:-}}
-      GEMINI_API_KEY: ${GEMINI_API_KEY:-${AI_API_KEY:-}}
-      AI_MODEL: ${AI_MODEL_DOC:-gemini-2.5-flash}
       UPLOAD_ROOT: ${UPLOAD_ROOT:-/var/spenspra/uploads}
     volumes:
       # Hanya kunci publik. Kunci privat TIDAK boleh ada di container satelit.
@@ -294,10 +291,6 @@ services:
       WA_API_KEY: ${WA_API_KEY:-}
       SSO_API_URL: http://sso-api:8080
       JWT_PUBLIC_KEY_PATH: /keys/jwt_public.pem
-      AI_PROVIDER: ${AI_PROVIDER:-gemini}
-      AI_API_KEY: ${AI_API_KEY:-${GEMINI_API_KEY:-}}
-      GEMINI_API_KEY: ${GEMINI_API_KEY:-${AI_API_KEY:-}}
-      AI_MODEL: ${AI_MODEL_DOC:-gemini-2.5-flash}
       UPLOAD_ROOT: ${UPLOAD_ROOT:-/var/spenspra/uploads}
     volumes:
       # Hanya kunci publik. Kunci privat TIDAK boleh ada di container satelit.
@@ -393,10 +386,12 @@ services:
       APP_REDIS_PASSWORD: "${REDIS_PASSWORD:-}"
       APP_REDIS_DB: 3
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET wajib diisi di .env.docker}
+      INTERNAL_SYNC_KEY: ${INTERNAL_SYNC_KEY:-}
       APP_LOG_LEVEL: info
       APP_LOG_FORMAT: json
       APP_SERVICE_NAME: elearning
       SSO_API_URL: http://sso-api:8080
+      RAPOR_API_URL: http://rapor-api:8080
       JWT_PUBLIC_KEY_PATH: /keys/jwt_public.pem
     ports:
       - "127.0.0.1:${ELEARNING_API_PORT:-8084}:8080"
@@ -411,7 +406,7 @@ services:
       resources:
         limits:
           cpus: '1.5'
-          memory: 768M
+          memory: 2G
     ulimits:
       nofile:
         soft: 65535
@@ -457,7 +452,7 @@ services:
     command:
       - "sh"
       - "-c"
-      - 'if [ -n "$$REDIS_PASSWORD" ]; then exec redis-server --appendonly yes --maxmemory 96mb --maxmemory-policy allkeys-lru --requirepass "$$REDIS_PASSWORD"; else exec redis-server --appendonly yes --maxmemory 96mb --maxmemory-policy allkeys-lru; fi'
+      - 'if [ -n "$$REDIS_PASSWORD" ]; then exec redis-server --appendonly yes --appendfsync everysec --save "" --maxmemory 512mb --maxmemory-policy noeviction --requirepass "$$REDIS_PASSWORD"; else exec redis-server --appendonly yes --appendfsync everysec --save "" --maxmemory 512mb --maxmemory-policy noeviction; fi'
     environment:
       REDIS_PASSWORD: "${REDIS_PASSWORD:-}"
     volumes:
@@ -471,7 +466,7 @@ services:
       resources:
         limits:
           cpus: '0.5'
-          memory: 128M
+          memory: 768M
     networks: [spenspra]
 
   nginx:
@@ -493,7 +488,7 @@ services:
       resources:
         limits:
           cpus: '1.0'
-          memory: 256M
+          memory: 512M
     ulimits:
       nofile:
         soft: 65535
@@ -542,10 +537,14 @@ services:
       APP_REDIS_PASSWORD: "${REDIS_PASSWORD:-}"
       APP_REDIS_DB: 4
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET wajib diisi di .env.docker}
+      INTERNAL_SYNC_KEY: ${INTERNAL_SYNC_KEY:-}
+      BK_ENCRYPTION_KEY: ${BK_ENCRYPTION_KEY:-}
       SSO_API_URL: http://sso-api:8080
+      RAPOR_API_URL: http://rapor-api:8080
       JWT_PUBLIC_KEY_PATH: /keys/jwt_public.pem
-      GEMINI_API_KEY: ${GEMINI_API_KEY:-${AI_API_KEY:-}}
-      GEMINI_MODEL: ${GEMINI_MODEL:-${AI_MODEL_BK:-gemini-2.5-flash-lite}}
+      # AI Gemini khusus untuk Chatbot Bimbingan Konseling (BK)
+      GEMINI_API_KEY: ${BK_GEMINI_API_KEY:-${GEMINI_API_KEY:-${AI_API_KEY:-}}}
+      GEMINI_MODEL: ${BK_GEMINI_MODEL:-${AI_MODEL_BK:-${GEMINI_MODEL:-gemini-3.1-flash-lite}}}
     ports:
       - "127.0.0.1:${KESISWAAN_API_PORT:-8085}:8080"
     volumes:

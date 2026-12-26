@@ -73,6 +73,93 @@ export function computeClientWeightedScore(configs = [], scoresByCode = {}, kkm 
   };
 }
 
+export function computeClientUASConversion(rows = [], nhMinRaw = 65, nhMaxRaw = 90) {
+  const nhMin = Number(nhMinRaw);
+  const nhMax = Number(nhMaxRaw);
+  const validRange = !Number.isNaN(nhMin) && !Number.isNaN(nhMax) && nhMin >= 0 && nhMax <= 100 && nhMin < nhMax;
+
+  let ncMin = null;
+  let ncMax = null;
+  let participantCount = 0;
+  let zeroCount = 0;
+
+  for (const row of rows) {
+    const raw = row?.raw_score;
+    if (raw === '' || raw === null || raw === undefined) continue;
+    const num = Number(raw);
+    if (Number.isNaN(num) || num < 0 || num > 100) continue;
+    if (num === 0) {
+      zeroCount++;
+      continue;
+    }
+    const rounded = Math.round(num * 100) / 100;
+    participantCount++;
+    if (ncMin === null || rounded < ncMin) ncMin = rounded;
+    if (ncMax === null || rounded > ncMax) ncMax = rounded;
+  }
+
+  const computedRows = rows.map((row) => {
+    const raw = row?.raw_score;
+    if (raw === '' || raw === null || raw === undefined) {
+      return {
+        ...row,
+        raw_score: null,
+        converted_score: null,
+        is_converted: false,
+        excluded_reason: 'BELUM_ADA_NILAI',
+      };
+    }
+    const num = Number(raw);
+    if (Number.isNaN(num) || num < 0 || num > 100) {
+      return {
+        ...row,
+        converted_score: null,
+        is_converted: false,
+        excluded_reason: 'TIDAK_VALID',
+      };
+    }
+    const rounded = Math.round(num * 100) / 100;
+    if (rounded === 0) {
+      return {
+        ...row,
+        raw_score: 0,
+        converted_score: 0,
+        is_converted: false,
+        excluded_reason: 'TIDAK_UJIAN',
+      };
+    }
+    if (!validRange || ncMin === null || ncMax === null || ncMax === ncMin) {
+      return {
+        ...row,
+        raw_score: rounded,
+        converted_score: rounded,
+        is_converted: false,
+        excluded_reason: '',
+      };
+    }
+    let nk = nhMin + ((rounded - ncMin) / (ncMax - ncMin)) * (nhMax - nhMin);
+    nk = Math.round(nk * 100) / 100;
+    if (nk < 0) nk = 0;
+    if (nk > 100) nk = 100;
+    return {
+      ...row,
+      raw_score: rounded,
+      converted_score: nk,
+      is_converted: true,
+      excluded_reason: '',
+    };
+  });
+
+  return {
+    validRange,
+    ncMin,
+    ncMax,
+    participantCount,
+    zeroCount,
+    rows: computedRows,
+  };
+}
+
 export const gradeComponentsApi = {
   getConfig: async ({ academicYear, semester, subjectCode, subjectName, className }) => {
     const q = new URLSearchParams({
@@ -109,5 +196,88 @@ export const gradeComponentsApi = {
       method: 'POST',
       body: JSON.stringify(payload),
     });
+  },
+
+  getUasConversion: async ({ academicYear, semester, subjectCode, subjectName, className }) => {
+    const q = new URLSearchParams({
+      academic_year: academicYear || '',
+      semester: semester || '',
+      subject_code: subjectCode || '',
+      subject_name: subjectName || '',
+      class_name: className || '',
+    });
+    return fetchComponentJson(`/grades/components/uas-conversion?${q.toString()}`);
+  },
+
+  applyUasConversion: async (payload) => {
+    return fetchComponentJson('/grades/components/uas-conversion/apply', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  resetUasConversion: async (payload) => {
+    return fetchComponentJson('/grades/components/uas-conversion/reset', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  downloadGradeJournalPDF: async ({ academicYear, semester, subjectCode, subjectName, className, kkm = 75 }) => {
+    const q = new URLSearchParams({
+      academic_year: academicYear || '',
+      semester: semester || '',
+      subject_code: subjectCode || '',
+      subject_name: subjectName || '',
+      class_name: className || '',
+      kkm: String(kkm || 75),
+    });
+    const currentUser = tokenStorage.getUser();
+    const userId = currentUser?.id || '';
+    const token = tokenStorage.getToken();
+    const headers = {
+      ...(userId ? { 'X-User-Id': userId } : {}),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    };
+    const candidates = [BASE_URL];
+    if (typeof window !== 'undefined' && (window.location.hostname.includes('localhost') || window.location.hostname === '127.0.0.1')) {
+      if (!candidates.includes('http://localhost:8082/api')) candidates.push('http://localhost:8082/api');
+    }
+    for (const base of candidates) {
+      try {
+        const res = await fetch(`${base}/grades/components/export-pdf?${q.toString()}`, {
+          method: 'GET',
+          headers,
+        });
+        if (!res.ok) {
+          const text = await res.text();
+          let msg = text || `Gagal mengunduh PDF (${res.status}).`;
+          try {
+            const j = JSON.parse(text);
+            if (j?.error?.message || j?.message) msg = j.error?.message || j.message;
+          } catch {}
+          if (res.status === 404) continue;
+          return { success: false, error: { message: msg } };
+        }
+        const blob = await res.blob();
+        const disp = res.headers.get('Content-Disposition') || '';
+        const match = disp.match(/filename="?([^";]+)"?/i);
+        const filename = match?.[1] || 'Jurnal_Nilai.pdf';
+        if (typeof window !== 'undefined') {
+          const url = window.URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = filename;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => window.URL.revokeObjectURL(url), 1000);
+        }
+        return { success: true, filename };
+      } catch {
+        // Coba kandidat berikutnya
+      }
+    }
+    return { success: false, error: { message: 'Layanan unduh PDF Jurnal Nilai belum dapat dijangkau.' } };
   },
 };

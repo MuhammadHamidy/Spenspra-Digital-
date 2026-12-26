@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strings"
 	"time"
 
@@ -87,6 +88,9 @@ func (u *useCase) loadTeacherIdentities(ctx context.Context) ([]domain.TeacherId
 		if strings.TrimSpace(t.FullName) == "" {
 			continue
 		}
+		if strings.EqualFold(strings.TrimSpace(t.PersonType), "KEPALA_SEKOLAH") {
+			continue
+		}
 		out = append(out, domain.TeacherIdentity{
 			ID:       strings.TrimSpace(t.ID),
 			Username: strings.TrimSpace(t.NIP),
@@ -116,8 +120,20 @@ func (u *useCase) UploadDocument(
 	if err != nil {
 		return nil, err
 	}
-	if strings.TrimSpace(req.SubjectCode) == "" || strings.TrimSpace(req.Title) == "" {
-		return nil, errors.New("subject_code dan title dokumen wajib diisi")
+	if strings.TrimSpace(req.Title) == "" {
+		return nil, errors.New("judul dokumen wajib diisi")
+	}
+	subjCode := strings.ToUpper(strings.TrimSpace(req.SubjectCode))
+	subjName := strings.TrimSpace(req.SubjectName)
+	if subjCode == "" {
+		subjCode = "UMUM"
+	}
+	if subjName == "" {
+		if subjCode == "UMUM" {
+			subjName = "Umum / Lintas Mapel"
+		} else {
+			subjName = subjCode
+		}
 	}
 
 	safeName := sanitizeUploadFilename(originalFilename)
@@ -165,10 +181,10 @@ func (u *useCase) UploadDocument(
 		ID:                docID,
 		AcademicYear:      normalizeYear(req.AcademicYear),
 		Semester:          normalizeSemester(req.Semester),
-		SubjectCode:       strings.ToUpper(strings.TrimSpace(req.SubjectCode)),
-		SubjectName:       strings.TrimSpace(req.SubjectName),
+		SubjectCode:       subjCode,
+		SubjectName:       subjName,
 		GradeLevel:        grade,
-		ClassTargets:      "",
+		ClassTargets:      strings.TrimSpace(req.ClassTargets),
 		TeacherSsoID:      strings.TrimSpace(actorID),
 		TeacherName:       strings.TrimSpace(actorName),
 		DocType:           docType,
@@ -410,7 +426,8 @@ func (u *useCase) GetMonitoringChecklist(ctx context.Context, filter domain.Chec
 				activeAssign = a
 			}
 		}
-	} else if len(assignments) > 0 {
+	}
+	if activeAssign == nil && len(assignments) > 0 {
 		for i := range assignments {
 			if assignments[i].IsActive {
 				activeAssign = &assignments[i]
@@ -726,4 +743,310 @@ func (u *useCase) GetMyTasksAndReminders(ctx context.Context, actorID, actorUser
 
 func (u *useCase) MarkReminderRead(ctx context.Context, reminderID, actorID, actorName string) error {
 	return u.repo.MarkReminderRead(ctx, reminderID, actorID, actorName)
+}
+
+func canViewAllTeacherFolders(role string) bool {
+	r := strings.ToUpper(strings.TrimSpace(role))
+	switch r {
+	case "ADMIN", "SUPER_ADMIN", "WAKA_KURIKULUM", "KEPALA_SEKOLAH", "PRINCIPAL", "WAKA_KESISWAAN", "KESISWAAN":
+		return true
+	default:
+		return strings.Contains(r, "KEPALA")
+	}
+}
+
+func matchesActorTeacher(t domain.TeacherIdentity, filter domain.TeacherFolderFilter) bool {
+	aid := strings.TrimSpace(filter.ActorID)
+	aun := strings.TrimSpace(filter.ActorUsername)
+	if aid != "" && (strings.EqualFold(aid, strings.TrimSpace(t.ID)) || strings.EqualFold(aid, strings.TrimSpace(t.Username))) {
+		return true
+	}
+	if aun != "" && (strings.EqualFold(aun, strings.TrimSpace(t.Username)) || strings.EqualFold(aun, strings.TrimSpace(t.ID)) || strings.EqualFold(aun, strings.TrimSpace(t.Nip))) {
+		return true
+	}
+	aname := domain.NormalizeTeacherKey(filter.ActorName)
+	return aname != "" && aname == domain.NormalizeTeacherKey(t.FullName)
+}
+
+func (u *useCase) ListTeacherFolders(ctx context.Context, filter domain.TeacherFolderFilter) (*domain.TeacherFoldersResponse, error) {
+	ay := strings.TrimSpace(filter.AcademicYear)
+	sem := strings.ToUpper(strings.TrimSpace(filter.Semester))
+	if (ay == "" || sem == "") && u.ssoClient != nil {
+		if period, pErr := u.ssoClient.GetAcademicPeriod(ctx); pErr == nil && period != nil {
+			if ay == "" {
+				ay = strings.TrimSpace(period.Year)
+			}
+			if sem == "" {
+				sem = strings.ToUpper(strings.TrimSpace(period.Semester))
+			}
+		}
+	}
+	ay = normalizeYear(ay)
+	sem = normalizeSemester(sem)
+
+	teachers, tErr := u.loadTeacherIdentities(ctx)
+	if tErr != nil {
+		teachers = []domain.TeacherIdentity{}
+	}
+
+	canViewAll := canViewAllTeacherFolders(filter.ActorRole)
+	docScope := "all"
+	if !canViewAll {
+		docScope = "mine"
+		ownTeachers := make([]domain.TeacherIdentity, 0, 1)
+		for _, t := range teachers {
+			if matchesActorTeacher(t, filter) {
+				ownTeachers = append(ownTeachers, t)
+			}
+		}
+		if len(ownTeachers) == 0 {
+			fallbackName := nonEmptyStr(strings.TrimSpace(filter.ActorName), strings.TrimSpace(filter.ActorUsername), "Guru")
+			ownTeachers = append(ownTeachers, domain.TeacherIdentity{
+				ID:       strings.TrimSpace(filter.ActorID),
+				Username: strings.TrimSpace(filter.ActorUsername),
+				FullName: fallbackName,
+			})
+		}
+		teachers = ownTeachers
+	}
+
+	var activeAssign *domain.DocumentAssignment
+	requiredTypes := []string{domain.DocTypeRPP, domain.DocTypeModulAjar, domain.DocTypeRPE}
+	requirePublished := false
+	if assignments, aErr := u.repo.ListAssignments(ctx, ay, sem, true); aErr == nil && len(assignments) > 0 {
+		activeAssign = &assignments[0]
+		if len(activeAssign.RequiredDocTypes) > 0 {
+			requiredTypes = domain.NormalizeRequiredDocTypes(activeAssign.RequiredDocTypes)
+		}
+		requirePublished = activeAssign.RequirePublished
+	}
+
+	docs, err := u.repo.ListDocuments(ctx, domain.DocumentFilter{
+		AcademicYear: ay,
+		Semester:     sem,
+		Scope:        docScope,
+		TeacherID:    strings.TrimSpace(filter.ActorID),
+		ActorRole:    strings.TrimSpace(filter.ActorRole),
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	summary, folders := domain.BuildTeacherFolders(teachers, docs, requiredTypes, requirePublished, activeAssign)
+
+	search := strings.ToLower(strings.TrimSpace(filter.Search))
+	statusFilter := strings.ToLower(strings.TrimSpace(filter.Status))
+	docTypeFilter := strings.ToUpper(strings.TrimSpace(filter.DocType))
+	if search != "" || (statusFilter != "" && statusFilter != "all") || docTypeFilter != "" {
+		filtered := make([]domain.TeacherFolderSummary, 0, len(folders))
+		for _, fld := range folders {
+			if statusFilter == "complete" && !fld.IsComplete {
+				continue
+			}
+			if statusFilter == "incomplete" && fld.IsComplete {
+				continue
+			}
+			if docTypeFilter != "" && fld.CategoryCounts[docTypeFilter] == 0 {
+				continue
+			}
+			if search != "" {
+				parts := []string{fld.TeacherName, fld.Nip, strings.Join(fld.CourseNames, " ")}
+				for _, doc := range fld.Documents {
+					parts = append(parts, doc.Title, doc.SubjectName, doc.DocType)
+				}
+				if !strings.Contains(strings.ToLower(strings.Join(parts, " ")), search) {
+					continue
+				}
+			}
+			filtered = append(filtered, fld)
+		}
+		folders = filtered
+	}
+
+	return &domain.TeacherFoldersResponse{
+		AcademicYear: ay,
+		Semester:     sem,
+		Summary:      summary,
+		Folders:      folders,
+		GeneratedAt:  time.Now(),
+	}, nil
+}
+
+func (u *useCase) GetPublicKurikulumMeta(ctx context.Context) (*domain.KurikulumMetaResponse, error) {
+	schoolName := nonEmptyStr(os.Getenv("SCHOOL_NAME"), "SMP Negeri 1 Prambon")
+	activeAY := ""
+	activeSem := ""
+	var startDate, endDate string
+	var periodYears []string
+	if u.ssoClient != nil {
+		if period, err := u.ssoClient.GetAcademicPeriod(ctx); err == nil && period != nil {
+			activeAY = strings.TrimSpace(period.Year)
+			activeSem = strings.ToUpper(strings.TrimSpace(period.Semester))
+			startDate = strings.TrimSpace(period.StartDate)
+			endDate = strings.TrimSpace(period.EndDate)
+			periodYears = period.AcademicYears
+		}
+	}
+	activeAY = normalizeYear(activeAY)
+	activeSem = normalizeSemester(activeSem)
+
+	yearSet := map[string]bool{activeAY: true}
+	for _, y := range periodYears {
+		if trimmed := strings.TrimSpace(y); trimmed != "" {
+			yearSet[trimmed] = true
+		}
+	}
+	if dbYears, err := u.repo.ListDistinctAcademicYears(ctx); err == nil {
+		for _, y := range dbYears {
+			if trimmed := strings.TrimSpace(y); trimmed != "" {
+				yearSet[trimmed] = true
+			}
+		}
+	}
+	academicYears := make([]string, 0, len(yearSet))
+	for y := range yearSet {
+		academicYears = append(academicYears, y)
+	}
+	sort.Slice(academicYears, func(i, j int) bool {
+		return academicYears[i] > academicYears[j]
+	})
+
+	return &domain.KurikulumMetaResponse{
+		SchoolProfile: domain.SchoolProfileMeta{
+			Name: schoolName,
+		},
+		ActivePeriod: domain.AcademicPeriodMeta{
+			AcademicYear: activeAY,
+			Semester:     activeSem,
+			StartDate:    startDate,
+			EndDate:      endDate,
+		},
+		AcademicYears:           academicYears,
+		Semesters:               domain.CanonicalSemesters(),
+		GradeLevels:             domain.BuildGradeLevelsFromClasses(nil),
+		DocTypes:                domain.CanonicalDocTypes(),
+		DocStatuses:             domain.CanonicalDocStatuses(),
+		DefaultRequiredDocTypes: []string{domain.DocTypeRPP, domain.DocTypeModulAjar, domain.DocTypeRPE},
+	}, nil
+}
+
+func (u *useCase) ListPublicTeacherFolders(ctx context.Context, filter domain.TeacherFolderFilter) (*domain.TeacherFoldersResponse, error) {
+	ay := strings.TrimSpace(filter.AcademicYear)
+	sem := strings.ToUpper(strings.TrimSpace(filter.Semester))
+	if (ay == "" || sem == "") && u.ssoClient != nil {
+		if period, pErr := u.ssoClient.GetAcademicPeriod(ctx); pErr == nil && period != nil {
+			if ay == "" {
+				ay = strings.TrimSpace(period.Year)
+			}
+			if sem == "" {
+				sem = strings.ToUpper(strings.TrimSpace(period.Semester))
+			}
+		}
+	}
+	ay = normalizeYear(ay)
+	sem = normalizeSemester(sem)
+
+	var teachers []domain.TeacherIdentity
+	if u.ssoClient != nil {
+		if list, err := u.ssoClient.ListPublicTeachers(ctx); err == nil {
+			for _, t := range list {
+				if strings.TrimSpace(t.FullName) == "" {
+					continue
+				}
+				teachers = append(teachers, domain.TeacherIdentity{
+					ID:       strings.TrimSpace(t.ID),
+					FullName: strings.TrimSpace(t.FullName),
+				})
+			}
+		}
+	}
+	if len(teachers) == 0 {
+		if schedTeachers, err := u.repo.ListScheduleTeachers(ctx, ay, sem); err == nil && len(schedTeachers) > 0 {
+			teachers = schedTeachers
+		}
+	}
+
+	var activeAssign *domain.DocumentAssignment
+	requiredTypes := []string{domain.DocTypeRPP, domain.DocTypeModulAjar, domain.DocTypeRPE}
+	if assignments, aErr := u.repo.ListAssignments(ctx, ay, sem, true); aErr == nil && len(assignments) > 0 {
+		activeAssign = &assignments[0]
+		if len(activeAssign.RequiredDocTypes) > 0 {
+			requiredTypes = domain.NormalizeRequiredDocTypes(activeAssign.RequiredDocTypes)
+		}
+	}
+
+	docs, err := u.repo.ListDocuments(ctx, domain.DocumentFilter{
+		AcademicYear: ay,
+		Semester:     sem,
+		Scope:        "shared",
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	summary, folders := domain.BuildTeacherFolders(teachers, docs, requiredTypes, true, activeAssign)
+	for i := range folders {
+		folders[i].Nip = ""
+		folders[i].Phone = ""
+	}
+
+	search := strings.ToLower(strings.TrimSpace(filter.Search))
+	statusFilter := strings.ToLower(strings.TrimSpace(filter.Status))
+	docTypeFilter := strings.ToUpper(strings.TrimSpace(filter.DocType))
+	if search != "" || (statusFilter != "" && statusFilter != "all") || docTypeFilter != "" {
+		filtered := make([]domain.TeacherFolderSummary, 0, len(folders))
+		for _, fld := range folders {
+			if statusFilter == "complete" && !fld.IsComplete {
+				continue
+			}
+			if statusFilter == "incomplete" && fld.IsComplete {
+				continue
+			}
+			if docTypeFilter != "" && fld.CategoryCounts[docTypeFilter] == 0 {
+				continue
+			}
+			if search != "" {
+				parts := []string{fld.TeacherName, strings.Join(fld.CourseNames, " ")}
+				for _, doc := range fld.Documents {
+					parts = append(parts, doc.Title, doc.SubjectName, doc.DocType)
+				}
+				if !strings.Contains(strings.ToLower(strings.Join(parts, " ")), search) {
+					continue
+				}
+			}
+			filtered = append(filtered, fld)
+		}
+		folders = filtered
+	}
+
+	return &domain.TeacherFoldersResponse{
+		AcademicYear: ay,
+		Semester:     sem,
+		Summary:      summary,
+		Folders:      folders,
+		GeneratedAt:  time.Now(),
+	}, nil
+}
+
+func (u *useCase) DownloadPublicUploadedDocument(ctx context.Context, docID string) (string, string, []byte, error) {
+	doc, err := u.repo.GetByID(ctx, docID)
+	if err != nil {
+		return "", "", nil, err
+	}
+	if doc == nil || !strings.EqualFold(strings.TrimSpace(doc.Status), domain.StatusPublished) || !doc.IsSharedReference {
+		return "", "", nil, errors.New("dokumen tidak tersedia untuk akses publik")
+	}
+	return u.DownloadUploadedDocument(ctx, docID)
+}
+
+func (u *useCase) ExportPublicDocument(ctx context.Context, docID, format string) (string, string, []byte, error) {
+	doc, err := u.repo.GetByID(ctx, docID)
+	if err != nil {
+		return "", "", nil, err
+	}
+	if doc == nil || !strings.EqualFold(strings.TrimSpace(doc.Status), domain.StatusPublished) || !doc.IsSharedReference {
+		return "", "", nil, errors.New("dokumen tidak tersedia untuk akses publik")
+	}
+	fileName, contentType, payload, _, expErr := u.ExportDocument(ctx, docID, format)
+	return fileName, contentType, payload, expErr
 }

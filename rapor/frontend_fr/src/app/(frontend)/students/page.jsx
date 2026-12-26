@@ -1,11 +1,11 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
-import Image from 'next/image';
-import Button from '@/components/Button';
+import { Eye, GraduationCap, UsersThree } from '@phosphor-icons/react';
 import Modal from '@/components/Modal';
-import { accountApiAdapter } from '@/lib/features/auth/infrastructure/accountApiAdapter';
 import Pagination from '@/components/Pagination';
+import { Badge, Button, PageHeader, Panel, Tile } from '@/components/ui';
+import { accountApiAdapter } from '@/lib/features/auth/infrastructure/accountApiAdapter';
 
 export default function StudentsDirectoryPage() {
   const [students, setStudents] = useState([]);
@@ -70,142 +70,132 @@ export default function StudentsDirectoryPage() {
   }, [filtered, currentPage, pageSize]);
 
   return (
-    <div className="max-w-7xl mx-auto space-y-6">
+    <div className="page">
       {/* Header */}
-      <div className="border-b border-slate-200 pb-4 flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-bold text-slate-900 tracking-tight">
-            Direktori Data Pokok Siswa
-          </h1>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Daftar peserta didik resmi SMP Negeri 1 Prambon terhubung dengan master identitas SSO.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-100">
-            <span className="w-2 h-2 rounded-full bg-blue-600" />
-            Total: {students.length} Siswa Terdaftar
-          </span>
-        </div>
-      </div>
+      <PageHeader
+        badge="Data Siswa"
+        category="siswa"
+        title="Direktori Data Pokok Siswa"
+        keyword="Siswa"
+        subtitle="Daftar peserta didik resmi SMP Negeri 1 Prambon terhubung dengan master identitas SSO."
+        actions={
+          <Badge tone="info">
+            <UsersThree size={14} weight="duotone" aria-hidden="true" />
+            <span>Total: {students.length} Siswa Terdaftar</span>
+          </Badge>
+        }
+      />
 
       {/* Filter Controls Toolbar */}
-      <div className="bg-white border border-slate-200/90 p-4 rounded-xl flex flex-wrap items-center justify-between gap-3 shadow-xs">
-        <div className="flex items-center gap-2 flex-wrap">
-          <span className="text-xs font-semibold text-slate-500 mr-1">Rombel:</span>
-          {classOptions.map((c) => (
-            <button
-              key={c}
-              type="button"
-              onClick={() => setSelectedClass(c)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                selectedClass === c
-                  ? 'bg-blue-600 text-white shadow-xs'
-                  : 'bg-slate-50 border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-              }`}
-            >
-              {c === 'ALL' ? 'Semua Rombel' : `Kelas ${c}`}
-            </button>
-          ))}
-        </div>
+      <Panel>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="tabs">
+            {classOptions.map((c) => (
+              <button
+                key={c}
+                type="button"
+                onClick={() => setSelectedClass(c)}
+                className={`tab ${selectedClass === c ? 'is-active' : ''}`}
+              >
+                {c === 'ALL' ? 'Semua Rombel' : `Kelas ${c}`}
+              </button>
+            ))}
+          </div>
 
-        <div className="w-full sm:w-72">
-          <div className="relative">
-            <span className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-              </svg>
-            </span>
+          <div className="toolbar">
             <input
               type="text"
               placeholder="Cari nama siswa atau NISN..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-9 pr-3 py-2 bg-white border border-slate-300 rounded-lg text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 transition-all"
+              className="input"
             />
           </div>
         </div>
-      </div>
+      </Panel>
 
       {/* Tabel Data Siswa */}
-      <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold uppercase tracking-wider text-[11px]">
+      <Panel
+        title="Daftar Peserta Didik"
+        icon={<GraduationCap size={20} weight="duotone" />}
+        badges={<Badge tone="info">{filtered.length} Siswa</Badge>}
+      >
+        <div className="overflow-x-auto rounded-[var(--radius-card)] border border-[var(--border)]">
+          <table className="table">
+            <thead>
               <tr>
-                <th className="py-3.5 px-4">No</th>
-                <th className="py-3.5 px-4">Nama Siswa</th>
-                <th className="py-3.5 px-4">NISN</th>
-                <th className="py-3.5 px-4">Rombel Kelas</th>
-                <th className="py-3.5 px-4">Jenis Kelamin</th>
-                <th className="py-3.5 px-4">Status Akun</th>
-                <th className="py-3.5 px-4 text-center">Aksi</th>
+                <th>No</th>
+                <th>Nama Siswa</th>
+                <th>NISN</th>
+                <th>Rombel Kelas</th>
+                <th>Jenis Kelamin</th>
+                <th>Status Akun</th>
+                <th>Aksi</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 text-slate-700">
+            <tbody>
               {paginated.map((student, idx) => {
                 const itemNo = (currentPage - 1) * pageSize + idx + 1;
                 return (
-                  <tr key={student.id} className="hover:bg-slate-50/80 transition-colors">
-                    <td className="py-3.5 px-4 text-slate-400 font-mono">{itemNo}</td>
-                    <td className="py-3.5 px-4">
-                      <p className="font-bold text-slate-900">{student.name}</p>
-                      <p className="text-[11px] text-slate-400">{student.email}</p>
+                  <tr key={student.id} className="is-hover">
+                    <td>{itemNo}</td>
+                    <td>
+                      <p className="list-title">{student.name}</p>
+                      <p className="list-meta">{student.email}</p>
                     </td>
-                    <td className="py-3.5 px-4 font-mono font-semibold text-slate-800">
-                      {student.nisn || '-'}
+                    <td>
+                      <span className="list-title tabular-nums">{student.nisn || '-'}</span>
                     </td>
-                    <td className="py-3.5 px-4">
-                      <span className="inline-block px-2.5 py-0.5 rounded-md font-bold text-[11px] bg-blue-50 text-blue-700 border border-blue-200">
-                        {student.className}
-                      </span>
+                    <td>
+                      <Badge tone="primary">{student.className}</Badge>
                     </td>
-                    <td className="py-3.5 px-4 text-slate-600">
-                      {student.gender}
+                    <td>{student.gender}</td>
+                    <td>
+                      <Badge tone="success">Aktif (SSO)</Badge>
                     </td>
-                    <td className="py-3.5 px-4">
-                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">
-                        ● Aktif (SSO)
-                      </span>
-                    </td>
-                    <td className="py-3.5 px-4 text-center">
-                      <button
-                        type="button"
+                    <td>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        startIcon={<Eye size={14} weight="duotone" aria-hidden="true" />}
                         onClick={() => setSelectedStudentForModal(student)}
-                        className="px-3 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-[11px] transition-all cursor-pointer"
                       >
                         Detail
-                      </button>
+                      </Button>
                     </td>
                   </tr>
                 );
               })}
               {filtered.length === 0 && (
                 <tr>
-                  <td colSpan={7} className="py-8 text-center text-slate-400 text-xs">
-                    Tidak ada data siswa yang sesuai dengan kriteria filter.
+                  <td colSpan={7}>
+                    <Tile tone="info" className="text-center py-6 space-y-2">
+                      <UsersThree size={28} weight="duotone" className="mx-auto" aria-hidden="true" />
+                      <p className="list-title m-0">
+                        Tidak ada data siswa yang sesuai dengan kriteria filter.
+                      </p>
+                    </Tile>
                   </td>
                 </tr>
               )}
             </tbody>
           </table>
-
-          {/* Paginasi Siswa */}
-          <Pagination
-            currentPage={currentPage}
-            totalItems={filtered.length}
-            pageSize={pageSize}
-            onPageChange={setCurrentPage}
-            onPageSizeChange={(newSize) => {
-              setPageSize(newSize);
-              setCurrentPage(1);
-            }}
-            pageSizeOptions={[10, 20, 50]}
-            itemLabel="siswa"
-          />
         </div>
-      </div>
+
+        {/* Paginasi Siswa */}
+        <Pagination
+          currentPage={currentPage}
+          totalItems={filtered.length}
+          pageSize={pageSize}
+          onPageChange={setCurrentPage}
+          onPageSizeChange={(newSize) => {
+            setPageSize(newSize);
+            setCurrentPage(1);
+          }}
+          pageSizeOptions={[10, 20, 50]}
+          itemLabel="siswa"
+        />
+      </Panel>
 
       {/* Modal Detail Profil Siswa */}
       <Modal
@@ -223,41 +213,41 @@ export default function StudentsDirectoryPage() {
         }
       >
         {selectedStudentForModal && (
-          <div className="space-y-4 text-xs">
-            <div className="flex items-center gap-3 border-b border-slate-100 pb-3">
-              <div className="w-10 h-10 rounded-full bg-blue-100 text-blue-700 font-bold flex items-center justify-center text-sm">
-                {selectedStudentForModal.name.charAt(0)}
-              </div>
+          <div className="space-y-4">
+            <Tile tone="info" className="flex items-center gap-3">
+              <div className="shell-avatar">{selectedStudentForModal.name.charAt(0)}</div>
               <div>
-                <h3 className="font-bold text-slate-900 text-sm">{selectedStudentForModal.name}</h3>
-                <p className="text-slate-500">Kelas {selectedStudentForModal.className} • SMP Negeri 1 Prambon</p>
+                <h3 className="list-title m-0">{selectedStudentForModal.name}</h3>
+                <p className="list-meta m-0">
+                  Kelas {selectedStudentForModal.className} · SMP Negeri 1 Prambon
+                </p>
               </div>
-            </div>
+            </Tile>
 
-            <div className="grid grid-cols-2 gap-3 bg-slate-50 border border-slate-200 p-3.5 rounded-xl">
-              <div>
-                <span className="text-slate-400 block text-[11px]">NISN</span>
-                <span className="font-mono font-bold text-slate-900">{selectedStudentForModal.nisn || '-'}</span>
+            <div className="kv-panel form">
+              <div className="field">
+                <span className="hint">NISN</span>
+                <span className="list-title tabular-nums">{selectedStudentForModal.nisn || '-'}</span>
               </div>
-              <div>
-                <span className="text-slate-400 block text-[11px]">Rombel</span>
-                <span className="font-bold text-blue-700">{selectedStudentForModal.className}</span>
+              <div className="field">
+                <span className="hint">Rombel</span>
+                <Badge tone="primary">{selectedStudentForModal.className}</Badge>
               </div>
-              <div>
-                <span className="text-slate-400 block text-[11px]">Jenis Kelamin</span>
-                <span className="font-semibold text-slate-800">{selectedStudentForModal.gender}</span>
+              <div className="field">
+                <span className="hint">Jenis Kelamin</span>
+                <span className="list-title">{selectedStudentForModal.gender}</span>
               </div>
-              <div>
-                <span className="text-slate-400 block text-[11px]">Status</span>
-                <span className="font-bold text-emerald-700">Aktif Terdaftar</span>
+              <div className="field">
+                <span className="hint">Status</span>
+                <Badge tone="success">Aktif Terdaftar</Badge>
               </div>
-              <div>
-                <span className="text-slate-400 block text-[11px]">Email Sekolah</span>
-                <span className="text-slate-700 truncate block">{selectedStudentForModal.email}</span>
+              <div className="field">
+                <span className="hint">Email Sekolah</span>
+                <span className="list-meta truncate">{selectedStudentForModal.email}</span>
               </div>
-              <div>
-                <span className="text-slate-400 block text-[11px]">No. Telepon</span>
-                <span className="text-slate-700">{selectedStudentForModal.phone}</span>
+              <div className="field">
+                <span className="hint">No. Telepon</span>
+                <span className="list-meta">{selectedStudentForModal.phone}</span>
               </div>
             </div>
           </div>

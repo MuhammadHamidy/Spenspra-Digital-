@@ -59,6 +59,43 @@ type EffectiveModulePermission struct {
 	Source     string `json:"source"`
 }
 
+type SchoolPosition struct {
+	ID           string    `json:"id" gorm:"primaryKey;column:id"`
+	UserID       string    `json:"user_id" gorm:"column:user_id"`
+	PersonID     string    `json:"person_id" gorm:"column:person_id"`
+	UserName     string    `json:"username" gorm:"column:username"`
+	UserFullName string    `json:"user_full_name" gorm:"column:user_full_name"`
+	PositionCode string    `json:"position_code" gorm:"column:position_code"`
+	PositionName string    `json:"position_name" gorm:"column:position_name"`
+	ScopeLabel   string    `json:"scope_label" gorm:"column:scope_label"`
+	AcademicYear string    `json:"academic_year" gorm:"column:academic_year"`
+	IsActive     bool      `json:"is_active" gorm:"column:is_active"`
+	AssignedBy   string    `json:"assigned_by" gorm:"column:assigned_by"`
+	CreatedAt    time.Time `json:"created_at" gorm:"column:created_at"`
+	UpdatedAt    time.Time `json:"updated_at" gorm:"column:updated_at"`
+}
+
+func (SchoolPosition) TableName() string { return "school_positions" }
+
+type PositionCatalogItem struct {
+	Code             string `json:"code"`
+	Label            string `json:"label"`
+	Description      string `json:"description"`
+	Category         string `json:"category"`
+	NeedsScope       bool   `json:"needs_scope"`
+	ScopePlaceholder string `json:"scope_placeholder,omitempty"`
+}
+
+type AssignPositionRequest struct {
+	UserID       string `json:"user_id"`
+	PersonID     string `json:"person_id"`
+	UserName     string `json:"username"`
+	UserFullName string `json:"user_full_name"`
+	PositionCode string `json:"position_code"`
+	ScopeLabel   string `json:"scope_label"`
+	AcademicYear string `json:"academic_year"`
+}
+
 type UserAccessResponse struct {
 	UserID              string                      `json:"user_id"`
 	RoleName            string                      `json:"role_name"`
@@ -66,40 +103,32 @@ type UserAccessResponse struct {
 	IsUnifiedAdmin      bool                        `json:"is_unified_admin"`
 	Permissions         []EffectiveModulePermission `json:"permissions"`
 	Menus               []AdminModuleDefinition     `json:"menus"`
+	Positions           []*SchoolPosition           `json:"positions"`
 	UnreadNotifications int64                       `json:"unread_notifications"`
 }
 
-type PermissionInput struct {
-	ModuleCode string `json:"module_code"`
-	CanView    bool   `json:"can_view"`
-	CanCreate  bool   `json:"can_create"`
-	CanEdit    bool   `json:"can_edit"`
-	CanDelete  bool   `json:"can_delete"`
-}
-
-type UpdateUserPermissionsRequest struct {
-	Permissions []PermissionInput `json:"permissions"`
-}
-
 type Repository interface {
-	ListAllPermissions(ctx context.Context) ([]*AdminPermission, error)
-	ListPermissionsByUserID(ctx context.Context, userID string) ([]*AdminPermission, error)
-	ReplaceUserPermissions(ctx context.Context, userID, grantedBy string, items []*AdminPermission) error
 	ListNotificationsByUserID(ctx context.Context, userID string, limit int) ([]*Notification, error)
 	CountUnreadNotifications(ctx context.Context, userID string) (int64, error)
 	MarkNotificationRead(ctx context.Context, id, userID string) error
 	MarkAllNotificationsRead(ctx context.Context, userID string) error
 	CreateNotification(ctx context.Context, n *Notification) error
+	ListSchoolPositions(ctx context.Context, academicYear, positionCode string) ([]*SchoolPosition, error)
+	ListUserPositions(ctx context.Context, userID string) ([]*SchoolPosition, error)
+	CreateSchoolPosition(ctx context.Context, pos *SchoolPosition) error
+	DeleteSchoolPosition(ctx context.Context, id string) error
 }
 
 type UseCase interface {
 	GetModuleCatalog() []AdminModuleDefinition
 	GetMyAccess(ctx context.Context, userID, roleName string) (*UserAccessResponse, error)
-	ListAllPermissions(ctx context.Context) ([]*AdminPermission, error)
-	GetUserPermissions(ctx context.Context, userID string) ([]*AdminPermission, error)
-	UpdateUserPermissions(ctx context.Context, userID, grantedBy string, items []PermissionInput) ([]*AdminPermission, error)
 	GetNotifications(ctx context.Context, userID string, limit int) ([]*Notification, error)
 	MarkNotificationRead(ctx context.Context, id, userID string) error
 	MarkAllNotificationsRead(ctx context.Context, userID string) error
 	CreateNotification(ctx context.Context, n *Notification) error
+	GetPositionCatalog() []PositionCatalogItem
+	ListSchoolPositions(ctx context.Context, academicYear, positionCode string) ([]*SchoolPosition, error)
+	ListUserPositions(ctx context.Context, userID string) ([]*SchoolPosition, error)
+	AssignSchoolPosition(ctx context.Context, actorID string, req AssignPositionRequest) (*SchoolPosition, error)
+	DeleteSchoolPosition(ctx context.Context, id string) error
 }

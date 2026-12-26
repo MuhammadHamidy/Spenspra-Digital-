@@ -121,3 +121,12 @@ func (r *monitoringRepository) GetMonthlyTrend(ctx context.Context, months int) 
 	}
 	return result, nil
 }
+
+func (r *monitoringRepository) GetPeriodVisitCount(ctx context.Context, since time.Time) (int64, error) {
+	var count int64
+	err := r.db.WithContext(ctx).
+		Table("library_attendances").
+		Where("visited_at >= ?", since).
+		Count(&count).Error
+	return count, err
+}

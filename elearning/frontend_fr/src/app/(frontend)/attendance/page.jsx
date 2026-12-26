@@ -2,7 +2,24 @@
 
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import Button from '@/components/Button';
+import {
+  Broadcast,
+  CalendarCheck,
+  Clock,
+  ClockCounterClockwise,
+  Eye,
+  Info,
+  Plus,
+  QrCode,
+} from '@phosphor-icons/react';
+import {
+  Badge,
+  Button,
+  PageHeader,
+  Panel,
+  StatCard,
+  Tile,
+} from '@/components/ui';
 import Modal from '@/components/Modal';
 import { attendanceApi } from '@/lib/attendanceApi';
 
@@ -64,146 +81,185 @@ export default function AttendanceDashboardPage() {
   const closedSessions = sessions.filter((s) => s.status === 'CLOSED');
 
   return (
-    <div className="max-w-7xl mx-auto space-y-6">
+    <div className="page">
       {/* Header */}
-        <div className="border-b border-[#E2E8F0] pb-4 flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <h1 className="text-xl font-semibold text-[#0F172A]">
-              Dashboard Presensi & Jadwal Kelas
-            </h1>
-            <p className="text-xs text-[#64748B] mt-0.5">
-              Portal guru untuk mengelola sesi presensi harian di ruang kelas.
-            </p>
-          </div>
-
+      <PageHeader
+        category="kurikulum_presensi"
+        badge="Presensi Kelas"
+        title="Dashboard Presensi & Jadwal Kelas"
+        keyword="Presensi"
+        subtitle="Portal guru untuk mengelola sesi presensi harian di ruang kelas."
+        actions={
           <Button
             variant="primary"
             size="md"
             onClick={() => setIsOpenModalActive(true)}
+            startIcon={<Plus size={16} weight="duotone" aria-hidden="true" />}
           >
             Buka Sesi Baru
           </Button>
-        </div>
+        }
+      />
 
-        {/* Section: Sesi Sedang Berlangsung */}
-        {activeSessions.length > 0 && (
-          <section className="space-y-3">
-            <h2 className="text-xs font-semibold text-[#0F172A]">
-              Sesi Kelas Sedang Terbuka ({activeSessions.length})
-            </h2>
+      {/* Ringkasan Sesi */}
+      <div className="stats-grid">
+        <StatCard
+          label="Sesi Terbuka"
+          value={activeSessions.length}
+          hint="Sedang berlangsung"
+          tone="success"
+          loading={isLoading}
+          icon={<Broadcast size={24} weight="duotone" aria-hidden="true" />}
+        />
+        <StatCard
+          label="Riwayat Sesi"
+          value={closedSessions.length}
+          hint="Sesi telah ditutup"
+          tone="primary"
+          loading={isLoading}
+          icon={<ClockCounterClockwise size={24} weight="duotone" aria-hidden="true" />}
+        />
+        <StatCard
+          label="Total Sesi"
+          value={sessions.length}
+          hint="Seluruh sesi tercatat"
+          tone="info"
+          loading={isLoading}
+          icon={<CalendarCheck size={24} weight="duotone" aria-hidden="true" />}
+        />
+      </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {activeSessions.map((s) => (
-                <div
-                  key={s.id}
-                  className="bg-white border border-[#CBD5E1] rounded-[10px] p-5 space-y-4"
-                >
-                  <div className="flex items-start justify-between">
-                    <div>
-                      <span className="inline-block px-2 py-0.5 rounded-[4px] bg-[#ECFDF5] text-[#047857] border border-[#A7F3D0] text-xs font-semibold">
-                        Sesi Terbuka
-                      </span>
-                      <h3 className="text-base font-semibold text-[#0F172A] mt-1.5">
-                        Kelas {s.class_name} — Sesi #{s.session_number}
-                      </h3>
-                      <p className="text-xs text-[#64748B] mt-0.5">{s.topic}</p>
-                    </div>
+      {isLoading ? (
+        <Panel>
+          <Tile tone="primary" className="flex flex-col items-center justify-center gap-2 py-12">
+            <span className="spinner" aria-hidden="true" />
+            <p className="card-subtitle m-0">Memuat daftar sesi presensi...</p>
+          </Tile>
+        </Panel>
+      ) : (
+        <>
+          {/* Section: Sesi Sedang Berlangsung */}
+          {activeSessions.length > 0 && (
+            <Panel
+              title={`Sesi Kelas Sedang Terbuka (${activeSessions.length})`}
+              icon={<Broadcast size={20} weight="duotone" aria-hidden="true" />}
+              badges={<Badge tone="success">Aktif</Badge>}
+            >
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {activeSessions.map((s) => {
+                  const percent = s.total_students
+                    ? Math.min(100, Math.round(((s.total_present ?? 0) / s.total_students) * 100))
+                    : 0;
 
-                    <span className="text-xs text-[#64748B] tabular-nums">
-                      {s.start_time || '07:30'} WIB
-                    </span>
-                  </div>
+                  return (
+                    <Tile
+                      key={s.id}
+                      tone="success"
+                      className="flex flex-col justify-between gap-4"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <Badge tone="success">Sesi Terbuka</Badge>
+                          <h3 className="card-title mt-2 mb-1">
+                            Kelas {s.class_name} — Sesi #{s.session_number}
+                          </h3>
+                          <p className="card-subtitle m-0">{s.topic}</p>
+                        </div>
 
-                  {/* Ringkasan Kehadiran */}
-                  <div className="bg-[#F8FAFC] border border-[#E2E8F0] p-3 rounded-[6px] text-xs space-y-1.5 tabular-nums">
-                    <div className="flex justify-between">
-                      <span className="text-[#64748B]">Kehadiran Terkini:</span>
-                      <span className="font-semibold text-[#047857]">
-                        {s.total_present ?? 0} / {s.total_students ?? 0} Hadir
-                      </span>
-                    </div>
-                    <div className="w-full bg-[#E2E8F0] rounded-[2px] h-1.5 overflow-hidden">
-                      <div
-                        className="bg-[#047857] h-full"
-                        style={{
-                          width: `${s.total_students
-                            ? ((s.total_present ?? 0) / s.total_students) * 100
-                            : 0}%`,
-                        }}
-                      />
-                    </div>
-                  </div>
-
-                  <Button
-                    variant="primary"
-                    size="md"
-                    className="w-full"
-                    onClick={() => router.push(`/attendance/session/${s.id}`)}
-                  >
-                    Masuk ke Layar Pemindai
-                  </Button>
-                </div>
-              ))}
-            </div>
-          </section>
-        )}
-
-        {/* Section: Riwayat Sesi Kelas Lampau */}
-        <section className="space-y-3">
-          <h2 className="text-xs font-semibold text-[#0F172A]">
-            Riwayat Sesi Kelas Sebelumnya
-          </h2>
-
-          <div className="bg-white border border-[#E2E8F0] rounded-[10px] overflow-hidden">
-            <div className="divide-y divide-[#E2E8F0]">
-              {closedSessions.length > 0 ? (
-                closedSessions.map((cs) => (
-                  <div
-                    key={cs.id}
-                    className="p-4 flex flex-wrap items-center justify-between gap-4 hover:bg-[#F8FAFC] transition-colors"
-                  >
-                    <div className="space-y-0.5 min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span className="px-2 py-0.5 rounded-[4px] bg-[#F1F5F9] border border-[#CBD5E1] text-xs font-semibold text-[#0F172A]">
-                          Kelas {cs.class_name}
+                        <span className="hint shrink-0 inline-flex items-center gap-1">
+                          <Clock size={14} weight="duotone" aria-hidden="true" />
+                          <span>{s.start_time || '07:30'} WIB</span>
                         </span>
-                        <h4 className="text-xs font-semibold text-[#0F172A] truncate">
-                          {cs.topic}
-                        </h4>
                       </div>
-                      <p className="text-xs text-[#64748B] tabular-nums">
+
+                      {/* Ringkasan Kehadiran */}
+                      <div className="kv-panel">
+                        <div className="kv-row">
+                          <span className="list-meta">Kehadiran Terkini:</span>
+                          <span className="list-title">
+                            {s.total_present ?? 0} / {s.total_students ?? 0} Hadir
+                          </span>
+                        </div>
+                        <progress
+                          className="progress progress-success"
+                          value={percent}
+                          max={100}
+                        />
+                      </div>
+
+                      <Button
+                        variant="tone"
+                        tone="success"
+                        size="md"
+                        className="w-full"
+                        onClick={() => router.push(`/attendance/session/${s.id}`)}
+                        startIcon={<QrCode size={16} weight="duotone" aria-hidden="true" />}
+                      >
+                        Masuk ke Layar Pemindai
+                      </Button>
+                    </Tile>
+                  );
+                })}
+              </div>
+            </Panel>
+          )}
+
+          {/* Section: Riwayat Sesi Kelas Lampau */}
+          <Panel
+            title="Riwayat Sesi Kelas Sebelumnya"
+            icon={<ClockCounterClockwise size={20} weight="duotone" aria-hidden="true" />}
+            badges={<Badge tone="primary">{closedSessions.length} Sesi</Badge>}
+          >
+            {closedSessions.length > 0 ? (
+              <div className="list">
+                {closedSessions.map((cs) => (
+                  <Tile
+                    key={cs.id}
+                    tone="primary"
+                    className="flex items-center justify-between gap-3 flex-wrap"
+                  >
+                    <div className="flex flex-col gap-1 min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <Badge tone="primary">Kelas {cs.class_name}</Badge>
+                        <span className="list-title truncate">
+                          {cs.topic}
+                        </span>
+                      </div>
+                      <div className="list-meta">
                         Tanggal: {cs.date} | Sesi #{cs.session_number}
-                      </p>
+                      </div>
                     </div>
 
-                    <div className="flex items-center gap-4">
-                      <div className="text-right text-xs tabular-nums hidden sm:block">
-                        <p className="font-semibold text-[#047857]">
+                    <div className="actions">
+                      <div className="hidden sm:flex items-center gap-2">
+                        <Badge tone="success">
                           Hadir: {cs.total_present || 0} Siswa
-                        </p>
-                        <p className="text-[#BE123C]">
+                        </Badge>
+                        <Badge tone="danger">
                           Alpha: {cs.total_alpha || 0} Siswa
-                        </p>
+                        </Badge>
                       </div>
 
                       <Button
                         variant="secondary"
                         size="sm"
                         onClick={() => router.push(`/attendance/session/${cs.id}`)}
+                        startIcon={<Eye size={16} weight="duotone" aria-hidden="true" />}
                       >
                         Lihat Roster
                       </Button>
                     </div>
-                  </div>
-                ))
-              ) : (
-                <div className="p-8 text-center text-xs text-[#64748B]">
-                  Belum ada riwayat sesi yang ditutup.
-                </div>
-              )}
-            </div>
-          </div>
-        </section>
+                  </Tile>
+                ))}
+              </div>
+            ) : (
+              <Tile tone="primary" className="text-center py-8">
+                <p className="list-meta m-0">Belum ada riwayat sesi yang ditutup.</p>
+              </Tile>
+            )}
+          </Panel>
+        </>
+      )}
 
       {/* Modal Buka Sesi Baru */}
       <Modal
@@ -230,15 +286,16 @@ export default function AttendanceDashboardPage() {
           </>
         }
       >
-        <form onSubmit={handleOpenClass} className="space-y-3.5 text-xs">
-          <div>
-            <label className="block text-xs font-semibold text-[#0F172A] mb-1">
+        <form onSubmit={handleOpenClass} className="form">
+          <div className="field field-full">
+            <label className="label required" htmlFor="attendance-class-select">
               Pilih Rombel / Kelas
             </label>
             <select
+              id="attendance-class-select"
               value={selectedClassId}
               onChange={(e) => setSelectedClassId(e.target.value)}
-              className="w-full bg-white border border-[#CBD5E1] rounded-[6px] px-3 py-1.5 text-xs text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB]"
+              className="select"
             >
               {classList.length > 0 ? (
                 classList.map((c) => (
@@ -252,37 +309,42 @@ export default function AttendanceDashboardPage() {
             </select>
           </div>
 
-          <div>
-            <label className="block text-xs font-semibold text-[#0F172A] mb-1">
+          <div className="field field-full">
+            <label className="label required" htmlFor="attendance-session-number">
               Nomor Pertemuan (Sesi)
             </label>
             <input
+              id="attendance-session-number"
               type="number"
               min="1"
               max="36"
               value={sessionNumber}
               onChange={(e) => setSessionNumber(e.target.value)}
-              className="w-full bg-white border border-[#CBD5E1] rounded-[6px] px-3 py-1.5 text-xs text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB] tabular-nums"
+              className="input"
               required
             />
           </div>
 
-          <div>
-            <label className="block text-xs font-semibold text-[#0F172A] mb-1">
+          <div className="field field-full">
+            <label className="label required" htmlFor="attendance-topic">
               Topik Materi Pembelajaran
             </label>
             <input
+              id="attendance-topic"
               type="text"
               placeholder="Contoh: Operasi Bilangan Pecahan"
               value={topic}
               onChange={(e) => setTopic(e.target.value)}
-              className="w-full bg-white border border-[#CBD5E1] rounded-[6px] px-3 py-1.5 text-xs text-[#0F172A] placeholder-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB]"
+              className="input"
               required
             />
           </div>
 
-          <div className="bg-[#F8FAFC] border border-[#E2E8F0] p-2.5 rounded-[6px] text-xs text-[#64748B]">
-            Toleransi waktu hadir tepat waktu adalah 15 menit dari sesi dibuka. Siswa yang memindai kartu setelah 15 menit akan ditandai sebagai Terlambat.
+          <div className="alert alert-info field-full">
+            <Info size={20} weight="duotone" className="shrink-0" aria-hidden="true" />
+            <span>
+              Toleransi waktu hadir tepat waktu adalah 15 menit dari sesi dibuka. Siswa yang memindai kartu setelah 15 menit akan ditandai sebagai Terlambat.
+            </span>
           </div>
         </form>
       </Modal>

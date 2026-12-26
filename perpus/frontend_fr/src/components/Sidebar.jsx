@@ -4,11 +4,32 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname } from 'next/navigation';
+import {
+  Books,
+  CaretLeft,
+  ChartBar,
+  CheckCircle,
+  Eye,
+  House,
+  Newspaper,
+  SignOut,
+  SquaresFour,
+  UserCircle,
+  UsersThree,
+  Warning,
+  X,
+} from '@phosphor-icons/react';
+import { Button } from '@/components/ui';
 import { useAuth } from '@/lib/features/auth/presentation/useAuth';
 import { useInactivityTimeout } from '@/hooks/useInactivityTimeout';
 import ConfirmModal from './ConfirmModal';
 
-export default function Sidebar({ mobileOpen = false, onCloseMobile = () => {} }) {
+export default function Sidebar({
+  mobileOpen = false,
+  onCloseMobile = () => {},
+  collapsed = false,
+  onToggleCollapsed = () => {},
+}) {
   const pathname = usePathname();
   const { logout } = useAuth();
   const [isLogoutConfirmOpen, setIsLogoutConfirmOpen] = useState(false);
@@ -17,6 +38,15 @@ export default function Sidebar({ mobileOpen = false, onCloseMobile = () => {} }
     logout();
   });
 
+  const isCollapsed = collapsed && !mobileOpen;
+
+  const ssoPortalUrl =
+    typeof window !== 'undefined' && window.location.hostname.includes('spenspra.com')
+      ? 'https://sso.spenspra.com/dashboard'
+      : typeof window !== 'undefined' && window.location.hostname.includes('spenspra.sch.id')
+        ? 'https://sso.spenspra.sch.id/dashboard'
+        : 'http://sso.localhost/dashboard';
+
   const menuSections = [
     {
       section: 'Utama',
@@ -24,30 +54,22 @@ export default function Sidebar({ mobileOpen = false, onCloseMobile = () => {} }
         {
           label: 'Dashboard',
           href: '/pustakawan',
-          icon: (
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
-            </svg>
-          ),
+          icon: <SquaresFour size={20} weight="duotone" aria-hidden="true" />,
         },
         {
           label: 'Riwayat Pengunjung',
           href: '/pustakawan/absensi',
-          icon: (
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-            </svg>
-          ),
+          icon: <Eye size={20} weight="duotone" aria-hidden="true" />,
         },
         {
           label: 'Riwayat Peminjaman',
           href: '/pustakawan/peminjaman',
-          icon: (
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-            </svg>
-          ),
+          icon: <ChartBar size={20} weight="duotone" aria-hidden="true" />,
+        },
+        {
+          label: 'Berita & Slider',
+          href: '/pustakawan/berita',
+          icon: <Newspaper size={20} weight="duotone" aria-hidden="true" />,
         },
       ],
     },
@@ -57,38 +79,22 @@ export default function Sidebar({ mobileOpen = false, onCloseMobile = () => {} }
         {
           label: 'Daftar Buku',
           href: '/books',
-          icon: (
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
-            </svg>
-          ),
+          icon: <Books size={20} weight="duotone" aria-hidden="true" />,
         },
         {
           label: 'Data Siswa & Guru',
           href: '/members',
-          icon: (
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
-            </svg>
-          ),
+          icon: <UsersThree size={20} weight="duotone" aria-hidden="true" />,
         },
         {
           label: 'Tanggungan & Denda',
           href: '/loans/tracking',
-          icon: (
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-            </svg>
-          ),
+          icon: <Warning size={20} weight="duotone" aria-hidden="true" />,
         },
         {
           label: 'Koreksi Literasi & Kuis',
           href: '/reading-insights',
-          icon: (
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-            </svg>
-          ),
+          icon: <CheckCircle size={20} weight="duotone" aria-hidden="true" />,
         },
       ],
     },
@@ -98,11 +104,7 @@ export default function Sidebar({ mobileOpen = false, onCloseMobile = () => {} }
         {
           label: 'Akun Pustakawan',
           href: '/pustakawan/akun',
-          icon: (
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-            </svg>
-          ),
+          icon: <UserCircle size={20} weight="duotone" aria-hidden="true" />,
         },
       ],
     },
@@ -114,26 +116,28 @@ export default function Sidebar({ mobileOpen = false, onCloseMobile = () => {} }
       {mobileOpen && (
         <div
           onClick={onCloseMobile}
-          className="fixed inset-0 z-40 bg-slate-900/40 backdrop-blur-xs md:hidden transition-opacity duration-200"
+          className="sidebar-backdrop md:hidden"
           aria-hidden="true"
         />
       )}
 
       {/* Main Sidebar */}
       <aside
-        className={`fixed md:sticky top-0 left-0 z-40 md:z-30 w-64 h-screen bg-white text-slate-800 border-r border-slate-200 shadow-sm md:shadow-none flex flex-col justify-between shrink-0 select-none transition-transform duration-200 ease-in-out ${
+        id="app-sidebar"
+        aria-label="Menu utama"
+        className={`app-sidebar sidebar-panel fixed md:sticky top-0 left-0 z-40 md:z-30 w-64 md:w-[var(--sidebar-w)] h-screen flex flex-col justify-between shrink-0 select-none transition-transform duration-200 ease-in-out ${
           mobileOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'
         }`}
       >
         <div className="flex flex-col flex-1 min-h-0">
-          {/* Header Branding - e-Rapor Spenspra Style */}
-          <div className="h-16 px-5 flex items-center justify-between border-b border-slate-200 shrink-0">
+          {/* Header Branding */}
+          <div className="sidebar-brand shrink-0">
             <Link
               href="/pustakawan"
               onClick={onCloseMobile}
-              className="flex items-center gap-3 min-w-0 group"
+              className="sidebar-brand-link flex items-center gap-3 min-w-0"
             >
-              <div className="w-9 h-9 rounded-lg overflow-hidden shrink-0 flex items-center justify-center bg-slate-50 border border-slate-200/80 p-0.5">
+              <div className="sidebar-logo">
                 <Image
                   src="/image/new_logo_prambon.png"
                   alt="Logo SMPN 1 Prambon"
@@ -143,43 +147,57 @@ export default function Sidebar({ mobileOpen = false, onCloseMobile = () => {} }
                   priority
                 />
               </div>
-              <div className="min-w-0">
-                <h1 className="text-sm font-bold text-[#4B3B78] leading-tight tracking-tight truncate group-hover:text-[#3D2E66] transition-colors">
-                  SMPN 1 PRAMBON
-                </h1>
-                <p className="text-[11px] font-semibold text-slate-500 flex items-center gap-1.5 mt-0.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#F2C94C] shrink-0" />
-                  <span className="truncate">Perpustakaan Digital</span>
-                </p>
+              <div className={isCollapsed ? 'hidden' : 'min-w-0'}>
+                <h1 className="sidebar-title truncate">SMPN 1 PRAMBON</h1>
+                <p className="sidebar-subtitle truncate">Perpustakaan Digital</p>
               </div>
             </Link>
 
-            {/* Mobile Close Button */}
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="sm"
+              onClick={onToggleCollapsed}
+              className="btn-icon hidden md:inline-flex shrink-0"
+              aria-label={isCollapsed ? 'Perbesar menu' : 'Perkecil menu'}
+              aria-expanded={!isCollapsed}
+              title={isCollapsed ? 'Perbesar menu' : 'Perkecil menu'}
+            >
+              <CaretLeft
+                size={20}
+                weight="duotone"
+                aria-hidden="true"
+                className={`transition-transform duration-200 ${isCollapsed ? 'rotate-180' : ''}`}
+              />
+            </Button>
+
+            {/* Mobile Close Button */}
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
               onClick={onCloseMobile}
-              className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 md:hidden cursor-pointer"
+              className="btn-icon md:hidden shrink-0"
               aria-label="Tutup Menu"
             >
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
-              </svg>
-            </button>
+              <X size={20} weight="duotone" aria-hidden="true" />
+            </Button>
           </div>
 
           {/* Navigation Items */}
-          <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-4">
+          <nav className="sidebar-nav sidebar-section-nav flex-1 overflow-y-auto">
             {menuSections.map((section) => (
               <div key={section.section}>
-                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 px-3 mb-1.5">
-                  {section.section}
-                </p>
+                {!isCollapsed && (
+                  <p className="sidebar-section-label">{section.section}</p>
+                )}
                 <div className="space-y-1">
                   {section.items.map((item) => {
                     const isActive =
                       item.href === '/pustakawan'
                         ? pathname === '/pustakawan'
-                        : pathname === item.href || (item.href !== '/' && pathname.startsWith(item.href));
+                        : pathname === item.href ||
+                          (item.href !== '/' && pathname.startsWith(item.href));
 
                     return (
                       <Link
@@ -187,24 +205,18 @@ export default function Sidebar({ mobileOpen = false, onCloseMobile = () => {} }
                         href={item.href}
                         target={item.isExternal ? '_blank' : undefined}
                         onClick={onCloseMobile}
-                        className={`flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition-all group ${
-                          isActive
-                            ? 'bg-[#4B3B78] text-white font-semibold shadow-xs'
-                            : 'text-slate-600 hover:text-[#3D2E66] hover:bg-[#FAF9FD]'
-                        }`}
+                        aria-current={isActive ? 'page' : undefined}
+                        aria-label={item.label}
+                        title={isCollapsed ? item.label : undefined}
+                        className={`sidebar-link ${isActive ? 'is-active' : ''} ${
+                          isCollapsed ? '!justify-center !px-0' : ''
+                        }`.trim()}
                       >
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <span
-                            className={`shrink-0 transition-colors ${
-                              isActive ? 'text-white' : 'text-slate-400 group-hover:text-[#4B3B78]'
-                            }`}
-                          >
-                            {item.icon}
-                          </span>
-                          <span className="truncate">{item.label}</span>
-                        </div>
-                        {item.isExternal && (
-                          <span className="text-[10px] text-slate-400 group-hover:text-[#4B3B78]">↗</span>
+                        <span className="sidebar-link__icon" aria-hidden="true">
+                          {item.icon}
+                        </span>
+                        {!isCollapsed && (
+                          <span className="sidebar-link-label truncate">{item.label}</span>
                         )}
                       </Link>
                     );
@@ -216,39 +228,31 @@ export default function Sidebar({ mobileOpen = false, onCloseMobile = () => {} }
         </div>
 
         {/* Footer Navigation & Logout */}
-        <div className="p-3 border-t border-slate-200 shrink-0 bg-white space-y-2">
-          <a
-            href={
-              typeof window !== 'undefined' && window.location.hostname.includes('spenspra.com')
-                ? 'https://sso.spenspra.com/dashboard'
-                : typeof window !== 'undefined' && window.location.hostname.includes('spenspra.sch.id')
-                ? 'https://sso.spenspra.sch.id/dashboard'
-                : 'http://sso.localhost/dashboard'
-            }
-            className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-[#4B3B78] hover:bg-[#EDEAF5] border border-[#DDD7ED] transition-colors"
+        <div className="sidebar-footer p-3 border-t border-[var(--border)] shrink-0 space-y-2">
+          <Button
+            href={ssoPortalUrl}
+            variant="secondary"
+            size="sm"
+            className="w-full"
             title="Kembali ke Portal Utama SSO"
+            aria-label="Portal Layanan SSO"
+            startIcon={<House size={20} weight="duotone" aria-hidden="true" />}
           >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
-            </svg>
-            <span>Portal Layanan SSO</span>
-          </a>
+            {!isCollapsed ? <span className="sidebar-footer-label">Portal Layanan SSO</span> : ''}
+          </Button>
 
-          <button
+          <Button
             type="button"
+            variant="danger"
+            size="sm"
             onClick={() => setIsLogoutConfirmOpen(true)}
-            className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-rose-600 hover:text-rose-700 bg-rose-50/70 hover:bg-rose-100/70 border border-rose-200/60 transition-colors cursor-pointer"
+            aria-label="Keluar Sesi"
+            title="Keluar Sesi"
+            className="w-full"
+            startIcon={<SignOut size={20} weight="duotone" aria-hidden="true" />}
           >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth="2"
-                d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"
-              />
-            </svg>
-            <span>Keluar Sesi</span>
-          </button>
+            {!isCollapsed ? <span className="sidebar-footer-label">Keluar Sesi</span> : ''}
+          </Button>
         </div>
 
         {/* Logout Confirmation Modal */}

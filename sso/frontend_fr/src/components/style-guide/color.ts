@@ -11,7 +11,7 @@ export const PrambonPalette = {
     400: '#5F93F1',
     500: '#2B67E2',
     600: '#1E4DBD', // Biru Interaktif Utama
-    700: '#193D9B', // Biru Tua Lambang (Perisai)
+    700: '#5B4BA8', // Biru Tua Lambang (Perisai)
     800: '#15327B',
     900: '#0F2256',
   },
@@ -58,8 +58,8 @@ export const PrambonPalette = {
     border: '#E2E8F0',
     borderStrong: '#CBD5E1',
     textMuted: '#94A3B8',
-    textSecondary: '#64748B',
-    textPrimary: '#0F172A',
+    textSecondary: '#5F5B78',
+    textPrimary: '#1E1B3A',
   },
 };
 

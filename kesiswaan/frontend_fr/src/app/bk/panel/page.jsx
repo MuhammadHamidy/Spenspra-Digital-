@@ -1,10 +1,23 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
+import {
+  ArrowRight,
+  CalendarCheck,
+  ClipboardText,
+  FileText,
+  Lock,
+  ShieldCheck,
+  ShieldWarning,
+  UsersThree,
+  WarningCircle,
+  X,
+} from '@phosphor-icons/react';
 import AppShell, { useKesiswaanAuth } from '@/components/AppShell';
 import ConfirmModal from '@/components/ConfirmModal';
 import LoadingSkeleton from '@/components/LoadingSkeleton';
 import Toast from '@/components/Toast';
+import { Badge, Button, PageHeader, Panel, StatCard, Tile } from '@/components/ui';
 import { kesiswaanApi } from '@/lib/kesiswaanApi';
 import {
   buildSsoLoginUrl,
@@ -253,11 +266,22 @@ export default function BKCounselorPanelPage() {
   if (!user) {
     return (
       <AppShell>
-        <div className="kesiswaan-page max-w-lg mx-auto rounded-2xl border border-[#E5E7EB] bg-white p-6 text-center space-y-3">
-          <h2 className="text-base font-bold text-[#172033]">Autentikasi Diperlukan</h2>
-          <a href={buildSsoLoginUrl('/bk/panel')} className="inline-block px-4 py-2 rounded-lg bg-[#4B3B78] text-xs font-bold text-white">
-            Masuk dengan Akun SSO →
-          </a>
+        <div className="page">
+          <Panel
+            title="Autentikasi Diperlukan"
+            icon={<Lock size={20} weight="duotone" aria-hidden="true" />}
+            className="max-w-lg mx-auto w-full text-center"
+          >
+            <div className="flex justify-center">
+              <Button
+                href={buildSsoLoginUrl('/bk/panel')}
+                variant="primary"
+                endIcon={<ArrowRight size={16} weight="bold" aria-hidden="true" />}
+              >
+                Masuk dengan Akun SSO
+              </Button>
+            </div>
+          </Panel>
         </div>
       </AppShell>
     );
@@ -266,14 +290,19 @@ export default function BKCounselorPanelPage() {
   if (isKepsek || !canPlot) {
     return (
       <AppShell>
-        <div className="kesiswaan-page max-w-xl mx-auto rounded-2xl border border-[#E6B8B3] bg-[#FFF9F8] p-6 space-y-2 text-[#C0392B]">
-          <h2 className="text-base font-bold">403 — Akses Dibatasi</h2>
-          <p className="text-xs leading-relaxed">
-            {isKepsek
-              ? bkConfig?.principal_denied_notice ||
-                'Panel kerja Guru BK dan catatan rahasia konseling tidak dapat diakses oleh Kepala Sekolah.'
-              : 'Panel kerja Guru BK, catatan rahasia konseling, dan alert siswa hanya dapat diakses oleh Guru BK / Konselor & Admin Kesiswaan yang berwenang.'}
-          </p>
+        <div className="page">
+          <div className="alert alert-danger max-w-xl mx-auto w-full flex-col gap-2">
+            <div className="flex items-center gap-2">
+              <ShieldWarning size={20} weight="duotone" aria-hidden="true" />
+              <h2 className="font-bold m-0">403 — Akses Dibatasi</h2>
+            </div>
+            <p className="m-0">
+              {isKepsek
+                ? bkConfig?.principal_denied_notice ||
+                  'Panel kerja Guru BK dan catatan rahasia konseling tidak dapat diakses oleh Kepala Sekolah.'
+                : 'Panel kerja Guru BK, catatan rahasia konseling, dan alert siswa hanya dapat diakses oleh Guru BK / Konselor & Admin Kesiswaan yang berwenang.'}
+            </p>
+          </div>
         </div>
       </AppShell>
     );
@@ -287,45 +316,72 @@ export default function BKCounselorPanelPage() {
 
   return (
     <AppShell>
-      <div className="kesiswaan-page space-y-6 pb-8">
-      <section className="rounded-2xl border border-[#E5E7EB] bg-white p-5 sm:p-6 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="space-y-1">
-          <span className="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#F7FCF9] text-[#2E7D5B] border border-[#B8DEC9]">
-            Ruang Kerja Konselor &amp; Admin BK
-          </span>
-          <h1 className="text-xl font-bold text-[#172033]">Panel Guru BK, Privasi Konseling &amp; Plotting Rombel</h1>
-          <p className="text-xs text-[#667085]">
-            Periode {period.academicYear} ({period.semester}) · Pembina BK 1-to-1 per Rombel
-          </p>
+      <div className="page">
+        <PageHeader
+          badge="Ruang Kerja Konselor & Admin BK"
+          tone="success"
+          metaBadges={[{ label: `Periode ${period.academicYear} (${period.semester})`, tone: 'primary' }]}
+          title="Panel Guru BK, Privasi Konseling & Plotting Rombel"
+          keyword="Panel Guru BK"
+          subtitle={`Periode ${period.academicYear} (${period.semester}) · Pembina BK 1-to-1 per Rombel`}
+        />
+
+        <div className="stats-grid">
+          {canCounsel && (
+            <>
+              <StatCard
+                label="Antrian Booking"
+                value={appointments.length}
+                hint="Permintaan konseling"
+                category="konseling"
+                icon={<CalendarCheck size={24} weight="duotone" aria-hidden="true" />}
+              />
+              <StatCard
+                label="Alert Darurat"
+                value={crisisSessions.length}
+                hint="Eskalasi Bot AI"
+                tone={crisisSessions.length > 0 ? 'danger' : 'success'}
+                icon={<WarningCircle size={24} weight="duotone" aria-hidden="true" />}
+              />
+              <StatCard
+                label="Catatan Konseling"
+                value={records.length}
+                hint="Arsip sesi privat"
+                tone="success"
+                icon={<FileText size={24} weight="duotone" aria-hidden="true" />}
+              />
+            </>
+          )}
+          <StatCard
+            label="Plotting Rombel"
+            value={plots.length}
+            hint="Pembina BK aktif"
+            tone="primary"
+            icon={<UsersThree size={24} weight="duotone" aria-hidden="true" />}
+          />
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="tabs">
           {canCounsel && (
             <>
               <button
                 type="button"
                 onClick={() => setActiveTab('antrian')}
-                className={`px-3.5 py-2 rounded-lg text-xs font-bold ${
-                  activeTab === 'antrian' ? 'bg-[#4B3B78] text-white' : 'bg-[#F8F9FC] border border-[#E5E7EB]'
-                }`}
+                className={`tab ${activeTab === 'antrian' ? 'is-active' : ''}`}
               >
                 Antrian Booking &amp; Darurat ({appointments.length})
               </button>
               <button
                 type="button"
                 onClick={() => setActiveTab('catatan')}
-                className={`px-3.5 py-2 rounded-lg text-xs font-bold ${
-                  activeTab === 'catatan' ? 'bg-[#4B3B78] text-white' : 'bg-[#F8F9FC] border border-[#E5E7EB]'
-                }`}
+                className={`tab ${activeTab === 'catatan' ? 'is-active' : ''}`}
               >
                 Catatan Privat vs Resume ({records.length})
               </button>
               <button
                 type="button"
                 onClick={() => setActiveTab('audit')}
-                className={`px-3.5 py-2 rounded-lg text-xs font-bold ${
-                  activeTab === 'audit' ? 'bg-[#4B3B78] text-white' : 'bg-[#F8F9FC] border border-[#E5E7EB]'
-                }`}
+                className={`tab ${activeTab === 'audit' ? 'is-active' : ''}`}
               >
                 Log Akses Privasi ({auditLogs.length})
               </button>
@@ -334,18 +390,19 @@ export default function BKCounselorPanelPage() {
           <button
             type="button"
             onClick={() => setActiveTab('plotting')}
-            className={`px-3.5 py-2 rounded-lg text-xs font-bold ${
-              activeTab === 'plotting' ? 'bg-[#4B3B78] text-white' : 'bg-[#F8F9FC] border border-[#E5E7EB]'
-            }`}
+            className={`tab ${activeTab === 'plotting' ? 'is-active' : ''}`}
           >
             Plotting Guru BK per Rombel ({plots.length})
           </button>
         </div>
-      </section>
 
       <Toast banner={banner} onClose={setBanner} />
       <ConfirmModal
         open={deletePlotId !== null}
+        title="Hapus Plotting Pembina BK?"
+        message="Apakah Anda yakin ingin menghapus pemetaan Guru BK untuk rombel ini?"
+        confirmText="Ya, Hapus"
+        cancelText="Batal"
         onCancel={() => setDeletePlotId(null)}
         onConfirm={async () => {
           const id = deletePlotId;
@@ -358,180 +415,206 @@ export default function BKCounselorPanelPage() {
       {activeTab === 'antrian' && canCounsel && (
         <div className="space-y-5">
           {crisisSessions.length > 0 && (
-            <section className="rounded-[14px] border-2 border-[#C0392B] bg-[#FFF9F8] p-5 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-sm font-bold text-[#C0392B]">Peringatan Darurat Bot AI ({crisisSessions.length})</h2>
-                <span className="text-[11px] text-[#C0392B]">Pembaruan otomatis setiap 30 detik</span>
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+            <Panel
+              title={`Peringatan Darurat Bot AI (${crisisSessions.length})`}
+              icon={<WarningCircle size={20} weight="duotone" aria-hidden="true" />}
+              badges={<Badge tone="danger">Pembaruan otomatis setiap 30 detik</Badge>}
+            >
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 w-full">
                 {crisisSessions.map((cs) => (
-                  <div key={cs.id} className="rounded-[10px] bg-white border border-[#E6B8B3] p-3 text-xs space-y-2">
+                  <Tile key={cs.id} tone="danger" className="flex flex-col items-stretch gap-2">
                     <div className="flex justify-between items-start gap-2">
                       <div>
-                        <strong className="text-[#172033]">{cs.student_name} ({cs.class_name || '-'})</strong>
-                        <p className="text-[11px] text-[#667085] mt-0.5">Terpicu kata kunci: {cs.crisis_keyword || '-'}</p>
+                        <div className="list-title">{cs.student_name} ({cs.class_name || '-'})</div>
+                        <div className="list-meta">Terpicu kata kunci: {cs.crisis_keyword || '-'}</div>
                       </div>
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#FFF9F8] border border-[#E6B8B3] text-[#C0392B]">
+                      <Badge tone="danger">
                         {crisisStatusLabelMap[cs.status] || cs.status || '-'}
-                      </span>
+                      </Badge>
                     </div>
-                    <div className="flex flex-wrap gap-1.5">
-                      <button
+                    <div className="actions">
+                      <Button
                         type="button"
+                        variant="secondary"
+                        size="sm"
                         onClick={() => handleOpenCrisisTranscript(cs.id)}
-                        className="px-2.5 py-1 rounded-md border border-[#E5E7EB] text-[11px] font-semibold hover:bg-[#EDEAF5]"
                       >
                         Lihat Transkrip
-                      </button>
+                      </Button>
                       {crisisSessionStatuses
                         .filter((st) => st.value !== cs.status && st.value !== 'ESCALATED')
                         .map((st) => (
-                          <button
+                          <Button
                             key={st.value}
                             type="button"
+                            size="sm"
+                            variant={st.value === 'FALSE_ALARM' ? 'ghost' : 'secondary'}
                             onClick={() => handleUpdateCrisisStatus(cs.id, st.value)}
-                            className={`px-2.5 py-1 rounded-md text-[11px] font-semibold ${
-                              st.value === 'CLOSED'
-                                ? 'bg-[#2E7D5B] text-white hover:bg-[#236348]'
-                                : st.value === 'FALSE_ALARM'
-                                  ? 'border border-[#E5E7EB] bg-[#F8F9FC] text-[#172033] hover:bg-[#EDEAF5]'
-                                  : 'bg-[#4B3B78] text-white hover:bg-[#3D2E66]'
-                            }`}
                           >
                             {st.label}
-                          </button>
+                          </Button>
                         ))}
                     </div>
-                  </div>
+                  </Tile>
                 ))}
               </div>
               {loadingCrisisDetail && (
-                <p className="text-xs text-[#667085]">Memuat transkrip percakapan darurat...</p>
+                <p className="hint flex items-center gap-2"><span className="spinner" /> Memuat transkrip percakapan darurat...</p>
               )}
               {selectedCrisisDetail && (
-                <div className="rounded-xl border border-[#E6B8B3] bg-white p-4 space-y-2.5">
-                  <div className="flex items-center justify-between gap-2 border-b border-[#E5E7EB] pb-2">
+                <div className="kv-panel w-full space-y-3">
+                  <div className="card-head">
                     <div>
-                      <h3 className="text-xs font-bold text-[#172033]">
+                      <h3 className="card-title">
                         Transkrip Darurat: {selectedCrisisDetail.session?.student_name} ({selectedCrisisDetail.session?.class_name || '-'})
                       </h3>
-                      <p className="text-[11px] text-[#667085]">Status: {selectedCrisisDetail.session?.status}</p>
+                      <p className="card-subtitle">Status: {selectedCrisisDetail.session?.status}</p>
                     </div>
-                    <button
+                    <Button
                       type="button"
+                      variant="ghost"
+                      size="sm"
                       onClick={() => setSelectedCrisisDetail(null)}
-                      className="text-[11px] font-semibold text-[#667085] hover:text-[#172033]"
+                      endIcon={<X size={14} weight="bold" aria-hidden="true" />}
                     >
-                      Tutup ✕
-                    </button>
+                      Tutup
+                    </Button>
                   </div>
-                  <div className="max-h-64 overflow-y-auto space-y-2 text-xs">
+                  <div className="max-h-64 overflow-y-auto space-y-2">
                     {(selectedCrisisDetail.messages || []).map((m) => (
-                      <div
-                        key={m.id}
-                        className={`rounded-lg p-2.5 whitespace-pre-line ${
-                          m.role === 'USER'
-                            ? 'bg-[#EDEAF5] text-[#172033]'
-                            : m.role === 'SYSTEM_CRISIS'
-                              ? 'bg-[#FFF9F8] border border-[#E6B8B3] text-[#C0392B]'
-                              : 'bg-[#F8F9FC] border border-[#E5E7EB] text-[#172033]'
-                        }`}
-                      >
-                        <p className="text-[10px] font-bold opacity-75 mb-0.5">{m.role}</p>
-                        {m.content}
-                      </div>
+                      m.role === 'USER' ? (
+                        <div key={m.id} className="whitespace-pre-line alert alert-info flex-col gap-1">
+                          <Badge tone="info" className="self-start">{m.role}</Badge>
+                          <div>{m.content}</div>
+                        </div>
+                      ) : m.role === 'SYSTEM_CRISIS' ? (
+                        <div key={m.id} className="whitespace-pre-line alert alert-danger flex-col gap-1">
+                          <Badge tone="danger" className="self-start">{m.role}</Badge>
+                          <div>{m.content}</div>
+                        </div>
+                      ) : (
+                        <Tile key={m.id} tone="primary" className="whitespace-pre-line flex flex-col items-start gap-1">
+                          <Badge tone="primary">{m.role}</Badge>
+                          <div>{m.content}</div>
+                        </Tile>
+                      )
                     ))}
                   </div>
                 </div>
               )}
-            </section>
+            </Panel>
           )}
 
           {replyEdit && (
-            <form onSubmit={handleSaveReply} className="rounded-[14px] border border-[#B9B0D2] bg-[#EDEAF5] p-5 space-y-3">
-              <h3 className="text-sm font-bold text-[#30264F]">Atur Jadwal &amp; Tanggapi Permintaan Konseling</h3>
-              <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-                <select
-                  value={replyEdit.status}
-                  onChange={(e) => setReplyEdit((p) => ({ ...p, status: e.target.value }))}
-                  className="px-3 py-2 rounded-lg border border-[#E5E7EB] bg-white text-xs"
-                >
-                  {apptStatuses.length === 0 ? (
-                    <option value={replyEdit.status}>{replyEdit.status}</option>
-                  ) : (
-                    apptStatuses.map((st) => (
-                      <option key={st.value} value={st.value}>
-                        {st.label}
-                      </option>
-                    ))
-                  )}
-                </select>
-                <input
-                  type="date"
-                  value={replyEdit.scheduled_date}
-                  onChange={(e) => setReplyEdit((p) => ({ ...p, scheduled_date: e.target.value }))}
-                  className="px-3 py-2 rounded-lg border border-[#E5E7EB] bg-white text-xs"
-                />
-                <input
-                  type="time"
-                  value={replyEdit.scheduled_time}
-                  onChange={(e) => setReplyEdit((p) => ({ ...p, scheduled_time: e.target.value }))}
-                  className="px-3 py-2 rounded-lg border border-[#E5E7EB] bg-white text-xs"
-                />
-                <input
-                  type="text"
-                  value={replyEdit.location}
-                  onChange={(e) => setReplyEdit((p) => ({ ...p, location: e.target.value }))}
-                  placeholder="Lokasi"
-                  className="px-3 py-2 rounded-lg border border-[#E5E7EB] bg-white text-xs"
-                />
+            <Panel
+              as="form"
+              onSubmit={handleSaveReply}
+              title="Atur Jadwal & Tanggapi Permintaan Konseling"
+              icon={<CalendarCheck size={20} weight="duotone" aria-hidden="true" />}
+            >
+              <div className="form">
+                <div className="field">
+                  <select
+                    value={replyEdit.status}
+                    onChange={(e) => setReplyEdit((p) => ({ ...p, status: e.target.value }))}
+                    className="select"
+                  >
+                    {apptStatuses.length === 0 ? (
+                      <option value={replyEdit.status}>{replyEdit.status}</option>
+                    ) : (
+                      apptStatuses.map((st) => (
+                        <option key={st.value} value={st.value}>
+                          {st.label}
+                        </option>
+                      ))
+                    )}
+                  </select>
+                </div>
+                <div className="field">
+                  <input
+                    type="date"
+                    value={replyEdit.scheduled_date}
+                    onChange={(e) => setReplyEdit((p) => ({ ...p, scheduled_date: e.target.value }))}
+                    className="input"
+                  />
+                </div>
+                <div className="field">
+                  <input
+                    type="time"
+                    value={replyEdit.scheduled_time}
+                    onChange={(e) => setReplyEdit((p) => ({ ...p, scheduled_time: e.target.value }))}
+                    className="input"
+                  />
+                </div>
+                <div className="field">
+                  <input
+                    type="text"
+                    value={replyEdit.location}
+                    onChange={(e) => setReplyEdit((p) => ({ ...p, location: e.target.value }))}
+                    placeholder="Lokasi"
+                    className="input"
+                  />
+                </div>
+                <div className="field field-full">
+                  <input
+                    type="text"
+                    value={replyEdit.counselor_reply}
+                    onChange={(e) => setReplyEdit((p) => ({ ...p, counselor_reply: e.target.value }))}
+                    placeholder="Pesan konfirmasi untuk siswa..."
+                    className="input"
+                  />
+                </div>
               </div>
-              <input
-                type="text"
-                value={replyEdit.counselor_reply}
-                onChange={(e) => setReplyEdit((p) => ({ ...p, counselor_reply: e.target.value }))}
-                placeholder="Pesan konfirmasi untuk siswa..."
-                className="w-full px-3 py-2 rounded-lg border border-[#E5E7EB] bg-white text-xs"
-              />
-              <div className="flex gap-2">
-                <button type="submit" className="px-4 py-2 rounded-lg bg-[#4B3B78] text-xs font-bold text-white">
+              <div className="actions">
+                <Button type="submit" variant="primary">
                   Simpan Konfirmasi
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
+                  variant="secondary"
                   onClick={() => setReplyEdit(null)}
-                  className="px-4 py-2 rounded-lg bg-white border border-[#E5E7EB] text-xs font-semibold"
                 >
                   Batal
-                </button>
+                </Button>
               </div>
-            </form>
+            </Panel>
           )}
 
-          <section className="rounded-[14px] border border-[#E5E7EB] bg-white p-5 space-y-3">
-            <h2 className="text-sm font-bold text-[#172033]">Daftar Pengajuan Konseling Siswa</h2>
+          <Panel
+            title="Daftar Pengajuan Konseling Siswa"
+            icon={<ClipboardText size={20} weight="duotone" aria-hidden="true" />}
+          >
             {appointments.length === 0 ? (
-              <p className="text-xs text-[#667085]">Belum ada pengajuan booking konseling masuk.</p>
+              <Tile tone="info" className="text-center text-sm text-[var(--text-muted)]">
+                Belum ada pengajuan booking konseling masuk.
+              </Tile>
             ) : (
-              <div className="space-y-2.5">
+              <div className="list">
                 {appointments.map((a) => (
-                  <div key={a.id} className="rounded-[10px] border border-[#E5E7EB] p-4 flex flex-col sm:flex-row justify-between gap-3">
-                    <div className="space-y-1">
+                  <Tile
+                    key={a.id}
+                    tone={a.urgency !== 'NORMAL' ? 'warning' : 'info'}
+                    className="flex flex-wrap items-center justify-between gap-3"
+                  >
+                    <div className="space-y-1 min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <strong className="text-xs text-[#172033]">{a.student_name} ({a.class_name || '-'})</strong>
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#EDEAF5] text-[#30264F]">{a.status}</span>
+                        <span className="list-title">{a.student_name} ({a.class_name || '-'})</span>
+                        <Badge tone="primary">{a.status}</Badge>
                         {a.urgency !== 'NORMAL' && (
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#FFF9F8] text-[#C0392B] border border-[#E6B8B3]">{a.urgency}</span>
+                          <Badge tone="danger">{a.urgency}</Badge>
                         )}
                       </div>
-                      <p className="text-xs font-semibold text-[#4B3B78]">{a.topic}</p>
-                      <p className="text-[11px] text-[#667085]">
+                      <p className="font-semibold m-0">{a.topic}</p>
+                      <p className="list-meta m-0">
                         Jadwal: {a.scheduled_date || a.preferred_date} ({a.scheduled_time || a.preferred_time || '-'}) · Pembina: {a.counselor_name || '-'}
                       </p>
                     </div>
-                    <div className="flex flex-wrap items-start gap-2 shrink-0">
-                      <button
+                    <div className="actions shrink-0">
+                      <Button
                         type="button"
+                        variant="tone"
+                        tone="info"
+                        size="sm"
                         onClick={() =>
                           setReplyEdit({
                             id: a.id,
@@ -542,85 +625,104 @@ export default function BKCounselorPanelPage() {
                             counselor_reply: a.counselor_reply || '',
                           })
                         }
-                        className="px-3 py-1.5 rounded-lg border border-[#E5E7EB] text-[11px] font-semibold hover:bg-[#EDEAF5]"
                       >
                         Atur Jadwal
-                      </button>
-                      <button
+                      </Button>
+                      <Button
                         type="button"
+                        variant="secondary"
+                        size="sm"
                         onClick={() => handleOpenRecordFromAppt(a)}
-                        className="px-3 py-1.5 rounded-lg bg-[#2E7D5B] text-[11px] font-bold text-white hover:bg-[#236348]"
+                        endIcon={<ArrowRight size={14} weight="bold" aria-hidden="true" />}
                       >
-                        Tulis Catatan Sesi →
-                      </button>
+                        Tulis Catatan Sesi
+                      </Button>
                     </div>
-                  </div>
+                  </Tile>
                 ))}
               </div>
             )}
-          </section>
+          </Panel>
         </div>
       )}
 
       {/* TAB 2: CATATAN PRIVAT VS RESUME */}
       {activeTab === 'catatan' && canCounsel && (
         <div className="space-y-5">
-          <form onSubmit={handleSaveRecord} className="rounded-[14px] border border-[#E5E7EB] bg-white p-5 space-y-4">
-            <h2 className="text-sm font-bold text-[#172033]">Buat Catatan Sesi Konseling (Pemisahan Privasi Ketat)</h2>
-
-            <div className="grid grid-cols-1 sm:grid-cols-5 gap-3">
-              <input
-                type="text"
-                required
-                placeholder="Nama Siswa *"
-                value={recForm.student_name}
-                onChange={(e) => setRecForm((p) => ({ ...p, student_name: e.target.value }))}
-                className="px-3 py-2 rounded-lg border border-[#E5E7EB] text-xs"
-              />
-              <input
-                type="text"
-                required
-                placeholder="NISN / ID SSO *"
-                value={recForm.student_nisn}
-                onChange={(e) => setRecForm((p) => ({ ...p, student_nisn: e.target.value }))}
-                className="px-3 py-2 rounded-lg border border-[#E5E7EB] text-xs"
-              />
-              <input
-                type="text"
-                placeholder="Kelas (cth: 8B)"
-                value={recForm.class_name}
-                onChange={(e) => setRecForm((p) => ({ ...p, class_name: e.target.value }))}
-                className="px-3 py-2 rounded-lg border border-[#E5E7EB] text-xs"
-              />
-              <select
-                value={recForm.category}
-                onChange={(e) => setRecForm((p) => ({ ...p, category: e.target.value }))}
-                className="px-3 py-2 rounded-lg border border-[#E5E7EB] text-xs"
-              >
-                {bkCategories.length === 0 ? (
-                  <option value="">Memuat kategori...</option>
-                ) : (
-                  bkCategories.map((c) => (
-                    <option key={c.value} value={c.value}>
-                      {c.label}
-                    </option>
-                  ))
-                )}
-              </select>
-              <input
-                type="date"
-                value={recForm.session_date}
-                onChange={(e) => setRecForm((p) => ({ ...p, session_date: e.target.value }))}
-                className="px-3 py-2 rounded-lg border border-[#E5E7EB] text-xs"
-              />
+          <Panel
+            as="form"
+            onSubmit={handleSaveRecord}
+            title="Buat Catatan Sesi Konseling (Pemisahan Privasi Ketat)"
+            icon={<ShieldCheck size={20} weight="duotone" aria-hidden="true" />}
+          >
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+              <div className="field">
+                <label className="label required">Nama Siswa</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="Nama lengkap siswa"
+                  value={recForm.student_name}
+                  onChange={(e) => setRecForm((p) => ({ ...p, student_name: e.target.value }))}
+                  className="input"
+                />
+              </div>
+              <div className="field">
+                <label className="label required">NISN / ID SSO</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="NISN atau ID SSO"
+                  value={recForm.student_nisn}
+                  onChange={(e) => setRecForm((p) => ({ ...p, student_nisn: e.target.value }))}
+                  className="input"
+                />
+              </div>
+              <div className="field">
+                <label className="label">Kelas</label>
+                <input
+                  type="text"
+                  placeholder="cth: 8B"
+                  value={recForm.class_name}
+                  onChange={(e) => setRecForm((p) => ({ ...p, class_name: e.target.value }))}
+                  className="input"
+                />
+              </div>
+              <div className="field">
+                <label className="label">Bidang Layanan</label>
+                <select
+                  value={recForm.category}
+                  onChange={(e) => setRecForm((p) => ({ ...p, category: e.target.value }))}
+                  className="select"
+                >
+                  {bkCategories.length === 0 ? (
+                    <option value="">Memuat kategori...</option>
+                  ) : (
+                    bkCategories.map((c) => (
+                      <option key={c.value} value={c.value}>
+                        {c.label}
+                      </option>
+                    ))
+                  )}
+                </select>
+              </div>
+              <div className="field">
+                <label className="label">Tanggal Sesi</label>
+                <input
+                  type="date"
+                  value={recForm.session_date}
+                  onChange={(e) => setRecForm((p) => ({ ...p, session_date: e.target.value }))}
+                  className="input"
+                />
+              </div>
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-              <div className="rounded-xl border border-[#E6B8B3] bg-[#FFF9F8] p-4 space-y-2">
-                <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-white text-[#C0392B] border border-[#E6B8B3]">
+              <Tile tone="danger" className="flex flex-col items-stretch gap-2">
+                <Badge tone="danger" className="self-start">
                   RAHASIA KHUSUS GURU BK · PRIVATE
-                </span>
-                <p className="text-[11px] text-[#C0392B]">
+                </Badge>
+                <p className="m-0 text-sm">
                   Catatan klinis/asesmen di bawah ini TIDAK PERNAH dikirim ke siswa maupun Kepala Sekolah.
                 </p>
                 <textarea
@@ -628,85 +730,93 @@ export default function BKCounselorPanelPage() {
                   value={recForm.private_counselor_notes}
                   onChange={(e) => setRecForm((p) => ({ ...p, private_counselor_notes: e.target.value }))}
                   placeholder="Catatan observasi rahasia khusus konselor BK..."
-                  className="w-full px-3 py-2 rounded-lg border border-[#E6B8B3] bg-white text-xs"
+                  className="textarea"
                 />
-              </div>
+              </Tile>
 
-              <div className="rounded-xl border border-[#B8DEC9] bg-[#F7FCF9] p-4 space-y-2">
-                <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-white text-[#2E7D5B] border border-[#B8DEC9]">
+              <Tile tone="success" className="flex flex-col items-stretch gap-2">
+                <Badge tone="success" className="self-start">
                   TERBUKA UNTUK SISWA · RESUME &amp; FEEDBACK
-                </span>
+                </Badge>
                 <textarea
                   rows={2}
                   value={recForm.student_resume}
                   onChange={(e) => setRecForm((p) => ({ ...p, student_resume: e.target.value }))}
                   placeholder="Resume sesi yang dapat dibaca siswa..."
-                  className="w-full px-3 py-2 rounded-lg border border-[#B8DEC9] bg-white text-xs"
+                  className="textarea"
                 />
                 <input
                   type="text"
                   value={recForm.student_feedback}
                   onChange={(e) => setRecForm((p) => ({ ...p, student_feedback: e.target.value }))}
                   placeholder="Feedback / pesan dukungan untuk siswa..."
-                  className="w-full px-3 py-2 rounded-lg border border-[#B8DEC9] bg-white text-xs"
+                  className="input"
                 />
                 <input
                   type="text"
                   value={recForm.follow_up_plan}
                   onChange={(e) => setRecForm((p) => ({ ...p, follow_up_plan: e.target.value }))}
                   placeholder="Rencana tindak lanjut bersama..."
-                  className="w-full px-3 py-2 rounded-lg border border-[#B8DEC9] bg-white text-xs"
+                  className="input"
                 />
-              </div>
+              </Tile>
             </div>
 
-            <button type="submit" className="px-4 py-2 rounded-lg bg-[#4B3B78] text-xs font-bold text-white hover:bg-[#3D2E66]">
-              Simpan Catatan Sesi Konseling
-            </button>
-          </form>
+            <div className="actions">
+              <Button type="submit" variant="primary">
+                Simpan Catatan Sesi Konseling
+              </Button>
+            </div>
+          </Panel>
 
-          <section className="rounded-[14px] border border-[#E5E7EB] bg-white p-5 space-y-3">
-            <h2 className="text-sm font-bold text-[#172033]">Arsip Catatan Konseling Guru BK</h2>
+          <Panel
+            title="Arsip Catatan Konseling Guru BK"
+            icon={<FileText size={20} weight="duotone" aria-hidden="true" />}
+          >
             {records.length === 0 ? (
-              <p className="text-xs text-[#667085]">Belum ada arsip catatan konseling.</p>
+              <Tile tone="info" className="text-center text-sm text-[var(--text-muted)]">
+                Belum ada arsip catatan konseling.
+              </Tile>
             ) : (
-              <div className="space-y-3">
+              <div className="list">
                 {records.map((r) => (
-                  <div key={r.id} className="rounded-[10px] border border-[#E5E7EB] p-4 space-y-2">
-                    <div className="flex justify-between text-xs">
-                      <strong>{r.student_name} ({r.class_name || '-'}) · {r.category}</strong>
-                      <span className="text-[#667085]">{r.session_date}</span>
+                  <div key={r.id} className="kv-panel space-y-3">
+                    <div className="flex flex-wrap justify-between gap-2">
+                      <span className="list-title">{r.student_name} ({r.class_name || '-'}) · {r.category}</span>
+                      <span className="list-meta">{r.session_date}</span>
                     </div>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-[11px]">
-                      <div className="rounded-lg bg-[#FFF9F8] border border-[#E6B8B3] p-2.5">
-                        <strong className="text-[#C0392B]">Private Notes BK:</strong>
-                        <p className="text-[#172033] mt-0.5 whitespace-pre-line">{r.private_counselor_notes || '-'}</p>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3 w-full">
+                      <div className="alert alert-danger flex-col gap-1">
+                        <strong>Private Notes BK:</strong>
+                        <p className="m-0 whitespace-pre-line">{r.private_counselor_notes || '-'}</p>
                       </div>
-                      <div className="rounded-lg bg-[#F7FCF9] border border-[#B8DEC9] p-2.5">
-                        <strong className="text-[#2E7D5B]">Resume Siswa:</strong>
-                        <p className="text-[#172033] mt-0.5 whitespace-pre-line">{r.student_resume || '-'}</p>
-                        {r.student_feedback && <p className="text-[#4B3B78] mt-1">Feedback: {r.student_feedback}</p>}
+                      <div className="alert alert-success flex-col gap-1">
+                        <strong>Resume Siswa:</strong>
+                        <p className="m-0 whitespace-pre-line">{r.student_resume || '-'}</p>
+                        {r.student_feedback && <p className="m-0 mt-1 font-medium">Feedback: {r.student_feedback}</p>}
                       </div>
                     </div>
                   </div>
                 ))}
               </div>
             )}
-          </section>
+          </Panel>
         </div>
       )}
 
       {/* TAB 3: PLOTTING GURU BK PER ROMBEL */}
       {activeTab === 'plotting' && (
         <div className="space-y-5">
-          <form onSubmit={handleSavePlot} className="rounded-[14px] border border-[#E5E7EB] bg-white p-5 space-y-4">
-            <h2 className="text-sm font-bold text-[#172033]">Atur Plotting 1-to-1 Guru BK Pembina Rombel</h2>
-            <p className="text-xs text-[#667085]">
-              Setiap rombel (kelas) dipetakan ke tepat satu Guru BK pembina aktif untuk menerima eskalasi darurat dan booking otomatis siswa kelas tersebut.
-            </p>
-            <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-              <div>
-                <label className="block text-[11px] font-semibold text-[#667085] mb-1">Nama Kelas / Rombel *</label>
+          <Panel
+            as="form"
+            onSubmit={handleSavePlot}
+            title="Atur Plotting 1-to-1 Guru BK Pembina Rombel"
+            subtitle="Setiap rombel (kelas) dipetakan ke tepat satu Guru BK pembina aktif untuk menerima eskalasi darurat dan booking otomatis siswa kelas tersebut."
+            icon={<UsersThree size={20} weight="duotone" aria-hidden="true" />}
+          >
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <div className="field">
+                <label className="label required">Nama Kelas / Rombel</label>
                 <input
                   type="text"
                   required
@@ -714,7 +824,7 @@ export default function BKCounselorPanelPage() {
                   placeholder="cth: 7A"
                   value={plotForm.class_name}
                   onChange={(e) => setPlotForm((p) => ({ ...p, class_name: e.target.value }))}
-                  className="w-full px-3 py-2 rounded-lg border border-[#E5E7EB] text-xs"
+                  className="input"
                 />
                 <datalist id="spenspra-classes">
                   {uniqueClasses.map((c) => (
@@ -722,8 +832,8 @@ export default function BKCounselorPanelPage() {
                   ))}
                 </datalist>
               </div>
-              <div>
-                <label className="block text-[11px] font-semibold text-[#667085] mb-1">Pilih Guru BK dari SSO</label>
+              <div className="field">
+                <label className="label">Pilih Guru BK dari SSO</label>
                 <select
                   value={plotForm.counselor_sso_id}
                   onChange={(e) => {
@@ -735,7 +845,7 @@ export default function BKCounselorPanelPage() {
                       counselor_nip: g ? g.nip || '' : p.counselor_nip,
                     }));
                   }}
-                  className="w-full px-3 py-2 rounded-lg border border-[#E5E7EB] text-xs"
+                  className="select"
                 >
                   <option value="">-- Pilih Guru / Isi Manual --</option>
                   {teachers.map((t) => (
@@ -745,8 +855,8 @@ export default function BKCounselorPanelPage() {
                   ))}
                 </select>
               </div>
-              <div>
-                <label className="block text-[11px] font-semibold text-[#667085] mb-1">Nama Guru BK *</label>
+              <div className="field">
+                <label className="label required">Nama Guru BK</label>
                 <input
                   type="text"
                   required
@@ -759,102 +869,110 @@ export default function BKCounselorPanelPage() {
                       counselor_sso_id: p.counselor_sso_id || `manual:${e.target.value}`,
                     }))
                   }
-                  className="w-full px-3 py-2 rounded-lg border border-[#E5E7EB] text-xs"
+                  className="input"
                 />
               </div>
-              <div>
-                <label className="block text-[11px] font-semibold text-[#667085] mb-1">NIP (Opsional)</label>
+              <div className="field">
+                <label className="label">NIP (Opsional)</label>
                 <input
                   type="text"
                   placeholder="NIP"
                   value={plotForm.counselor_nip}
                   onChange={(e) => setPlotForm((p) => ({ ...p, counselor_nip: e.target.value }))}
-                  className="w-full px-3 py-2 rounded-lg border border-[#E5E7EB] text-xs"
+                  className="input"
                 />
               </div>
             </div>
-            <button type="submit" className="px-4 py-2 rounded-lg bg-[#2E7D5B] text-xs font-bold text-white hover:bg-[#236348]">
-              Simpan Plotting Rombel
-            </button>
-          </form>
+            <div className="actions">
+              <Button type="submit" variant="primary">
+                Simpan Plotting Rombel
+              </Button>
+            </div>
+          </Panel>
 
-          <section className="rounded-[14px] border border-[#E5E7EB] bg-white p-5 space-y-3">
-            <h2 className="text-sm font-bold text-[#172033]">Daftar Plotting Rombel Aktif</h2>
+          <Panel
+            title="Daftar Plotting Rombel Aktif"
+            icon={<UsersThree size={20} weight="duotone" aria-hidden="true" />}
+          >
             {plots.length === 0 ? (
-              <p className="text-xs text-[#667085]">Belum ada plotting pembina BK per rombel.</p>
+              <Tile tone="primary" className="text-center text-sm text-[var(--text-muted)]">
+                Belum ada plotting pembina BK per rombel.
+              </Tile>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
                 {plots.map((pl) => (
-                  <div key={pl.id} className="rounded-[10px] border border-[#E5E7EB] p-3.5 flex justify-between gap-3">
-                    <div>
-                      <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#EDEAF5] text-[#30264F]">
+                  <Tile key={pl.id} tone="primary" className="flex items-start justify-between gap-3">
+                    <div className="space-y-1 min-w-0">
+                      <Badge tone="primary">
                         Kelas {pl.class_name}
-                      </span>
-                      <p className="text-xs font-bold text-[#172033] mt-1">{pl.counselor_name}</p>
-                      <p className="text-[11px] text-[#667085]">NIP {pl.counselor_nip || '-'}</p>
+                      </Badge>
+                      <div className="list-title">{pl.counselor_name}</div>
+                      <div className="list-meta">NIP {pl.counselor_nip || '-'}</div>
                     </div>
-                    <button
+                    <Button
                       type="button"
+                      variant="danger"
+                      size="sm"
                       onClick={() => setDeletePlotId(pl.id)}
-                      className="text-[11px] text-[#C0392B] hover:underline self-start"
+                      className="shrink-0"
                     >
                       Hapus
-                    </button>
-                  </div>
+                    </Button>
+                  </Tile>
                 ))}
               </div>
             )}
-          </section>
+          </Panel>
         </div>
       )}
 
       {/* TAB 4: LOG AKSES PRIVASI SAYA */}
       {activeTab === 'audit' && canCounsel && (
-        <section className="rounded-[14px] border border-[#E5E7EB] bg-white p-5 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 className="text-sm font-bold text-[#172033]">Log Audit Akses Privasi Konselor</h2>
-              <p className="text-xs text-[#667085]">
-                Hanya mencatat metadata akses (aksi, ID sumber daya, waktu, IP). Isi catatan konseling tidak pernah disimpan di log audit.
-              </p>
-            </div>
-            {bkConfig && (
-              <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#EDEAF5] text-[#30264F]">
+        <Panel
+          title="Log Audit Akses Privasi Konselor"
+          subtitle="Hanya mencatat metadata akses (aksi, ID sumber daya, waktu, IP). Isi catatan konseling tidak pernah disimpan di log audit."
+          icon={<ShieldCheck size={20} weight="duotone" aria-hidden="true" />}
+          badges={
+            bkConfig ? (
+              <Badge tone="primary">
                 Enkripsi Kolom: {bkConfig.encryption_enabled ? 'Aktif (AES-256-GCM)' : 'Belum dikonfigurasi'} · Retensi: {bkConfig.retention_days} hari
-              </span>
-            )}
-          </div>
+              </Badge>
+            ) : null
+          }
+        >
           {auditLogs.length === 0 ? (
-            <p className="text-xs text-[#667085]">Belum ada riwayat akses sensitif tercatat.</p>
+            <Tile tone="info" className="text-center text-sm text-[var(--text-muted)]">
+              Belum ada riwayat akses sensitif tercatat.
+            </Tile>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse text-xs">
+            <div className="overflow-x-auto border border-[var(--border)] rounded-[var(--radius-card)]">
+              <table className="table">
                 <thead>
-                  <tr className="border-b border-[#E5E7EB] text-[11px] text-[#667085]">
-                    <th className="py-2 pr-3">Waktu</th>
-                    <th className="py-2 pr-3">Aksi</th>
-                    <th className="py-2 pr-3">Sumber Daya</th>
-                    <th className="py-2">Alamat IP</th>
+                  <tr>
+                    <th>Waktu</th>
+                    <th>Aksi</th>
+                    <th>Sumber Daya</th>
+                    <th>Alamat IP</th>
                   </tr>
                 </thead>
                 <tbody>
                   {auditLogs.map((al) => (
-                    <tr key={al.id} className="border-b border-[#F3F4F6]">
-                      <td className="py-2 pr-3 whitespace-nowrap text-[#667085]">
+                    <tr key={al.id} className="is-hover">
+                      <td className="whitespace-nowrap">
                         {al.created_at ? new Date(al.created_at).toLocaleString('id-ID') : '-'}
                       </td>
-                      <td className="py-2 pr-3 font-semibold text-[#172033]">{al.action}</td>
-                      <td className="py-2 pr-3 text-[#4B3B78]">
+                      <td className="font-semibold">{al.action}</td>
+                      <td>
                         {al.resource_type} {al.resource_id ? `(${al.resource_id})` : ''}
                       </td>
-                      <td className="py-2 text-[#667085]">{al.ip_address || '-'}</td>
+                      <td>{al.ip_address || '-'}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
           )}
-        </section>
+        </Panel>
       )}
     </div>
     </AppShell>

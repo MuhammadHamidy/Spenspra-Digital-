@@ -1,13 +1,24 @@
 package http
 
 import (
+	"fmt"
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/rapor/rapor-be/libraries/responses"
 	"github.com/rapor/rapor-be/rapor/module/grades/domain"
 )
+
+func currentDefaultYearSemester() (string, string) {
+	now := time.Now()
+	y := now.Year()
+	if now.Month() >= time.July {
+		return fmt.Sprintf("%d/%d", y, y+1), "GANJIL"
+	}
+	return fmt.Sprintf("%d/%d", y-1, y), "GENAP"
+}
 
 type GradeHandler struct {
 	useCase domain.UseCase
@@ -115,11 +126,12 @@ func (h *GradeHandler) SaveDeadline(c *fiber.Ctx) error {
 // ===== Kunci Nilai & Log Handlers =====
 
 func (h *GradeHandler) GetLocks(c *fiber.Ctx) error {
+	defYear, defSem := currentDefaultYearSemester()
 	className := c.Query("class_name")
 	subjectCode := c.Query("subject_code")
 	assessmentType := c.Query("assessment_type", "PTS")
-	academicYear := c.Query("academic_year", "2025/2026")
-	semester := c.Query("semester", "GENAP")
+	academicYear := c.Query("academic_year", defYear)
+	semester := c.Query("semester", defSem)
 
 	if subjectCode != "" {
 		lock, err := h.useCase.GetLock(c.Context(), className, subjectCode, assessmentType, academicYear, semester)
@@ -174,8 +186,9 @@ func (h *GradeHandler) GetLogs(c *fiber.Ctx) error {
 // ===== Pengesahan Rapor Kepala Sekolah Handlers =====
 
 func (h *GradeHandler) GetEndorsements(c *fiber.Ctx) error {
-	academicYear := c.Query("academic_year", "2025/2026")
-	semester := c.Query("semester", "GENAP")
+	defYear, defSem := currentDefaultYearSemester()
+	academicYear := c.Query("academic_year", defYear)
+	semester := c.Query("semester", defSem)
 	list, err := h.useCase.GetEndorsements(c.Context(), academicYear, semester)
 	if err != nil {
 		return c.Status(http.StatusInternalServerError).JSON(responses.Fail("SERVER_ERROR", err.Error()))

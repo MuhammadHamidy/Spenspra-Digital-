@@ -2,7 +2,27 @@
 
 import { Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { ArrowLeft, WarningCircle } from '@phosphor-icons/react';
+import { PageBackgroundDecor } from '@/components/MotionPrimitives';
+import { Badge, Button, Panel, Tile } from '@/components/ui';
 import { tokenStorage } from '@/lib/common/tokenStorage';
+import { computeCurrentAcademicPeriod } from '@/lib/academicPeriod';
+
+function CallbackLoadingState() {
+  return (
+    <div className="callback-page overflow-hidden">
+      <PageBackgroundDecor />
+      <Panel className="callback-card">
+        <Badge tone="primary">Autentikasi SSO</Badge>
+        <Tile tone="primary" className="w-full flex flex-col items-center gap-2 text-center">
+          <span className="spinner" aria-hidden="true" />
+          <p className="list-title m-0">Menyelesaikan autentikasi SSO...</p>
+          <p className="hint m-0">Mohon tunggu sebentar, Anda sedang dialihkan.</p>
+        </Tile>
+      </Panel>
+    </div>
+  );
+}
 
 function SSOCallbackContent() {
   const router = useRouter();
@@ -70,10 +90,11 @@ function SSOCallbackContent() {
 
     if (academicYear || academicSemester || schoolKkm) {
       try {
+        const defPeriod = computeCurrentAcademicPeriod();
         const periodData = {
-          year: academicYear || '2025/2026',
-          semester: (academicSemester || 'GENAP').toUpperCase(),
-          kkm: Number(schoolKkm) || 75,
+          year: academicYear || defPeriod.year,
+          semester: (academicSemester || defPeriod.semester).toUpperCase(),
+          kkm: Number(schoolKkm) || defPeriod.kkm,
         };
         localStorage.setItem('spenspra_academic_period', JSON.stringify(periodData));
         if (schoolKkm) {
@@ -97,61 +118,45 @@ function SSOCallbackContent() {
   }, [router, searchParams]);
 
   if (error) {
+    const ssoLoginUrl =
+      typeof window !== 'undefined' && window.location.hostname.includes('spenspra.com')
+        ? 'https://sso.spenspra.com/login'
+        : typeof window !== 'undefined' && window.location.hostname.includes('spenspra.sch.id')
+          ? 'https://sso.spenspra.sch.id/login'
+          : (process.env.NEXT_PUBLIC_SSO_LOGIN_URL || 'http://sso.localhost/login');
+
     return (
-      <div className="min-h-[calc(100vh-12rem)] flex flex-col items-center justify-center text-center px-4">
-        <div className="max-w-md w-full bg-white p-6 rounded-2xl border border-red-200 shadow-sm text-center">
-          <div className="w-12 h-12 rounded-full bg-red-100 text-red-600 flex items-center justify-center mx-auto mb-3">
-            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-            </svg>
+      <div className="callback-page overflow-hidden">
+        <PageBackgroundDecor />
+        <Panel className="callback-card">
+          <Badge tone="danger">Autentikasi Gagal</Badge>
+          <Tile tone="danger" className="w-full flex flex-col items-center gap-2 text-center">
+            <span className="tile__icon" aria-hidden="true">
+              <WarningCircle size={20} weight="duotone" />
+            </span>
+            <h1 className="card-title m-0">Gagal Menyelesaikan Autentikasi</h1>
+            <p className="hint m-0">{error}</p>
+          </Tile>
+          <div className="actions justify-center">
+            <Button
+              href={ssoLoginUrl}
+              variant="primary"
+              startIcon={<ArrowLeft size={16} weight="duotone" aria-hidden="true" />}
+            >
+              Kembali ke Login SSO
+            </Button>
           </div>
-          <h3 className="text-sm font-bold text-slate-800 mb-1">Gagal Menyelesaikan Autentikasi</h3>
-          <p className="text-xs text-red-600 mb-4">{error}</p>
-          <a
-            href={
-              typeof window !== 'undefined' && window.location.hostname.includes('spenspra.com')
-                ? 'https://sso.spenspra.com/login'
-                : typeof window !== 'undefined' && window.location.hostname.includes('spenspra.sch.id')
-                ? 'https://sso.spenspra.sch.id/login'
-                : (process.env.NEXT_PUBLIC_SSO_LOGIN_URL || 'http://sso.localhost/login')
-            }
-            className="inline-flex items-center justify-center px-4 py-2 text-xs font-semibold rounded-lg bg-blue-600 text-white hover:bg-blue-700 transition"
-          >
-            Kembali ke Login SSO
-          </a>
-        </div>
+        </Panel>
       </div>
     );
   }
 
-  return (
-    <div className="min-h-[calc(100vh-12rem)] flex flex-col items-center justify-center text-center px-4">
-      <div className="flex flex-col items-center gap-3">
-        <div className="w-9 h-9 border-3 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
-        <div className="space-y-1">
-          <p className="text-sm font-semibold text-slate-800">Menyelesaikan autentikasi SSO...</p>
-          <p className="text-xs text-slate-400">Mohon tunggu sebentar, Anda sedang dialihkan.</p>
-        </div>
-      </div>
-    </div>
-  );
+  return <CallbackLoadingState />;
 }
 
 export default function SSOCallbackPage() {
   return (
-    <Suspense
-      fallback={
-        <div className="min-h-[calc(100vh-12rem)] flex flex-col items-center justify-center text-center px-4">
-          <div className="flex flex-col items-center gap-3">
-            <div className="w-9 h-9 border-3 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
-            <div className="space-y-1">
-              <p className="text-sm font-semibold text-slate-800">Menyelesaikan autentikasi SSO...</p>
-              <p className="text-xs text-slate-400">Mohon tunggu sebentar, Anda sedang dialihkan.</p>
-            </div>
-          </div>
-        </div>
-      }
-    >
+    <Suspense fallback={<CallbackLoadingState />}>
       <SSOCallbackContent />
     </Suspense>
   );

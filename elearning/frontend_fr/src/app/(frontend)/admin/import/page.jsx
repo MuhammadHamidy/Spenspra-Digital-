@@ -1,11 +1,23 @@
 'use client';
 
 import React, { useState } from 'react';
+import {
+  ArrowCounterClockwise,
+  CheckCircle,
+  CloudArrowUp,
+  DownloadSimple,
+  FileXls,
+  UploadSimple,
+  WarningCircle,
+} from '@phosphor-icons/react';
 import Button from '@/components/Button';
 import Modal from '@/components/Modal';
+import { useRevealOnScroll } from '@/components/MotionPrimitives';
+import { Badge, PageHeader, Panel, Tile } from '@/components/ui';
 import { attendanceApi } from '@/lib/attendanceApi';
 
 export default function BulkImportExcelPage() {
+  const workflowReveal = useRevealOnScroll();
   const [activeTab, setActiveTab] = useState('students'); // 'students' | 'teachers'
   const [file, setFile] = useState(null);
   const [isUploading, setIsUploading] = useState(false);
@@ -58,33 +70,37 @@ export default function BulkImportExcelPage() {
   };
 
   return (
-    <div className="max-w-5xl mx-auto space-y-6">
-      {/* Header */}
-      <div className="border-b border-slate-200 pb-4 flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-bold text-slate-900 tracking-tight">
-            Import Data Siswa dan Guru
-          </h1>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Unggah berkas Excel untuk menambahkan data ratusan siswa dan guru sekaligus secara otomatis ke sistem.
-          </p>
-        </div>
-
-        {result && (
-          <Button
-            variant="danger"
-            size="sm"
-            onClick={() => setIsRollbackModalOpen(true)}
-          >
-            Batalkan Impor Terakhir
-          </Button>
-        )}
-      </div>
+    <div className="page">
+      <PageHeader
+        badge="Administrator & Tim IT"
+        category="admin"
+        metaBadges={[
+          { label: 'Impor Massal Excel', tone: 'primary' },
+          { label: 'Format .xlsx / .xls', tone: 'info' },
+        ]}
+        title="Import Data Siswa dan Guru"
+        keyword="Siswa dan Guru"
+        subtitle="Unggah berkas Excel untuk menambahkan data ratusan siswa dan guru sekaligus secara otomatis ke sistem."
+        actions={
+          result && (
+            <Button
+              variant="danger"
+              size="sm"
+              startIcon={<ArrowCounterClockwise size={16} weight="duotone" aria-hidden="true" />}
+              onClick={() => setIsRollbackModalOpen(true)}
+            >
+              Batalkan Impor Terakhir
+            </Button>
+          )
+        }
+      />
 
       {/* Tab Selection */}
-      <div className="flex items-center gap-2 bg-slate-100 p-1.5 rounded-xl max-w-sm border border-slate-200">
+      <div className="tabs" role="tablist">
         <button
           type="button"
+          role="tab"
+          aria-selected={activeTab === 'students'}
           onClick={() => {
             setActiveTab('students');
             setFile(null);
@@ -92,16 +108,14 @@ export default function BulkImportExcelPage() {
             setErrorMsg(null);
             setValidationErrors([]);
           }}
-          className={`flex-1 py-2 px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer text-center ${
-            activeTab === 'students'
-              ? 'bg-white text-blue-700 shadow-xs'
-              : 'text-slate-600 hover:text-slate-900'
-          }`}
+          className={`tab ${activeTab === 'students' ? 'is-active' : ''}`}
         >
           Import Data Siswa
         </button>
         <button
           type="button"
+          role="tab"
+          aria-selected={activeTab === 'teachers'}
           onClick={() => {
             setActiveTab('teachers');
             setFile(null);
@@ -109,98 +123,98 @@ export default function BulkImportExcelPage() {
             setErrorMsg(null);
             setValidationErrors([]);
           }}
-          className={`flex-1 py-2 px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer text-center ${
-            activeTab === 'teachers'
-              ? 'bg-white text-blue-700 shadow-xs'
-              : 'text-slate-600 hover:text-slate-900'
-          }`}
+          className={`tab ${activeTab === 'teachers' ? 'is-active' : ''}`}
         >
           Import Data Guru
         </button>
       </div>
 
       {/* 2-Step Card Workflow */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+      <div ref={workflowReveal.ref} className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {/* Step 1: Template Guidance */}
-        <div className="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-xs space-y-4">
-          <div className="flex items-center gap-2.5">
-            <span className="w-6 h-6 rounded-full bg-blue-100 text-blue-700 font-bold text-xs flex items-center justify-center">
-              1
-            </span>
-            <h3 className="text-sm font-bold text-slate-900">Unduh Format Template</h3>
-          </div>
-          <p className="text-xs text-slate-500 leading-relaxed">
+        <Panel
+          title="Unduh Format Template"
+          icon={<FileXls size={20} weight="duotone" />}
+          badges={<Badge tone="primary">1</Badge>}
+          className={`flex flex-col reveal reveal-d0 ${workflowReveal.visible ? 'is-visible' : ''}`}
+        >
+          <p className="hint m-0">
             Pastikan berkas Excel yang diunggah mengikuti struktur kolom resmi agar validasi berjalan lancar.
           </p>
 
-          <button
-            type="button"
+          <Button
+            variant="secondary"
             onClick={() => handleDownloadTemplate(activeTab)}
-            className="w-full py-2.5 px-3 rounded-xl bg-slate-50 hover:bg-blue-50 border border-slate-200 hover:border-blue-300 text-blue-700 font-bold text-xs transition-all flex items-center justify-center gap-2 cursor-pointer shadow-xs"
+            startIcon={<DownloadSimple size={16} weight="duotone" aria-hidden="true" />}
+            className="w-full"
           >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-            </svg>
-            <span>Download Template {activeTab === 'students' ? 'Siswa' : 'Guru'}</span>
-          </button>
+            Download Template {activeTab === 'students' ? 'Siswa' : 'Guru'}
+          </Button>
 
-          <div className="bg-slate-50 p-3 rounded-xl border border-slate-200/80 text-[11px] text-slate-600 space-y-1">
-            <p className="font-semibold text-slate-800">Petunjuk Pengisian:</p>
+          <Tile tone="info" className="flex flex-col gap-2">
+            <div className="list-title">Petunjuk Pengisian:</div>
             {activeTab === 'students' ? (
-              <ul className="list-disc list-inside space-y-0.5">
+              <ul className="list-meta flex flex-col gap-1 m-0 pl-4">
                 <li>Kolom NISN wajib unik (10 digit).</li>
-                <li>Nama Siswa & Rombel (misal: VII-A, 7A, atau 8B).</li>
+                <li>Nama Siswa &amp; Rombel (misal: VII-A, 7A, atau 8B).</li>
                 <li>Jenis Kelamin: L atau P.</li>
               </ul>
             ) : (
-              <ul className="list-disc list-inside space-y-0.5">
+              <ul className="list-meta flex flex-col gap-1 m-0 pl-4">
                 <li>Kolom NIP wajib unik (18 digit).</li>
                 <li>Nama Lengkap dan Gelar.</li>
-                <li>Mata Pelajaran & Kelas Diampu.</li>
+                <li>Mata Pelajaran &amp; Kelas Diampu.</li>
               </ul>
             )}
-          </div>
-        </div>
+          </Tile>
+        </Panel>
 
         {/* Step 2: Upload Area */}
-        <div className="md:col-span-2 bg-white border border-slate-200/90 rounded-2xl p-5 shadow-xs space-y-4">
-          <div className="flex items-center gap-2.5">
-            <span className="w-6 h-6 rounded-full bg-blue-100 text-blue-700 font-bold text-xs flex items-center justify-center">
-              2
-            </span>
-            <h3 className="text-sm font-bold text-slate-900">
-              Unggah Berkas {activeTab === 'students' ? 'Siswa' : 'Guru'} (.xlsx)
-            </h3>
-          </div>
-
-          <form onSubmit={handleUpload} className="space-y-4">
-            <label className="border-2 border-dashed border-slate-300 hover:border-blue-500 bg-slate-50 hover:bg-blue-50/30 rounded-2xl p-8 flex flex-col items-center justify-center cursor-pointer transition-all group block">
-              <span className="mb-2 text-xs font-semibold text-slate-700">Berkas Excel {activeTab === 'students' ? 'Siswa' : 'Guru'}</span>
-              <div className="w-12 h-12 rounded-xl bg-blue-100 text-blue-600 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform">
-                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
-                </svg>
+        <Panel
+          title={`Unggah Berkas ${activeTab === 'students' ? 'Siswa' : 'Guru'} (.xlsx)`}
+          icon={<CloudArrowUp size={20} weight="duotone" />}
+          badges={<Badge tone="success">2</Badge>}
+          className={`md:col-span-2 flex flex-col reveal reveal-d1 ${workflowReveal.visible ? 'is-visible' : ''}`}
+        >
+          <form onSubmit={handleUpload} className="flex flex-col gap-4">
+            <label
+              htmlFor="bulk-import-excel-file"
+              className="dropzone"
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={(e) => {
+                e.preventDefault();
+                if (e.dataTransfer.files?.length) {
+                  handleFileChange({ target: { files: e.dataTransfer.files } });
+                }
+              }}
+            >
+              <span className="label">
+                Berkas Excel {activeTab === 'students' ? 'Siswa' : 'Guru'}
+              </span>
+              <div className="service-icon" aria-hidden="true">
+                <CloudArrowUp size={24} weight="duotone" />
               </div>
 
               {file ? (
                 <div className="text-center">
-                  <span className="text-xs font-bold text-blue-700 block">{file.name}</span>
-                  <span className="text-[11px] text-slate-500 tabular-nums">
+                  <div className="list-title">{file.name}</div>
+                  <div className="hint">
                     {(file.size / 1024).toFixed(1)} KB • Klik untuk mengganti berkas
-                  </span>
+                  </div>
                 </div>
               ) : (
                 <div className="text-center">
-                  <span className="text-xs font-bold text-slate-800 block">
+                  <div className="list-title">
                     Klik atau Seret Berkas Excel (.xlsx) ke Sini
-                  </span>
-                  <span className="text-[11px] text-slate-500 mt-1 block">
+                  </div>
+                  <div className="hint">
                     Mendukung format Microsoft Excel .xlsx atau .xls (Maks. 5 MB)
-                  </span>
+                  </div>
                 </div>
               )}
 
               <input
+                id="bulk-import-excel-file"
                 type="file"
                 accept=".xlsx, .xls"
                 onChange={handleFileChange}
@@ -208,82 +222,68 @@ export default function BulkImportExcelPage() {
               />
             </label>
 
-            <button
+            <Button
               type="submit"
+              variant="primary"
               disabled={!file || isUploading}
-              className={`w-full py-2.5 rounded-xl font-bold text-xs transition-all flex items-center justify-center gap-2 cursor-pointer shadow-sm ${
-                !file || isUploading
-                  ? 'bg-slate-200 text-slate-400 cursor-not-allowed'
-                  : 'bg-blue-600 hover:bg-blue-700 text-white'
-              }`}
+              loading={isUploading}
+              startIcon={<UploadSimple size={16} weight="duotone" aria-hidden="true" />}
+              className="w-full"
             >
-              {isUploading ? (
-                <>
-                  <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                  <span>Memproses Data Excel...</span>
-                </>
-              ) : (
-                <>
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
-                  </svg>
-                  <span>Proses & Simpan ke Basis Data</span>
-                </>
-              )}
-            </button>
+              {isUploading ? 'Memproses Data Excel...' : 'Proses & Simpan ke Basis Data'}
+            </Button>
           </form>
-        </div>
+        </Panel>
       </div>
 
       {/* Hasil Import Sukses */}
       {result && (
-        <div className="bg-emerald-50 border border-emerald-300 rounded-2xl p-5 space-y-3">
-          <div className="flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
-            <h4 className="text-sm font-bold text-emerald-900">
-              Impor Berkas Berhasil Diproses
-            </h4>
+        <div className="alert alert-success" role="status">
+          <CheckCircle size={20} weight="duotone" className="shrink-0 mt-0.5" aria-hidden="true" />
+          <div className="flex flex-col gap-1">
+            <strong>Impor Berkas Berhasil Diproses</strong>
+            <span>
+              Sebanyak <strong>{result.inserted ?? 0} data siswa</strong> berhasil diproses dan disimpan ke sistem presensi
+              {result.total_rows != null && ` dari ${result.total_rows} baris data`}.
+            </span>
           </div>
-          <p className="text-xs text-emerald-800">
-            Sebanyak <strong className="tabular-nums">{result.inserted ?? 0} data siswa</strong> berhasil diproses dan disimpan ke sistem presensi
-            {result.total_rows != null && ` dari ${result.total_rows} baris data`}.
-          </p>
         </div>
       )}
 
       {/* Error & Validation Details */}
       {errorMsg && (
-        <div className="bg-rose-50 border border-rose-300 rounded-2xl p-5 space-y-3">
-          <div className="flex items-center gap-2 text-rose-800">
-            <svg className="w-5 h-5 text-rose-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-            </svg>
-            <h4 className="text-sm font-bold">{errorMsg}</h4>
+        <Panel
+          title="Hasil Validasi Impor"
+          icon={<WarningCircle size={20} weight="duotone" />}
+        >
+          <div className="alert alert-danger" role="alert">
+            <WarningCircle size={20} weight="duotone" className="shrink-0 mt-0.5" aria-hidden="true" />
+            <strong>{errorMsg}</strong>
           </div>
 
           {validationErrors.length > 0 && (
-            <div className="mt-3 overflow-x-auto">
-              <table className="w-full text-left text-xs bg-white rounded-xl overflow-hidden border border-rose-200">
-                <thead className="bg-rose-100/70 text-rose-900">
+            <div className="overflow-x-auto border border-[var(--border)] rounded-[var(--radius-card)]">
+              <table className="table">
+                <thead>
                   <tr>
-                    <th className="py-2.5 px-3 font-semibold">Baris Excel</th>
-                    <th className="py-2.5 px-3 font-semibold">Kolom</th>
-                    <th className="py-2.5 px-3 font-semibold">Keterangan Kesalahan</th>
+                    <th>Baris Excel</th>
+                    <th>Kolom</th>
+                    <th>Keterangan Kesalahan</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-rose-100">
+                <tbody>
                   {validationErrors.map((err, idx) => (
-                    <tr key={idx} className="text-rose-800">
-                      <td className="py-2 px-3 tabular-nums font-bold">Baris {err.row}</td>
-                      <td className="py-2 px-3 font-medium">{err.column}</td>
-                      <td className="py-2 px-3">{err.error || err.message}</td>
+                    <tr key={idx}>
+                      <td><strong>Baris {err.row}</strong></td>
+                      <td>{err.column}</td>
+                      <td>{err.error || err.message}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
           )}
-        </div>
+        </Panel>
       )}
 
       {/* Modal Konfirmasi Rollback */}
@@ -291,6 +291,7 @@ export default function BulkImportExcelPage() {
         isOpen={isRollbackModalOpen}
         onClose={() => setIsRollbackModalOpen(false)}
         title="Konfirmasi Rollback Import"
+        size="sm"
         footerActions={
           <>
             <Button
@@ -315,9 +316,11 @@ export default function BulkImportExcelPage() {
           </>
         }
       >
-        <p className="text-xs text-slate-700 leading-relaxed">
-          Apakah Anda yakin ingin membatalkan (rollback) seluruh data yang baru diimpor? Tindakan ini akan menghapus baris data baru yang dimasukkan pada sesi import ini secara permanen.
-        </p>
+        <Tile tone="danger">
+          <p className="m-0">
+            Apakah Anda yakin ingin membatalkan (rollback) seluruh data yang baru diimpor? Tindakan ini akan menghapus baris data baru yang dimasukkan pada sesi import ini secara permanen.
+          </p>
+        </Tile>
       </Modal>
     </div>
   );

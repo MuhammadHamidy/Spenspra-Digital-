@@ -2,6 +2,7 @@ package http
 
 import (
 	"encoding/json"
+	"log"
 	"net/http"
 	"os"
 	"strconv"
@@ -12,6 +13,7 @@ import (
 	"github.com/gofiber/fiber/v2"
 	"github.com/rapor/rapor-be/libraries/middleware"
 	"github.com/rapor/rapor-be/libraries/responses"
+	"github.com/rapor/rapor-be/rapor/libraries/ssoclient"
 	"github.com/rapor/rapor-be/rapor/module/school_attendances/domain"
 )
 
@@ -48,6 +50,22 @@ func requireRaporAttendanceStaff(c *fiber.Ctx) error {
 func verifiedRaporAttendanceUserID(c *fiber.Ctx) string {
 	if v, ok := c.Locals(middleware.XUserIdKey).(string); ok && strings.TrimSpace(v) != "" {
 		return strings.Clone(strings.TrimSpace(v))
+	}
+	return ""
+}
+
+func ssoAuthHeaderFromCtx(c *fiber.Ctx) string {
+	if h := strings.TrimSpace(c.Get("Authorization")); h != "" {
+		return strings.Clone(h)
+	}
+	if tok, _ := c.Locals(middleware.XTokenKey).(string); strings.TrimSpace(tok) != "" {
+		return "Bearer " + strings.Clone(strings.TrimSpace(tok))
+	}
+	if tok := strings.TrimSpace(c.Cookies("access_token")); tok != "" {
+		return "Bearer " + strings.Clone(tok)
+	}
+	if tok := strings.TrimSpace(c.Cookies("perpusdig_auth_token")); tok != "" {
+		return "Bearer " + strings.Clone(tok)
 	}
 	return ""
 }
@@ -349,7 +367,8 @@ func (h *SchoolAttendanceHandler) DeleteClass(c *fiber.Ctx) error {
 }
 
 func (h *SchoolAttendanceHandler) GetTeachers(c *fiber.Ctx) error {
-	list, err := h.useCase.GetTeachers(c.Context())
+	ctx := ssoclient.WithAuthHeader(c.UserContext(), ssoAuthHeaderFromCtx(c))
+	list, err := h.useCase.GetTeachers(ctx)
 	if err != nil {
 		return c.Status(http.StatusInternalServerError).JSON(responses.Fail("INTERNAL_ERROR", err.Error()))
 	}
@@ -388,7 +407,8 @@ func (h *SchoolAttendanceHandler) DeleteTeacher(c *fiber.Ctx) error {
 
 func (h *SchoolAttendanceHandler) GetStudents(c *fiber.Ctx) error {
 	className := c.Query("class_name", "")
-	students, err := h.useCase.GetStudents(c.Context(), className)
+	ctx := ssoclient.WithAuthHeader(c.UserContext(), ssoAuthHeaderFromCtx(c))
+	students, err := h.useCase.GetStudents(ctx, className)
 	if err != nil {
 		return c.Status(http.StatusInternalServerError).JSON(responses.Fail("SERVER_ERROR", err.Error()))
 	}
@@ -396,7 +416,8 @@ func (h *SchoolAttendanceHandler) GetStudents(c *fiber.Ctx) error {
 }
 
 func (h *SchoolAttendanceHandler) GetRombel(c *fiber.Ctx) error {
-	list, err := h.useCase.GetRombel(c.Context())
+	ctx := ssoclient.WithAuthHeader(c.UserContext(), ssoAuthHeaderFromCtx(c))
+	list, err := h.useCase.GetRombel(ctx)
 	if err != nil {
 		return c.Status(http.StatusInternalServerError).JSON(responses.Fail("SERVER_ERROR", err.Error()))
 	}
@@ -404,8 +425,10 @@ func (h *SchoolAttendanceHandler) GetRombel(c *fiber.Ctx) error {
 }
 
 func (h *SchoolAttendanceHandler) SyncFromSSO(c *fiber.Ctx) error {
-	stats, err := h.useCase.SyncFromSSO(c.Context())
+	ctx := ssoclient.WithAuthHeader(c.UserContext(), ssoAuthHeaderFromCtx(c))
+	stats, err := h.useCase.SyncFromSSO(ctx)
 	if err != nil {
+		log.Printf("[school/sync-sso] gagal: %v", err)
 		return c.Status(http.StatusInternalServerError).JSON(responses.Fail("SYNC_FAILED", err.Error()))
 	}
 	h.invalidateClassesCache()

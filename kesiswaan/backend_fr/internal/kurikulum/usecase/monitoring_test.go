@@ -1,10 +1,15 @@
 package usecase
 
 import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 	"time"
 
 	"github.com/spenspra/kesiswaan-be/internal/kurikulum/domain"
+	"github.com/spenspra/kesiswaan-be/internal/ssoclient"
 )
 
 func TestComputeTeacherChecklist_SubmissionAndOverdueMatrix(t *testing.T) {
@@ -182,5 +187,301 @@ func TestComputeTeacherChecklist_SelectedTeachersAndDraftAllowed(t *testing.T) {
 	}
 	if rows[0].Cells["RPP"].Status != domain.CellSubmittedOnTime {
 		t.Fatalf("expected SUBMITTED_ON_TIME for draft when RequirePublished=false, got %s", rows[0].Cells["RPP"].Status)
+	}
+}
+
+func TestBuildTeacherFolders_CompletenessAndOrphanTeacher(t *testing.T) {
+	now := time.Date(2026, 12, 10, 8, 0, 0, 0, time.UTC)
+	teachers := []domain.TeacherIdentity{
+		{ID: "sso-1", Username: "ani", FullName: "Ani Suryani, S.Pd", Nip: "19800101"},
+		{ID: "sso-2", Username: "budi", FullName: "Budi Santoso, S.Pd", Nip: "19810202"},
+	}
+	docs := []domain.TeachingDocument{
+		{ID: "d1", TeacherSsoID: "sso-1", TeacherName: "Ani Suryani, S.Pd", DocType: "RPP", Status: domain.StatusPublished, Title: "RPP 1", SubjectName: "Matematika", UpdatedAt: now},
+		{ID: "d2", TeacherSsoID: "sso-1", TeacherName: "Ani Suryani, S.Pd", DocType: "MODUL_AJAR", Status: domain.StatusPublished, Title: "Modul 1", SubjectName: "Matematika", UpdatedAt: now},
+		{ID: "d3", TeacherSsoID: "sso-1", TeacherName: "Ani Suryani, S.Pd", DocType: "RPE", Status: domain.StatusDraft, Title: "RPE 1", SubjectName: "Umum", ExportedFilePath: "kurikulum/d3.pdf", UpdatedAt: now},
+		{ID: "d4", TeacherSsoID: "sso-2", TeacherName: "Budi Santoso, S.Pd", DocType: "RPP", Status: domain.StatusPublished, Title: "RPP IPS", SubjectName: "IPS", UpdatedAt: now},
+		{ID: "d5", TeacherSsoID: "sso-extra", TeacherName: "Guru Tamu, S.Pd", DocType: "LKPD", Status: domain.StatusPublished, Title: "LKPD 1", SubjectName: "IPA", UpdatedAt: now},
+	}
+
+	stats, folders := domain.BuildTeacherFolders(
+		teachers,
+		docs,
+		[]string{"RPP", "MODUL_AJAR", "RPE"},
+		false,
+		nil,
+	)
+
+	if stats.TotalTeachers != 3 || stats.CompleteTeachers != 1 || stats.IncompleteTeachers != 2 {
+		t.Fatalf("unexpected stats: %+v", stats)
+	}
+	if stats.TotalDocuments != 5 {
+		t.Fatalf("expected 5 total documents, got %d", stats.TotalDocuments)
+	}
+
+	byID := map[string]domain.TeacherFolderSummary{}
+	for _, f := range folders {
+		byID[f.TeacherSsoID] = f
+	}
+	ani := byID["sso-1"]
+	if !ani.IsComplete || ani.CompletedCount != 3 || ani.UploadedDocs != 1 || ani.CategoryCounts["RPE"] != 1 {
+		t.Fatalf("expected Ani complete with 3 categories & 1 upload, got %+v", ani)
+	}
+	budi := byID["sso-2"]
+	if budi.IsComplete || len(budi.MissingDocTypes) != 2 {
+		t.Fatalf("expected Budi incomplete missing 2 categories, got %+v", budi)
+	}
+	extra := byID["sso-extra"]
+	if extra.TeacherName != "Guru Tamu, S.Pd" || extra.CategoryCounts["LKPD"] != 1 {
+		t.Fatalf("expected orphan doc teacher folder included, got %+v", extra)
+	}
+}
+
+func TestListPublicTeacherFolders_SanitizesPIIAndOnlyPublished(t *testing.T) {
+	now := time.Date(2026, 12, 10, 9, 0, 0, 0, time.UTC)
+	repo := newStubSessionRepo()
+	_ = repo.Create(context.Background(), &domain.TeachingDocument{
+		ID:                "pub-1",
+		AcademicYear:      "2026/2027",
+		Semester:          "GANJIL",
+		TeacherSsoID:      "g-1",
+		TeacherName:       "Ibu Siti, S.Pd",
+		DocType:           "MODUL_AJAR",
+		Title:             "Modul Ajar Publik",
+		Status:            domain.StatusPublished,
+		IsSharedReference: true,
+		CreatedAt:         now,
+		UpdatedAt:         now,
+	})
+	_ = repo.Create(context.Background(), &domain.TeachingDocument{
+		ID:                "draft-1",
+		AcademicYear:      "2026/2027",
+		Semester:          "GANJIL",
+		TeacherSsoID:      "g-1",
+		TeacherName:       "Ibu Siti, S.Pd",
+		DocType:           "RPP",
+		Title:             "Draf Privat Guru",
+		Status:            domain.StatusDraft,
+		IsSharedReference: true,
+		CreatedAt:         now,
+		UpdatedAt:         now,
+	})
+
+	ssoSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/academic-period":
+			_ = json.NewEncoder(w).Encode(map[string]interface{}{
+				"success": true,
+				"data":    ssoclient.AcademicPeriod{Year: "2026/2027", Semester: "GANJIL"},
+			})
+		case "/api/public/teachers":
+			_ = json.NewEncoder(w).Encode(map[string]interface{}{
+				"success": true,
+				"data": []map[string]string{
+					{"id": "g-1", "full_name": "Ibu Siti, S.Pd"},
+				},
+			})
+		default:
+			_ = json.NewEncoder(w).Encode(map[string]interface{}{"success": true, "data": []interface{}{}})
+		}
+	}))
+	defer ssoSrv.Close()
+
+	uc := NewUseCase(repo, &stubAIProvider{}, ssoclient.NewClientWithURLs(ssoSrv.URL, ssoSrv.URL), nil, nil)
+	res, err := uc.ListPublicTeacherFolders(context.Background(), domain.TeacherFolderFilter{})
+	if err != nil {
+		t.Fatalf("ListPublicTeacherFolders failed: %v", err)
+	}
+	if len(res.Folders) != 1 {
+		t.Fatalf("expected 1 teacher folder, got %d", len(res.Folders))
+	}
+	if res.Folders[0].TotalDocs != 1 || res.Folders[0].Documents[0].ID != "pub-1" {
+		t.Fatalf("expected only published shared doc in public folder, got %+v", res.Folders[0].Documents)
+	}
+	if res.Folders[0].Nip != "" || res.Folders[0].Phone != "" {
+		t.Fatalf("expected zero PII (NIP/Phone) in public folder, got nip=%s phone=%s", res.Folders[0].Nip, res.Folders[0].Phone)
+	}
+	if _, _, _, dlErr := uc.DownloadPublicUploadedDocument(context.Background(), "draft-1"); dlErr == nil {
+		t.Fatalf("expected error downloading unpublished draft publicly")
+	}
+}
+
+func TestListTeacherFolders_RegularTeacherOnlySeesOwnFolder(t *testing.T) {
+	now := time.Date(2026, 12, 10, 9, 0, 0, 0, time.UTC)
+	repo := newStubSessionRepo()
+	_ = repo.Create(context.Background(), &domain.TeachingDocument{
+		ID:                "doc-hamid",
+		AcademicYear:      "2026/2027",
+		Semester:          "GANJIL",
+		TeacherSsoID:      "g-hamid",
+		TeacherName:       "hamid",
+		DocType:           "RPP",
+		Title:             "RPP Informatika",
+		Status:            domain.StatusDraft,
+		IsSharedReference: false,
+		CreatedAt:         now,
+		UpdatedAt:         now,
+	})
+	_ = repo.Create(context.Background(), &domain.TeachingDocument{
+		ID:                "doc-other",
+		AcademicYear:      "2026/2027",
+		Semester:          "GANJIL",
+		TeacherSsoID:      "g-other",
+		TeacherName:       "Guru Lain",
+		DocType:           "MODUL_AJAR",
+		Title:             "Modul Orang Lain",
+		Status:            domain.StatusPublished,
+		IsSharedReference: true,
+		CreatedAt:         now,
+		UpdatedAt:         now,
+	})
+
+	ssoSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/academic-period":
+			_ = json.NewEncoder(w).Encode(map[string]interface{}{
+				"success": true,
+				"data":    ssoclient.AcademicPeriod{Year: "2026/2027", Semester: "GANJIL"},
+			})
+		case "/api/master/people":
+			_ = json.NewEncoder(w).Encode(map[string]interface{}{
+				"success": true,
+				"data": []ssoclient.Person{
+					{ID: "g-hamid", FullName: "hamid", NIP: "123123", PersonType: "GURU", IsActive: true},
+					{ID: "g-kep", FullName: "kep", NIP: "98889", PersonType: "KEPALA_SEKOLAH", IsActive: true},
+					{ID: "g-other", FullName: "Guru Lain", NIP: "77777", PersonType: "GURU", IsActive: true},
+				},
+			})
+		default:
+			_ = json.NewEncoder(w).Encode(map[string]interface{}{"success": true, "data": []interface{}{}})
+		}
+	}))
+	defer ssoSrv.Close()
+
+	uc := NewUseCase(repo, &stubAIProvider{}, ssoclient.NewClientWithURLs(ssoSrv.URL, ssoSrv.URL), nil, nil)
+
+	// Regular teacher should ONLY see their own folder (no kepsek, no other teacher).
+	guruRes, err := uc.ListTeacherFolders(context.Background(), domain.TeacherFolderFilter{
+		ActorID:       "g-hamid",
+		ActorUsername: "hamid",
+		ActorName:     "hamid",
+		ActorRole:     "GURU",
+	})
+	if err != nil {
+		t.Fatalf("ListTeacherFolders(GURU) failed: %v", err)
+	}
+	if len(guruRes.Folders) != 1 || guruRes.Folders[0].TeacherSsoID != "g-hamid" {
+		t.Fatalf("expected only hamid folder for GURU, got %+v", guruRes.Folders)
+	}
+	if guruRes.Folders[0].TotalDocs != 1 || guruRes.Folders[0].Documents[0].ID != "doc-hamid" {
+		t.Fatalf("expected only hamid doc, got %+v", guruRes.Folders[0].Documents)
+	}
+
+	// Admin/Wakakur should see GURU folders (excluding KEPALA_SEKOLAH).
+	adminRes, err := uc.ListTeacherFolders(context.Background(), domain.TeacherFolderFilter{
+		ActorID:   "adm-1",
+		ActorName: "Admin",
+		ActorRole: "WAKA_KURIKULUM",
+	})
+	if err != nil {
+		t.Fatalf("ListTeacherFolders(WAKA_KURIKULUM) failed: %v", err)
+	}
+	if len(adminRes.Folders) != 2 {
+		t.Fatalf("expected 2 teacher folders (excluding kepsek), got %+v", adminRes.Folders)
+	}
+	for _, f := range adminRes.Folders {
+		if f.TeacherName == "kep" {
+			t.Fatalf("expected kepsek folder excluded, got %+v", f)
+		}
+	}
+}
+
+func TestEndToEndWorkflow_AssignmentDraftVsPublishedAndSubjectFilter(t *testing.T) {
+	now := time.Date(2026, 12, 20, 10, 0, 0, 0, time.UTC)
+	dueFuture := now.Add(72 * time.Hour)
+
+	assignment := &domain.DocumentAssignment{
+		ID:               "assign-e2e-1",
+		Title:            "Wajib Perangkat Bahasa Indonesia Ganjil",
+		AcademicYear:     "2026/2027",
+		Semester:         "GANJIL",
+		RequiredDocTypes: domain.StringSlice{domain.DocTypeCover, domain.DocTypeKKTP, domain.DocTypePromes},
+		TargetScope:      domain.TargetScopeAllTeachers,
+		SubjectCode:      "BIND",
+		DueDate:          dueFuture,
+		RequirePublished: true,
+		IsActive:         true,
+	}
+
+	teachers := []domain.TeacherIdentity{
+		{ID: "guru-1", Username: "198705122015031002", FullName: "Hamid, S.Pd", Nip: "198705122015031002"},
+	}
+
+	// Step 1: Guru baru punya KKTP berstatus DRAFT (dan KKTP MTK published) -> tidak boleh dihitung selesai
+	docsStep1 := []domain.TeachingDocument{
+		{
+			ID:           "doc-draft-kktp",
+			AcademicYear: "2026/2027",
+			Semester:     "GANJIL",
+			SubjectCode:  "BIND",
+			TeacherSsoID: "guru-1",
+			TeacherName:  "Hamid, S.Pd",
+			DocType:      domain.DocTypeKKTP,
+			Title:        "KKTP B. Indonesia (Draft)",
+			Status:       domain.StatusDraft,
+			CreatedAt:    now,
+			UpdatedAt:    now,
+		},
+		{
+			ID:           "doc-other-subject",
+			AcademicYear: "2026/2027",
+			Semester:     "GANJIL",
+			SubjectCode:  "MTK",
+			TeacherSsoID: "guru-1",
+			TeacherName:  "Hamid, S.Pd",
+			DocType:      domain.DocTypeKKTP,
+			Title:        "KKTP Matematika (Published)",
+			Status:       domain.StatusPublished,
+			CreatedAt:    now,
+			UpdatedAt:    now,
+		},
+	}
+
+	sum1, rows1 := domain.ComputeTeacherChecklist(assignment, teachers, docsStep1, nil, now)
+	if sum1.CompleteTeachers != 0 || rows1[0].IsComplete {
+		t.Fatalf("expected 0 complete when only DRAFT or wrong subject exists, got %+v", rows1[0])
+	}
+	if rows1[0].Cells[domain.DocTypeKKTP].Status != domain.CellDraftOnly {
+		t.Fatalf("expected DRAFT_ONLY for KKTP, got %s", rows1[0].Cells[domain.DocTypeKKTP].Status)
+	}
+	if rows1[0].Cells[domain.DocTypeCover].Status != domain.CellPending {
+		t.Fatalf("expected PENDING for COVER, got %s", rows1[0].Cells[domain.DocTypeCover].Status)
+	}
+
+	// Step 2: Guru menerbitkan (PUBLISHED) COVER, KKTP, PROMES untuk mapel BIND
+	docsStep2 := []domain.TeachingDocument{
+		{
+			ID: "doc-cover", AcademicYear: "2026/2027", Semester: "GANJIL", SubjectCode: "BIND",
+			TeacherSsoID: "guru-1", TeacherName: "Hamid, S.Pd", DocType: domain.DocTypeCover,
+			Title: "Cover B. Indonesia", Status: domain.StatusPublished, CreatedAt: now, UpdatedAt: now,
+		},
+		{
+			ID: "doc-kktp-pub", AcademicYear: "2026/2027", Semester: "GANJIL", SubjectCode: "BIND",
+			TeacherSsoID: "guru-1", TeacherName: "Hamid, S.Pd", DocType: domain.DocTypeKKTP,
+			Title: "KKTP B. Indonesia", Status: domain.StatusPublished, CreatedAt: now, UpdatedAt: now,
+		},
+		{
+			ID: "doc-promes-pub", AcademicYear: "2026/2027", Semester: "GANJIL", SubjectCode: "BIND",
+			TeacherSsoID: "guru-1", TeacherName: "Hamid, S.Pd", DocType: domain.DocTypePromes,
+			Title: "Promes B. Indonesia", Status: domain.StatusPublished, CreatedAt: now, UpdatedAt: now,
+		},
+	}
+
+	sum2, rows2 := domain.ComputeTeacherChecklist(assignment, teachers, docsStep2, nil, now)
+	if sum2.CompleteTeachers != 1 || !rows2[0].IsComplete || rows2[0].ProgressPercent != 100 {
+		t.Fatalf("expected 100%% completion after publishing all required BIND docs, got sum=%+v row=%+v", sum2, rows2[0])
+	}
+	if rows2[0].Cells[domain.DocTypePromes].Status != domain.CellSubmittedOnTime {
+		t.Fatalf("expected SUBMITTED_ON_TIME for PROMES, got %s", rows2[0].Cells[domain.DocTypePromes].Status)
 	}
 }

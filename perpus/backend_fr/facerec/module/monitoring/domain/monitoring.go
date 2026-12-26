@@ -1,9 +1,16 @@
 package domain
 
-import "context"
+import (
+	"context"
+	"time"
+)
 
 // LibrarySummary is the consolidated executive dashboard payload for Kepala Sekolah.
 type LibrarySummary struct {
+	Period       string `json:"period,omitempty"`
+	PeriodLabel  string `json:"period_label,omitempty"`
+	PeriodVisits int64  `json:"period_visits"`
+
 	// Loan metrics
 	TotalActiveLoans  int64   `json:"total_active_loans"`
 	TotalOverdueLoans int64   `json:"total_overdue_loans"`
@@ -50,7 +57,17 @@ type Repository interface {
 	GetMonthlyTrend(ctx context.Context, months int) ([]MonthlyStat, error)
 }
 
+// PeriodRepository is an optional extension for period-filtered attendance counts.
+type PeriodRepository interface {
+	GetPeriodVisitCount(ctx context.Context, since time.Time) (int64, error)
+}
+
 // UseCase defines the monitoring use-case interface.
 type UseCase interface {
 	GetSummary(ctx context.Context) (*LibrarySummary, error)
+}
+
+// PeriodUseCase is an optional extension for period-filtered monitoring summaries.
+type PeriodUseCase interface {
+	GetSummaryByPeriod(ctx context.Context, period string) (*LibrarySummary, error)
 }

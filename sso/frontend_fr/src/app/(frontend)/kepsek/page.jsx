@@ -1,532 +1,1047 @@
 'use client';
 
-import React, { Suspense, useCallback, useEffect, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import {
+  ArrowClockwise,
+  DownloadSimple,
+  WarningCircle,
+} from '@phosphor-icons/react';
 import { useAuth } from '@/lib/features/auth/presentation/useAuth';
-import { getRole, isPrincipalRole } from '@/lib/access/portalAccess';
+import { getRole, isPrincipalRole, isTeacherPortalRole } from '@/lib/access/portalAccess';
+import { useAdminAccess } from '@/lib/features/adminAccess/useAdminAccess';
 import { buildPortalAppUrl } from '@/lib/features/adminAccess/crossAppUrl';
 import { executiveApi } from '@/lib/features/kepsek/executiveApi';
+import {
+  AttendanceBarChart,
+  HorizontalBarList,
+  MonthlyVisitsLineChart,
+} from '@/components/kepsek/KepsekCharts';
+
+const T = {
+  primary: '#5B4BA8',
+  primaryHover: '#4A3C8F',
+  bg: '#F6F5FC',
+  surface: '#FFFFFF',
+  border: '#E3E1F0',
+  text: '#1E1B3A',
+  muted: '#5F5B78',
+  success: '#16794C',
+  warning: '#A66300',
+  warningBg: '#FFF4DF',
+  warningBorder: '#F2DCAB',
+  danger: '#B42318',
+  dangerBg: '#FEF3F2',
+};
+
+const CARD = {
+  background: T.surface,
+  border: `1px solid ${T.border}`,
+  borderRadius: '14px',
+};
+
+const NAV_ITEMS = [
+  { id: 'ringkasan', label: 'Ringkasan' },
+  { id: 'perangkat', label: 'Perangkat ajar' },
+  { id: 'kehadiran', label: 'Kehadiran' },
+  { id: 'perpus', label: 'Perpus' },
+  { id: 'ujian', label: 'Ujian dan kesiswaan' },
+  { id: 'karya', label: 'Karya tulis' },
+];
+
+const PERIOD_OPTIONS = [
+  { id: 'week', label: 'Minggu ini' },
+  { id: 'month', label: 'Bulan ini' },
+  { id: 'semester', label: 'Semester ini' },
+];
+
+function formatTodayIndo() {
+  try {
+    return new Date().toLocaleDateString('id-ID', {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    });
+  } catch {
+    return '';
+  }
+}
+
+function formatSemesterLabel(exec) {
+  if (!exec?.academic_year) return 'Kepala Sekolah';
+  const sem = String(exec.semester || '').toUpperCase() === 'GENAP' ? 'Genap' : 'Ganjil';
+  return `Kepala Sekolah · Semester ${sem} ${exec.academic_year}`;
+}
+
+function KpiCard({ label, value, subtext, subColor, loading, error }) {
+  return (
+    <div className="p-5 flex flex-col justify-between gap-2 min-w-0" style={CARD}>
+      <span className="text-xs font-medium" style={{ color: T.muted }}>
+        {label}
+      </span>
+      {loading ? (
+        <div className="h-9 w-24 rounded-lg animate-pulse" style={{ background: '#EFEDF8' }} />
+      ) : error ? (
+        <strong className="text-xl font-bold m-0" style={{ color: T.danger }}>
+          Gagal dimuat
+        </strong>
+      ) : (
+        <strong className="text-[28px] leading-tight font-bold tracking-tight tabular-nums" style={{ color: T.text }}>
+          {value}
+        </strong>
+      )}
+      <span className="text-xs leading-snug" style={{ color: subColor || T.muted }}>
+        {loading ? 'Memuat data...' : error ? error : subtext}
+      </span>
+    </div>
+  );
+}
+
+function PanelCard({ title, action, children, className = '' }) {
+  return (
+    <section className={`p-5 sm:p-6 space-y-4 ${className}`.trim()} style={CARD}>
+      {(title || action) && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {title && (
+            <h2 className="text-[15px] font-semibold m-0" style={{ color: T.text }}>
+              {title}
+            </h2>
+          )}
+          {action}
+        </div>
+      )}
+      {children}
+    </section>
+  );
+}
 
 function KepsekDashboardContent() {
   const router = useRouter();
-  const { user, loading } = useAuth();
+  const { user, loading: authLoading } = useAuth();
+  const { access, loading: accessLoading } = useAdminAccess(user);
   const role = getRole(user);
-  const allowed = isPrincipalRole(role);
+  const allowed = isPrincipalRole(role, access);
 
-  const [activePillar, setActivePillar] = useState('all'); // all | p1 | p2 | p3 | p4 | p5
+  const [activeTab, setActiveTab] = useState('ringkasan');
+  const [period, setPeriod] = useState('semester');
   const [data, setData] = useState(null);
-  const [fetching, setFetching] = useState(true);
-  const [previewItem, setPreviewItem] = useState(null); // { kind, title, subtitle, body }
+  const [fetching, setFetching] = useState(false);
+  const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
+  const [pdfNotice, setPdfNotice] = useState(null);
+  const [previewWork, setPreviewWork] = useState(null);
 
   useEffect(() => {
-    if (!loading && !user) {
+    if (!authLoading && !user) {
       router.replace('/login?app=kepsek');
     }
-  }, [loading, user, router]);
+  }, [authLoading, user, router]);
 
-  const loadAll = useCallback(async () => {
-    if (!user || !allowed) return;
+  const loadAll = useCallback(async (targetPeriod = period) => {
+    if (!user || !allowed) {
+      setFetching(false);
+      return;
+    }
     setFetching(true);
+    setPdfNotice(null);
     try {
-      const res = await executiveApi.fetchAllFivePillars();
+      const res = await executiveApi.fetchDashboard(targetPeriod);
       setData(res);
     } finally {
       setFetching(false);
+      setHasLoadedOnce(true);
     }
-  }, [user, allowed]);
+  }, [user, allowed, period]);
 
   useEffect(() => {
-    loadAll();
-  }, [loadAll]);
+    if (authLoading || accessLoading) return;
+    if (!user || !allowed) {
+      setFetching(false);
+      return;
+    }
+    loadAll(period);
+  }, [authLoading, accessLoading, user, allowed, period, loadAll]);
 
-  if (loading || !user) {
-    return <div className="p-8 text-center text-xs text-neutral-700">Memuat Dashboard Eksekutif Kepala Sekolah...</div>;
-  }
+  const exec = data?.executive || null;
+  const perpus = data?.perpus || null;
+  const cbtScores = data?.cbtScores || null;
+  const exams = Array.isArray(data?.exams) ? data.exams : [];
+  const documents = Array.isArray(data?.documents) ? data.documents : [];
+  const journals = Array.isArray(data?.journals) ? data.journals : [];
+  const literary = data?.literary || { summary: null, published: [] };
+  const sources = data?.sources || {};
 
-  if (!allowed) {
+  const kesiswaanLoading = (!hasLoadedOnce && fetching) || (fetching && !data);
+  const isInitialLoading = fetching && !data;
+
+  const periodObj = PERIOD_OPTIONS.find((p) => p.id === period) || PERIOD_OPTIONS[2];
+
+  const attendance = exec?.student_attendance || { has_data: false, daily_5_days: [] };
+  const teacherPresence = exec?.teacher_presence || {
+    has_data: false,
+    completed_teachers: 0,
+    scheduled_teachers: 0,
+    pending_teachers: 0,
+    unfinished_journals_count: 0,
+  };
+  const curriculum = exec?.curriculum || {
+    has_data: false,
+    complete_teachers: 0,
+    total_teachers: 0,
+    incomplete_teachers: 0,
+    overdue_teachers: 0,
+    pending_principal_approvals: 0,
+    published_docs: 0,
+    total_docs: 0,
+    by_subject: [],
+  };
+  const kesiswaan = exec?.kesiswaan || {
+    achievements_count: 0,
+    violations_count: 0,
+    high_point_students_count: 0,
+    high_point_threshold: 25,
+    recent_achievements: [],
+    bk_privacy_note: 'Data konseling BK tidak ditampilkan per siswa.',
+  };
+
+  // Item nyata yang benar-benar memerlukan tindak lanjut (tanpa tombol pengingat)
+  const actionItems = useMemo(() => {
+    const items = [];
+    if (curriculum.pending_principal_approvals > 0) {
+      items.push({
+        id: 'ttd-kepsek',
+        text: `${curriculum.pending_principal_approvals} Modul Ajar menunggu persetujuan & tanda tangan pengesahan Anda.`,
+        ctaLabel: 'Tinjau & TTD Pengesahan',
+        href: buildPortalAppUrl('kesiswaan', '/kurikulum/perangkat', user),
+        isPrimary: true,
+      });
+    }
+    if (teacherPresence.unfinished_journals_count > 0) {
+      items.push({
+        id: 'jurnal-belum',
+        text: `${teacherPresence.unfinished_journals_count} kelas belum ditutup atau jurnal mengajarnya belum diisi.`,
+        ctaLabel: 'Lihat kehadiran',
+        onClick: () => setActiveTab('kehadiran'),
+      });
+    }
+    if (curriculum.incomplete_teachers > 0) {
+      items.push({
+        id: 'perangkat-belum',
+        text: `${curriculum.incomplete_teachers} guru belum melengkapi perangkat ajar${curriculum.overdue_teachers > 0 ? ` (${curriculum.overdue_teachers} melewati tenggat)` : ''}.`,
+        ctaLabel: 'Lihat perangkat ajar',
+        onClick: () => setActiveTab('perangkat'),
+      });
+    }
+    if ((perpus?.total_overdue_loans || 0) > 0) {
+      items.push({
+        id: 'perpus-telat',
+        text: `${perpus.total_overdue_loans} peminjaman buku perpustakaan melewati batas pengembalian.`,
+        ctaLabel: 'Lihat perpustakaan',
+        onClick: () => setActiveTab('perpus'),
+      });
+    }
+    return items;
+  }, [curriculum, teacherPresence, perpus, user]);
+
+  // Aktivitas terbaru gabungan dari data asli
+  const recentActivities = useMemo(() => {
+    const list = [];
+    if (Array.isArray(exec?.recent_activities)) {
+      exec.recent_activities.forEach((a) => list.push(a));
+    }
+    if (Array.isArray(literary.published) && literary.published.length > 0) {
+      const latest = literary.published[0];
+      list.push({
+        kind: 'karya',
+        title: `${literary.published.length} karya tulis siswa & guru lolos kurasi`,
+        subtitle: latest?.title || '',
+        timestamp: latest?.published_at || latest?.created_at || '',
+      });
+    }
+    return list.slice(0, 6);
+  }, [exec, literary]);
+
+  const handleDownloadPdf = async () => {
+    if (downloadingPdf) return;
+    setDownloadingPdf(true);
+    setPdfNotice(null);
+    try {
+      await executiveApi.downloadReportPdf(period, {
+        period_label: periodObj.label,
+        school_name: 'SMP Negeri 1 Prambon',
+        principal_name: user?.fullName || user?.full_name || user?.name || 'Kepala Sekolah',
+        perpus_visits: perpus?.period_visits ?? perpus?.total_all_visits ?? 0,
+        perpus_overdue: perpus?.total_overdue_loans ?? 0,
+        perpus_trend: Array.isArray(perpus?.monthly_visit_trend) ? perpus.monthly_visit_trend : [],
+        cbt_scores: Array.isArray(cbtScores?.grades)
+          ? cbtScores.grades.map((g) => ({
+              label: g.label,
+              average_score: g.average_score,
+              attempt_count: g.attempt_count,
+            }))
+          : [],
+        literary_count: literary?.published?.length || 0,
+      });
+      setPdfNotice({ type: 'success', text: `Laporan PDF (${periodObj.label}) berhasil diunduh.` });
+    } catch (err) {
+      setPdfNotice({ type: 'error', text: err?.message || 'Gagal mengunduh laporan PDF.' });
+    } finally {
+      setDownloadingPdf(false);
+    }
+  };
+
+  if (authLoading || (!user && !authLoading) || accessLoading) {
     return (
-      <div className="max-w-lg mx-auto rounded-xl border border-[#E6B8B3] bg-danger-50 p-6 text-center space-y-3">
-        <h1 className="text-base font-bold text-danger-500">Akses Eksekutif Kepala Sekolah</h1>
-        <p className="text-xs text-neutral-700">
-          Halaman pemantauan terpadu 5 pilar ini dikhususkan untuk akun Kepala Sekolah.
-        </p>
-        <Link href="/" className="inline-block px-4 py-2 rounded-md bg-primary-700 text-xs font-bold text-white">
-          Kembali ke Beranda
-        </Link>
+      <div className="min-h-[60vh] flex items-center justify-center px-4" style={{ background: T.bg }}>
+        <p className="text-sm m-0" style={{ color: T.muted }}>Memuat halaman Kepala Sekolah...</p>
       </div>
     );
   }
 
-  const p1 = data?.pilar1Kurikulum || { documents: [], folders: [] };
-  const p2 = data?.pilar2Presensi || { journals: [], dutySchedules: [], waLogs: [] };
-  const p3 = data?.pilar3Perpus || {};
-  const p4 = data?.pilar4CbtKesiswaan || { exams: [], tatibSummary: {}, achievements: [] };
-  const p5 = data?.pilar5KaryaTulis || { summary: {}, published: [] };
+  if (!allowed) {
+    return (
+      <div className="min-h-[60vh] flex items-center justify-center px-4" style={{ background: T.bg }}>
+        <div className="max-w-md w-full p-6 text-center space-y-4" style={CARD}>
+          <p className="text-sm font-medium m-0" style={{ color: T.danger }}>
+            Halaman ringkasan ini dikhususkan untuk akun Kepala Sekolah.
+          </p>
+          <Link
+            href="/"
+            className="inline-flex items-center justify-center px-4 h-9 rounded-lg text-xs font-semibold no-underline"
+            style={{ background: T.primary, color: '#FFFFFF' }}
+          >
+            Kembali ke Beranda
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
-  const publishedDocsCount = p1.documents.filter((d) => String(d.status || '').toUpperCase() === 'PUBLISHED').length;
-  const waSentCount = p2.waLogs.filter((l) => String(l.status || '').toUpperCase() === 'SENT').length;
+  const attendanceDeltaText = (() => {
+    if (!attendance.has_data) return 'Belum ada catatan presensi siswa';
+    if (attendance.delta_percent === undefined || attendance.delta_percent === null) {
+      return `Data terakhir ${attendance.latest_date || ''}`;
+    }
+    const d = Number(attendance.delta_percent);
+    if (d > 0) return `Naik ${d}% dari hari sebelumnya`;
+    if (d < 0) return `Turun ${Math.abs(d)}% dari hari sebelumnya`;
+    return 'Sama seperti hari sebelumnya';
+  })();
+
+  const attendanceDeltaColor = (() => {
+    if (!attendance.has_data || attendance.delta_percent == null) return T.muted;
+    return Number(attendance.delta_percent) > 0
+      ? T.success
+      : Number(attendance.delta_percent) < 0
+        ? T.warning
+        : T.muted;
+  })();
+
+  const failedSources = Object.entries(sources)
+    .filter(([, s]) => s && s.ok === false)
+    .map(([k, s]) => `${k === 'kesiswaan' ? 'Presensi & Kurikulum' : k === 'perpus' ? 'Perpustakaan' : k === 'cbt' ? 'Ujian CBT' : 'Karya tulis'}: ${s.error || 'gagal dimuat'}`);
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6 pb-12">
-      {/* Header */}
-      <section className="rounded-xl border border-neutral-300 bg-white p-6 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="space-y-1.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-primary-100 text-primary-800 border border-primary-300">
-              <span className="w-1.5 h-1.5 rounded-full bg-primary-700" />
-              <span>Dashboard Eksekutif Kepala Sekolah · Read-Only 5 Pilar</span>
-            </span>
-            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-success-50 text-success-500 border border-[#B8DEC9]">
-              Privasi BK Terjaga (Non-Individual)
-            </span>
-          </div>
-          <h1 className="text-xl sm:text-2xl font-bold text-neutral-1000">
-            Selamat Bertugas, {user.fullName || user.full_name || user.name || 'Kepala Sekolah'}
-          </h1>
-          <p className="text-xs text-neutral-700">
-            Pemantauan terpadu Perangkat Ajar Guru, Jurnal &amp; Guru Piket, Kunjungan e-Perpus, Evaluasi CBT &amp; Ketertiban, serta Karya Tulis Terkurasi SMP Negeri 1 Prambon.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={loadAll}
-            disabled={fetching}
-            className="px-3.5 py-2 rounded-md border border-neutral-300 bg-white text-xs font-bold text-neutral-1000 hover:bg-neutral-100"
-          >
-            {fetching ? 'Menyegarkan...' : '↻ Segarkan 5 Pilar'}
-          </button>
-          <a
-            href={buildPortalAppUrl('kesiswaan', '/ketertiban', user)}
-            className="px-3.5 py-2 rounded-md bg-primary-700 text-xs font-bold text-white hover:bg-primary-900"
-          >
-            Pantau Ketertiban &amp; Prestasi ↗
-          </a>
-        </div>
-      </section>
-
-      {/* Top 5 KPI Cards */}
-      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
-        <div className="rounded-lg border border-neutral-300 bg-white p-4 space-y-1">
-          <p className="text-[11px] font-semibold text-neutral-700">1. Perangkat Ajar Guru</p>
-          <p className="text-2xl font-bold text-primary-500">{p1.documents.length}</p>
-          <p className="text-[11px] text-success-500">{publishedDocsCount} Terpublikasi</p>
-        </div>
-        <div className="rounded-lg border border-neutral-300 bg-white p-4 space-y-1">
-          <p className="text-[11px] font-semibold text-neutral-700">2. Jurnal &amp; Rekap Kehadiran</p>
-          <p className="text-2xl font-bold text-neutral-1000">{p2.journals.length}</p>
-          <p className="text-[11px] text-neutral-700">{p2.dutySchedules.length} Piket · {waSentCount} WA terkirim</p>
-        </div>
-        <div className="rounded-lg border border-neutral-300 bg-white p-4 space-y-1">
-          <p className="text-[11px] font-semibold text-neutral-700">3. Literasi e-Perpus</p>
-          <p className="text-2xl font-bold text-secondary-500">{p3.total_all_visits || 0}</p>
-          <p className="text-[11px] text-neutral-700">Hari ini: {p3.today_visitors || 0} · Pinjam: {p3.total_active_loans || 0}</p>
-        </div>
-        <div className="rounded-lg border border-neutral-300 bg-white p-4 space-y-1">
-          <p className="text-[11px] font-semibold text-neutral-700">4. CBT &amp; Kesiswaan</p>
-          <p className="text-2xl font-bold text-accent-1000">{p4.exams.length}</p>
-          <p className="text-[11px] text-neutral-700">
-            Prestasi: {p4.tatibSummary?.total_achievements || 0} · Kasus: {p4.tatibSummary?.total_violations || 0}
-          </p>
-        </div>
-        <div className="rounded-lg border border-[#B8DEC9] bg-success-50 p-4 space-y-1">
-          <p className="text-[11px] font-semibold text-success-500">5. Karya Tulis Terkurasi</p>
-          <p className="text-2xl font-bold text-success-500">{p5.published.length}</p>
-          <p className="text-[11px] text-success-500">Lolos Kurasi · {p5.summary?.total_reads || 0}x dibaca</p>
-        </div>
-      </section>
-
-      {/* Pillar Tabs */}
-      <div className="flex flex-wrap gap-2">
-        {[
-          { id: 'all', label: 'Ringkasan 5 Pilar' },
-          { id: 'p1', label: '1. Perangkat Ajar' },
-          { id: 'p2', label: '2. Jurnal, Piket & WA' },
-          { id: 'p3', label: '3. Kunjungan e-Perpus' },
-          { id: 'p4', label: '4. CBT & Ketertiban/Prestasi' },
-          { id: 'p5', label: '5. Karya Tulis Lolos Kurasi' },
-        ].map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            onClick={() => setActivePillar(tab.id)}
-            className={`px-3.5 py-2 rounded-md text-xs font-bold transition-colors ${
-              activePillar === tab.id
-                ? 'bg-primary-700 text-white'
-                : 'bg-white border border-neutral-300 text-neutral-1000 hover:bg-primary-100'
-            }`}
-          >
-            {tab.label}
-          </button>
-        ))}
-      </div>
-
-      {/* PILAR 1: PERANGKAT AJAR */}
-      {(activePillar === 'all' || activePillar === 'p1') && (
-        <section className="rounded-[14px] border border-neutral-300 bg-white p-5 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 className="text-sm font-bold text-neutral-1000">
-                Pilar 1 — Perangkat Ajar Guru (RPP, RPE, Modul Ajar, CP/TP)
-              </h2>
-              {p1.checklist?.assignment && (
-                <p className="text-[11px] text-neutral-700 mt-0.5">
-                  Penugasan aktif: <strong>{p1.checklist.assignment.title}</strong> · Tenggat:{' '}
-                  {new Date(p1.checklist.assignment.due_date).toLocaleDateString('id-ID', {
-                    day: '2-digit',
-                    month: 'short',
-                    year: 'numeric',
-                  })}
-                </p>
-              )}
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[11px] text-neutral-700">{p1.folders.length} Folder Mapel</span>
-              <a
-                href={buildPortalAppUrl('kesiswaan', '/kurikulum/monitoring', user)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="px-3 py-1.5 rounded-md bg-primary-700 text-[11px] font-bold text-white hover:bg-primary-900"
+    <div
+      className="w-full min-h-[calc(100vh-72px)] px-4 sm:px-6 lg:px-8 py-6"
+      style={{ background: T.bg, color: T.text, fontFamily: 'Poppins, system-ui, sans-serif' }}
+    >
+      <div className="max-w-[1280px] mx-auto space-y-5">
+        {/* Sub-navigasi sesuai mockup */}
+        <nav
+          aria-label="Navigasi ringkasan sekolah"
+          className="flex items-center gap-1 sm:gap-2 overflow-x-auto pb-1"
+          style={{ borderBottom: `1px solid ${T.border}` }}
+        >
+          {NAV_ITEMS.map((item) => {
+            const active = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setActiveTab(item.id)}
+                className="px-3 py-2 text-[13px] whitespace-nowrap border-0 bg-transparent cursor-pointer transition-colors shrink-0"
+                style={{
+                  fontWeight: active ? 600 : 500,
+                  color: active ? T.primary : T.muted,
+                  borderBottom: active ? `2px solid ${T.primary}` : '2px solid transparent',
+                }}
               >
-                Kelola Checklist &amp; Kirim Pengingat →
-              </a>
-            </div>
+                {item.label}
+              </button>
+            );
+          })}
+        </nav>
+
+        {/* Judul, tanggal, filter periode, muat ulang, unduh laporan */}
+        <header className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+          <div className="space-y-1">
+            <h1 className="text-2xl sm:text-[26px] font-bold tracking-tight m-0" style={{ color: T.text }}>
+              {activeTab === 'ringkasan'
+                ? 'Ringkasan sekolah'
+                : NAV_ITEMS.find((i) => i.id === activeTab)?.label || 'Ringkasan sekolah'}
+            </h1>
+            <p className="text-xs sm:text-[13px] m-0" style={{ color: T.muted }}>
+              {formatSemesterLabel(exec)} · {formatTodayIndo()}
+            </p>
           </div>
 
-          {p1.checklist?.assignment && (
-            <div className="rounded-[10px] border border-neutral-300 bg-neutral-50 p-4 space-y-3">
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-                <div className="rounded-lg bg-white border border-neutral-300 p-3">
-                  <p className="text-[10px] font-bold text-neutral-700 uppercase">Kepatuhan Penugasan</p>
-                  <p className="mt-1 text-lg font-extrabold text-primary-500">
-                    {Math.round(p1.checklist.summary?.overall_percent || 0)}%
-                  </p>
-                  <p className="text-[11px] text-neutral-700">
-                    {p1.checklist.summary?.complete_teachers || 0} / {p1.checklist.summary?.total_teachers || 0} guru tuntas
-                  </p>
-                </div>
-                <div className="rounded-lg bg-white border border-neutral-300 p-3">
-                  <p className="text-[10px] font-bold text-neutral-700 uppercase">Guru Melewati Tenggat</p>
-                  <p className="mt-1 text-lg font-extrabold text-danger-500">
-                    {p1.checklist.summary?.overdue_teachers || 0}
-                  </p>
-                  <p className="text-[11px] text-neutral-700">
-                    Dari {p1.checklist.summary?.incomplete_teachers || 0} guru yang belum lengkap
-                  </p>
-                </div>
-                <div className="rounded-lg bg-white border border-neutral-300 p-3">
-                  <p className="text-[10px] font-bold text-neutral-700 uppercase">Pengingat Terkirim</p>
-                  <p className="mt-1 text-lg font-extrabold text-neutral-1000">
-                    {p1.checklist.summary?.reminders_sent_count || 0}
-                  </p>
-                  <p className="text-[11px] text-neutral-700">Notifikasi &amp; WhatsApp ke guru</p>
-                </div>
-              </div>
-
-              {(p1.checklist.rows || []).some((r) => !r.is_complete) && (
-                <div className="space-y-1.5">
-                  <p className="text-[11px] font-bold text-neutral-700 uppercase">
-                    Daftar Prioritas Guru Belum Lengkap
-                  </p>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                    {(p1.checklist.rows || [])
-                      .filter((r) => !r.is_complete)
-                      .slice(0, activePillar === 'all' ? 4 : 12)
-                      .map((r) => (
-                        <div
-                          key={r.teacher_sso_id || r.teacher_name}
-                          className="rounded-lg bg-white border border-neutral-300 px-3 py-2 flex items-center justify-between gap-2 text-xs"
-                        >
-                          <div className="min-w-0">
-                            <p className="font-bold text-neutral-1000 truncate">{r.teacher_name}</p>
-                            <p className="text-[11px] text-danger-500 truncate">
-                              Kurang: {(r.missing_doc_types || []).join(', ')}
-                            </p>
-                          </div>
-                          <span
-                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
-                              r.has_overdue
-                                ? 'bg-danger-50 text-danger-500 border border-[#E6B8B3]'
-                                : 'bg-accent-100 text-accent-1000'
-                            }`}
-                          >
-                            {r.completed_count}/{r.required_count} ({Math.round(r.progress_percent || 0)}%)
-                          </span>
-                        </div>
-                      ))}
-                  </div>
-                </div>
-              )}
+          <div className="flex flex-wrap items-center gap-2">
+            <div
+              className="inline-flex items-center p-0.5 rounded-lg"
+              style={{ background: T.surface, border: `1px solid ${T.border}` }}
+              role="group"
+              aria-label="Filter periode"
+            >
+              {PERIOD_OPTIONS.map((opt) => {
+                const active = period === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setPeriod(opt.id)}
+                    className="px-3 h-8 rounded-md text-xs font-medium border-0 cursor-pointer transition-colors whitespace-nowrap"
+                    style={{
+                      background: active ? '#EDEAF9' : 'transparent',
+                      color: active ? T.primary : T.muted,
+                    }}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
             </div>
-          )}
-          {p1.documents.length === 0 ? (
-            <p className="text-xs text-neutral-700">Belum ada dokumen perangkat ajar terdata.</p>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-xs text-left">
-                <thead className="border-b border-neutral-300 text-neutral-700">
-                  <tr>
-                    <th className="py-2 pr-3">Judul Dokumen</th>
-                    <th className="py-2 pr-3">Jenis</th>
-                    <th className="py-2 pr-3">Mapel / Tingkat</th>
-                    <th className="py-2 pr-3">Status</th>
-                    <th className="py-2">Pratinjau</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-neutral-300">
-                  {p1.documents.slice(0, activePillar === 'all' ? 5 : 30).map((doc) => (
-                    <tr key={doc.id}>
-                      <td className="py-2.5 pr-3 font-semibold text-neutral-1000">{doc.title}</td>
-                      <td className="py-2.5 pr-3">{doc.doc_type}</td>
-                      <td className="py-2.5 pr-3">{doc.subject_name || doc.subject_code} · Kelas {doc.grade_level}</td>
-                      <td className="py-2.5 pr-3">
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-primary-100 text-primary-800">
-                          {doc.status}
-                        </span>
-                      </td>
-                      <td className="py-2.5">
+
+            <button
+              type="button"
+              onClick={() => loadAll(period)}
+              disabled={fetching}
+              className="inline-flex items-center gap-1.5 px-3.5 h-9 rounded-lg text-xs font-semibold cursor-pointer disabled:opacity-60"
+              style={{ background: T.surface, border: `1px solid ${T.border}`, color: T.text }}
+            >
+              <ArrowClockwise size={14} weight="bold" className={fetching ? 'animate-spin' : ''} aria-hidden="true" />
+              <span>{fetching ? 'Memuat...' : 'Muat ulang data'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleDownloadPdf}
+              disabled={downloadingPdf || !exec}
+              className="inline-flex items-center gap-1.5 px-3.5 h-9 rounded-lg text-xs font-semibold border-0 cursor-pointer disabled:opacity-50"
+              style={{ background: T.primary, color: '#FFFFFF' }}
+            >
+              <DownloadSimple size={14} weight="bold" aria-hidden="true" />
+              <span>{downloadingPdf ? 'Menyiapkan PDF...' : 'Unduh laporan'}</span>
+            </button>
+          </div>
+        </header>
+
+        {/* Pemberitahuan Unduh PDF atau Sumber Gagal */}
+        {pdfNotice && (
+          <div
+            className="px-4 py-2.5 rounded-xl text-xs font-medium flex items-center justify-between gap-2"
+            style={{
+              background: pdfNotice.type === 'error' ? T.dangerBg : '#E7F6EE',
+              color: pdfNotice.type === 'error' ? T.danger : T.success,
+              border: `1px solid ${pdfNotice.type === 'error' ? '#FECDCA' : '#B7E4CC'}`,
+            }}
+          >
+            <span>{pdfNotice.text}</span>
+            <button
+              type="button"
+              onClick={() => setPdfNotice(null)}
+              className="bg-transparent border-0 text-xs font-semibold cursor-pointer"
+              style={{ color: 'inherit' }}
+            >
+              Tutup
+            </button>
+          </div>
+        )}
+
+        {hasLoadedOnce && failedSources.length > 0 && (
+          <div
+            className="px-4 py-3 rounded-xl text-xs flex flex-wrap items-center justify-between gap-3"
+            style={{ background: T.dangerBg, border: '1px solid #FECDCA', color: T.danger }}
+          >
+            <div className="flex items-start gap-2 min-w-0">
+              <WarningCircle size={16} weight="duotone" className="shrink-0 mt-0.5" />
+              <div>
+                <strong className="block">Sebagian layanan belum dapat dihubungi</strong>
+                <span>{failedSources.join(' · ')}</span>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => loadAll(period)}
+              className="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer shrink-0"
+              style={{ background: T.surface, border: '1px solid #FECDCA', color: T.danger }}
+            >
+              Coba lagi
+            </button>
+          </div>
+        )}
+
+        {/* ==================== TAB: RINGKASAN ==================== */}
+        {activeTab === 'ringkasan' && (
+          <>
+            {/* 4 Kartu Angka Utama */}
+            <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <KpiCard
+                label="Kehadiran siswa hari ini"
+                value={attendance.has_data ? `${Math.round(attendance.latest_percent)}%` : '—'}
+                subtext={attendanceDeltaText}
+                subColor={attendanceDeltaColor}
+                loading={isInitialLoading}
+                error={hasLoadedOnce && sources.kesiswaan?.ok === false ? 'Data belum tersedia' : null}
+              />
+              <KpiCard
+                label="Guru sudah presensi"
+                value={
+                  teacherPresence.has_data
+                    ? `${teacherPresence.completed_teachers}/${teacherPresence.scheduled_teachers}`
+                    : '—'
+                }
+                subtext={
+                  teacherPresence.has_data
+                    ? `${teacherPresence.pending_teachers} belum tutup kelas & isi jurnal`
+                    : 'Belum ada jurnal pada periode ini'
+                }
+                subColor={teacherPresence.pending_teachers > 0 ? T.warning : T.muted}
+                loading={isInitialLoading}
+                error={hasLoadedOnce && sources.kesiswaan?.ok === false ? 'Data belum tersedia' : null}
+              />
+              <KpiCard
+                label="Perangkat ajar lengkap"
+                value={
+                  curriculum.has_data
+                    ? `${curriculum.complete_teachers}/${curriculum.total_teachers}`
+                    : '—'
+                }
+                subtext={
+                  curriculum.has_data
+                    ? `${curriculum.incomplete_teachers} guru belum lengkap`
+                    : 'Belum ada data perangkat ajar'
+                }
+                subColor={curriculum.incomplete_teachers > 0 ? T.warning : T.muted}
+                loading={isInitialLoading}
+                error={hasLoadedOnce && sources.kesiswaan?.ok === false ? 'Data belum tersedia' : null}
+              />
+              <KpiCard
+                label={`Kunjungan perpus (${periodObj.label.toLowerCase()})`}
+                value={perpus ? Number(perpus.period_visits ?? perpus.total_all_visits ?? 0).toLocaleString('id-ID') : '—'}
+                subtext={
+                  perpus
+                    ? `Hari ini: ${perpus.today_visitors || 0} · Pinjam aktif: ${perpus.total_active_loans || 0}`
+                    : 'Belum ada data kunjungan'
+                }
+                loading={isInitialLoading}
+                error={hasLoadedOnce && sources.perpus?.ok === false ? 'Data belum tersedia' : null}
+              />
+            </section>
+
+            {/* Banner Perlu Ditindaklanjuti / Semua Berjalan Baik */}
+            {actionItems.length === 0 ? (
+              <section
+                className="px-5 py-4 flex items-center justify-between gap-3"
+                style={CARD}
+              >
+                <div>
+                  <h2 className="text-sm font-semibold m-0" style={{ color: T.success }}>
+                    Semua berjalan baik
+                  </h2>
+                  <p className="text-xs m-0 mt-0.5" style={{ color: T.muted }}>
+                    Tidak ada pengesahan Modul Ajar atau masalah operasional yang tertunda pada periode ini.
+                  </p>
+                </div>
+              </section>
+            ) : (
+              <section
+                className="p-5 space-y-3"
+                style={{
+                  background: T.warningBg,
+                  border: `1px solid ${T.warningBorder}`,
+                  borderRadius: '14px',
+                }}
+              >
+                <h2 className="text-sm font-semibold m-0" style={{ color: T.text }}>
+                  Perlu ditindaklanjuti
+                </h2>
+                <div className="space-y-2.5">
+                  {actionItems.map((item) => (
+                    <div
+                      key={item.id}
+                      className="flex flex-wrap items-center justify-between gap-3 text-xs sm:text-[13px]"
+                    >
+                      <span style={{ color: T.text }}>{item.text}</span>
+                      {item.href ? (
+                        <a
+                          href={item.href}
+                          className="inline-flex items-center px-4 h-9 rounded-lg text-xs font-semibold no-underline shrink-0"
+                          style={{
+                            background: item.isPrimary ? T.primary : T.surface,
+                            color: item.isPrimary ? '#FFFFFF' : T.primary,
+                            border: item.isPrimary ? 'none' : `1px solid ${T.warningBorder}`,
+                          }}
+                        >
+                          {item.ctaLabel}
+                        </a>
+                      ) : (
                         <button
                           type="button"
-                          onClick={() =>
-                            setPreviewItem({
-                              kind: doc.doc_type,
-                              title: doc.title,
-                              subtitle: `${doc.subject_name || doc.subject_code} · Kelas ${doc.grade_level}`,
-                              body: JSON.stringify(doc.content_json || {}, null, 2),
-                            })
-                          }
-                          className="text-[11px] font-bold text-primary-500 hover:underline"
+                          onClick={item.onClick}
+                          className="inline-flex items-center px-4 h-9 rounded-lg text-xs font-semibold cursor-pointer shrink-0"
+                          style={{
+                            background: T.surface,
+                            color: T.text,
+                            border: `1px solid ${T.warningBorder}`,
+                          }}
                         >
-                          Baca Ringkas
+                          {item.ctaLabel}
                         </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </section>
-      )}
-
-      {/* PILAR 2: JURNAL MENGAJAR, PIKET, & WA ORANG TUA */}
-      {(activePillar === 'all' || activePillar === 'p2') && (
-        <section className="rounded-[14px] border border-neutral-300 bg-white p-5 space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-bold text-neutral-1000">Pilar 2 — Jurnal Mengajar, Guru Piket &amp; Rekap Kehadiran Harian Orang Tua</h2>
-            <span className="text-[11px] text-neutral-700">{waSentCount} / {p2.waLogs.length} WA Terkirim</span>
-          </div>
-          {p2.journals.length === 0 ? (
-            <p className="text-xs text-neutral-700">Belum ada jurnal presensi mengajar pada periode ini.</p>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              {p2.journals.slice(0, activePillar === 'all' ? 4 : 20).map((j) => (
-                <div key={j.id} className="rounded-[10px] border border-neutral-300 p-3.5 space-y-1 text-xs">
-                  <div className="flex justify-between">
-                    <strong>{j.class_name} · {j.subject_code}</strong>
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-secondary-100 text-secondary-1000">
-                      {j.is_substitute ? 'Guru Piket/Pengganti' : 'Sesuai Jadwal'}
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-neutral-700">{j.session_date} · Materi: {j.topic_summary || '-'}</p>
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
-      )}
-
-      {/* PILAR 3: KUNJUNGAN & LITERASI PERPUS */}
-      {(activePillar === 'all' || activePillar === 'p3') && (
-        <section className="rounded-[14px] border border-neutral-300 bg-white p-5 space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-bold text-neutral-1000">Pilar 3 — Kunjungan Barcode &amp; Peminjaman e-Perpustakaan</h2>
-            <a
-              href={buildPortalAppUrl('perpus', '/', user)}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-[11px] font-bold text-primary-500 hover:underline"
-            >
-              Buka e-Perpus ↗
-            </a>
-          </div>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-            <div className="rounded-md bg-neutral-100 p-3">
-              <p className="text-neutral-700">Koleksi Buku</p>
-              <p className="text-lg font-bold text-neutral-1000">{p3.total_books || 0}</p>
-            </div>
-            <div className="rounded-md bg-neutral-100 p-3">
-              <p className="text-neutral-700">Anggota Terdaftar</p>
-              <p className="text-lg font-bold text-neutral-1000">{p3.total_members || 0}</p>
-            </div>
-            <div className="rounded-md bg-neutral-100 p-3">
-              <p className="text-neutral-700">Pinjaman Aktif</p>
-              <p className="text-lg font-bold text-secondary-500">{p3.total_active_loans || 0}</p>
-            </div>
-            <div className="rounded-md bg-danger-50 p-3">
-              <p className="text-danger-500">Pinjaman Terlambat</p>
-              <p className="text-lg font-bold text-danger-500">{p3.total_overdue_loans || 0}</p>
-            </div>
-          </div>
-          {Array.isArray(p3.top_borrowed_books) && p3.top_borrowed_books.length > 0 && (
-            <div className="pt-2 space-y-1.5">
-              <p className="text-[11px] font-bold text-neutral-700">Buku Paling Sering Dipinjam:</p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {p3.top_borrowed_books.slice(0, 4).map((b, idx) => (
-                  <div key={idx} className="rounded-md border border-neutral-300 px-3 py-2 text-xs flex justify-between">
-                    <span className="truncate">{b.title}</span>
-                    <strong className="text-primary-500 shrink-0">{b.count}x</strong>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-        </section>
-      )}
-
-      {/* PILAR 4: CBT & KESISWAAN */}
-      {(activePillar === 'all' || activePillar === 'p4') && (
-        <section className="rounded-[14px] border border-neutral-300 bg-white p-5 space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-bold text-neutral-1000">Pilar 4 — Evaluasi CBT (UH, UTS, UAS, TKA) &amp; Rekap Ketertiban/Prestasi</h2>
-            <a
-              href={buildPortalAppUrl('elearning', '/guru/ujian', user)}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-[11px] font-bold text-primary-500 hover:underline"
-            >
-              Pantau Kanal CBT ↗
-            </a>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <p className="text-[11px] font-bold text-neutral-700">Daftar Ujian CBT Aktif ({p4.exams.length})</p>
-              {p4.exams.length === 0 ? (
-                <p className="text-xs text-neutral-700">Belum ada jadwal ujian CBT.</p>
-              ) : (
-                p4.exams.slice(0, activePillar === 'all' ? 4 : 15).map((ex) => (
-                  <div key={ex.id} className="rounded-md border border-neutral-300 p-3 text-xs flex justify-between gap-2">
-                    <div>
-                      <p className="font-bold text-neutral-1000">{ex.title}</p>
-                      <p className="text-[11px] text-neutral-700">{ex.channel || 'UH'} · {ex.subject_code || '-'}</p>
+                      )}
                     </div>
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-accent-100 text-accent-1000 h-fit">
-                      {ex.status || 'PUBLISHED'}
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {/* Grid Grafik 2 Kolom */}
+            <section className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <PanelCard title="Kehadiran siswa, 5 hari sekolah terakhir">
+                <AttendanceBarChart
+                  data={attendance.daily_5_days}
+                  loading={kesiswaanLoading}
+                  error={hasLoadedOnce && sources.kesiswaan?.ok === false ? sources.kesiswaan.error : null}
+                  onRetry={() => loadAll(period)}
+                />
+              </PanelCard>
+
+              <PanelCard title="Kelengkapan perangkat ajar per mapel">
+                <HorizontalBarList
+                  items={(curriculum.by_subject || []).map((s) => ({
+                    label: s.subject_name,
+                    value: s.percent,
+                  }))}
+                  maxValue={100}
+                  unit="%"
+                  colorMode="curriculum"
+                  loading={kesiswaanLoading}
+                  error={hasLoadedOnce && sources.kesiswaan?.ok === false ? sources.kesiswaan.error : null}
+                  onRetry={() => loadAll(period)}
+                />
+              </PanelCard>
+
+              <PanelCard title="Kunjungan perpus per bulan">
+                <MonthlyVisitsLineChart
+                  data={perpus?.monthly_visit_trend || []}
+                  loading={isInitialLoading}
+                  error={hasLoadedOnce && sources.perpus?.ok === false ? sources.perpus.error : null}
+                  onRetry={() => loadAll(period)}
+                />
+              </PanelCard>
+
+              <PanelCard title="Rata-rata nilai ujian CBT">
+                <HorizontalBarList
+                  items={(cbtScores?.grades || []).map((g) => ({
+                    label: g.label,
+                    value: g.average_score,
+                  }))}
+                  maxValue={100}
+                  unit=""
+                  colorMode="cbt"
+                  footerText={cbtScores?.has_data ? 'Skala 0 sampai 100' : undefined}
+                  loading={isInitialLoading}
+                  error={hasLoadedOnce && sources.cbt?.ok === false ? sources.cbt.error : null}
+                  onRetry={() => loadAll(period)}
+                />
+              </PanelCard>
+            </section>
+
+            {/* Kesiswaan & Aktivitas Terbaru */}
+            <section className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <PanelCard title="Kesiswaan">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <strong className="block text-2xl font-bold tabular-nums" style={{ color: T.success }}>
+                      {kesiswaan.achievements_count}
+                    </strong>
+                    <span className="text-xs" style={{ color: T.muted }}>
+                      Prestasi {periodObj.label.toLowerCase()}
                     </span>
                   </div>
-                ))
-              )}
-            </div>
-            <div className="space-y-2">
-              <p className="text-[11px] font-bold text-neutral-700">Prestasi Terbaru &amp; Ambang Kedisiplinan</p>
-              <div className="rounded-md bg-accent-100 border border-accent-300 p-3 text-xs text-accent-1000">
-                Siswa Poin Pelanggaran &gt;= 25: <strong>{p4.tatibSummary?.warning_students_count || 0} siswa</strong> (Total kasus: {p4.tatibSummary?.total_violations || 0})
-              </div>
-              {p4.achievements.slice(0, 3).map((a) => (
-                <div key={a.id} className="rounded-md border border-[#B8DEC9] bg-success-50 p-3 text-xs">
-                  <strong className="text-success-500">[{a.level}] {a.title}</strong>
-                  <p className="text-[11px] text-neutral-700">{a.student_name} ({a.class_name || '-'})</p>
+                  <div>
+                    <strong className="block text-2xl font-bold tabular-nums" style={{ color: T.warning }}>
+                      {kesiswaan.violations_count}
+                    </strong>
+                    <span className="text-xs" style={{ color: T.muted }}>
+                      Kasus pelanggaran
+                    </span>
+                  </div>
+                  <div>
+                    <strong className="block text-2xl font-bold tabular-nums" style={{ color: T.text }}>
+                      {kesiswaan.high_point_students_count}
+                    </strong>
+                    <span className="text-xs" style={{ color: T.muted }}>
+                      Siswa poin {kesiswaan.high_point_threshold} ke atas
+                    </span>
+                  </div>
                 </div>
-              ))}
-            </div>
-          </div>
-        </section>
-      )}
 
-      {/* PILAR 5: KARYA TULIS LOLOS KURASI */}
-      {(activePillar === 'all' || activePillar === 'p5') && (
-        <section className="rounded-[14px] border border-[#B8DEC9] bg-white p-5 space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-bold text-neutral-1000">Pilar 5 — Karya Tulis Siswa &amp; Guru Lolos Kurasi (PUBLISHED Only)</h2>
-            <a
-              href={buildPortalAppUrl('perpus', '/karya-tulis', user)}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-[11px] font-bold text-success-500 hover:underline"
-            >
-              Buka Galeri e-Perpus ↗
-            </a>
+                {kesiswaan.recent_achievements?.length > 0 && (
+                  <div className="pt-2 space-y-1.5" style={{ borderTop: `1px solid ${T.border}` }}>
+                    <span className="text-xs font-semibold block" style={{ color: T.text }}>
+                      Prestasi terbaru
+                    </span>
+                    {kesiswaan.recent_achievements.slice(0, 3).map((a) => (
+                      <div key={a.id} className="text-xs flex items-center justify-between gap-2">
+                        <span className="truncate" style={{ color: T.text }}>
+                          {a.student_name} ({a.class_name || '-'}) — {a.title}
+                        </span>
+                        <span className="shrink-0" style={{ color: T.success }}>
+                          {a.level}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <p className="text-[11px] m-0" style={{ color: T.muted }}>
+                  {kesiswaan.bk_privacy_note || 'Data konseling BK tidak ditampilkan per siswa.'}
+                </p>
+              </PanelCard>
+
+              <PanelCard title="Aktivitas terbaru">
+                {recentActivities.length === 0 ? (
+                  <p className="text-xs m-0 py-4 text-center" style={{ color: T.muted }}>
+                    Belum ada data aktivitas terbaru.
+                  </p>
+                ) : (
+                  <ul className="list-none m-0 p-0 space-y-2.5">
+                    {recentActivities.map((act, idx) => (
+                      <li key={`${act.kind}-${idx}`} className="text-[13px] leading-snug" style={{ color: T.text }}>
+                        <span>{act.title}</span>
+                        {act.subtitle && (
+                          <span className="block text-[11px]" style={{ color: T.muted }}>
+                            {act.subtitle}
+                          </span>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </PanelCard>
+            </section>
+
+            {/* Tautan Cepat */}
+            <footer className="flex flex-wrap items-center gap-3 pt-1">
+              {isTeacherPortalRole(role) && (
+                <Link
+                  href="/guru"
+                  className="px-4 h-9 inline-flex items-center rounded-lg text-xs font-semibold no-underline"
+                  style={{ background: T.surface, border: `1px solid ${T.border}`, color: T.text }}
+                >
+                  Portal mengajar
+                </Link>
+              )}
+              <a
+                href={buildPortalAppUrl('rapor', '/', user)}
+                className="px-4 h-9 inline-flex items-center rounded-lg text-xs font-semibold no-underline"
+                style={{ background: T.surface, border: `1px solid ${T.border}`, color: T.text }}
+              >
+                Supervisi e-Rapor
+              </a>
+              <a
+                href={buildPortalAppUrl('kesiswaan', '/ketertiban', user)}
+                className="px-4 h-9 inline-flex items-center rounded-lg text-xs font-semibold no-underline"
+                style={{ background: T.surface, border: `1px solid ${T.border}`, color: T.text }}
+              >
+                Ketertiban dan prestasi
+              </a>
+            </footer>
+          </>
+        )}
+
+        {/* ==================== SUB-HALAMAN: PERANGKAT AJAR ==================== */}
+        {activeTab === 'perangkat' && (
+          <PanelCard
+            title="Perangkat ajar guru"
+            action={
+              <a
+                href={buildPortalAppUrl('kesiswaan', '/kurikulum/perangkat', user)}
+                className="px-4 h-9 inline-flex items-center rounded-lg text-xs font-semibold no-underline"
+                style={{ background: T.primary, color: '#FFFFFF' }}
+              >
+                {curriculum.pending_principal_approvals > 0
+                  ? `Tinjau & TTD (${curriculum.pending_principal_approvals})`
+                  : 'Buka Perangkat Ajar'}
+              </a>
+            }
+          >
+            <p className="text-xs m-0" style={{ color: T.muted }}>
+              {curriculum.complete_teachers}/{curriculum.total_teachers} guru lengkap · {curriculum.published_docs} dari {curriculum.total_docs} dokumen tersimpan/terbit · {curriculum.pending_principal_approvals} Modul Ajar menunggu tanda tangan Kepala Sekolah.
+            </p>
+            {documents.length === 0 ? (
+              <p className="text-xs text-center py-6 m-0" style={{ color: T.muted }}>
+                Belum ada dokumen perangkat ajar terdata.
+              </p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr style={{ borderBottom: `1px solid ${T.border}`, color: T.muted }}>
+                      <th className="py-2.5 pr-3 font-medium">Judul dokumen</th>
+                      <th className="py-2.5 pr-3 font-medium">Guru</th>
+                      <th className="py-2.5 pr-3 font-medium">Mapel / Kelas</th>
+                      <th className="py-2.5 pr-3 font-medium">Status</th>
+                      <th className="py-2.5 font-medium">Pengesahan Kepsek</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {documents.slice(0, 40).map((doc) => (
+                      <tr key={doc.id} style={{ borderBottom: `1px solid ${T.border}` }}>
+                        <td className="py-2.5 pr-3 font-medium" style={{ color: T.text }}>{doc.title}</td>
+                        <td className="py-2.5 pr-3" style={{ color: T.muted }}>{doc.teacher_name || '-'}</td>
+                        <td className="py-2.5 pr-3" style={{ color: T.muted }}>
+                          {doc.subject_name || doc.subject_code} · Kelas {doc.grade_level}
+                        </td>
+                        <td className="py-2.5 pr-3" style={{ color: T.primary }}>
+                          {doc.workflow_stage || doc.status}
+                        </td>
+                        <td className="py-2.5" style={{ color: doc.principal_approval_status === 'APPROVED' ? T.success : T.warning }}>
+                          {doc.principal_approval_status === 'APPROVED'
+                            ? 'Sudah TTD'
+                            : doc.principal_approval_status === 'PENDING'
+                              ? 'Menunggu TTD'
+                              : '-'}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </PanelCard>
+        )}
+
+        {/* ==================== SUB-HALAMAN: KEHADIRAN ==================== */}
+        {activeTab === 'kehadiran' && (
+          <PanelCard title="Jurnal mengajar & kehadiran kelas">
+            <p className="text-xs m-0" style={{ color: T.muted }}>
+              Guru dihitung sudah presensi apabila telah membuka kelas, menutup kelas, dan menulis jurnal mengajar ({teacherPresence.completed_teachers}/{teacherPresence.scheduled_teachers} guru selesai).
+            </p>
+            {journals.length === 0 ? (
+              <p className="text-xs text-center py-6 m-0" style={{ color: T.muted }}>
+                Belum ada jurnal kelas pada periode ini.
+              </p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr style={{ borderBottom: `1px solid ${T.border}`, color: T.muted }}>
+                      <th className="py-2.5 pr-3 font-medium">Tanggal</th>
+                      <th className="py-2.5 pr-3 font-medium">Kelas / Mapel</th>
+                      <th className="py-2.5 pr-3 font-medium">Guru</th>
+                      <th className="py-2.5 pr-3 font-medium">Materi / Jurnal</th>
+                      <th className="py-2.5 font-medium">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {journals.slice(0, 40).map((j) => {
+                      const hasJournal = Boolean(String(j.topic_summary || '').trim() || String(j.cp_tp_ref || '').trim());
+                      const done = String(j.status || '').toUpperCase() === 'CLOSED' && hasJournal;
+                      return (
+                        <tr key={j.id} style={{ borderBottom: `1px solid ${T.border}` }}>
+                          <td className="py-2.5 pr-3 tabular-nums">{j.session_date}</td>
+                          <td className="py-2.5 pr-3 font-medium">{j.class_name} · {j.subject_name || j.subject_code}</td>
+                          <td className="py-2.5 pr-3" style={{ color: T.muted }}>{j.recorded_by_teacher_name || j.scheduled_teacher_name || '-'}</td>
+                          <td className="py-2.5 pr-3" style={{ color: T.muted }}>{j.topic_summary || j.cp_tp_ref || 'Jurnal belum diisi'}</td>
+                          <td className="py-2.5 font-medium" style={{ color: done ? T.success : T.warning }}>
+                            {done ? 'Selesai' : j.status !== 'CLOSED' ? 'Kelas belum ditutup' : 'Jurnal kosong'}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </PanelCard>
+        )}
+
+        {/* ==================== SUB-HALAMAN: PERPUS ==================== */}
+        {activeTab === 'perpus' && (
+          <div className="space-y-4">
+            <PanelCard title="Ringkasan perpustakaan">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
+                <div>
+                  <span style={{ color: T.muted }}>Koleksi buku</span>
+                  <strong className="block text-xl font-bold mt-1">{perpus?.total_books ?? '—'}</strong>
+                </div>
+                <div>
+                  <span style={{ color: T.muted }}>Anggota aktif</span>
+                  <strong className="block text-xl font-bold mt-1">{perpus?.total_members ?? '—'}</strong>
+                </div>
+                <div>
+                  <span style={{ color: T.muted }}>Pinjaman aktif</span>
+                  <strong className="block text-xl font-bold mt-1">{perpus?.total_active_loans ?? '—'}</strong>
+                </div>
+                <div>
+                  <span style={{ color: T.muted }}>Pinjaman terlambat</span>
+                  <strong className="block text-xl font-bold mt-1" style={{ color: (perpus?.total_overdue_loans || 0) > 0 ? T.warning : T.text }}>
+                    {perpus?.total_overdue_loans ?? '—'}
+                  </strong>
+                </div>
+              </div>
+            </PanelCard>
+            <PanelCard title="Kunjungan perpus per bulan">
+              <MonthlyVisitsLineChart
+                data={perpus?.monthly_visit_trend || []}
+                loading={isInitialLoading}
+                error={hasLoadedOnce && sources.perpus?.ok === false ? sources.perpus.error : null}
+                onRetry={() => loadAll(period)}
+              />
+            </PanelCard>
           </div>
-          {p5.published.length === 0 ? (
-            <p className="text-xs text-neutral-700">Belum ada karya tulis yang lolos kurasi oleh Guru/Pustakawan.</p>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-              {p5.published.slice(0, activePillar === 'all' ? 6 : 30).map((w) => (
-                <div key={w.id} className="rounded-[10px] border border-[#B8DEC9] bg-success-50 p-4 flex flex-col justify-between gap-3">
-                  <div className="space-y-1">
-                    <div className="flex justify-between items-center">
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-white text-success-500 border border-[#B8DEC9]">
+        )}
+
+        {/* ==================== SUB-HALAMAN: UJIAN & KESISWAAN ==================== */}
+        {activeTab === 'ujian' && (
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <PanelCard title={`Ujian CBT (${exams.length})`}>
+              {exams.length === 0 ? (
+                <p className="text-xs text-center py-6 m-0" style={{ color: T.muted }}>
+                  Belum ada jadwal ujian CBT.
+                </p>
+              ) : (
+                <ul className="list-none m-0 p-0 space-y-2">
+                  {exams.slice(0, 20).map((ex) => (
+                    <li
+                      key={ex.id}
+                      className="py-2 flex items-center justify-between gap-2 text-xs"
+                      style={{ borderBottom: `1px solid ${T.border}` }}
+                    >
+                      <div className="min-w-0">
+                        <strong className="block truncate">{ex.title}</strong>
+                        <span style={{ color: T.muted }}>{ex.exam_channel || 'UH'} · {ex.course_name || ex.class_code || '-'}</span>
+                      </div>
+                      <span className="shrink-0" style={{ color: T.primary }}>{ex.status || 'ACTIVE'}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </PanelCard>
+            <PanelCard title="Rata-rata nilai ujian CBT per tingkat">
+              <HorizontalBarList
+                items={(cbtScores?.grades || []).map((g) => ({
+                  label: g.label,
+                  value: g.average_score,
+                }))}
+                maxValue={100}
+                unit=""
+                colorMode="cbt"
+                footerText={cbtScores?.has_data ? 'Skala 0 sampai 100' : undefined}
+                loading={isInitialLoading}
+                error={hasLoadedOnce && sources.cbt?.ok === false ? sources.cbt.error : null}
+                onRetry={() => loadAll(period)}
+              />
+              <p className="text-[11px] m-0 pt-2" style={{ color: T.muted }}>
+                {kesiswaan.bk_privacy_note}
+              </p>
+            </PanelCard>
+          </div>
+        )}
+
+        {/* ==================== SUB-HALAMAN: KARYA TULIS ==================== */}
+        {activeTab === 'karya' && (
+          <PanelCard title="Karya tulis lolos kurasi">
+            {literary.published.length === 0 ? (
+              <p className="text-xs text-center py-6 m-0" style={{ color: T.muted }}>
+                Belum ada karya tulis yang lolos kurasi.
+              </p>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                {literary.published.map((w) => (
+                  <article
+                    key={w.id}
+                    className="p-4 flex flex-col justify-between gap-3 rounded-xl"
+                    style={{ background: T.bg, border: `1px solid ${T.border}` }}
+                  >
+                    <div className="space-y-1">
+                      <span className="text-[11px] font-semibold" style={{ color: T.primary }}>
                         {w.category}
                       </span>
-                      <span className="text-[10px] text-neutral-700">{w.read_count || 0}x dibaca</span>
+                      <h3 className="text-sm font-semibold m-0" style={{ color: T.text }}>
+                        {w.title}
+                      </h3>
+                      <p className="text-xs m-0" style={{ color: T.muted }}>
+                        {w.author_name}{w.author_class ? ` (${w.author_class})` : ''}
+                      </p>
                     </div>
-                    <p className="text-xs font-bold text-neutral-1000">{w.title}</p>
-                    <p className="text-[11px] text-neutral-700">
-                      {w.author_name} {w.author_class ? `(${w.author_class})` : ''} · Kurator: {w.curator_name || 'Guru/Pustakawan'}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setPreviewItem({
-                        kind: `Karya Terkurasi · ${w.category}`,
-                        title: w.title,
-                        subtitle: `Penulis: ${w.author_name} (${w.author_class || '-'}) · Kurator: ${w.curator_name || '-'}`,
-                        body: w.content_text || w.synopsis || '',
-                      })
-                    }
-                    className="text-left text-[11px] font-bold text-primary-500 hover:underline"
-                  >
-                    Baca Naskah →
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
-      )}
-
-      {/* Read-Only Preview Modal */}
-      {previewItem && (
-        <div
-          className="fixed inset-0 z-50 bg-neutral-1000/60 flex items-center justify-center p-4"
-          onClick={() => setPreviewItem(null)}
-        >
-          <div
-            className="bg-white rounded-xl max-w-2xl w-full max-h-[85vh] overflow-y-auto p-6 space-y-3 shadow-lg"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex justify-between items-start gap-3">
-              <div>
-                <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-primary-100 text-primary-800">
-                  {previewItem.kind}
-                </span>
-                <h3 className="text-base font-bold text-neutral-1000 mt-1">{previewItem.title}</h3>
-                <p className="text-xs text-neutral-700">{previewItem.subtitle}</p>
+                    <button
+                      type="button"
+                      onClick={() => setPreviewWork(w)}
+                      className="self-start px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
+                      style={{ background: T.surface, border: `1px solid ${T.border}`, color: T.primary }}
+                    >
+                      Baca ringkas
+                    </button>
+                  </article>
+                ))}
               </div>
-              <button
-                type="button"
-                onClick={() => setPreviewItem(null)}
-                className="px-3 py-1 rounded-md border border-neutral-300 text-xs font-semibold"
-              >
-                Tutup
-              </button>
+            )}
+          </PanelCard>
+        )}
+
+        {previewWork && (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center p-4"
+            style={{ background: 'rgba(30, 27, 58, 0.35)' }}
+            onClick={() => setPreviewWork(null)}
+          >
+            <div
+              className="max-w-xl w-full p-6 space-y-3 max-h-[80vh] overflow-y-auto"
+              style={CARD}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <span className="text-xs font-semibold" style={{ color: T.primary }}>{previewWork.category}</span>
+                  <h3 className="text-base font-bold m-0 mt-0.5">{previewWork.title}</h3>
+                  <p className="text-xs m-0" style={{ color: T.muted }}>
+                    {previewWork.author_name} {previewWork.author_class ? `(${previewWork.author_class})` : ''}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setPreviewWork(null)}
+                  className="px-3 py-1 rounded-lg text-xs font-medium cursor-pointer"
+                  style={{ background: T.bg, border: `1px solid ${T.border}`, color: T.text }}
+                >
+                  Tutup
+                </button>
+              </div>
+              <p className="text-xs leading-relaxed whitespace-pre-wrap m-0" style={{ color: T.text }}>
+                {previewWork.content_text || previewWork.synopsis || 'Tidak ada ringkasan teks.'}
+              </p>
             </div>
-            <pre className="text-xs text-neutral-1000 whitespace-pre-wrap font-sans leading-relaxed bg-neutral-100 p-4 rounded-[10px] border border-neutral-300">
-              {previewItem.body}
-            </pre>
           </div>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 }
 
 export default function KepsekDashboardPage() {
   return (
-    <Suspense fallback={<div className="p-8 text-center text-xs text-neutral-700">Memuat Dashboard Eksekutif...</div>}>
+    <Suspense
+      fallback={
+        <div className="min-h-[60vh] flex items-center justify-center" style={{ background: '#F6F5FC' }}>
+          <p className="text-sm m-0" style={{ color: '#5F5B78' }}>Memuat ringkasan sekolah...</p>
+        </div>
+      }
+    >
       <KepsekDashboardContent />
     </Suspense>
   );

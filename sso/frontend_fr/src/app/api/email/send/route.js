@@ -92,14 +92,16 @@ function sendSmtpEmail({ host, port, user, pass, from, to, subject, body }) {
 
 export async function POST(req) {
   const authCheck = await verifyServerApiAuth(req, [
-    'SUPER_ADMIN',
     'ADMIN',
-    'ADMIN_RAPOR',
-    'ADMIN_PROKTOR',
-    'ADMIN_PERPUS',
   ]);
   if (!authCheck.ok) {
     return NextResponse.json({ success: false, error: authCheck.error }, { status: authCheck.status });
+  }
+  if (String(authCheck.claims.username || '').toLowerCase() !== 'admin_spenspra') {
+    return NextResponse.json(
+      { success: false, error: 'Forbidden: hanya Admin Sekolah yang dapat mengirim kredensial.' },
+      { status: 403 }
+    );
   }
 
   try {

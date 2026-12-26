@@ -3,13 +3,15 @@ package http
 import (
 	"net/http"
 
+	"github.com/facerec/facerec-be/facerec/libraries/ssoclient"
 	"github.com/facerec/facerec-be/libraries/responses"
 	"github.com/gofiber/fiber/v2"
 )
 
 func (h *MemberHandler) GetAll(c *fiber.Ctx) error {
 	search := c.Query("search")
-	list, err := h.useCase.GetAll(c.Context(), search)
+	ctx := ssoclient.WithAuthHeader(c.Context(), c.Get("Authorization"))
+	list, err := h.useCase.GetAll(ctx, search)
 	if err != nil {
 		return c.Status(http.StatusInternalServerError).JSON(responses.Fail("SERVER_ERROR", err.Error()))
 	}
@@ -35,7 +37,8 @@ func (h *MemberHandler) GetByCode(c *fiber.Ctx) error {
 }
 
 func (h *MemberHandler) SyncFromSSO(c *fiber.Ctx) error {
-	count, err := h.useCase.SyncFromSSO(c.Context())
+	ctx := ssoclient.WithAuthHeader(c.Context(), c.Get("Authorization"))
+	count, err := h.useCase.SyncFromSSO(ctx)
 	if err != nil {
 		return c.Status(http.StatusInternalServerError).JSON(responses.Fail("SYNC_FAILED", err.Error()))
 	}

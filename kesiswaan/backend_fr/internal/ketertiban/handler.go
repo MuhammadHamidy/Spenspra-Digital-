@@ -1,15 +1,21 @@
 package ketertiban
 
 import (
+	"fmt"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/spenspra/kesiswaan-be/internal/middleware"
 )
 
+const achievementCertDir = "storage/achievement_certificates"
+
 type Handler struct {
-	uc UseCase
+	uc     UseCase
+	authMw *middleware.AuthMiddleware
 }
 
 func NewHandler(uc UseCase) *Handler {
@@ -75,40 +81,54 @@ func resolvedStudentNISN(c *fiber.Ctx) string {
 }
 
 func (h *Handler) RegisterRoutes(app *fiber.App, authMw *middleware.AuthMiddleware) {
-	api := app.Group("/api/kesiswaan", authMw.Authenticate())
+	h.authMw = authMw
+	disciplineAPI := app.Group("/api/kesiswaan/discipline", authMw.Authenticate())
+	achievementAPI := app.Group("/api/kesiswaan/achievements", authMw.Authenticate())
 	ketertibanAPI := app.Group("/api/kesiswaan/ketertiban", authMw.Authenticate())
 
 	// Legacy routes remain available while clients move to the Ketertiban namespace.
-	api.Get("/discipline/categories", h.ListCategories)
-	api.Post("/discipline/categories", requireDisciplineManager, h.CreateCategory)
-	api.Put("/discipline/categories/:id", requireDisciplineManager, h.UpdateCategory)
-	api.Delete("/discipline/categories/:id", requireDisciplineManager, h.DeleteCategory)
+	disciplineAPI.Get("/categories", h.ListCategories)
+	disciplineAPI.Post("/categories", requireDisciplineManager, h.CreateCategory)
+	disciplineAPI.Put("/categories/:id", requireDisciplineManager, h.UpdateCategory)
+	disciplineAPI.Delete("/categories/:id", requireDisciplineManager, h.DeleteCategory)
 
-	// Catatan Pelanggaran Siswa (#10)
-	api.Get("/discipline/me", h.GetMyViolations)
-	api.Get("/discipline/violations", requireStaff, h.ListViolations)
-	api.Post("/discipline/violations", requireDisciplineManager, h.RecordViolation)
-	api.Delete("/discipline/violations/:id", requireDisciplineManager, h.DeleteViolation)
-	api.Get("/discipline/summary", requireStaff, h.GetDisciplineSummary)
+	// Catatan Pelanggaran Siswa (#10) — seluruh Guru/Staf SSO dapat mencatat laporan pelanggaran; Tim Ketertiban mengelola katalog, batas toleransi, & hapus
+	disciplineAPI.Get("/settings", h.GetSettings)
+	disciplineAPI.Put("/settings", requireDisciplineManager, h.UpdateSettings)
+	disciplineAPI.Get("/me", h.GetMyViolations)
+	disciplineAPI.Get("/violations", requireStaff, h.ListViolations)
+	disciplineAPI.Post("/violations", requireStaff, h.RecordViolation)
+	disciplineAPI.Delete("/violations/:id", requireDisciplineManager, h.DeleteViolation)
+	disciplineAPI.Get("/summary", requireStaff, h.GetDisciplineSummary)
 
 	// Catatan Prestasi Siswa (#8)
-	api.Get("/achievements/me", h.GetMyAchievements)
-	api.Get("/achievements", requireStaff, h.ListAchievements)
-	api.Post("/achievements", requireAchievementRecorder, h.RecordAchievement)
-	api.Delete("/achievements/:id", requireAchievementRecorder, h.DeleteAchievement)
+	achievementAPI.Get("/me", h.GetMyAchievements)
+	achievementAPI.Post("/upload-certificate", h.UploadCertificate)
+	achievementAPI.Post("/submit", h.SubmitStudentAchievement)
+	achievementAPI.Get("/", requireStaff, h.ListAchievements)
+	achievementAPI.Post("/", requireAchievementRecorder, h.RecordAchievement)
+	achievementAPI.Patch("/:id/review", requireAchievementRecorder, h.ReviewAchievement)
+	achievementAPI.Delete("/:id", requireAchievementRecorder, h.DeleteAchievement)
+	app.Get("/api/kesiswaan/achievements/certificates/:filename", h.ServeCertificate)
+	app.Get("/api/kesiswaan/ketertiban/achievements/certificates/:filename", h.ServeCertificate)
 
+	ketertibanAPI.Get("/settings", h.GetSettings)
+	ketertibanAPI.Put("/settings", requireDisciplineManager, h.UpdateSettings)
 	ketertibanAPI.Get("/categories", h.ListCategories)
 	ketertibanAPI.Post("/categories", requireDisciplineManager, h.CreateCategory)
 	ketertibanAPI.Put("/categories/:id", requireDisciplineManager, h.UpdateCategory)
 	ketertibanAPI.Delete("/categories/:id", requireDisciplineManager, h.DeleteCategory)
 	ketertibanAPI.Get("/me", h.GetMyViolations)
 	ketertibanAPI.Get("/violations", requireStaff, h.ListViolations)
-	ketertibanAPI.Post("/violations", requireDisciplineManager, h.RecordViolation)
+	ketertibanAPI.Post("/violations", requireStaff, h.RecordViolation)
 	ketertibanAPI.Delete("/violations/:id", requireDisciplineManager, h.DeleteViolation)
 	ketertibanAPI.Get("/summary", requireStaff, h.GetDisciplineSummary)
 	ketertibanAPI.Get("/achievements/me", h.GetMyAchievements)
+	ketertibanAPI.Post("/achievements/upload-certificate", h.UploadCertificate)
+	ketertibanAPI.Post("/achievements/submit", h.SubmitStudentAchievement)
 	ketertibanAPI.Get("/achievements", requireStaff, h.ListAchievements)
 	ketertibanAPI.Post("/achievements", requireAchievementRecorder, h.RecordAchievement)
+	ketertibanAPI.Patch("/achievements/:id/review", requireAchievementRecorder, h.ReviewAchievement)
 	ketertibanAPI.Delete("/achievements/:id", requireAchievementRecorder, h.DeleteAchievement)
 }
 
@@ -208,6 +228,26 @@ func (h *Handler) GetDisciplineSummary(c *fiber.Ctx) error {
 	return c.Status(http.StatusOK).JSON(fiber.Map{"success": true, "data": sum})
 }
 
+func (h *Handler) GetSettings(c *fiber.Ctx) error {
+	cfg, err := h.uc.GetSettings(c.Context())
+	if err != nil {
+		return c.Status(http.StatusInternalServerError).JSON(fiber.Map{"success": false, "error": fiber.Map{"message": err.Error()}})
+	}
+	return c.Status(http.StatusOK).JSON(fiber.Map{"success": true, "data": cfg})
+}
+
+func (h *Handler) UpdateSettings(c *fiber.Ctx) error {
+	var req UpdateDisciplineSettingsRequest
+	if err := c.BodyParser(&req); err != nil {
+		return c.Status(http.StatusBadRequest).JSON(fiber.Map{"success": false, "error": fiber.Map{"message": err.Error()}})
+	}
+	cfg, err := h.uc.UpdateSettings(c.Context(), middleware.ActorID(c), middleware.ActorName(c), req)
+	if err != nil {
+		return c.Status(http.StatusBadRequest).JSON(fiber.Map{"success": false, "error": fiber.Map{"message": err.Error()}})
+	}
+	return c.Status(http.StatusOK).JSON(fiber.Map{"success": true, "data": cfg})
+}
+
 func (h *Handler) GetMyAchievements(c *fiber.Ctx) error {
 	list, err := h.uc.GetMyAchievements(c.Context(), middleware.ActorID(c), resolvedStudentNISN(c))
 	if err != nil {
@@ -217,18 +257,129 @@ func (h *Handler) GetMyAchievements(c *fiber.Ctx) error {
 }
 
 func (h *Handler) ListAchievements(c *fiber.Ctx) error {
+	targetApproverID := ""
+	role := middleware.ActorRole(c)
+	if !middleware.CanManageDiscipline(role) && !middleware.IsPrincipalRole(role) && !strings.EqualFold(queryStr(c, "scope"), "all") {
+		targetApproverID = middleware.ActorID(c)
+	}
 	list, err := h.uc.ListAchievements(c.Context(), AchievementFilter{
-		AcademicYear: queryStr(c, "academic_year"),
-		Semester:     queryStr(c, "semester"),
-		ClassName:    queryStr(c, "class_name"),
-		StudentID:    queryStr(c, "student_id"),
-		NISN:         queryStr(c, "nisn"),
-		Level:        queryStr(c, "level"),
+		AcademicYear:     queryStr(c, "academic_year"),
+		Semester:         queryStr(c, "semester"),
+		ClassName:        queryStr(c, "class_name"),
+		StudentID:        queryStr(c, "student_id"),
+		NISN:             queryStr(c, "nisn"),
+		Level:            queryStr(c, "level"),
+		ApprovalStatus:   queryStr(c, "approval_status"),
+		CategoryType:     queryStr(c, "category_type"),
+		TargetApproverID: targetApproverID,
 	})
 	if err != nil {
 		return c.Status(http.StatusInternalServerError).JSON(fiber.Map{"success": false, "error": fiber.Map{"message": err.Error()}})
 	}
 	return c.Status(http.StatusOK).JSON(fiber.Map{"success": true, "data": list})
+}
+
+func (h *Handler) UploadCertificate(c *fiber.Ctx) error {
+	fileHeader, err := c.FormFile("file")
+	if err != nil || fileHeader == nil {
+		return c.Status(http.StatusBadRequest).JSON(fiber.Map{
+			"success": false,
+			"error":   fiber.Map{"message": "berkas sertifikat wajib dipilih"},
+		})
+	}
+	if fileHeader.Size > 5*1024*1024 {
+		return c.Status(http.StatusBadRequest).JSON(fiber.Map{
+			"success": false,
+			"error":   fiber.Map{"message": "ukuran berkas maksimal 5 MB"},
+		})
+	}
+	ext := strings.ToLower(filepath.Ext(fileHeader.Filename))
+	var mimeType string
+	switch ext {
+	case ".jpg", ".jpeg":
+		mimeType = "image/jpeg"
+	case ".png":
+		mimeType = "image/png"
+	case ".webp":
+		mimeType = "image/webp"
+	case ".pdf":
+		mimeType = "application/pdf"
+	default:
+		return c.Status(http.StatusBadRequest).JSON(fiber.Map{
+			"success": false,
+			"error":   fiber.Map{"message": "format berkas tidak didukung (gunakan JPG, PNG, WEBP, atau PDF)"},
+		})
+	}
+
+	if err := os.MkdirAll(achievementCertDir, 0o750); err != nil {
+		return c.Status(http.StatusInternalServerError).JSON(fiber.Map{
+			"success": false,
+			"error":   fiber.Map{"message": "gagal menyiapkan direktori penyimpanan sertifikat"},
+		})
+	}
+
+	storedName := fmt.Sprintf("%s%s", newID("cert"), ext)
+	dst := filepath.Join(achievementCertDir, storedName)
+	if err := c.SaveFile(fileHeader, dst); err != nil {
+		return c.Status(http.StatusInternalServerError).JSON(fiber.Map{
+			"success": false,
+			"error":   fiber.Map{"message": "gagal menyimpan berkas sertifikat"},
+		})
+	}
+
+	return c.Status(http.StatusCreated).JSON(fiber.Map{
+		"success": true,
+		"data": fiber.Map{
+			"certificate_url":       "/api/kesiswaan/achievements/certificates/" + storedName,
+			"certificate_file_name": filepath.Base(fileHeader.Filename),
+			"certificate_mime_type": mimeType,
+		},
+	})
+}
+
+func (h *Handler) ServeCertificate(c *fiber.Ctx) error {
+	tok := ""
+	auth := strings.TrimSpace(c.Get("Authorization"))
+	if len(auth) > 7 && strings.EqualFold(auth[:7], "Bearer ") {
+		tok = strings.TrimSpace(auth[7:])
+	}
+	if tok == "" {
+		tok = strings.TrimSpace(c.Cookies("access_token"))
+	}
+	if tok == "" {
+		tok = strings.TrimSpace(c.Cookies("perpusdig_auth_token"))
+	}
+	if tok == "" {
+		tok = strings.TrimSpace(c.Query("token"))
+	}
+	if h.authMw == nil {
+		return c.Status(http.StatusUnauthorized).JSON(fiber.Map{"success": false, "error": fiber.Map{"message": "autentikasi belum siap"}})
+	}
+	if _, err := h.authMw.VerifyToken(c.UserContext(), tok); err != nil {
+		return c.Status(http.StatusUnauthorized).JSON(fiber.Map{"success": false, "error": fiber.Map{"message": "token autentikasi tidak valid"}})
+	}
+
+	cleanName := filepath.Base(paramStr(c, "filename"))
+	if cleanName == "" || cleanName == "." || cleanName == ".." {
+		return c.Status(http.StatusBadRequest).JSON(fiber.Map{"success": false, "error": fiber.Map{"message": "nama berkas tidak valid"}})
+	}
+	fullPath := filepath.Join(achievementCertDir, cleanName)
+	if _, err := os.Stat(fullPath); err != nil {
+		return c.Status(http.StatusNotFound).JSON(fiber.Map{"success": false, "error": fiber.Map{"message": "berkas sertifikat tidak ditemukan"}})
+	}
+
+	switch strings.ToLower(filepath.Ext(cleanName)) {
+	case ".pdf":
+		c.Set("Content-Type", "application/pdf")
+	case ".png":
+		c.Set("Content-Type", "image/png")
+	case ".webp":
+		c.Set("Content-Type", "image/webp")
+	default:
+		c.Set("Content-Type", "image/jpeg")
+	}
+	c.Set("Content-Disposition", fmt.Sprintf("inline; filename=%q", cleanName))
+	return c.SendFile(fullPath, false)
 }
 
 func (h *Handler) RecordAchievement(c *fiber.Ctx) error {
@@ -241,6 +392,37 @@ func (h *Handler) RecordAchievement(c *fiber.Ctx) error {
 		return c.Status(http.StatusBadRequest).JSON(fiber.Map{"success": false, "error": fiber.Map{"message": err.Error()}})
 	}
 	return c.Status(http.StatusCreated).JSON(fiber.Map{"success": true, "data": ach})
+}
+
+func (h *Handler) SubmitStudentAchievement(c *fiber.Ctx) error {
+	var req SaveAchievementRequest
+	if err := c.BodyParser(&req); err != nil {
+		return c.Status(http.StatusBadRequest).JSON(fiber.Map{"success": false, "error": fiber.Map{"message": err.Error()}})
+	}
+	ach, err := h.uc.SubmitStudentAchievement(
+		c.Context(),
+		middleware.ActorID(c),
+		middleware.ActorName(c),
+		resolvedStudentNISN(c),
+		middleware.ActorClassName(c),
+		req,
+	)
+	if err != nil {
+		return c.Status(http.StatusBadRequest).JSON(fiber.Map{"success": false, "error": fiber.Map{"message": err.Error()}})
+	}
+	return c.Status(http.StatusCreated).JSON(fiber.Map{"success": true, "data": ach})
+}
+
+func (h *Handler) ReviewAchievement(c *fiber.Ctx) error {
+	var req ReviewAchievementRequest
+	if err := c.BodyParser(&req); err != nil {
+		return c.Status(http.StatusBadRequest).JSON(fiber.Map{"success": false, "error": fiber.Map{"message": err.Error()}})
+	}
+	ach, err := h.uc.ReviewAchievement(c.Context(), middleware.ActorID(c), middleware.ActorName(c), paramStr(c, "id"), req)
+	if err != nil {
+		return c.Status(http.StatusBadRequest).JSON(fiber.Map{"success": false, "error": fiber.Map{"message": err.Error()}})
+	}
+	return c.Status(http.StatusOK).JSON(fiber.Map{"success": true, "data": ach})
 }
 
 func (h *Handler) DeleteAchievement(c *fiber.Ctx) error {

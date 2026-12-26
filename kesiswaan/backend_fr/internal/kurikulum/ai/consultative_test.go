@@ -120,4 +120,39 @@ func TestConsultativeAI_LocalFallbacksWithoutKey(t *testing.T) {
 	if err != nil || fromAI || usage.TotalTokens != 0 || len(out.ClarifyingQuestions) == 0 || len(out.Options) == 0 {
 		t.Fatalf("expected consultative local fallback with questions & options, got %+v", out)
 	}
+
+	dlSchema := domain.BuildDeepLearningModulAjarSchema(domain.DocTypeModulAjar)
+	fillOut, fUsage, fFromAI, _, fErr := prov.FillTemplate(context.Background(), domain.FillTemplateInput{
+		Session: domain.AISession{
+			DocType:     domain.DocTypeModulAjar,
+			SubjectCode: "BIND",
+			SubjectName: "Bahasa Indonesia",
+			GradeLevel:  "9",
+			GuruName:    "M. Miftakul Bashori, S.Pd.",
+			Topic:       "Teks Diskusi",
+		},
+		Schema: dlSchema,
+		MasterDefaults: map[string]string{
+			domain.FieldSourceMasterMapel:   "Bahasa Indonesia",
+			domain.FieldSourceMasterGuru:    "M. Miftakul Bashori, S.Pd.",
+			domain.FieldSourceMasterTingkat: "Kelas IX / Fase D",
+		},
+		ExistingValues: map[string]interface{}{
+			"jumlah_pertemuan": "4",
+		},
+	})
+	if fErr != nil || fFromAI || fUsage.TotalTokens != 0 {
+		t.Fatalf("expected 0-token local Deep Learning fill fallback, err=%v fromAI=%v usage=%+v", fErr, fFromAI, fUsage)
+	}
+	langkah, okLangkah := fillOut.Values["langkah_pertemuan"].([]map[string]string)
+	lkpd, okLKPD := fillOut.Values["lampiran_lkpd"].([]map[string]string)
+	if !okLangkah || len(langkah) != 4 {
+		t.Fatalf("expected 4 meeting steps matching jumlah_pertemuan=4, got %T len=%d", fillOut.Values["langkah_pertemuan"], len(langkah))
+	}
+	if !okLKPD || len(lkpd) != 4 {
+		t.Fatalf("expected 4 LKPD matching jumlah_pertemuan=4, got %T len=%d", fillOut.Values["lampiran_lkpd"], len(lkpd))
+	}
+	if _, ok := fillOut.Values["rubrik_produk"]; !ok {
+		t.Fatalf("expected rubrik_produk in Deep Learning filled values")
+	}
 }

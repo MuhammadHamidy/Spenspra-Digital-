@@ -61,6 +61,18 @@ func NewGeminiProvider() domain.AIProvider {
 	}
 }
 
+// NewLocalOnlyProvider returns a Kurikulum AI provider that never reads Gemini/AI API keys
+// or makes external LLM calls. AI Gemini is reserved exclusively for BK counseling chat.
+func NewLocalOnlyProvider() domain.AIProvider {
+	return &GeminiProvider{
+		provider:   "local-only",
+		model:      "disabled",
+		chatModel:  "disabled",
+		apiKey:     "",
+		httpClient: &http.Client{Timeout: 5 * time.Second},
+	}
+}
+
 func (p *GeminiProvider) ProviderInfo() (string, string, bool) {
 	return p.provider, p.model, p.apiKey != ""
 }

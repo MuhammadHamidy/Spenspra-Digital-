@@ -1,13 +1,22 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, Suspense } from 'react';
+import React, { useState, useEffect, useMemo, useRef, Suspense } from 'react';
+import { createPortal } from 'react-dom';
 import { useRouter, useSearchParams } from 'next/navigation';
-import Card from '@/components/Card';
-import Button from '@/components/Button';
-import StatusBadge from '@/components/StatusBadge';
+import {
+  CalendarBlank,
+  CheckCircle,
+  ClipboardText,
+  ClockCountdown,
+  Exam,
+  LockKey,
+  ShieldCheck,
+  Warning,
+} from '@phosphor-icons/react';
 import Input from '@/components/Input';
 import ConfirmModal from '@/components/ConfirmModal';
-import AppIcon from '@/components/AppIcon';
+import { Badge, Button, PageHeader, Panel, StatCard, Tile } from '@/components/ui';
+import { useRevealOnScroll } from '@/components/MotionPrimitives';
 import { elearningApi, isItemForStudent, ensureStudentClassSynced } from '@/lib/elearningApi';
 import { tokenStorage } from '@/lib/common/tokenStorage';
 import {
@@ -16,10 +25,20 @@ import {
   resolveExamChannel,
 } from '@/lib/features/cbtChannels/channelConfig';
 
+const CHANNEL_TONE_MAP = {
+  BELAJAR: 'primary',
+  UTS: 'info',
+  UAS: 'primary',
+  TKA: 'success',
+};
+
 function StudentExamsHubContent() {
+  const { ref: listRevealRef, visible: listVisible } = useRevealOnScroll(0);
   const router = useRouter();
   const searchParams = useSearchParams();
   const queryChannel = normalizeChannel(searchParams?.get('channel') || '');
+  const startExamId = searchParams?.get('start') || '';
+  const autoOpenedRef = useRef(false);
   const [activeChannel, setActiveChannel] = useState(queryChannel || 'BELAJAR');
   const [user, setUser] = useState(null);
   const [exams, setExams] = useState([]);
@@ -223,6 +242,35 @@ function StudentExamsHubContent() {
     return { status: 'UPCOMING', label: 'Akan Datang', canStart: false };
   };
 
+  const examStats = useMemo(() => {
+    let active = 0;
+    let upcoming = 0;
+    let completed = 0;
+
+    filteredExams.forEach((exam) => {
+      const session = examSessions[exam.id];
+      const isCompleted = session?.status === 'SUBMITTED' || session?.status === 'COMPLETED';
+      const isLocked = session?.status === 'LOCKED';
+      const liveStatus = getExamLiveStatus(exam);
+
+      if (isCompleted) {
+        completed += 1;
+      } else if (!isLocked && liveStatus.canStart) {
+        active += 1;
+      } else if (!isLocked && liveStatus.status === 'UPCOMING') {
+        upcoming += 1;
+      }
+    });
+
+    return {
+      total: filteredExams.length,
+      active,
+      upcoming,
+      completed,
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filteredExams, examSessions, currentTime]);
+
   // Kunci Layar sejak siswa memilih ujian
   const handleOpenTokenModal = async (exam) => {
     setSelectedExam(exam);
@@ -253,6 +301,26 @@ function StudentExamsHubContent() {
       }
     }
   };
+
+  // Buka modal token otomatis saat masuk via pintasan "?start=<examId>"
+  useEffect(() => {
+    if (loading || !startExamId || autoOpenedRef.current || exams.length === 0) return;
+    const targetExam =
+      studentScopedExams.find((ex) => String(ex.id) === String(startExamId)) ||
+      exams.find((ex) => String(ex.id) === String(startExamId));
+    if (!targetExam) return;
+
+    autoOpenedRef.current = true;
+    setActiveChannel(resolveExamChannel(targetExam));
+    const sess = examSessions[targetExam.id];
+    const isDone =
+      sess &&
+      ['SUBMITTED', 'GRADED', 'COMPLETED'].includes(String(sess.status || '').toUpperCase());
+    if (!isDone && getExamLiveStatus(targetExam).canStart) {
+      handleOpenTokenModal(targetExam);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading, startExamId, exams, studentScopedExams, examSessions]);
 
   // Pantau fokus layar selama persiapan ujian
   useEffect(() => {
@@ -295,51 +363,84 @@ function StudentExamsHubContent() {
     }
   };
 
-  return (
-    <div className="space-y-5 max-w-7xl mx-auto px-2 sm:px-0 pb-12">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-5 rounded-lg border border-neutral-300">
-        <div className="space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-xl sm:text-2xl font-bold text-neutral-1000 tracking-tight">
-              {activeChannelMeta ? activeChannelMeta.label : 'Jadwal e-Ujian & Penilaian CBT'}
-            </h1>
-            {activeChannelMeta?.requiresProctor && (
-              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-accent-100 text-accent-1000 border border-accent-300">
-                Pengawasan Proktor &amp; PIN
-              </span>
-            )}
-          </div>
-          <p className="text-xs sm:text-sm text-neutral-600">
-            {activeChannelMeta
-              ? `${activeChannelMeta.description} Khusus Kelas ${studentClass || 'Anda'}.`
-              : `Berikut jadwal ujian aktif khusus untuk Kelas ${studentClass || 'Anda'}. Pilih kanal ujian lalu masukkan token untuk mulai.`}
-          </p>
-        </div>
+  const activeChannelTone = CHANNEL_TONE_MAP[activeChannel] || 'primary';
+  const headerMetaBadges = [
+    { label: 'Portal Ujian Siswa', tone: 'primary' },
+    ...(activeChannelMeta?.requiresProctor
+      ? [{ label: 'Pengawasan Proktor & PIN', tone: 'warning' }]
+      : []),
+    ...(studentClass
+      ? [{ label: `Rombel: Kelas ${studentClass}`, tone: 'info' }]
+      : []),
+  ];
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0 self-start sm:self-center">
-          {studentClass && (
-            <div className="px-3 py-1.5 rounded-full bg-primary-100 border border-primary-300 text-primary-800 text-xs font-bold flex items-center gap-1.5 shrink-0">
-              <span>Rombel: Kelas {studentClass}</span>
-            </div>
-          )}
-        </div>
-      </div>
+  return (
+    <div ref={listRevealRef} className="page">
+      {/* Header */}
+      <PageHeader
+        badge={activeChannelMeta ? activeChannelMeta.shortLabel : 'e-Ujian CBT'}
+        tone={activeChannelTone}
+        metaBadges={headerMetaBadges}
+        title={activeChannelMeta ? activeChannelMeta.label : 'Jadwal e-Ujian & Penilaian CBT'}
+        keyword={activeChannel === 'BELAJAR' ? 'Belajar' : 'Ujian'}
+        subtitle={
+          activeChannelMeta
+            ? `${activeChannelMeta.description} Khusus Kelas ${studentClass || 'Anda'}.`
+            : `Berikut jadwal ujian aktif khusus untuk Kelas ${studentClass || 'Anda'}. Pilih kanal ujian lalu masukkan token untuk mulai.`
+        }
+      />
+
+      {/* Ringkasan Jadwal Ujian */}
+      <section className="stats-grid" aria-label="Ringkasan Jadwal Ujian">
+        <StatCard
+          label="Total Jadwal"
+          value={examStats.total}
+          hint="Ujian pada kanal aktif"
+          tone="primary"
+          loading={loading}
+          icon={<ClipboardText size={24} weight="duotone" aria-hidden="true" />}
+        />
+        <StatCard
+          label="Aktif / Tersedia"
+          value={examStats.active}
+          hint="Siap dikerjakan sekarang"
+          tone="success"
+          loading={loading}
+          icon={<ClockCountdown size={24} weight="duotone" aria-hidden="true" />}
+        />
+        <StatCard
+          label="Akan Datang"
+          value={examStats.upcoming}
+          hint="Menunggu jadwal mulai"
+          tone="info"
+          loading={loading}
+          icon={<CalendarBlank size={24} weight="duotone" aria-hidden="true" />}
+        />
+        <StatCard
+          label="Telah Selesai"
+          value={examStats.completed}
+          hint="Sudah dikumpulkan"
+          tone="warning"
+          loading={loading}
+          icon={<CheckCircle size={24} weight="duotone" aria-hidden="true" />}
+        />
+      </section>
 
       {/* Petunjuk Anti-Cheat */}
-      <div className="p-4 rounded-lg bg-success-50 border border-success-300 text-success-700 flex items-start gap-3">
-        <span className="w-8 h-8 rounded-md bg-success-500 text-white flex items-center justify-center text-xs font-bold shrink-0 mt-0.5">
-          CBT
-        </span>
-        <div className="space-y-1">
-          <p className="text-xs sm:text-sm font-bold text-success-700">
-            {activeChannel === 'BELAJAR'
-              ? 'Spenspra Belajar — Ulangan Harian (UH) Guru Mapel'
-              : activeChannelMeta?.requiresProctor
-              ? `Pengawasan Proktor Aktif — ${activeChannelMeta.label}`
-              : 'Petunjuk Keamanan Ujian Daring (Kiosk Anti-Cheat)'}
-          </p>
-          <p className="text-[11px] sm:text-xs text-success-700/90 leading-relaxed">
+      <div className="alert alert-success">
+        <ShieldCheck size={20} weight="duotone" aria-hidden="true" className="shrink-0 mt-0.5" />
+        <div className="flex flex-col gap-1 min-w-0">
+          <div className="flex items-center gap-2 flex-wrap">
+            <Badge tone="success" className="shrink-0">CBT</Badge>
+            <strong>
+              {activeChannel === 'BELAJAR'
+                ? 'Spenspra Belajar — Ulangan Harian (UH) Guru Mapel'
+                : activeChannelMeta?.requiresProctor
+                ? `Pengawasan Proktor Aktif — ${activeChannelMeta.label}`
+                : 'Petunjuk Keamanan Ujian Daring (Kiosk Anti-Cheat)'}
+            </strong>
+          </div>
+          <p className="m-0">
             {activeChannel === 'BELAJAR'
               ? 'Ulangan Harian dikelola langsung oleh guru mapel masing-masing kelas. Pastikan token dari guru sudah sesuai sebelum memulai.'
               : activeChannelMeta?.requiresProctor
@@ -350,290 +451,278 @@ function StudentExamsHubContent() {
       </div>
 
       {/* Daftar Kartu Ujian */}
-      {loading ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="h-48 bg-neutral-100 rounded-lg animate-pulse border border-neutral-200" />
-          ))}
-        </div>
-      ) : filteredExams.length === 0 ? (
-        <Card noPadding className="p-12 text-center rounded-lg bg-white border border-neutral-200">
-          <span className="text-3xl">📅</span>
-          <p className="text-sm font-bold text-neutral-800 mt-2">Tidak Ada Jadwal Ujian untuk Kelas Anda</p>
-          <p className="text-xs text-neutral-500 mt-1 max-w-md mx-auto">
-            {studentClass
-              ? `Saat ini belum ada jadwal ujian CBT yang diterbitkan untuk Kelas ${studentClass}.`
-              : 'Akun Anda belum memiliki penugasan rombel kelas aktif.'}
-          </p>
-        </Card>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {filteredExams.map((exam) => {
-            const session = examSessions[exam.id];
-            const isCompleted = session?.status === 'SUBMITTED' || session?.status === 'COMPLETED';
-            const isLocked = session?.status === 'LOCKED';
-            const isInProgress = session?.status === 'IN_PROGRESS';
-            const isScoreVisible = exam.showScoreToStudent !== false && !String(exam.description || '').includes('[SCORE:0]');
+      <Panel
+        title="Daftar Jadwal Ujian"
+        subtitle="Pilih ujian yang tersedia untuk memasukkan token dan memulai mode kiosk CBT."
+        icon={<Exam size={20} weight="duotone" aria-hidden="true" />}
+        badges={<Badge tone={activeChannelTone}>{filteredExams.length} Jadwal</Badge>}
+      >
+        {loading ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {[1, 2, 3, 4].map((i) => (
+              <div key={i} className="skeleton h-48" />
+            ))}
+          </div>
+        ) : filteredExams.length === 0 ? (
+          <div className="kv-panel items-center text-center py-8 gap-2">
+            <CalendarBlank size={28} weight="duotone" aria-hidden="true" />
+            <p className="list-title m-0">Tidak Ada Jadwal Ujian untuk Kelas Anda</p>
+            <p className="list-meta m-0 max-w-md mx-auto">
+              {studentClass
+                ? `Saat ini belum ada jadwal ujian CBT yang diterbitkan untuk Kelas ${studentClass}.`
+                : 'Akun Anda belum memiliki penugasan rombel kelas aktif.'}
+            </p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {filteredExams.map((exam, idx) => {
+              const session = examSessions[exam.id];
+              const isCompleted = session?.status === 'SUBMITTED' || session?.status === 'COMPLETED';
+              const isLocked = session?.status === 'LOCKED';
+              const isInProgress = session?.status === 'IN_PROGRESS';
+              const isScoreVisible = exam.showScoreToStudent !== false && !String(exam.description || '').includes('[SCORE:0]');
+              const chMeta = getChannelMeta(exam);
+              const channelTone = CHANNEL_TONE_MAP[chMeta.key] || 'primary';
+              const liveStatus = getExamLiveStatus(exam);
+              const liveTone =
+                liveStatus.status === 'ACTIVE'
+                  ? 'success'
+                  : liveStatus.status === 'UPCOMING'
+                  ? 'info'
+                  : 'warning';
+              const tileTone = isLocked
+                ? 'danger'
+                : isCompleted
+                ? 'success'
+                : liveStatus.status === 'ACTIVE' || isInProgress
+                ? channelTone
+                : liveStatus.status === 'UPCOMING'
+                ? 'info'
+                : 'primary';
 
-            return (
-              <Card
-                key={exam.id}
-                noPadding
-                className={`p-5 flex flex-col justify-between transition-all rounded-lg border ${
-                  isCompleted
-                    ? 'border-success-300 bg-white shadow-2xs'
-                    : isLocked
-                    ? 'border-danger-300 bg-danger-50/20'
-                    : 'border-neutral-200 bg-white hover:border-primary-400 hover:shadow-xs'
-                }`}
-              >
-                <div className="space-y-3.5">
-                  {/* Top Badges */}
-                  <div className="flex items-center justify-between gap-2 flex-wrap">
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      {(() => {
-                        const chMeta = getChannelMeta(exam);
-                        return (
-                          <span className={`px-2.5 py-0.5 rounded-full border text-[10px] font-bold ${chMeta.badgeStyle}`}>
-                            {chMeta.shortLabel}
-                            {exam.targetGradeLevel ? ` · Tk. ${exam.targetGradeLevel}` : ''}
-                            {chMeta.requiresProctor ? ' · Proktor' : ''}
-                          </span>
-                        );
-                      })()}
-                      <span className="px-2.5 py-0.5 rounded-full bg-primary-100 text-primary-800 text-[10px] font-bold">
-                        {exam.subject}
-                      </span>
-                      <span className="px-2 py-0.5 rounded-full bg-neutral-100 text-neutral-700 text-[10px] font-semibold">
-                        {exam.targetGradeLevel ? `Tingkat ${exam.targetGradeLevel}` : `Kelas ${exam.className}`}
-                      </span>
+              return (
+                <Tile
+                  key={exam.id}
+                  tone={tileTone}
+                  className={`flex flex-col justify-between gap-4 reveal ${listVisible ? 'is-visible' : ''} reveal-d${idx % 12}`}
+                >
+                  <div className="flex flex-col gap-3">
+                    {/* Top Badges */}
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <div className="actions">
+                        <Badge tone={channelTone}>
+                          {chMeta.shortLabel}
+                          {exam.targetGradeLevel ? ` · Tk. ${exam.targetGradeLevel}` : ''}
+                          {chMeta.requiresProctor ? ' · Proktor' : ''}
+                        </Badge>
+                        <Badge tone="primary">{exam.subject}</Badge>
+                        <Badge tone="info">
+                          {exam.targetGradeLevel ? `Tingkat ${exam.targetGradeLevel}` : `Kelas ${exam.className}`}
+                        </Badge>
+                      </div>
+
+                      {isCompleted ? (
+                        <Badge tone="success">
+                          <CheckCircle size={13} weight="duotone" aria-hidden="true" />
+                          <span>Telah Selesai</span>
+                        </Badge>
+                      ) : isLocked ? (
+                        <Badge tone="danger">Terkunci</Badge>
+                      ) : (
+                        <Badge tone={liveTone}>{liveStatus.label}</Badge>
+                      )}
                     </div>
 
-                    {isCompleted ? (
-                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-success-100 text-success-800 border border-success-300">
-                        ✓ Telah Selesai
-                      </span>
-                    ) : isLocked ? (
-                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-danger-100 text-danger-800 border border-danger-300 animate-pulse">
-                        🔒 Terkunci
-                      </span>
-                    ) : (
-                      <StatusBadge
-                        status={getExamLiveStatus(exam).status}
-                        label={getExamLiveStatus(exam).label}
-                      />
+                    {/* Title & Description */}
+                    <div>
+                      <h3 className="card-title m-0">{exam.title}</h3>
+                      <p className="card-subtitle line-clamp-2">
+                        {(exam.description || '')
+                          .replace(/\[(?:ASAS|PIN|CAT|SHUFFLE_Q|SHUFFLE_OPT|SCORE|ANSWERS):[^\]]*\]/gi, '')
+                          .trim() || 'Ujian berbasis komputer (CBT) dengan pengawasan anti-cheat.'}
+                      </p>
+                    </div>
+
+                    {/* Schedule & Timing Info */}
+                    <div className="kv-panel flex flex-col gap-2">
+                      <div className="kv-row">
+                        <span className="list-meta">Tanggal</span>
+                        <span className="list-title">
+                          {exam.scheduledDate || (exam.startDateTime ? exam.startDateTime.split('T')[0] : 'Hari Ini')}
+                        </span>
+                      </div>
+
+                      <div className="kv-row">
+                        <span className="list-meta">Jam / Batas Akhir</span>
+                        <span className="list-title">
+                          {exam.startTime || '08:00'} - {exam.endTime || '09:30'} WIB
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2 pt-2">
+                        <div>
+                          <div className="hint">Durasi Ujian</div>
+                          <div className="list-title">{exam.durationMinutes} Menit</div>
+                        </div>
+                        <div className="min-w-0">
+                          <div className="hint">Pengajar</div>
+                          <div className="list-title truncate" title={resolveClassTeacherName(exam)}>
+                            {resolveClassTeacherName(exam)}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Score Card if Submitted & Configured to Show */}
+                    {isCompleted && (
+                      isScoreVisible ? (
+                        <div className="alert alert-success items-center justify-between">
+                          <div className="flex flex-col gap-1">
+                            <strong>Hasil Penilaian CBT</strong>
+                            <span className="hint">
+                              {session.submittedAt
+                                ? `Dikumpulkan: ${new Date(session.submittedAt).toLocaleTimeString('id-ID')} WIB`
+                                : 'Jawaban tersimpan di sistem'}
+                            </span>
+                          </div>
+                          <div className="text-right shrink-0">
+                            <span className="stat-value">
+                              {session.score !== undefined && session.score !== null ? session.score : 0}
+                            </span>
+                            <span className="hint"> / 100</span>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="kv-panel flex-row items-center justify-between gap-2 flex-wrap">
+                          <div className="flex flex-col gap-1">
+                            <span className="list-title">Status Pengumpulan</span>
+                            <span className="hint">
+                              {session.submittedAt
+                                ? `Dikumpulkan: ${new Date(session.submittedAt).toLocaleTimeString('id-ID')} WIB`
+                                : 'Jawaban telah tersimpan di server'}
+                            </span>
+                          </div>
+                          <Badge tone="warning">Menunggu Publikasi Nilai</Badge>
+                        </div>
+                      )
                     )}
                   </div>
 
-                  {/* Title & Description */}
-                  <div>
-                    <h3 className="text-base font-bold text-neutral-900 tracking-tight">
-                      {exam.title}
-                    </h3>
-                    <p className="text-xs text-neutral-500 mt-1 line-clamp-2 leading-relaxed">
-                      {(exam.description || '')
-                        .replace(/\[(?:ASAS|PIN|CAT|SHUFFLE_Q|SHUFFLE_OPT|SCORE|ANSWERS):[^\]]*\]/gi, '')
-                        .trim() || 'Ujian berbasis komputer (CBT) dengan pengawasan anti-cheat.'}
-                    </p>
-                  </div>
-
-                  {/* Schedule & Timing Info (Requirement 6) */}
-                  <div className="p-3 rounded-md bg-neutral-50 border border-neutral-200 space-y-2 text-xs">
-                    <div className="flex items-center justify-between text-neutral-700">
-                      <span className="text-[11px] font-medium text-neutral-500 flex items-center gap-1">
-                        <span>📅</span> Tanggal:
-                      </span>
-                      <span className="font-bold text-neutral-800">
-                        {exam.scheduledDate || (exam.startDateTime ? exam.startDateTime.split('T')[0] : 'Hari Ini')}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center justify-between text-neutral-700">
-                      <span className="text-[11px] font-medium text-neutral-500 flex items-center gap-1">
-                        <span>⏰</span> Jam / Batas Akhir:
-                      </span>
-                      <span className="font-bold text-neutral-800 font-mono">
-                        {exam.startTime || '08:00'} - {exam.endTime || '09:30'} WIB
-                      </span>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-2 pt-1 border-t border-neutral-200/60 text-center">
-                      <div>
-                        <p className="text-[10px] text-neutral-400 font-medium">Durasi Ujian</p>
-                        <p className="text-xs font-bold text-neutral-800">{exam.durationMinutes} Menit</p>
-                      </div>
-                      <div>
-                        <p className="text-[10px] text-neutral-400 font-medium">Pengajar</p>
-                        <p className="text-xs font-bold text-neutral-800 truncate" title={resolveClassTeacherName(exam)}>
-                          {resolveClassTeacherName(exam)}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Score Card if Submitted & Configured to Show */}
-                  {isCompleted && (
-                    isScoreVisible ? (
-                      <div className="p-3 rounded-md bg-success-50 border border-success-200 flex items-center justify-between">
-                        <div className="space-y-0.5">
-                          <p className="text-[11px] font-semibold text-success-800">Hasil Penilaian CBT:</p>
-                          <p className="text-[10px] text-success-600">
-                            {session.submittedAt
-                              ? `Dikumpulkan: ${new Date(session.submittedAt).toLocaleTimeString('id-ID')} WIB`
-                              : 'Jawaban tersimpan di sistem'}
-                          </p>
-                        </div>
-                        <div className="text-right">
-                          <span className="text-2xl font-black text-success-700">
-                            {session.score !== undefined && session.score !== null ? session.score : 0}
-                          </span>
-                          <span className="text-xs font-bold text-success-600"> / 100</span>
-                        </div>
-                      </div>
+                  {/* Action Button */}
+                  <div className="pt-2">
+                    {isCompleted ? (
+                      <Button
+                        variant="secondary"
+                        disabled
+                        className="w-full"
+                        startIcon={<CheckCircle size={16} weight="duotone" aria-hidden="true" />}
+                      >
+                        {isScoreVisible
+                          ? `Ujian Telah Dikerjakan (Skor: ${session.score ?? '-'})`
+                          : 'Ujian Telah Dikerjakan'}
+                      </Button>
+                    ) : isLocked ? (
+                      <Button
+                        variant="danger"
+                        disabled
+                        className="w-full"
+                        startIcon={<LockKey size={16} weight="duotone" aria-hidden="true" />}
+                      >
+                        Layar Terkunci - Hubungi Pengawas
+                      </Button>
+                    ) : isInProgress ? (
+                      <Button
+                        variant="tone"
+                        tone={tileTone}
+                        className="w-full"
+                        onClick={() => router.push(`/ujian/${exam.id}/run`)}
+                      >
+                        Lanjutkan Pengerjaan Ujian
+                      </Button>
+                    ) : liveStatus.canStart ? (
+                      <Button
+                        variant="tone"
+                        tone={tileTone}
+                        className="w-full"
+                        onClick={() => handleOpenTokenModal(exam)}
+                      >
+                        Masukkan Token &amp; Mulai Ujian
+                      </Button>
+                    ) : liveStatus.status === 'UPCOMING' ? (
+                      <Button
+                        variant="secondary"
+                        disabled
+                        className="w-full"
+                        title="Ujian belum dapat dimulai sebelum jam yang ditentukan"
+                      >
+                        Ujian Belum Dimulai ({liveStatus.label})
+                      </Button>
                     ) : (
-                      <div className="p-3 rounded-md bg-neutral-50 border border-neutral-200 flex items-center justify-between">
-                        <div className="space-y-0.5">
-                          <p className="text-[11px] font-semibold text-neutral-700">Status Pengumpulan:</p>
-                          <p className="text-[10px] text-neutral-500">
-                            {session.submittedAt
-                              ? `Dikumpulkan: ${new Date(session.submittedAt).toLocaleTimeString('id-ID')} WIB`
-                              : 'Jawaban telah tersimpan di server'}
-                          </p>
-                        </div>
-                        <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-neutral-200 text-neutral-700">
-                          Menunggu Publikasi Nilai
-                        </span>
-                      </div>
-                    )
-                  )}
-                </div>
+                      <Button
+                        variant="secondary"
+                        disabled
+                        className="w-full"
+                      >
+                        Waktu Pengerjaan Telah Berakhir
+                      </Button>
+                    )}
+                  </div>
+                </Tile>
+              );
+            })}
+          </div>
+        )}
+      </Panel>
 
-                {/* Action Button */}
-                <div className="pt-4 mt-1">
-                  {isCompleted ? (
-                    <Button
-                      variant="outline"
-                      size="md"
-                      disabled
-                      className="w-full min-h-[42px] font-bold bg-neutral-100 text-neutral-500 border-neutral-200 cursor-not-allowed"
-                    >
-                      <span className="inline-flex items-center gap-1.5">
-                        <AppIcon name="tick" color="gray" size={14} />
-                        <span>
-                          {isScoreVisible
-                            ? `Ujian Telah Dikerjakan (Skor: ${session.score ?? '-'})`
-                            : 'Ujian Telah Dikerjakan'}
-                        </span>
-                      </span>
-                    </Button>
-                  ) : isLocked ? (
-                    <Button
-                      variant="outline"
-                      size="md"
-                      disabled
-                      className="w-full min-h-[42px] font-bold bg-danger-50 text-danger-700 border-danger-300 cursor-not-allowed"
-                    >
-                      <span className="inline-flex items-center gap-1.5">
-                        <AppIcon name="lock" color="red" size={14} />
-                        <span>Layar Terkunci - Hubungi Pengawas</span>
-                      </span>
-                    </Button>
-                  ) : isInProgress ? (
-                    <Button
-                      variant="primary"
-                      size="md"
-                      className="w-full min-h-[42px] font-bold shadow-xs cursor-pointer"
-                      onClick={() => router.push(`/ujian/${exam.id}/run`)}
-                    >
-                      ⚡ Lanjutkan Pengerjaan Ujian
-                    </Button>
-                  ) : getExamLiveStatus(exam).canStart ? (
-                    <Button
-                      variant="primary"
-                      size="md"
-                      className="w-full min-h-[42px] font-bold shadow-xs cursor-pointer"
-                      onClick={() => handleOpenTokenModal(exam)}
-                    >
-                      🔑 Masukkan Token & Mulai Ujian
-                    </Button>
-                  ) : getExamLiveStatus(exam).status === 'UPCOMING' ? (
-                    <Button
-                      variant="outline"
-                      size="md"
-                      disabled
-                      className="w-full min-h-[42px] font-bold bg-neutral-100 text-neutral-500 border-neutral-300 cursor-not-allowed"
-                      title="Ujian belum dapat dimulai sebelum jam yang ditentukan"
-                    >
-                      ⏳ Ujian Belum Dimulai ({getExamLiveStatus(exam).label})
-                    </Button>
-                  ) : (
-                    <Button
-                      variant="outline"
-                      size="md"
-                      disabled
-                      className="w-full min-h-[42px] font-bold bg-neutral-100 text-neutral-400 border-neutral-200 cursor-not-allowed"
-                    >
-                      ⏹️ Waktu Pengerjaan Telah Berakhir
-                    </Button>
-                  )}
-                </div>
-              </Card>
-            );
-          })}
-        </div>
-      )}
-
-      {/* Fullscreen Kiosk Preparation View */}
-      {selectedExam && (
-        <div className="fixed inset-0 z-50 bg-neutral-950/95 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 select-none overflow-y-auto">
-          <div className="max-w-md w-full my-auto bg-white rounded-lg p-5 sm:p-6 space-y-4 shadow-2xl border-2 border-primary-600 animate-in zoom-in-95">
-            <div className="flex items-center justify-between border-b border-neutral-100 pb-3">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-md bg-primary-600 text-white flex items-center justify-center font-bold text-sm shadow-xs shrink-0">
-                  🔒
-                </div>
-                <div>
-                  <h2 className="text-sm sm:text-base font-bold text-neutral-900 tracking-tight">
-                    Mode Kiosk Pengawas Ujian
-                  </h2>
-                  <p className="text-[11px] text-neutral-500 font-medium">
-                    {selectedExam.title} • Kelas {selectedExam.className}
+      {/* Fullscreen Kiosk Preparation Modal */}
+      {selectedExam && typeof document !== 'undefined' && createPortal(
+        <div className="modal-overlay">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="kiosk-heading"
+            className="modal modal-sm"
+          >
+            <div className="modal-head">
+              <div className="flex items-center gap-3 min-w-0">
+                <span className="service-icon">
+                  <LockKey size={18} weight="duotone" aria-hidden="true" />
+                </span>
+                <div className="min-w-0">
+                  <div id="kiosk-heading">Mode Kiosk Pengawas Ujian</div>
+                  <p className="modal-subtitle truncate">
+                    {selectedExam.title} · Kelas {selectedExam.className}
                   </p>
                 </div>
               </div>
+              <Badge tone="primary" className="shrink-0">Kiosk</Badge>
             </div>
 
-            {/* Peringatan Sistem Anti-Cheat */}
-            <div className="p-3.5 rounded-md bg-amber-50 border border-amber-200 text-amber-950 text-xs space-y-1">
-              <p className="font-bold flex items-center gap-1.5 text-amber-900">
-                <span>🛡️</span>
-                <span>Protokol Keamanan CBT:</span>
-              </p>
-              <ul className="list-disc list-inside space-y-1 text-[11px] text-amber-900 leading-relaxed">
-                <li>Layar otomatis dikunci ke mode <strong>Layar Penuh (Kiosk)</strong>.</li>
-                <li><strong>Jangan meminimalkan peramban</strong>, menarik bilah notifikasi, atau membuka aplikasi lain.</li>
-                <li>Toleransi pelanggaran: <strong>Maks. {selectedExam.maxViolations || 3}x</strong> sebelum terkunci permanen.</li>
-              </ul>
-            </div>
-
-            {/* Peringatan jika terdeteksi blur */}
-            {prepWarning && (
-              <div className="p-3 rounded-md bg-danger-50 border border-danger-200 text-danger-700 text-xs font-semibold flex items-center gap-2">
-                <span className="text-base shrink-0">🚨</span>
-                <span className="leading-snug">{prepWarning}</span>
-              </div>
-            )}
-
-            {/* Form Input Token */}
-            <form onSubmit={handleStartExam} className="space-y-3.5 pt-1">
-              <div className="space-y-1">
-                <div className="flex items-center justify-between">
-                  <label className="text-xs font-bold text-neutral-800">
-                    Token Sesi Ujian:
-                  </label>
-                  <span className="text-[11px] text-neutral-500">Minta kepada guru/pengawas</span>
+            <form onSubmit={handleStartExam} className="flex flex-col flex-1 min-h-0">
+              <div className="modal-body">
+                {/* Peringatan Sistem Anti-Cheat */}
+                <div className="alert alert-warning flex-col items-start">
+                  <strong>Protokol Keamanan CBT:</strong>
+                  <ul className="pl-4 m-0 space-y-1">
+                    <li>Layar otomatis dikunci ke mode <strong>Layar Penuh (Kiosk)</strong>.</li>
+                    <li><strong>Jangan meminimalkan peramban</strong>, menarik bilah notifikasi, atau membuka aplikasi lain.</li>
+                    <li>Toleransi pelanggaran: <strong>Maks. {selectedExam.maxViolations || 3}x</strong> sebelum terkunci permanen.</li>
+                  </ul>
                 </div>
+
+                {/* Peringatan jika terdeteksi blur */}
+                {prepWarning && (
+                  <div className="alert alert-danger">
+                    <Warning size={16} weight="duotone" aria-hidden="true" className="shrink-0 mt-0.5" />
+                    <span>{prepWarning}</span>
+                  </div>
+                )}
+
+                {/* Input Token */}
                 <Input
+                  id="exam-token-input"
+                  label="Token Sesi Ujian"
+                  required
                   type="text"
                   placeholder="CONTOH: MAT7A1"
                   value={examToken}
@@ -641,39 +730,34 @@ function StudentExamsHubContent() {
                     setExamToken(e.target.value.toUpperCase());
                     setTokenError('');
                   }}
-                  className="text-center font-mono text-base tracking-widest uppercase font-black"
+                  className="text-center"
                   error={tokenError}
+                  helperText="Minta token masuk kepada guru atau pengawas ruangan."
                   autoFocus
                 />
-                {tokenError && (
-                  <p className="text-[11px] text-danger-600 font-semibold">{tokenError}</p>
-                )}
               </div>
 
-              <div className="flex flex-col-reverse sm:flex-row items-center gap-2 pt-2 border-t border-neutral-100">
+              <div className="modal-foot">
                 <Button
                   type="button"
-                  variant="outline"
-                  size="md"
+                  variant="secondary"
                   disabled={isVerifying}
                   onClick={() => setCancelModalOpen(true)}
-                  className="w-full sm:w-1/3 min-h-[42px] cursor-pointer"
                 >
                   Batal
                 </Button>
                 <Button
                   type="submit"
                   variant="primary"
-                  size="md"
                   loading={isVerifying}
-                  className="w-full sm:w-2/3 font-bold min-h-[42px] cursor-pointer"
                 >
                   Mulai Ujian Sekarang
                 </Button>
               </div>
             </form>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* Confirm Modal Batal Persiapan Ujian */}
@@ -699,7 +783,17 @@ function StudentExamsHubContent() {
 
 export default function StudentExamsHubPage() {
   return (
-    <Suspense fallback={<div className="p-6 text-xs text-neutral-600">Memuat jadwal kanal ujian CBT...</div>}>
+    <Suspense
+      fallback={
+        <div className="page">
+          <Panel>
+            <div className="kv-panel items-center text-center py-8">
+              Memuat jadwal kanal ujian CBT...
+            </div>
+          </Panel>
+        </div>
+      }
+    >
       <StudentExamsHubContent />
     </Suspense>
   );

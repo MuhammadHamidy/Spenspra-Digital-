@@ -51,8 +51,13 @@ export function middleware(request) {
     } catch {}
   }
 
-  // Hanya rute callback SSO dan Layanan Mandiri yang dapat diakses publik tanpa login personal
+  // Rute publik perpustakaan (beranda katalog, bibliografi, bookmark, callback SSO, dan Layanan Mandiri/Kiosk)
+  // dapat diakses umum tanpa harus login terlebih dahulu.
   const isPublicPath =
+    pathname === '/' ||
+    pathname === '/bibliografi' ||
+    pathname.startsWith('/bibliografi/') ||
+    pathname === '/karya-tulis' ||
     pathname.startsWith('/sso/callback') ||
     pathname === '/layanan-mandiri' ||
     pathname === '/kiosk';

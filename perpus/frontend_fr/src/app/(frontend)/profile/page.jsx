@@ -1,21 +1,27 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import {
+  At,
+  BookOpen,
+  Buildings,
+  ChalkboardTeacher,
+  CheckCircle,
+  EnvelopeSimple,
+  Eye,
+  EyeSlash,
+  FloppyDisk,
+  GearSix,
+  LockKey,
+  Phone,
+  UserCircle,
+  WarningCircle,
+} from '@phosphor-icons/react';
 import { useAuth } from '@/lib/features/auth/presentation/useAuth';
 import { tokenStorage } from '@/lib/common/tokenStorage';
 import { accountApiAdapter } from '@/lib/features/auth/infrastructure/accountApiAdapter';
-import { Card, Button, StyledTextField } from '@/components/mui';
-import AppIcon from '@/components/AppIcon';
-import Avatar from '@mui/material/Avatar';
-import Chip from '@mui/material/Chip';
-import Alert from '@mui/material/Alert';
-import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
-import Visibility from '@mui/icons-material/Visibility';
-import VisibilityOff from '@mui/icons-material/VisibilityOff';
-import IconButton from '@mui/material/IconButton';
-import InputAdornment from '@mui/material/InputAdornment';
-import SaveIcon from '@mui/icons-material/Save';
+import { Badge, Button, PageHeader, Panel, Tile } from '@/components/ui';
+import { useRevealOnScroll } from '@/components/MotionPrimitives';
 
 export default function ProfilePage() {
   const { user } = useAuth();
@@ -45,6 +51,9 @@ export default function ProfilePage() {
   const [showPassword, setShowPassword] = useState(false);
   const [saving, setSaving] = useState(false);
   const [statusMessage, setStatusMessage] = useState(null);
+
+  const leftReveal = useRevealOnScroll(0.05);
+  const rightReveal = useRevealOnScroll(0.05);
 
   useEffect(() => {
     const currentUser = tokenStorage.getUser() || user;
@@ -185,7 +194,7 @@ export default function ProfilePage() {
 
       setStatusMessage({
         type: 'success',
-        text: 'Profil dan kredensial akun berhasil diperbarui! Privasi data Anda telah tersimpan.',
+        text: 'Profil dan kredensial akun berhasil diperbarui. Privasi data Anda telah tersimpan.',
       });
     } catch (err) {
       setStatusMessage({
@@ -197,278 +206,312 @@ export default function ProfilePage() {
     }
   };
 
-  return (
-    <div className="space-y-6 max-w-4xl mx-auto">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <Typography variant="h5" sx={{ fontWeight: 900, color: '#0A1931', display: 'flex', alignItems: 'center', gap: 1.5 }}>
-            <AppIcon name="user" color="blue" size={24} />
-            Profil Saya & Privasi Akun
-          </Typography>
-          <Typography variant="body2" sx={{ color: '#4A7FA7', mt: 0.5, fontWeight: 500 }}>
-            Informasi identitas guru, penugasan mata pelajaran, daftar kelas, serta pengaturan kredensial login
-          </Typography>
-        </div>
-      </div>
+  const avatarSrc = form.photoUrl || profile.photoUrl;
+  const avatarInitial = (profile.fullName || 'G').charAt(0).toUpperCase();
 
-      {/* Alert Banner */}
+  return (
+    <div className="space-y-6 max-w-5xl mx-auto">
+      <PageHeader
+        badge="Akun & Privasi"
+        category="akademik"
+        title="Profil Saya & Privasi Akun"
+        keyword="Profil"
+        subtitle="Informasi identitas guru, penugasan mata pelajaran, daftar kelas, dan pengaturan kredensial login."
+      />
+
       {statusMessage && (
-        <Alert
-          severity={statusMessage.type === 'success' ? 'success' : 'error'}
-          sx={{ borderRadius: '14px', fontWeight: 600 }}
+        <div
+          role="alert"
+          className={`alert ${statusMessage.type === 'success' ? 'alert-success' : 'alert-danger'}`}
         >
-          {statusMessage.text}
-        </Alert>
+          {statusMessage.type === 'success' ? (
+            <CheckCircle size={20} weight="duotone" className="shrink-0 mt-0.5" aria-hidden="true" />
+          ) : (
+            <WarningCircle size={20} weight="duotone" className="shrink-0 mt-0.5" aria-hidden="true" />
+          )}
+          <span className="font-medium">{statusMessage.text}</span>
+        </div>
       )}
 
-      {/* Main Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        {/* Left Column: Profile Card & Assignments */}
-        <div className="space-y-6">
-          <Card className="text-center p-6 bg-white border border-[#B3CFE5] rounded-3xl shadow-sm">
-            <Box sx={{ display: 'flex', justifyContent: 'center', mb: 2 }}>
-              <Avatar
-                src={form.photoUrl || profile.photoUrl}
-                alt={profile.fullName}
-                sx={{
-                  width: 96,
-                  height: 96,
-                  bgcolor: '#1A3D63',
-                  fontSize: '2rem',
-                  fontWeight: 900,
-                  border: '3px solid #B3CFE5',
-                  boxShadow: '0 4px 14px rgba(26,61,99,0.15)',
-                }}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-start">
+        <div
+          ref={leftReveal.ref}
+          className={`space-y-6 reveal reveal-d0 ${leftReveal.visible ? 'is-visible' : ''}`}
+        >
+          <Panel
+            title={profile.fullName || 'Nama Guru'}
+            subtitle={`NIP: ${profile.nip}`}
+            icon={<UserCircle size={20} weight="duotone" />}
+          >
+            <Tile category="akademik" className="flex flex-col items-center text-center gap-3">
+              {avatarSrc ? (
+                <div className="w-24 h-24 rounded-full overflow-hidden border-2 border-[var(--border-strong)] bg-[var(--surface)] shadow-sm">
+                  <img
+                    src={avatarSrc}
+                    alt={profile.fullName || 'Foto profil'}
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+              ) : (
+                <div className="w-24 h-24 rounded-full border-2 border-[var(--border-strong)] bg-[var(--surface)] flex items-center justify-center text-3xl font-bold text-[var(--primary)]">
+                  {avatarInitial}
+                </div>
+              )}
+
+              <div className="space-y-1">
+                <p className="list-title m-0">{profile.fullName || 'Nama Guru'}</p>
+                <p className="hint m-0 tabular-nums">NIP: {profile.nip}</p>
+              </div>
+
+              <Badge
+                category="akademik"
+                className="bg-[var(--surface)] border border-[var(--border-strong)]"
               >
-                {profile.fullName?.charAt(0) || 'G'}
-              </Avatar>
-            </Box>
+                {`${profile.roleName} SMPN 1 PRAMBON`}
+              </Badge>
+            </Tile>
 
-            <Typography variant="subtitle1" sx={{ fontWeight: 800, color: '#0A1931', lineHeight: 1.2 }}>
-              {profile.fullName || 'Nama Guru'}
-            </Typography>
-            <Typography variant="caption" sx={{ color: '#4A7FA7', fontWeight: 600, display: 'block', mt: 0.5 }}>
-              NIP: {profile.nip}
-            </Typography>
-            <Box sx={{ mt: 1.5 }}>
-              <Chip
-                label={`${profile.roleName} SMPN 1 PRAMBON`}
-                size="small"
-                sx={{ bgcolor: '#1A3D63', color: '#FFFFFF', fontWeight: 800, fontSize: '0.65rem' }}
-              />
-            </Box>
-
-            <div className="mt-4 pt-4 border-t border-[#B3CFE5]/60 text-left space-y-2 text-xs">
-              <div className="flex justify-between">
-                <span className="text-[#4A7FA7] font-semibold">Email:</span>
-                <span className="font-bold text-[#0A1931] truncate max-w-[170px]">{profile.email || '-'}</span>
+            <div className="kv-panel">
+              <div className="kv-row">
+                <span className="inline-flex items-center gap-2 text-[var(--text-muted)]">
+                  <EnvelopeSimple size={16} weight="duotone" aria-hidden="true" />
+                  <span>Email</span>
+                </span>
+                <strong className="text-[var(--text)] text-right truncate max-w-[170px]">
+                  {profile.email || '-'}
+                </strong>
               </div>
-              <div className="flex justify-between">
-                <span className="text-[#4A7FA7] font-semibold">No. HP/WA:</span>
-                <span className="font-bold text-[#0A1931]">{profile.phone || '-'}</span>
+              <div className="kv-row">
+                <span className="inline-flex items-center gap-2 text-[var(--text-muted)]">
+                  <Phone size={16} weight="duotone" aria-hidden="true" />
+                  <span>No. HP/WA</span>
+                </span>
+                <strong className="text-[var(--text)] tabular-nums text-right">
+                  {profile.phone || '-'}
+                </strong>
               </div>
-              <div className="flex justify-between">
-                <span className="text-[#4A7FA7] font-semibold">Username:</span>
-                <span className="font-black text-[#1A3D63]">@{profile.username}</span>
+              <div className="kv-row">
+                <span className="inline-flex items-center gap-2 text-[var(--text-muted)]">
+                  <At size={16} weight="duotone" aria-hidden="true" />
+                  <span>Username</span>
+                </span>
+                <strong className="text-[var(--primary)] text-right">
+                  @{profile.username}
+                </strong>
               </div>
             </div>
-          </Card>
+          </Panel>
 
-          {/* Teacher Assignments Info Card */}
-          <Card className="p-5 bg-white border border-[#B3CFE5] rounded-3xl shadow-sm space-y-4">
-            <div>
-              <Typography variant="caption" sx={{ fontWeight: 800, color: '#0A1931', textTransform: 'uppercase', display: 'block', mb: 1 }}>
-                📖 Mata Pelajaran yang Diampu
-              </Typography>
+          <Panel
+            title="Penugasan Mengajar"
+            subtitle="Mata pelajaran dan rombel kelas yang diampu"
+            icon={<ChalkboardTeacher size={20} weight="duotone" />}
+          >
+            <Tile category="akademik" className="space-y-2.5">
+              <div className="flex items-center gap-2">
+                <span className="tile__icon" aria-hidden="true">
+                  <BookOpen size={20} weight="duotone" />
+                </span>
+                <h3 className="list-title m-0">Mata Pelajaran</h3>
+              </div>
               <div className="flex flex-wrap gap-1.5">
                 {profile.courseNames && profile.courseNames.length > 0 ? (
                   profile.courseNames.map((name, i) => (
-                    <Chip
+                    <Badge
                       key={i}
-                      label={name}
-                      size="small"
-                      sx={{ bgcolor: '#1A3D63', color: '#FFFFFF', fontWeight: 700, fontSize: '0.6875rem' }}
-                    />
+                      category="akademik"
+                      className="bg-[var(--surface)] border border-[var(--border-strong)]"
+                    >
+                      {name}
+                    </Badge>
                   ))
                 ) : (
-                  <Typography variant="caption" sx={{ color: '#4A7FA7', fontStyle: 'italic' }}>
-                    Belum ada penugasan mata pelajaran
-                  </Typography>
+                  <p className="hint m-0">Belum ada penugasan mata pelajaran.</p>
                 )}
               </div>
-            </div>
+            </Tile>
 
-            <div className="pt-3 border-t border-[#B3CFE5]/60">
-              <Typography variant="caption" sx={{ fontWeight: 800, color: '#0A1931', textTransform: 'uppercase', display: 'block', mb: 1 }}>
-                🏫 Kelas yang Diampu
-              </Typography>
+            <Tile category="perpus" className="space-y-2.5">
+              <div className="flex items-center gap-2">
+                <span className="tile__icon" aria-hidden="true">
+                  <Buildings size={20} weight="duotone" />
+                </span>
+                <h3 className="list-title m-0">Kelas yang Diampu</h3>
+              </div>
               <div className="flex flex-wrap gap-1.5">
                 {profile.classCodes && profile.classCodes.length > 0 ? (
                   profile.classCodes.map((code, i) => (
-                    <Chip
+                    <Badge
                       key={i}
-                      label={`Kelas ${code}`}
-                      size="small"
-                      sx={{ bgcolor: '#059669', color: '#FFFFFF', fontWeight: 700, fontSize: '0.6875rem' }}
-                    />
+                      category="perpus"
+                      className="bg-[var(--surface)] border border-[var(--border-strong)]"
+                    >
+                      {`Kelas ${code}`}
+                    </Badge>
                   ))
                 ) : (
-                  <Typography variant="caption" sx={{ color: '#4A7FA7', fontStyle: 'italic' }}>
-                    Semua Kelas / Belum diatur
-                  </Typography>
+                  <p className="hint m-0">Semua kelas atau belum diatur.</p>
                 )}
               </div>
-            </div>
-          </Card>
+            </Tile>
+          </Panel>
         </div>
 
-        {/* Right Column: Edit Profile & Password Settings */}
-        <div className="md:col-span-2 space-y-6">
-          <Card className="p-6 bg-white border border-[#B3CFE5] rounded-3xl shadow-sm">
-            <Typography variant="h6" sx={{ fontWeight: 800, color: '#0A1931', mb: 0.5 }}>
-              ⚙️ Pengaturan Data Profil & Privasi Akun
-            </Typography>
-            <Typography variant="caption" sx={{ color: '#4A7FA7', display: 'block', mb: 3 }}>
-              Anda dapat mengubah username dan kata sandi kapan saja agar kredensial login tetap aman.
-            </Typography>
-
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div>
-                <Typography variant="caption" sx={{ display: 'block', fontWeight: 800, color: '#4A7FA7', mb: 1 }}>
+        <div
+          ref={rightReveal.ref}
+          className={`md:col-span-2 reveal reveal-d1 ${rightReveal.visible ? 'is-visible' : ''}`}
+        >
+          <Panel
+            title="Pengaturan Profil & Privasi"
+            subtitle="Ubah foto profil, username, dan kata sandi agar kredensial tetap aman."
+            icon={<GearSix size={20} weight="duotone" />}
+          >
+            <form onSubmit={handleSubmit} className="space-y-5">
+              <div className="field">
+                <label htmlFor="profile-photo-upload" className="label">
                   Perbarui Foto Profil
-                </Typography>
+                </label>
                 <input
+                  id="profile-photo-upload"
                   type="file"
                   accept="image/*"
                   onChange={handlePhotoUpload}
-                  className="w-full text-xs text-[#4A7FA7] file:mr-3 file:py-2 file:px-3.5 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-[#1A3D63] file:text-white cursor-pointer"
+                  className="input cursor-pointer"
                 />
+                <span className="hint">Format gambar JPG, PNG, atau WEBP.</span>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <Typography variant="caption" sx={{ display: 'block', fontWeight: 800, color: '#4A7FA7', mb: 1 }}>
+                <div className="field">
+                  <label htmlFor="profile-fullname" className="label required">
                     Nama Lengkap Guru
-                  </Typography>
-                  <StyledTextField
-                    fullWidth
-                    size="small"
+                  </label>
+                  <input
+                    id="profile-fullname"
+                    type="text"
                     required
                     value={form.fullName}
                     onChange={(e) => setForm({ ...form, fullName: e.target.value })}
+                    className="input"
+                    placeholder="Contoh: Budi Santoso, S.Pd"
                   />
                 </div>
-                <div>
-                  <Typography variant="caption" sx={{ display: 'block', fontWeight: 800, color: '#4A7FA7', mb: 1 }}>
+                <div className="field">
+                  <label htmlFor="profile-phone" className="label">
                     Nomor HP / WhatsApp
-                  </Typography>
-                  <StyledTextField
-                    fullWidth
-                    size="small"
+                  </label>
+                  <input
+                    id="profile-phone"
+                    type="text"
                     value={form.phone}
                     onChange={(e) => setForm({ ...form, phone: e.target.value })}
                     placeholder="08123456789"
+                    className="input"
                   />
                 </div>
               </div>
 
-              <div>
-                <Typography variant="caption" sx={{ display: 'block', fontWeight: 800, color: '#4A7FA7', mb: 1 }}>
+              <div className="field">
+                <label htmlFor="profile-username" className="label required">
                   Username Login
-                </Typography>
-                <StyledTextField
-                  fullWidth
-                  size="small"
+                </label>
+                <input
+                  id="profile-username"
+                  type="text"
                   required
                   value={form.username}
-                  onChange={(e) => setForm({ ...form, username: e.target.value.toLowerCase().replace(/\s+/g, '_') })}
+                  onChange={(e) =>
+                    setForm({ ...form, username: e.target.value.toLowerCase().replace(/\s+/g, '_') })
+                  }
+                  className="input"
                 />
               </div>
 
-              <Box sx={{ pt: 2, borderTop: '1px solid #B3CFE5' }}>
-                <Typography variant="subtitle2" sx={{ fontWeight: 800, color: '#0A1931', mb: 0.5 }}>
-                  🔒 Ganti Password Akun
-                </Typography>
-                <Typography variant="caption" sx={{ color: '#4A7FA7', display: 'block', mb: 2 }}>
-                  Kosongkan bagian password ini jika Anda tidak ingin mengubah password akun Anda saat ini.
-                </Typography>
+              <div className="kv-panel space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="space-y-0.5">
+                    <h3 className="list-title m-0 inline-flex items-center gap-2">
+                      <LockKey size={18} weight="duotone" className="text-[var(--primary)]" aria-hidden="true" />
+                      <span>Ganti Password Akun</span>
+                    </h3>
+                    <p className="hint m-0">
+                      Kosongkan bagian ini jika tidak ingin mengubah kata sandi saat ini.
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setShowPassword(!showPassword)}
+                    startIcon={
+                      showPassword ? (
+                        <EyeSlash size={16} weight="duotone" aria-hidden="true" />
+                      ) : (
+                        <Eye size={16} weight="duotone" aria-hidden="true" />
+                      )
+                    }
+                  >
+                    {showPassword ? 'Sembunyikan' : 'Tampilkan'}
+                  </Button>
+                </div>
 
-                <div className="space-y-3">
-                  <div>
-                    <Typography variant="caption" sx={{ display: 'block', fontWeight: 800, color: '#4A7FA7', mb: 0.5 }}>
-                      Password Lama (Wajib jika ganti password)
-                    </Typography>
-                    <StyledTextField
-                      fullWidth
-                      size="small"
+                <div className="field">
+                  <label htmlFor="profile-old-password" className="label">
+                    Password Lama (wajib jika ganti password)
+                  </label>
+                  <input
+                    id="profile-old-password"
+                    type={showPassword ? 'text' : 'password'}
+                    value={form.oldPassword}
+                    onChange={(e) => setForm({ ...form, oldPassword: e.target.value })}
+                    placeholder="Masukkan password saat ini"
+                    className="input"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="field">
+                    <label htmlFor="profile-new-password" className="label">
+                      Password Baru
+                    </label>
+                    <input
+                      id="profile-new-password"
                       type={showPassword ? 'text' : 'password'}
-                      value={form.oldPassword}
-                      onChange={(e) => setForm({ ...form, oldPassword: e.target.value })}
-                      placeholder="Masukkan password saat ini"
+                      value={form.newPassword}
+                      onChange={(e) => setForm({ ...form, newPassword: e.target.value })}
+                      placeholder="Minimal 6 karakter"
+                      className="input"
                     />
                   </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <Typography variant="caption" sx={{ display: 'block', fontWeight: 800, color: '#4A7FA7', mb: 0.5 }}>
-                        Password Baru
-                      </Typography>
-                      <StyledTextField
-                        fullWidth
-                        size="small"
-                        type={showPassword ? 'text' : 'password'}
-                        value={form.newPassword}
-                        onChange={(e) => setForm({ ...form, newPassword: e.target.value })}
-                        placeholder="Minimal 6 karakter"
-                      />
-                    </div>
-                    <div>
-                      <Typography variant="caption" sx={{ display: 'block', fontWeight: 800, color: '#4A7FA7', mb: 0.5 }}>
-                        Ulangi Password Baru
-                      </Typography>
-                      <StyledTextField
-                        fullWidth
-                        size="small"
-                        type={showPassword ? 'text' : 'password'}
-                        value={form.confirmPassword}
-                        onChange={(e) => setForm({ ...form, confirmPassword: e.target.value })}
-                        placeholder="Konfirmasi password baru"
-                        slotProps={{
-                          input: {
-                            endAdornment: (
-                              <InputAdornment position="end">
-                                <IconButton
-                                  size="small"
-                                  onClick={() => setShowPassword(!showPassword)}
-                                  edge="end"
-                                >
-                                  {showPassword ? <VisibilityOff sx={{ fontSize: 18 }} /> : <Visibility sx={{ fontSize: 18 }} />}
-                                </IconButton>
-                              </InputAdornment>
-                            ),
-                          },
-                        }}
-                      />
-                    </div>
+                  <div className="field">
+                    <label htmlFor="profile-confirm-password" className="label">
+                      Ulangi Password Baru
+                    </label>
+                    <input
+                      id="profile-confirm-password"
+                      type={showPassword ? 'text' : 'password'}
+                      value={form.confirmPassword}
+                      onChange={(e) => setForm({ ...form, confirmPassword: e.target.value })}
+                      placeholder="Konfirmasi password baru"
+                      className="input"
+                    />
                   </div>
                 </div>
-              </Box>
+              </div>
 
-              <div className="pt-3">
+              <div className="actions justify-end pt-2">
                 <Button
                   type="submit"
                   loading={saving}
                   variant="primary"
                   size="md"
-                  startIcon={<SaveIcon sx={{ fontSize: 18 }} />}
-                  className="shadow-md"
+                  startIcon={<FloppyDisk size={16} weight="duotone" aria-hidden="true" />}
                 >
-                  Simpan Perubahan Profil
+                  {saving ? 'Menyimpan...' : 'Simpan Perubahan Profil'}
                 </Button>
               </div>
             </form>
-          </Card>
+          </Panel>
         </div>
       </div>
     </div>

@@ -102,14 +102,21 @@ func BuildSampleValues(schema *domain.TemplateSchema, docType string) map[string
 	if schema == nil {
 		return values
 	}
+	now := time.Now()
+	defYear := fmt.Sprintf("%d/%d", now.Year()-1, now.Year())
+	defSem := "GENAP"
+	if now.Month() >= time.July {
+		defYear = fmt.Sprintf("%d/%d", now.Year(), now.Year()+1)
+		defSem = "GANJIL"
+	}
 	sampleMaster := map[string]string{
 		domain.FieldSourceMasterSekolah:  "SMP Negeri 1 Prambon",
 		domain.FieldSourceMasterMapel:    "Informatika",
 		domain.FieldSourceMasterGuru:     "Guru Mata Pelajaran (Contoh)",
 		domain.FieldSourceMasterKelas:    "VII-A, VII-B",
 		domain.FieldSourceMasterTingkat:  "Kelas VII / Fase D",
-		domain.FieldSourceMasterTahun:    "2026/2027",
-		domain.FieldSourceMasterSemester: "GANJIL",
+		domain.FieldSourceMasterTahun:    defYear,
+		domain.FieldSourceMasterSemester: defSem,
 		domain.FieldSourceMasterAlokasi:  "2 x 40 Menit (2 JP)",
 	}
 

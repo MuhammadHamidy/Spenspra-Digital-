@@ -31,6 +31,22 @@ type AuthorizationMiddleware struct {
 	jwtSecret string
 }
 
+func normalizeSSORole(username, roleName string) string {
+	if strings.EqualFold(strings.TrimSpace(username), "Admin_Spenspra") {
+		return "ADMIN"
+	}
+	switch strings.ToUpper(strings.TrimSpace(roleName)) {
+	case "SUPER_ADMIN", "ADMIN", "ADMIN_RAPOR", "ADMIN_ABSENSI", "ADMIN_ELEARNING", "ADMIN_KESISWAAN":
+		return "GURU"
+	case "ADMIN_PROKTOR":
+		return "PROKTOR"
+	case "ADMIN_PERPUS":
+		return "PUSTAKAWAN"
+	default:
+		return strings.ToUpper(strings.TrimSpace(roleName))
+	}
+}
+
 func (a *AuthorizationMiddleware) fetchPublicKeyFromSSO() *rsa.PublicKey {
 	ssoUrl := os.Getenv("SSO_API_URL")
 	if ssoUrl == "" {
@@ -188,12 +204,14 @@ func (a *AuthorizationMiddleware) Authenticate(scopes ...string) fiber.Handler {
 					sub, _ = claims["id"].(string)
 				}
 				roleName, _ := claims["role_name"].(string)
+				username, _ := claims["username"].(string)
 				fullName, _ := claims["full_name"].(string)
 
 				c.Locals(XUserIdKey, sub)
 				c.Locals(XTokenKey, token)
 				c.Locals(XExternalSubject, sub)
-				c.Locals("user_role", roleName)
+				c.Locals("user_role", normalizeSSORole(username, roleName))
+				c.Locals("username", username)
 				c.Locals("full_name", fullName)
 				c.Locals(XGroupKey, []string{})
 				return c.Next()

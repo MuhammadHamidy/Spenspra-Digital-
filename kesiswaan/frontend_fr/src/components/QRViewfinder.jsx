@@ -101,50 +101,49 @@ export default function QRViewfinder({
     };
   }, [scannerMode, isScanning, onScan]);
 
-  const borderColor =
+  const viewfinderStateClass =
     feedbackState === 'success'
-      ? 'border-success-500'
+      ? 'is-success'
       : feedbackState === 'error'
-      ? 'border-danger-500'
-      : 'border-primary-300';
+      ? 'is-danger'
+      : '';
+
+  const alertStateClass =
+    feedbackState === 'success'
+      ? 'alert-success'
+      : feedbackState === 'error'
+      ? 'alert-danger'
+      : 'alert-info';
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center gap-2">
+      <div className="tabs">
         <button
           type="button"
           onClick={() => setScannerMode('webcam')}
-          className={`px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer border ${
-            scannerMode === 'webcam'
-              ? 'bg-primary-500 text-neutral-50 border-primary-500'
-              : 'bg-neutral-50 text-neutral-700 border-neutral-300'
-          }`}
+          className={`tab ${scannerMode === 'webcam' ? 'is-active' : ''}`}
         >
           Kamera Webcam
         </button>
         <button
           type="button"
           onClick={() => setScannerMode('usb')}
-          className={`px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer border ${
-            scannerMode === 'usb'
-              ? 'bg-primary-500 text-neutral-50 border-primary-500'
-              : 'bg-neutral-50 text-neutral-700 border-neutral-300'
-          }`}
+          className={`tab ${scannerMode === 'usb' ? 'is-active' : ''}`}
         >
           Scanner USB / Input Token
         </button>
       </div>
 
       {scannerMode === 'webcam' ? (
-        <div className={`relative rounded-xl border-2 ${borderColor} bg-neutral-1000 overflow-hidden aspect-[4/3] flex items-center justify-center`}>
+        <div className={`viewfinder ${viewfinderStateClass}`.trim()}>
           <video ref={videoRef} muted playsInline className="w-full h-full object-cover" />
           {cameraLoading && (
-            <div className="absolute inset-0 bg-neutral-1000/80 flex items-center justify-center text-xs text-neutral-50 font-semibold">
+            <div className="viewfinder-overlay">
               Menghubungkan kamera...
             </div>
           )}
           {!cameraLoading && !cameraActive && cameraError && (
-            <div className="absolute inset-0 bg-neutral-1000/90 p-5 flex items-center justify-center text-center text-xs text-neutral-50">
+            <div className="viewfinder-overlay">
               {cameraError}
             </div>
           )}
@@ -158,39 +157,34 @@ export default function QRViewfinder({
               setManualToken('');
             }
           }}
-          className="rounded-xl border border-neutral-300 bg-neutral-100 p-4 space-y-2.5"
+          className="card space-y-3"
         >
-          <p className="text-xs font-semibold text-neutral-800">
-            Scan pakai USB Barcode Scanner atau ketik token / NISN siswa:
-          </p>
-          <div className="flex gap-2">
-            <input
-              type="text"
-              value={manualToken}
-              onChange={(e) => setManualToken(e.target.value)}
-              placeholder="Contoh: PRAMBON-... atau NISN"
-              className="flex-1 rounded-lg border border-neutral-300 bg-neutral-50 px-3 py-2 text-xs text-neutral-1000"
-            />
-            <button
-              type="submit"
-              className="px-4 py-2 rounded-full bg-primary-500 text-xs font-bold text-neutral-50 cursor-pointer"
-            >
-              Catat
-            </button>
+          <div className="field">
+            <label htmlFor="qr-manual-token" className="label">
+              Scan pakai USB Barcode Scanner atau ketik token / NISN siswa
+            </label>
+            <div className="flex gap-2">
+              <input
+                id="qr-manual-token"
+                type="text"
+                value={manualToken}
+                onChange={(e) => setManualToken(e.target.value)}
+                placeholder="Contoh: PRAMBON-... atau NISN"
+                className="input flex-1"
+              />
+              <button
+                type="submit"
+                className="btn btn-primary"
+              >
+                Catat
+              </button>
+            </div>
           </div>
         </form>
       )}
 
       {statusMessage && (
-        <p
-          className={`text-xs font-semibold ${
-            feedbackState === 'success'
-              ? 'text-success-800'
-              : feedbackState === 'error'
-              ? 'text-danger-500'
-              : 'text-neutral-700'
-          }`}
-        >
+        <p className={`alert ${alertStateClass}`}>
           {statusMessage}
         </p>
       )}

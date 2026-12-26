@@ -23,7 +23,14 @@ func NewRepository(db *gorm.DB) domain.Repository {
 		&domain.AIQuotaOverride{},
 		&domain.DocumentTemplate{},
 		&domain.AISession{},
+		&domain.CPReference{},
+		&domain.AcademicCalendarConfig{},
+		&domain.DocumentMeeting{},
+		&domain.DocumentVersion{},
+		&domain.DocumentPackage{},
 	)
+	SeedDefaultCPReferences(db)
+	SeedDefaultSchoolTemplates(db)
 	_ = db.Exec(`CREATE INDEX IF NOT EXISTS idx_kurikulum_docs_folder ON kurikulum.teaching_documents (academic_year, semester, subject_code, grade_level)`).Error
 	_ = db.Exec(`CREATE INDEX IF NOT EXISTS idx_kurikulum_docs_teacher ON kurikulum.teaching_documents (teacher_sso_id, academic_year, semester)`).Error
 	_ = db.Exec(`CREATE INDEX IF NOT EXISTS idx_kurikulum_docs_shared ON kurikulum.teaching_documents (status, subject_code)`).Error
@@ -35,8 +42,19 @@ func NewRepository(db *gorm.DB) domain.Repository {
 	_ = db.Exec(`CREATE INDEX IF NOT EXISTS idx_ai_usage_log_sesi ON kurikulum.ai_usage_log (sesi_id)`).Error
 	_ = db.Exec(`CREATE INDEX IF NOT EXISTS idx_ai_quota_overrides_guru ON kurikulum.ai_quota_overrides (guru_id, expires_at)`).Error
 	_ = db.Exec(`CREATE INDEX IF NOT EXISTS idx_doc_templates_type_status ON kurikulum.document_templates (doc_type, status, is_default)`).Error
+	_ = db.Exec(`CREATE INDEX IF NOT EXISTS idx_doc_templates_type_subject ON kurikulum.document_templates (UPPER(doc_type), UPPER(subject_code), UPPER(status), is_default DESC)`).Error
 	_ = db.Exec(`CREATE INDEX IF NOT EXISTS idx_ai_sessions_guru_updated ON kurikulum.ai_sessions (guru_id, updated_at DESC)`).Error
 	_ = db.Exec(`CREATE INDEX IF NOT EXISTS idx_ai_sessions_doc ON kurikulum.ai_sessions (document_id)`).Error
+	_ = db.Exec(`CREATE INDEX IF NOT EXISTS idx_kurikulum_cp_ref_subject ON kurikulum.cp_references (UPPER(subject_code), UPPER(subject_name), fase, is_active)`).Error
+	_ = db.Exec(`CREATE UNIQUE INDEX IF NOT EXISTS uq_kurikulum_academic_calendars_period ON kurikulum.academic_calendars (academic_year, UPPER(semester))`).Error
+	_ = db.Exec(`CREATE INDEX IF NOT EXISTS idx_kurikulum_meetings_session ON kurikulum.document_meetings (session_id, meeting_number)`).Error
+	_ = db.Exec(`CREATE INDEX IF NOT EXISTS idx_kurikulum_meetings_document ON kurikulum.document_meetings (document_id, meeting_number)`).Error
+	_ = db.Exec(`CREATE UNIQUE INDEX IF NOT EXISTS uq_kurikulum_doc_versions_doc_ver ON kurikulum.document_versions (document_id, version)`).Error
+	_ = db.Exec(`CREATE INDEX IF NOT EXISTS idx_kurikulum_doc_versions_lookup ON kurikulum.document_versions (document_id, version DESC)`).Error
+	_ = db.Exec(`CREATE UNIQUE INDEX IF NOT EXISTS uq_kurikulum_doc_packages_session_ver ON kurikulum.document_packages (session_id, version)`).Error
+	_ = db.Exec(`CREATE INDEX IF NOT EXISTS idx_kurikulum_doc_packages_teacher_period ON kurikulum.document_packages (teacher_id, academic_year, semester)`).Error
+	_ = db.Exec(`ALTER TABLE kurikulum.document_templates ADD COLUMN IF NOT EXISTS file_format VARCHAR(16) NOT NULL DEFAULT 'docx'`).Error
+	_ = db.Exec(`ALTER TABLE kurikulum.document_templates ADD COLUMN IF NOT EXISTS subject_code VARCHAR(100) NOT NULL DEFAULT ''`).Error
 	return &repository{db: db}
 }
 
@@ -62,6 +80,12 @@ func (r *repository) ListDocuments(ctx context.Context, f domain.DocumentFilter)
 	if strings.TrimSpace(f.Status) != "" {
 		q = q.Where("UPPER(status) = UPPER(?)", strings.TrimSpace(f.Status))
 	}
+	if strings.TrimSpace(f.FilterTeacherID) != "" {
+		q = q.Where("teacher_sso_id = ?", strings.TrimSpace(f.FilterTeacherID))
+	}
+
+	actorRoleUp := strings.ToUpper(strings.TrimSpace(f.ActorRole))
+	isReviewer := actorRoleUp == "ADMIN" || actorRoleUp == "WAKA_KURIKULUM" || actorRoleUp == "KEPALA_SEKOLAH"
 
 	switch strings.ToLower(strings.TrimSpace(f.Scope)) {
 	case "mine":
@@ -71,12 +95,12 @@ func (r *repository) ListDocuments(ctx context.Context, f domain.DocumentFilter)
 	case "shared":
 		q = q.Where("status = ? AND is_shared_reference = true", domain.StatusPublished)
 	case "all":
-		if strings.TrimSpace(f.TeacherID) != "" {
+		if !isReviewer && strings.TrimSpace(f.TeacherID) != "" {
 			q = q.Where("(teacher_sso_id = ? OR (status = ? AND is_shared_reference = true))",
 				strings.TrimSpace(f.TeacherID), domain.StatusPublished)
 		}
 	default:
-		if strings.TrimSpace(f.TeacherID) != "" {
+		if !isReviewer && strings.TrimSpace(f.TeacherID) != "" {
 			q = q.Where("(teacher_sso_id = ? OR (status = ? AND is_shared_reference = true))",
 				strings.TrimSpace(f.TeacherID), domain.StatusPublished)
 		}

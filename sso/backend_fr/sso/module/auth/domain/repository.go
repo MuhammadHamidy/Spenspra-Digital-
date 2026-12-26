@@ -5,6 +5,8 @@ import (
 	"time"
 )
 
+const CentralAdminUsername = "Admin_Spenspra"
+
 type Role struct {
 	Id          string    `json:"id" gorm:"primaryKey"`
 	Name        string    `json:"name" gorm:"unique;not null"`
@@ -27,6 +29,7 @@ type Account struct {
 	FullName        string    `json:"full_name" gorm:"not null"`
 	RoleId          string    `json:"role_id" gorm:"not null"`
 	RoleName        string    `json:"role_name" gorm:"-"`
+	PersonType      string    `json:"person_type,omitempty" gorm:"-"`
 	NimNip       string    `json:"nim_nip"`
 	Phone        string    `json:"phone"`
 	Nisn         string    `json:"nisn"`
@@ -108,6 +111,22 @@ type SendAccessEmailRequest struct {
 	Password string `json:"password"`
 }
 
+type AuditLog struct {
+	ID        string    `json:"id" gorm:"primaryKey"`
+	CreatedAt time.Time `json:"created_at"`
+	Timestamp string    `json:"timestamp" gorm:"-"`
+	Actor     string    `json:"actor"`
+	ActorRole string    `json:"actor_role"`
+	Action    string    `json:"action"`
+	Entity    string    `json:"entity"`
+	Detail    string    `json:"detail"`
+	Category  string    `json:"category"`
+}
+
+func (AuditLog) TableName() string {
+	return "audit_logs"
+}
+
 type AuthRepository interface {
 	FindByUsername(ctx context.Context, username string) (*Account, error)
 	FindAccountByID(ctx context.Context, id string) (*Account, error)
@@ -125,6 +144,8 @@ type AuthRepository interface {
 	UpdateProfile(ctx context.Context, id string, req UpdateProfileRequest, newPasswordHash string) (*Account, error)
 	GetSetting(ctx context.Context, key string) (string, error)
 	SetSetting(ctx context.Context, key string, value string) error
+	InsertAuditLog(ctx context.Context, entry *AuditLog) error
+	ListAuditLogs(ctx context.Context, category, search string, limit int) ([]*AuditLog, error)
 }
 
 type UseCase interface {
@@ -141,5 +162,6 @@ type UseCase interface {
 	UpdateProfile(ctx context.Context, id string, req UpdateProfileRequest) (*Account, error)
 	GetAcademicPeriod(ctx context.Context) (map[string]interface{}, error)
 	SetAcademicPeriod(ctx context.Context, period map[string]interface{}) error
+	ListAuditLogs(ctx context.Context, category, search string, limit int) ([]*AuditLog, error)
 }
 

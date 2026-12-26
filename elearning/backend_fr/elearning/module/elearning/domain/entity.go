@@ -202,6 +202,34 @@ type CBTLiveSession struct {
 	Answers    map[string]CBTStudentAnswer `json:"answers"`
 }
 
+// CBTGradeAverage represents average CBT exam score grouped by grade level (VII, VIII, IX).
+type CBTGradeAverage struct {
+	GradeLevel   string  `json:"grade_level"`
+	Label        string  `json:"label"`
+	AverageScore float64 `json:"average_score"`
+	AttemptCount int     `json:"attempt_count"`
+	ExamCount    int     `json:"exam_count"`
+}
+
+// CBTExecutiveScoresResponse is returned by GET /api/exams/executive-scores.
+type CBTExecutiveScoresResponse struct {
+	Period         string            `json:"period"`
+	HasData        bool              `json:"has_data"`
+	TotalExams     int               `json:"total_exams"`
+	TotalSubmitted int               `json:"total_submitted"`
+	Grades         []CBTGradeAverage `json:"grades"`
+}
+
+// ExecutiveScoreProvider is an optional interface for computing grade-level CBT score averages.
+type ExecutiveScoreProvider interface {
+	GetExecutiveCBTScores(ctx context.Context, period string) (*CBTExecutiveScoresResponse, error)
+}
+
+// AssignmentSubmissionLookup is an optional interface to resolve a graded submission and its parent assignment.
+type AssignmentSubmissionLookup interface {
+	GetSubmissionWithAssignment(ctx context.Context, submissionID string) (*AssignmentSubmission, *LearningAssignment, error)
+}
+
 // Repository Interface
 type Repository interface {
 	// Materials

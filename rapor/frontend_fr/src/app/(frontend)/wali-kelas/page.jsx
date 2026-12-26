@@ -2,6 +2,8 @@
 
 import React, { useEffect, useMemo, useState, useCallback } from 'react';
 import dynamic from 'next/dynamic';
+import { CheckCircle, ListChecks, LockKey } from '@phosphor-icons/react';
+import { Badge, Button, Panel, Tile } from '@/components/ui';
 import { tokenStorage } from '@/lib/common/tokenStorage';
 import { accountApiAdapter } from '@/lib/features/auth/infrastructure/accountApiAdapter';
 import { gradeApi } from '@/lib/gradeApi';
@@ -54,6 +56,9 @@ export default function WaliKelasRaporPage() {
   // Pagination states
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
+
+  // Mode Rapor: 'PTS' (Rapor Sisipan / UTS Nilai Asli) | 'AKHIR' (Rapor Akhir Semester / Gabungan Komponen)
+  const [reportMode, setReportMode] = useState('PTS');
 
   // Data Wali Kelas (Otomatis dari SSO)
   const [teacherName, setTeacherName] = useState('-');
@@ -177,7 +182,7 @@ export default function WaliKelasRaporPage() {
     }
   }, [selectedClass, isAdminOrKepalaSekolah, allTeachers]);
 
-  const fetchClassGrades = useCallback(async (className, year, sem) => {
+  const fetchClassGrades = useCallback(async (className, year, sem, mode) => {
     if (!className) {
       setIsLoading(false);
       setGradesData([]);
@@ -187,12 +192,13 @@ export default function WaliKelasRaporPage() {
     const cleanClass = className.replace(/^Kelas\s*/i, '');
     const currentYear = year || academicYear;
     const currentSem = sem || semester;
+    const currentMode = mode || reportMode;
 
     try {
       const [res, ssoStudents, endRes] = await Promise.all([
         gradeApi.getGrades({
           className: cleanClass,
-          assessmentType: 'PTS',
+          assessmentType: currentMode,
           academicYear: currentYear,
           semester: currentSem.toUpperCase(),
         }),
@@ -205,6 +211,10 @@ export default function WaliKelasRaporPage() {
 
       if (endRes?.success && Array.isArray(endRes.data)) {
         const found = endRes.data.find(
+          (e) =>
+            (e.class_name === cleanClass || e.class_name === `Kelas ${cleanClass}`) &&
+            (!e.assessment_type || e.assessment_type.toUpperCase() === currentMode)
+        ) || endRes.data.find(
           (e) => e.class_name === cleanClass || e.class_name === `Kelas ${cleanClass}`
         );
         setEndorsement(found || null);
@@ -270,11 +280,11 @@ export default function WaliKelasRaporPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [academicYear, semester]);
+  }, [academicYear, semester, reportMode]);
 
   useEffect(() => {
-    fetchClassGrades(selectedClass, academicYear, semester);
-  }, [selectedClass, academicYear, semester, fetchClassGrades]);
+    fetchClassGrades(selectedClass, academicYear, semester, reportMode);
+  }, [selectedClass, academicYear, semester, reportMode, fetchClassGrades]);
 
   const studentsSummary = useMemo(() => {
     const studentMap = {};
@@ -399,11 +409,12 @@ export default function WaliKelasRaporPage() {
       ];
     });
 
+    const modeLabel = reportMode === 'AKHIR' ? 'RAPOR AKHIR SEMESTER' : 'RAPOR SISIPAN (UTS/PTS)';
     exportToExcelXml({
-      filename: `Buku_Nilai_Kelas_${selectedClass}_${academicYear.replace('/', '-')}_${semester}.xls`,
+      filename: `Buku_Nilai_${reportMode}_Kelas_${selectedClass}_${academicYear.replace('/', '-')}_${semester}.xls`,
       sheetName: `Kelas ${selectedClass}`,
-      title: 'BUKU INDUK REKAPITULASI NILAI KELAS',
-      subtitle: `SMP NEGERI 1 PRAMBON • TAHUN AJARAN ${academicYear} SEMESTER ${semester.toUpperCase()}`,
+      title: `BUKU INDUK REKAPITULASI NILAI KELAS — ${modeLabel}`,
+      subtitle: `SMP NEGERI 1 PRAMBON • ${modeLabel} • TAHUN AJARAN ${academicYear} SEMESTER ${semester.toUpperCase()}`,
       metadata: [
         { label: 'Kelas Binaan', value: `Kelas ${selectedClass}` },
         { label: 'Wali Kelas', value: `${teacherName} (NIP. ${teacherNip})` },
@@ -572,7 +583,7 @@ export default function WaliKelasRaporPage() {
         class_name: selectedClass,
         academic_year: academicYear,
         semester: semester.toUpperCase(),
-        assessment_type: 'PTS',
+        assessment_type: reportMode,
         principal_id: user?.id || '',
         principal_name: finalPrincipalName,
         principal_nip: finalPrincipalNip,
@@ -598,53 +609,55 @@ export default function WaliKelasRaporPage() {
 
   if (isCheckingWalas) {
     return (
-      <div className="max-w-7xl mx-auto py-20 flex items-center justify-center">
-        <div className="flex flex-col items-center gap-3">
-          <div className="w-8 h-8 border-3 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
-          <p className="text-xs font-semibold text-slate-500">Memeriksa penugasan wali kelas...</p>
-        </div>
+      <div className="page">
+        <Panel>
+          <Tile tone="primary" className="text-center py-8 flex items-center justify-center gap-2">
+            <span className="spinner" aria-hidden="true" />
+            <span className="list-meta">Memeriksa penugasan wali kelas...</span>
+          </Tile>
+        </Panel>
       </div>
     );
   }
 
   if (!isWalas && !isAdminOrKepalaSekolah) {
     return (
-      <div className="max-w-4xl mx-auto py-12 px-4 space-y-6">
-        <div className="rounded-2xl border border-slate-200 bg-white p-8 md:p-12 shadow-sm text-center">
-          <div className="w-16 h-16 rounded-2xl bg-amber-50 border border-amber-200 text-amber-600 flex items-center justify-center mx-auto mb-5 shadow-xs">
-            <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-            </svg>
+      <div className="page">
+        <Panel className="text-center">
+          <div className="flex justify-center">
+            <Badge tone="warning">Akses Terkunci</Badge>
           </div>
-          <span className="px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-amber-100 text-amber-800">
-            Akses Terkunci
-          </span>
-          <h2 className="text-xl font-bold text-slate-900 mt-3">
-            Anda Belum Ditugaskan Sebagai Wali Kelas
-          </h2>
-          <p className="text-sm text-slate-600 max-w-lg mx-auto mt-2 leading-relaxed">
+          <div className="flex justify-center">
+            <span className="tile__icon tone-warning" aria-hidden="true">
+              <LockKey size={24} weight="duotone" />
+            </span>
+          </div>
+          <h2 className="page-title">Anda Belum Ditugaskan Sebagai Wali Kelas</h2>
+          <p className="hint max-w-lg mx-auto">
             Halaman Rekapitulasi dan Buku Nilai Wali Kelas hanya dapat diakses oleh Bapak/Ibu Guru yang telah ditugaskan secara resmi sebagai Wali Kelas untuk Tahun Ajaran <strong>{academicYear} ({semester})</strong>.
           </p>
-          <div className="mt-6 p-4 rounded-xl bg-slate-50 border border-slate-200/80 max-w-md mx-auto text-left text-xs text-slate-600 space-y-2">
-            <div className="flex items-center gap-2 font-semibold text-slate-800">
-              <span className="w-2 h-2 rounded-full bg-blue-600"></span>
-              <span>Nama Guru: {teacherName}</span>
+          <Tile tone="warning" className="max-w-md mx-auto text-left space-y-2">
+            <div className="kv-panel">
+              <div className="kv-row">
+                <span className="list-meta">Nama Guru</span>
+                <strong className="list-title">{teacherName}</strong>
+              </div>
+              <div className="kv-row">
+                <span className="list-meta">NIP</span>
+                <strong className="list-title tabular-nums">{teacherNip}</strong>
+              </div>
             </div>
-            <div className="flex items-center gap-2 text-slate-500">
-              <span className="w-2 h-2 rounded-full bg-slate-400"></span>
-              <span>NIP: {teacherNip}</span>
-            </div>
-            <p className="text-[11px] text-slate-500 pt-1 border-t border-slate-200">
-              Jika Anda merupakan wali kelas aktif pada tahun ajaran ini, silakan hubungi <strong>Administrator e-Rapor</strong> untuk memperbarui penugasan kelas Anda di menu <em>Data Guru & Walas</em>.
+            <p className="hint m-0">
+              Jika Anda merupakan wali kelas aktif pada tahun ajaran ini, silakan hubungi <strong>Administrator e-Rapor</strong> untuk memperbarui penugasan kelas Anda di menu <em>Data Guru &amp; Walas</em>.
             </p>
-          </div>
-        </div>
+          </Tile>
+        </Panel>
       </div>
     );
   }
 
   return (
-    <div className="max-w-7xl mx-auto space-y-6 pb-12">
+    <div className="page">
       {/* 1. Header Banner */}
       <WaliKelasHeaderBanner
         selectedClass={selectedClass}
@@ -661,16 +674,59 @@ export default function WaliKelasRaporPage() {
 
       {/* Notifikasi Penyimpanan Kehadiran */}
       {attendanceSaveNotice && (
-        <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center justify-between shadow-xs">
-          <div className="flex items-center gap-2">
-            <svg className="w-4 h-4 text-emerald-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 13l4 4L19 7" />
-            </svg>
-            <span>{typeof attendanceSaveNotice === 'string' ? attendanceSaveNotice : 'Data kehadiran siswa berhasil disimpan dan otomatis masuk ke lembar Rapor Sisipan!'}</span>
+        <div className="alert alert-success justify-between items-center">
+          <div className="flex items-center gap-3 min-w-0">
+            <CheckCircle size={20} weight="duotone" className="shrink-0" aria-hidden="true" />
+            <span>
+              {typeof attendanceSaveNotice === 'string'
+                ? attendanceSaveNotice
+                : 'Data kehadiran siswa berhasil disimpan dan otomatis masuk ke lembar Rapor Sisipan!'}
+            </span>
           </div>
-          <button type="button" onClick={() => setAttendanceSaveNotice(false)} className="text-emerald-600 hover:text-emerald-800 font-bold cursor-pointer">✕</button>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setAttendanceSaveNotice(false)}
+          >
+            Tutup
+          </Button>
         </div>
       )}
+
+      {/* Switcher Jenis Rapor (Sisipan UTS Nilai Asli vs Akhir Semester Gabungan Komponen) */}
+      <Panel
+        title="Sumber Nilai Rapor"
+        icon={<ListChecks size={20} weight="duotone" aria-hidden="true" />}
+        badges={
+          <Badge tone={reportMode === 'AKHIR' ? 'info' : 'primary'}>
+            {reportMode === 'AKHIR' ? 'Rapor Akhir Semester' : 'Rapor Sisipan (UTS)'}
+          </Badge>
+        }
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="tabs">
+            <button
+              type="button"
+              onClick={() => setReportMode('PTS')}
+              className={`tab ${reportMode === 'PTS' ? 'is-active' : ''}`}
+            >
+              Rapor Sisipan (UTS / PTS — Nilai Asli)
+            </button>
+            <button
+              type="button"
+              onClick={() => setReportMode('AKHIR')}
+              className={`tab ${reportMode === 'AKHIR' ? 'is-active' : ''}`}
+            >
+              Rapor Akhir Semester (Nilai Akhir Komponen)
+            </button>
+          </div>
+          <span className="hint">
+            {reportMode === 'AKHIR'
+              ? 'Menampilkan Nilai Akhir berbobot (Tugas, Keaktifan, UH, UTS asli, & UAS terkonversi).'
+              : 'Menampilkan nilai asli Ujian Tengah Semester (PTS/UTS).'}
+          </span>
+        </div>
+      </Panel>
 
       {/* 2. Filter & Stat Bar */}
       <WaliKelasStatsBar

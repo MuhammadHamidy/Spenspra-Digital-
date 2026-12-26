@@ -2,41 +2,51 @@
 
 import React, { useEffect, useMemo, useState, useCallback } from 'react';
 import Image from 'next/image';
-import Link from 'next/link';
+import {
+  ChalkboardTeacher,
+  CheckCircle,
+  DownloadSimple,
+  IdentificationCard,
+  MagnifyingGlass,
+  Printer,
+  QrCode,
+  Student,
+  Warning,
+  X,
+} from '@phosphor-icons/react';
 import { schoolPeopleApi } from '@/lib/features/schoolPeopleApi';
-import { accountApiAdapter } from '@/lib/features/auth/infrastructure/accountApiAdapter';
 import { useAuth } from '@/lib/features/auth/presentation/useAuth';
 import { getRole } from '@/lib/access/portalAccess';
 import Pagination from '@/components/Pagination';
-import AppIcon from '@/components/AppIcon';
+import { Badge, Button, PageHeader, Panel, StatCard, Tile } from '@/components/ui';
 
 const TYPE_CONFIG = {
   SISWA: {
     label: 'Peserta Didik (Siswa)',
     shortLabel: 'Siswa',
-    badge: 'bg-blue-50 text-blue-700 border-blue-200',
-    color: 'border-blue-500',
+    tone: 'info',
+    category: 'siswa',
     functions: ['Presensi Harian', 'Peminjaman Buku Perpus', 'Akses e-Rapor Siswa'],
   },
   GURU: {
     label: 'Tenaga Pendidik (Guru)',
     shortLabel: 'Guru',
-    badge: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-    color: 'border-emerald-500',
+    tone: 'success',
+    category: 'aktif',
     functions: ['Presensi Masuk & Jam Mengajar', 'Layanan Perpustakaan', 'Akses SSO Guru & e-Rapor'],
   },
   TENAGA_KEPENDIDIKAN: {
     label: 'Tenaga Kependidikan (Tendik / Staff)',
     shortLabel: 'Tendik / TU',
-    badge: 'bg-purple-50 text-purple-700 border-purple-200',
-    color: 'border-purple-500',
+    tone: 'primary',
+    category: 'admin',
     functions: ['Presensi Pegawai / TU', 'Administrasi Sekolah', 'Layanan Perpustakaan'],
   },
   KEPALA_SEKOLAH: {
     label: 'Kepala Sekolah',
     shortLabel: 'Kepsek',
-    badge: 'bg-amber-50 text-amber-700 border-amber-200',
-    color: 'border-amber-500',
+    tone: 'warning',
+    category: 'perhatian',
     functions: ['Verifikasi Kehadiran Eksekutif', 'Validasi Dokumen Digital', 'Akses Penuh SSO'],
   },
 };
@@ -383,751 +393,733 @@ export default function BarcodeMultifungsiPage() {
   }, [people]);
 
   return (
-    <div className="students-print-page max-w-7xl mx-auto px-2 sm:px-0">
+    <div className="students-print-page">
       {/* Tampilan Layar Interaktif (Disembunyikan saat Mencetak/Print) */}
-      <div className="print-screen-view space-y-4 sm:space-y-6">
+      <div className="print-screen-view page space-y-6">
         {/* Header Utama */}
-        <div className="border-b border-slate-200 pb-3 sm:pb-4 flex flex-wrap items-center justify-between gap-3 sm:gap-4 print:hidden">
-          <div>
-            {isSiswa && (
-              <Link
-                href="/dashboard"
-                className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-slate-900 bg-white border border-slate-200 px-3 py-1.5 rounded-lg mb-2 shadow-2xs cursor-pointer"
-              >
+        <PageHeader
+          className="print:hidden"
+          backAction={
+            isSiswa ? (
+              <Button variant="secondary" size="sm" href="/dashboard">
                 ← Kembali ke Menu
-              </Link>
-            )}
-            <div className="flex items-center gap-2">
-              <h1 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">
-                {isSiswa ? 'Kartu Barcode Saya' : 'Kartu Barcode Multifungsi Civitas'}
-              </h1>
-              <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200">
-                {isSiswa ? 'Peserta Didik' : 'Siswa • Guru • Tendik'}
-              </span>
-            </div>
-            <p className="text-xs text-slate-500 mt-1">
-              {isSiswa
-                ? 'Tunjukkan barcode ini kepada petugas sekolah atau pustakawan.'
-                : 'Master token barcode resmi SMP Negeri 1 Prambon untuk Presensi Digital, Perpustakaan, dan Akses Layanan SSO.'}
-            </p>
-          </div>
+              </Button>
+            ) : null
+          }
+          badge={isSiswa ? 'Peserta Didik' : 'Siswa • Guru • Tendik'}
+          category="barcode"
+          title={isSiswa ? 'Kartu Barcode Saya' : 'Kartu Barcode Multifungsi Civitas'}
+          keyword="Barcode"
+          subtitle={
+            isSiswa
+              ? 'Tunjukkan barcode ini kepada petugas sekolah atau pustakawan.'
+              : 'Master token barcode resmi SMP Negeri 1 Prambon untuk Presensi Digital, Perpustakaan, dan Akses Layanan SSO.'
+          }
+          actions={
+            <>
+              {!isSiswa && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    setIsScannerOpen(true);
+                    setScanResult(null);
+                    setScanError('');
+                    setScanInputToken('');
+                  }}
+                  startIcon={<MagnifyingGlass size={16} weight="duotone" aria-hidden="true" />}
+                >
+                  Uji / Validasi Token Barcode
+                </Button>
+              )}
 
-          <div className="flex items-center gap-2.5 flex-wrap">
-            {/* Tombol Scanner Verifikasi (Hanya Admin / Guru) */}
-            {!isSiswa && (
-              <button
-                type="button"
-                onClick={() => {
-                  setIsScannerOpen(true);
-                  setScanResult(null);
-                  setScanError('');
-                  setScanInputToken('');
-                }}
-                className="px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold transition-all shadow-2xs flex items-center gap-1.5 cursor-pointer"
-              >
-                <AppIcon name="search" color="blue" size={14} />
-                <span>Uji / Validasi Token Barcode</span>
-              </button>
-            )}
-
-            {/* Tombol Print & Ekspor Lembar Kartu */}
-            <div className="flex items-center gap-2">
               {isSiswa ? (
-                <button
-                  type="button"
+                <Button
+                  variant="primary"
+                  size="sm"
+                  disabled={isPreparingPrint}
+                  loading={isPreparingPrint}
                   onClick={() => {
                     setPrintScope('CURRENT_PAGE');
                     handleExecutePrint();
                   }}
-                  className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-all shadow-sm flex items-center gap-2 cursor-pointer"
+                  startIcon={<Printer size={16} weight="duotone" aria-hidden="true" />}
                 >
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
-                  </svg>
-                  <span>Cetak Kartu Saya</span>
-                </button>
+                  {isPreparingPrint ? 'Menyiapkan Cetak…' : 'Cetak Kartu Saya'}
+                </Button>
               ) : (
                 <>
-                  <button
-                    type="button"
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    disabled={isPreparingPrint}
+                    loading={isPreparingPrint}
                     onClick={() => {
                       setPrintScope('ALL_STUDENTS');
                       setIsPrintModalOpen(true);
                     }}
                     title="Cetak barcode siswa semua rombel atau rombel pilihan ke dalam 1 file PDF / Excel"
-                    className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-all shadow-sm flex items-center gap-2 cursor-pointer"
+                    startIcon={<Printer size={16} weight="duotone" aria-hidden="true" />}
                   >
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
-                    </svg>
-                    <span>Cetak / Ekspor Barcode</span>
-                  </button>
-                  <button
-                    type="button"
+                    Cetak / Ekspor Barcode
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
                     disabled={isExportingExcel}
+                    loading={isExportingExcel}
                     onClick={() => handleDownloadExcel('ALL_STUDENTS')}
                     title="Download seluruh barcode siswa dalam format Excel (.xlsx) lengkap dengan gambar QR Code"
-                    className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-xs font-bold transition-all shadow-sm flex items-center gap-1.5 cursor-pointer"
+                    startIcon={<DownloadSimple size={16} weight="duotone" aria-hidden="true" />}
                   >
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                    </svg>
-                    <span>{isExportingExcel ? 'Menyusun Excel...' : 'Download Excel (.xlsx)'}</span>
-                  </button>
-                  <button
-                    type="button"
+                    {isExportingExcel ? 'Menyusun Excel...' : 'Download Excel (.xlsx)'}
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    disabled={isPreparingPrint}
+                    loading={isPreparingPrint}
                     onClick={() => {
                       setPrintScope('CURRENT_PAGE');
                       handleExecutePrint();
                     }}
                     title={`Cetak kartu pada halaman aktif saja (${paginatedPeople.length} kartu)`}
-                    className="px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition-all shadow-2xs flex items-center gap-1.5 cursor-pointer"
                   >
-                    <span>Halaman Ini ({paginatedPeople.length})</span>
-                  </button>
+                    Halaman Ini ({paginatedPeople.length})
+                  </Button>
                 </>
               )}
-            </div>
-          </div>
-        </div>
+            </>
+          }
+        />
 
-      {/* Ringkasan Statistik (Hanya untuk Admin / Guru) */}
-      {!isSiswa && (
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 print:hidden">
-          <div className="bg-white border border-slate-200 p-3.5 rounded-xl shadow-2xs">
-            <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Total Barcode</p>
-            <p className="text-xl font-bold text-slate-900 mt-1 tabular-nums">{stats.total}</p>
+        {/* Ringkasan Statistik (Hanya untuk Admin / Guru) */}
+        {!isSiswa && (
+          <div className="stats-grid print:hidden">
+            <StatCard
+              label="Total Barcode"
+              value={stats.total}
+              loading={loading}
+              category="barcode"
+              icon={<QrCode size={24} weight="duotone" />}
+            />
+            <StatCard
+              label="Status Aktif"
+              value={stats.active}
+              loading={loading}
+              category="aktif"
+              icon={<CheckCircle size={24} weight="duotone" />}
+            />
+            <StatCard
+              label="Siswa (Pelajar)"
+              value={stats.siswa}
+              loading={loading}
+              category="siswa"
+              icon={<Student size={24} weight="duotone" />}
+            />
+            <StatCard
+              label="Guru (Pendidik)"
+              value={stats.guru}
+              loading={loading}
+              category="guru"
+              icon={<ChalkboardTeacher size={24} weight="duotone" />}
+            />
+            <StatCard
+              label="Tendik & TU"
+              value={stats.tendik}
+              loading={loading}
+              category="perhatian"
+              icon={<IdentificationCard size={24} weight="duotone" />}
+            />
           </div>
-          <div className="bg-white border border-slate-200 p-3.5 rounded-xl shadow-2xs">
-            <p className="text-[11px] font-semibold text-emerald-600 uppercase tracking-wider">Status Aktif</p>
-            <p className="text-xl font-bold text-emerald-700 mt-1 tabular-nums">{stats.active}</p>
-          </div>
-          <div className="bg-white border border-slate-200 p-3.5 rounded-xl shadow-2xs">
-            <p className="text-[11px] font-semibold text-blue-600 uppercase tracking-wider">Siswa (Pelajar)</p>
-            <p className="text-xl font-bold text-blue-700 mt-1 tabular-nums">{stats.siswa}</p>
-          </div>
-          <div className="bg-white border border-slate-200 p-3.5 rounded-xl shadow-2xs">
-            <p className="text-[11px] font-semibold text-emerald-600 uppercase tracking-wider">Guru (Pendidik)</p>
-            <p className="text-xl font-bold text-emerald-700 mt-1 tabular-nums">{stats.guru}</p>
-          </div>
-          <div className="bg-white border border-slate-200 p-3.5 rounded-xl shadow-2xs">
-            <p className="text-[11px] font-semibold text-purple-600 uppercase tracking-wider">Tendik & TU</p>
-            <p className="text-xl font-bold text-purple-700 mt-1 tabular-nums">{stats.tendik}</p>
-          </div>
-        </div>
-      )}
+        )}
 
-      {/* Error Banner jika ada */}
-      {error && (
-        <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl text-xs print:hidden">
-          {error}
-        </div>
-      )}
+        {/* Error Banner jika ada */}
+        {error && (
+          <div className="alert alert-danger print:hidden" role="alert">
+            {error}
+          </div>
+        )}
 
-      {/* Toolbar Filter & Pencarian (Hanya untuk Admin / Guru) */}
-      {!isSiswa && (
-        <div className="bg-white border border-slate-200 p-4 rounded-xl space-y-3 shadow-xs print:hidden">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            {/* Filter Peran Civitas */}
-            <div className="flex items-center gap-1.5 flex-wrap">
-              <span className="text-xs font-bold text-slate-600 mr-1">Kategori:</span>
-              {[
-                { id: 'ALL', label: 'Semua Civitas' },
-                { id: 'SISWA', label: 'Siswa' },
-                { id: 'GURU', label: 'Guru' },
-                { id: 'TENAGA_KEPENDIDIKAN', label: 'Tendik / TU' },
-              ].map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setRoleFilter(tab.id)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                    roleFilter === tab.id
-                      ? 'bg-blue-600 text-white shadow-xs font-bold'
-                      : 'bg-slate-50 border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
+        {/* Toolbar Filter & Pencarian (Hanya untuk Admin / Guru) */}
+        {!isSiswa && (
+          <Panel className="space-y-3 print:hidden">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              {/* Filter Peran Civitas */}
+              <div className="tabs">
+                <span className="label">Kategori:</span>
+                {[
+                  { id: 'ALL', label: 'Semua Civitas' },
+                  { id: 'SISWA', label: 'Siswa' },
+                  { id: 'GURU', label: 'Guru' },
+                  { id: 'TENAGA_KEPENDIDIKAN', label: 'Tendik / TU' },
+                ].map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setRoleFilter(tab.id)}
+                    className={`tab ${roleFilter === tab.id ? 'is-active' : ''}`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
 
-            {/* Search Box */}
-            <div className="w-full sm:w-72">
-              <div className="relative">
-                <span className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
-                  🔍
-                </span>
+              {/* Search Box */}
+              <div className="w-full sm:w-72">
                 <input
                   type="text"
+                  aria-label="Cari nama, NISN, NIP, atau token barcode"
                   placeholder="Cari nama, NISN, NIP, token..."
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  className="w-full pl-9 pr-3 py-1.5 bg-white border border-slate-300 rounded-lg text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="input"
                 />
               </div>
             </div>
+
+            {/* Filter Rombel Siswa jika filter SISWA atau ALL dipilih */}
+            {(roleFilter === 'SISWA' || roleFilter === 'ALL') && classOptions.length > 1 && (
+              <div className="toolbar">
+                <span className="label">Rombel Siswa:</span>
+                {classOptions.map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    onClick={() => setClassFilter(c)}
+                    className={`tab ${classFilter === c ? 'is-active' : ''}`}
+                  >
+                    {c === 'ALL' ? 'Semua Kelas' : c}
+                  </button>
+                ))}
+              </div>
+            )}
+          </Panel>
+        )}
+
+        {/* Grid Kartu Barcode Multifungsi */}
+        {loading ? (
+          <Panel className="flex flex-col items-center justify-center gap-3 py-12 text-center">
+            <span className="spinner" aria-hidden="true" />
+            <span className="hint">Memuat data barcode resmi civitas sekolah…</span>
+          </Panel>
+        ) : filteredPeople.length === 0 ? (
+          <div className="empty">
+            {isSiswa
+              ? 'Belum ada kartu barcode yang ditautkan ke akun Anda. Silakan hubungi admin sekolah untuk menerbitkan barcode.'
+              : search || roleFilter !== 'ALL' || classFilter !== 'ALL'
+              ? 'Tidak ada data civitas yang cocok dengan filter atau pencarian saat ini.'
+              : 'Belum ada data identitas civitas dengan barcode. Tambahkan civitas baru di menu Master Data.'}
           </div>
+        ) : (
+          <div className="space-y-4">
+            <div className={isSiswa ? 'max-w-md mx-auto' : 'barcode-cards-grid grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4'}>
+              {paginatedPeople.map((person) => {
+                const config = TYPE_CONFIG[person.person_type] || TYPE_CONFIG.SISWA;
+                const isActive = person.barcode_status === 'ACTIVE' && person.is_active;
+                const identifier = person.nisn ? `NISN: ${person.nisn}` : person.nip ? `NIP: ${person.nip}` : '';
 
-          {/* Filter Rombel Siswa jika filter SISWA atau ALL dipilih */}
-          {(roleFilter === 'SISWA' || roleFilter === 'ALL') && classOptions.length > 1 && (
-            <div className="flex items-center gap-1.5 flex-wrap pt-2 border-t border-slate-100">
-              <span className="text-xs font-bold text-slate-500 mr-1">Rombel Siswa:</span>
-              {classOptions.map((c) => (
-                <button
-                  key={c}
-                  type="button"
-                  onClick={() => setClassFilter(c)}
-                  className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-all cursor-pointer ${
-                    classFilter === c
-                      ? 'bg-slate-800 text-white font-bold'
-                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                  }`}
-                >
-                  {c === 'ALL' ? 'Semua Kelas' : c}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
+                return (
+                  <article
+                    key={person.id}
+                    id={`barcode-card-${person.id}`}
+                    className="student-qr-card card card-interactive flex flex-col justify-between gap-3"
+                  >
+                    {/* Nama Khusus Mode Cetak (Sesuai Permintaan: Hanya Barcode dan Nama saat Cetak) */}
+                    <div className="hidden print-only-name">
+                      {person.full_name}
+                    </div>
 
-      {/* Grid Kartu Barcode Multifungsi */}
-      {loading ? (
-        <div className="py-20 text-center text-slate-400 text-xs bg-white rounded-2xl border border-slate-200">
-          <div className="mx-auto mb-3 h-8 w-8 animate-spin rounded-full border-4 border-slate-200 border-t-blue-600" />
-          Memuat data barcode resmi civitas sekolah…
-        </div>
-      ) : filteredPeople.length === 0 ? (
-        <div className="py-16 text-center text-slate-400 text-xs bg-white rounded-2xl border border-slate-200">
-          {isSiswa
-            ? 'Belum ada kartu barcode yang ditautkan ke akun Anda. Silakan hubungi admin sekolah untuk menerbitkan barcode.'
-            : search || roleFilter !== 'ALL' || classFilter !== 'ALL'
-            ? 'Tidak ada data civitas yang cocok dengan filter atau pencarian saat ini.'
-            : 'Belum ada data identitas civitas dengan barcode. Tambahkan civitas baru di menu Master Data.'}
-        </div>
-      ) : (
-        <div className="space-y-4">
-          <div className={isSiswa ? "max-w-md mx-auto" : "barcode-cards-grid grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"}>
-            {paginatedPeople.map((person) => {
-              const config = TYPE_CONFIG[person.person_type] || TYPE_CONFIG.SISWA;
-              const isActive = person.barcode_status === 'ACTIVE' && person.is_active;
-              const identifier = person.nisn ? `NISN: ${person.nisn}` : person.nip ? `NIP: ${person.nip}` : '';
+                    {/* Header Kartu Resmi (Hanya Tampil di Layar, Sembunyikan saat Cetak) */}
+                    <div className="print-card-header card-head print:hidden">
+                      <div className="flex items-center gap-3 min-w-0 flex-1">
+                        <div className="student-card-logo shell-brand-logo">
+                          <Image
+                            src="/image/logo-prambon.png"
+                            alt="Logo SMPN 1 Prambon"
+                            width={32}
+                            height={32}
+                            className="object-contain"
+                          />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <span className="student-card-school section-heading block truncate">
+                            SMP NEGERI 1 PRAMBON
+                          </span>
+                          <h2
+                            className="card-title truncate"
+                            title={person.full_name}
+                          >
+                            {person.full_name}
+                          </h2>
+                          {identifier && (
+                            <p className="student-card-nisn list-meta">
+                              {identifier}
+                            </p>
+                          )}
+                        </div>
+                      </div>
 
-              return (
-                <article
-                  key={person.id}
-                  id={`barcode-card-${person.id}`}
-                  className="student-qr-card bg-white border border-slate-200 hover:border-blue-300 rounded-2xl p-4 flex flex-col justify-between gap-3 shadow-xs hover:shadow-md transition-all"
-                >
-                  {/* Nama Khusus Mode Cetak (Sesuai Permintaan: Hanya Barcode dan Nama saat Cetak) */}
-                  <div className="hidden print-only-name">
-                    {person.full_name}
-                  </div>
+                      <div className="flex flex-col items-end gap-1 shrink-0">
+                        <Badge tone={config.tone}>
+                          {person.class_name ? `Rombel ${person.class_name}` : config.shortLabel}
+                        </Badge>
+                        <Badge tone={isActive ? 'success' : 'danger'}>
+                          {isActive ? 'Aktif' : person.barcode_status}
+                        </Badge>
+                      </div>
+                    </div>
 
-                  {/* Header Kartu Resmi (Hanya Tampil di Layar, Sembunyikan saat Cetak) */}
-                  <div className="print-card-header flex items-center justify-between border-b border-slate-100 pb-3 print:hidden">
-                    <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                      <div className="student-card-logo w-9 h-9 rounded-lg bg-white border border-slate-200/80 p-0.5 flex items-center justify-center shrink-0">
-                        <Image
-                          src="/image/logo-prambon.png"
-                          alt="Logo SMPN 1 Prambon"
-                          width={32}
-                          height={32}
-                          className="object-contain"
+                    {/* Area Barcode / QR Code Resmi dari Backend SSO */}
+                    <div className="qr-image-wrapper kv-panel flex flex-col items-center justify-center">
+                      <div className="w-32 h-32 flex items-center justify-center">
+                        <img
+                          src={getBarcodeImageUrl(person.id, 256)}
+                          alt={`QR barcode ${person.full_name}`}
+                          width={256}
+                          height={256}
+                          className="w-full h-full object-contain"
                         />
                       </div>
-                      <div className="min-w-0 flex-1">
-                        <span className="student-card-school text-[9px] font-bold text-blue-700 tracking-wider uppercase block truncate">
-                          SMP NEGERI 1 PRAMBON
+                      <div className="mt-2 text-center w-full print:hidden">
+                        <span className="hint block truncate select-all">
+                          {person.barcode_token}
                         </span>
-                        <h2
-                          className="text-sm font-bold text-slate-900 leading-tight truncate"
-                          title={person.full_name}
-                        >
-                          {person.full_name}
-                        </h2>
-                        {identifier && (
-                          <p className="student-card-nisn text-[10px] text-slate-500 font-mono">
-                            {identifier}
-                          </p>
-                        )}
                       </div>
                     </div>
 
-                    <div className="flex flex-col items-end gap-1 shrink-0 ml-2">
-                      <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold border ${config.badge}`}>
-                        {person.class_name ? `Rombel ${person.class_name}` : config.shortLabel}
-                      </span>
-                      <span
-                        className={`text-[9px] font-bold uppercase px-1.5 py-0.2 rounded ${
-                          isActive ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-600'
-                        }`}
-                      >
-                        {isActive ? 'Aktif' : person.barcode_status}
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Area Barcode / QR Code Resmi dari Backend SSO */}
-                  <div className="qr-image-wrapper flex flex-col items-center justify-center p-3 bg-slate-50/80 border border-slate-200/80 rounded-xl">
-                    <div className="w-32 h-32 flex items-center justify-center bg-white p-1 rounded-md shadow-2xs">
-                      <img
-                        src={getBarcodeImageUrl(person.id, 256)}
-                        alt={`QR barcode ${person.full_name}`}
-                        width={256}
-                        height={256}
-                        className="w-full h-full object-contain"
-                      />
-                    </div>
-                    <div className="mt-2 text-center w-full print:hidden">
-                      <span className="block text-[10px] text-slate-500 font-mono truncate select-all">
-                        {person.barcode_token}
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Tag Fungsi & Keterangan (Hanya Layar) */}
-                  {isSiswa ? (
-                    <div className="bg-blue-50/70 rounded-xl p-3 border border-blue-100 text-center print:hidden">
-                      <p className="text-xs font-semibold text-blue-900">
-                        Absensi Harian & Perpustakaan
-                      </p>
-                      <p className="text-[11px] text-blue-600 mt-0.5">
-                        Tingkatkan kecerahan layar HP saat discan oleh petugas
-                      </p>
-                    </div>
-                  ) : (
-                    <>
-                      <div className="bg-slate-50 rounded-lg p-2 border border-slate-100 print:hidden">
-                        <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">
-                          Cakupan Layanan Terintegrasi:
+                    {/* Tag Fungsi & Keterangan (Hanya Layar) */}
+                    {isSiswa ? (
+                      <div className="alert alert-info flex-col items-center text-center print:hidden">
+                        <p className="list-title">
+                          Absensi Harian &amp; Perpustakaan
                         </p>
-                        <div className="flex flex-wrap gap-1">
-                          {config.functions.map((fn, idx) => (
-                            <span key={idx} className="text-[10px] bg-white border border-slate-200 px-1.5 py-0.5 rounded text-slate-600">
-                              ✓ {fn}
-                            </span>
-                          ))}
+                        <p className="hint">
+                          Tingkatkan kecerahan layar HP saat discan oleh petugas
+                        </p>
+                      </div>
+                    ) : (
+                      <>
+                        <Tile category={config.category} className="print:hidden">
+                          <p className="section-heading mb-2">
+                            Cakupan Layanan Terintegrasi:
+                          </p>
+                          <div className="actions">
+                            {config.functions.map((fn, idx) => (
+                              <Badge key={idx} tone={config.tone}>
+                                ✓ {fn}
+                              </Badge>
+                            ))}
+                          </div>
+                        </Tile>
+
+                        <div className="flex items-center justify-between gap-2 print:hidden">
+                          <span className="list-meta">{config.label}</span>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => setSelectedCardForModal(person)}
+                          >
+                            Detail Token →
+                          </Button>
                         </div>
-                      </div>
+                      </>
+                    )}
+                  </article>
+                );
+              })}
+            </div>
 
-                      <div className="flex items-center justify-between text-xs pt-1 border-t border-slate-100 print:hidden">
-                        <span className="text-[11px] text-slate-400 font-medium">{config.label}</span>
-                        <button
-                          type="button"
-                          onClick={() => setSelectedCardForModal(person)}
-                          className="text-blue-600 hover:text-blue-800 font-semibold cursor-pointer text-[11px]"
-                        >
-                          Detail Token →
-                        </button>
-                      </div>
-                    </>
+            {/* Kontrol Navigasi Pagination */}
+            <Pagination
+              currentPage={currentPage}
+              totalItems={filteredPeople.length}
+              pageSize={pageSize}
+              onPageChange={setCurrentPage}
+              onPageSizeChange={(newSize) => {
+                setPageSize(newSize);
+                setCurrentPage(1);
+              }}
+              pageSizeOptions={[12, 24, 36, 48, 96]}
+              itemLabel="kartu civitas"
+            />
+          </div>
+        )}
+
+        {/* Modal Detail Kartu */}
+        {selectedCardForModal && (
+          <div className="modal-overlay print:hidden">
+            <div className="modal modal-sm" role="dialog" aria-modal="true" aria-labelledby="detail-modal-head">
+              <div className="modal-head">
+                <span id="detail-modal-head">Detail Token Barcode Resmi</span>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setSelectedCardForModal(null)}
+                  className="btn-icon"
+                  aria-label="Tutup modal"
+                >
+                  <X size={16} weight="bold" aria-hidden="true" />
+                </Button>
+              </div>
+
+              <div className="modal-body">
+                <div className="kv-panel">
+                  <div className="kv-row">
+                    <span className="list-meta">Nama Lengkap:</span>
+                    <span className="list-title">{selectedCardForModal.full_name}</span>
+                  </div>
+                  <div className="kv-row">
+                    <span className="list-meta">Tipe Civitas:</span>
+                    <span className="list-title">{selectedCardForModal.person_type}</span>
+                  </div>
+                  {(selectedCardForModal.nisn || selectedCardForModal.nip) && (
+                    <div className="kv-row">
+                      <span className="list-meta">{selectedCardForModal.nisn ? 'NISN:' : 'NIP:'}</span>
+                      <span className="list-title">
+                        {selectedCardForModal.nisn || selectedCardForModal.nip}
+                      </span>
+                    </div>
                   )}
-                </article>
-              );
-            })}
-          </div>
-
-          {/* Kontrol Navigasi Pagination */}
-          <Pagination
-            currentPage={currentPage}
-            totalItems={filteredPeople.length}
-            pageSize={pageSize}
-            onPageChange={setCurrentPage}
-            onPageSizeChange={(newSize) => {
-              setPageSize(newSize);
-              setCurrentPage(1);
-            }}
-            pageSizeOptions={[12, 24, 36, 48, 96]}
-            itemLabel="kartu civitas"
-          />
-        </div>
-      )}
-
-      {/* Modal Detail Kartu */}
-      {selectedCardForModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm print:hidden">
-          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
-              <h3 className="text-base font-bold text-slate-900">
-                Detail Token Barcode Resmi
-              </h3>
-              <button
-                type="button"
-                onClick={() => setSelectedCardForModal(null)}
-                className="text-slate-400 hover:text-slate-600 text-sm cursor-pointer"
-              >
-                ✕
-              </button>
-            </div>
-
-            <div className="space-y-3 text-xs">
-              <div className="bg-slate-50 border border-slate-200 p-3.5 rounded-xl space-y-2">
-                <div className="flex justify-between">
-                  <span className="text-slate-500">Nama Lengkap:</span>
-                  <span className="font-bold text-slate-900">{selectedCardForModal.full_name}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">Tipe Civitas:</span>
-                  <span className="font-semibold text-slate-900">{selectedCardForModal.person_type}</span>
-                </div>
-                {(selectedCardForModal.nisn || selectedCardForModal.nip) && (
-                  <div className="flex justify-between">
-                    <span className="text-slate-500">{selectedCardForModal.nisn ? 'NISN:' : 'NIP:'}</span>
-                    <span className="font-mono font-semibold text-slate-900 tabular-nums">
-                      {selectedCardForModal.nisn || selectedCardForModal.nip}
-                    </span>
+                  {selectedCardForModal.class_name && (
+                    <div className="kv-row">
+                      <span className="list-meta">Rombel Kelas:</span>
+                      <Badge category="data">{selectedCardForModal.class_name}</Badge>
+                    </div>
+                  )}
+                  <div className="kv-row">
+                    <span className="list-meta">Status Token:</span>
+                    <Badge tone={selectedCardForModal.barcode_status === 'ACTIVE' ? 'success' : 'danger'}>
+                      {selectedCardForModal.barcode_status}
+                    </Badge>
                   </div>
-                )}
-                {selectedCardForModal.class_name && (
-                  <div className="flex justify-between">
-                    <span className="text-slate-500">Rombel Kelas:</span>
-                    <span className="font-bold text-blue-600">{selectedCardForModal.class_name}</span>
+                </div>
+
+                <div className="field">
+                  <span className="label">Token Barcode String (SSO Secret):</span>
+                  <div className="kv-panel break-all select-all">
+                    {selectedCardForModal.barcode_token}
                   </div>
-                )}
-                <div className="flex justify-between">
-                  <span className="text-slate-500">Status Token:</span>
-                  <span className={`font-bold ${selectedCardForModal.barcode_status === 'ACTIVE' ? 'text-emerald-600' : 'text-red-600'}`}>
-                    {selectedCardForModal.barcode_status}
-                  </span>
                 </div>
               </div>
 
-              <div>
-                <span className="text-slate-500 block mb-1 font-semibold">Token Barcode String (SSO Secret):</span>
-                <div className="bg-slate-50 border border-slate-300 p-3 rounded-xl break-all font-mono tabular-nums text-[11px] text-slate-900 select-all">
-                  {selectedCardForModal.barcode_token}
-                </div>
-              </div>
-            </div>
-
-            <div className="mt-5 flex justify-end">
-              <button
-                type="button"
-                onClick={() => setSelectedCardForModal(null)}
-                className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold cursor-pointer"
-              >
-                Tutup
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Modal Scanner / Verifikasi Barcode Real-Time via API */}
-      {isScannerOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm print:hidden">
-          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
-              <div>
-                <h3 className="text-base font-bold text-slate-900">
-                  Verifikasi Barcode Real-Time
-                </h3>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Validasi token barcode langsung ke server SSO (<code>/api/barcode/resolve</code>).
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsScannerOpen(false)}
-                className="text-slate-400 hover:text-slate-600 text-sm cursor-pointer"
-              >
-                ✕
-              </button>
-            </div>
-
-            <form onSubmit={handleResolveBarcode} className="space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Masukkan / Tempel Token Barcode:
-                </label>
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    required
-                    placeholder="Contoh: PRAMBON-88E2F9..."
-                    value={scanInputToken}
-                    onChange={(e) => setScanInputToken(e.target.value)}
-                    className="flex-1 rounded-xl border border-slate-300 px-3.5 py-2 text-xs font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  />
-                  <button
-                    type="submit"
-                    disabled={scanLoading}
-                    className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition disabled:opacity-50 cursor-pointer"
-                  >
-                    {scanLoading ? 'Memeriksa…' : 'Validasi'}
-                  </button>
-                </div>
-              </div>
-
-              {scanError && (
-                <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700 flex items-center gap-2">
-                  <AppIcon name="caution" color="red" size={16} />
-                  <span>{scanError}</span>
-                </div>
-              )}
-
-              {scanResult && (
-                <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 space-y-2 text-xs">
-                  <div className="flex items-center gap-2 text-emerald-800 font-bold text-sm">
-                    <AppIcon name="tick" color="green" size={16} />
-                    <span>Barcode Valid & Terverifikasi</span>
-                  </div>
-                  <div className="space-y-1.5 pt-2 border-t border-emerald-200 text-slate-800">
-                    <p><strong>Nama:</strong> {scanResult.full_name}</p>
-                    <p><strong>Tipe:</strong> {scanResult.person_type}</p>
-                    {scanResult.nisn && <p><strong>NISN:</strong> {scanResult.nisn}</p>}
-                    {scanResult.nip && <p><strong>NIP:</strong> {scanResult.nip}</p>}
-                    {scanResult.class_name && <p><strong>Kelas / Rombel:</strong> {scanResult.class_name}</p>}
-                    <p>
-                      <strong>Status Barcode:</strong>{' '}
-                      <span className="font-bold text-emerald-700">{scanResult.barcode_status}</span>
-                    </p>
-                  </div>
-                </div>
-              )}
-
-              <div className="flex justify-end pt-2">
-                <button
-                  type="button"
-                  onClick={() => setIsScannerOpen(false)}
-                  className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold cursor-pointer"
+              <div className="modal-foot">
+                <Button
+                  variant="secondary"
+                  onClick={() => setSelectedCardForModal(null)}
                 >
                   Tutup
-                </button>
+                </Button>
               </div>
-            </form>
+            </div>
           </div>
-        </div>
-      )}
+        )}
 
-      {/* ===================== MODAL CETAK & EKSPOR BARCODE SUPERADMIN ===================== */}
-      {isPrintModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm print:hidden">
-          <div className="w-full max-w-xl rounded-2xl bg-white p-6 shadow-2xl border border-slate-200">
-            {/* Header Modal */}
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <div className="flex items-center gap-2.5">
-                <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-lg font-bold border border-blue-100 shadow-2xs">
-                  🖨️
-                </div>
+        {/* Modal Scanner / Verifikasi Barcode Real-Time via API */}
+        {isScannerOpen && (
+          <div className="modal-overlay print:hidden">
+            <div className="modal" role="dialog" aria-modal="true" aria-labelledby="scanner-modal-head">
+              <div className="modal-head">
                 <div>
-                  <h3 className="text-base font-bold text-slate-900 leading-tight">
-                    Cetak & Ekspor Barcode Siswa (PDF)
-                  </h3>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    Format Presisi A4 Portrait • 12 Kartu/Halaman • Bebas Terpotong
-                  </p>
+                  <div id="scanner-modal-head">Verifikasi Barcode Real-Time</div>
+                  <div className="modal-subtitle">
+                    Validasi token barcode langsung ke server SSO (<code>/api/barcode/resolve</code>).
+                  </div>
                 </div>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setIsScannerOpen(false)}
+                  className="btn-icon"
+                  aria-label="Tutup modal"
+                >
+                  <X size={16} weight="bold" aria-hidden="true" />
+                </Button>
               </div>
-              <button
-                type="button"
-                onClick={() => setIsPrintModalOpen(false)}
-                className="text-slate-400 hover:text-slate-600 text-sm p-1 rounded-lg hover:bg-slate-100 cursor-pointer"
-              >
-                ✕
-              </button>
-            </div>
 
-            {/* Konten Pilihan Cetak */}
-            <div className="py-4 space-y-4">
-              <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
-                  Pilih Data yang Akan Dicetak:
-                </label>
-                <div className="space-y-2">
-                  {/* Opsi 1: Seluruh Siswa di Semua Kelas */}
-                  <div
-                    onClick={() => setPrintScope('ALL_STUDENTS')}
-                    className={`flex items-start gap-3 p-3 rounded-xl border cursor-pointer transition-all ${
-                      printScope === 'ALL_STUDENTS'
-                        ? 'border-blue-500 bg-blue-50/50 shadow-xs ring-1 ring-blue-500'
-                        : 'border-slate-200 bg-white hover:bg-slate-50'
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name="print_scope"
-                      checked={printScope === 'ALL_STUDENTS'}
-                      onChange={() => setPrintScope('ALL_STUDENTS')}
-                      className="mt-0.5 text-blue-600 cursor-pointer"
-                    />
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold text-slate-900">
-                          Seluruh Siswa (Semua Kelas dalam 1 File)
-                        </span>
-                        <span className="px-2 py-0.5 text-[10px] font-bold rounded-full bg-blue-100 text-blue-800">
-                          {sortedStudents.length} Siswa
-                        </span>
-                      </div>
-                      <p className="text-[11px] text-slate-500 mt-0.5">
-                        Mencetak barcode seluruh peserta didik dari kelas 7, 8, dan 9 ke dalam satu dokumen PDF siap cetak.
-                      </p>
+              <div className="modal-body">
+                <form onSubmit={handleResolveBarcode} className="space-y-4">
+                  <div className="field">
+                    <label className="label required" htmlFor="scan-token-input">
+                      Masukkan / Tempel Token Barcode:
+                    </label>
+                    <div className="flex gap-2">
+                      <input
+                        id="scan-token-input"
+                        type="text"
+                        required
+                        placeholder="Contoh: PRAMBON-88E2F9..."
+                        value={scanInputToken}
+                        onChange={(e) => setScanInputToken(e.target.value)}
+                        className="input flex-1"
+                      />
+                      <Button
+                        type="submit"
+                        variant="primary"
+                        disabled={scanLoading}
+                        loading={scanLoading}
+                      >
+                        {scanLoading ? 'Memeriksa…' : 'Validasi'}
+                      </Button>
                     </div>
                   </div>
 
-                  {/* Opsi 2: Per Rombel / Kelas Tertentu */}
-                  <div
-                    onClick={() => setPrintScope('BY_CLASS')}
-                    className={`flex items-start gap-3 p-3 rounded-xl border cursor-pointer transition-all ${
-                      printScope === 'BY_CLASS'
-                        ? 'border-blue-500 bg-blue-50/50 shadow-xs ring-1 ring-blue-500'
-                        : 'border-slate-200 bg-white hover:bg-slate-50'
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name="print_scope"
-                      checked={printScope === 'BY_CLASS'}
-                      onChange={() => setPrintScope('BY_CLASS')}
-                      className="mt-0.5 text-blue-600 cursor-pointer"
-                    />
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold text-slate-900">
-                          Berdasarkan Rombel / Kelas Tertentu
-                        </span>
-                        {studentClasses.length > 0 && (
-                          <span className="px-2 py-0.5 text-[10px] font-bold rounded-full bg-slate-100 text-slate-700">
-                            {sortedStudents.filter(s => (s.class_name || '').trim() === selectedPrintClass).length} Siswa
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-[11px] text-slate-500 mt-0.5">
-                        Hanya mencetak barcode siswa pada rombel kelas tertentu.
-                      </p>
-
-                      {printScope === 'BY_CLASS' && (
-                        <div className="mt-2.5 pt-2 border-t border-blue-200/60 flex items-center gap-2">
-                          <span className="text-[11px] font-semibold text-slate-600">Pilih Kelas:</span>
-                          <select
-                            value={selectedPrintClass}
-                            onChange={(e) => setSelectedPrintClass(e.target.value)}
-                            className="px-3 py-1 bg-white border border-slate-300 rounded-lg text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                          >
-                            {studentClasses.map((cls) => (
-                              <option key={cls} value={cls}>
-                                Kelas {cls} ({sortedStudents.filter(s => (s.class_name || '').trim() === cls).length} Siswa)
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-                      )}
+                  {scanError && (
+                    <div className="alert alert-danger" role="alert">
+                      <Warning size={16} weight="duotone" className="shrink-0" aria-hidden="true" />
+                      <span>{scanError}</span>
                     </div>
-                  </div>
+                  )}
 
-                  {/* Opsi 3: Sesuai Filter / Pencarian Aktif */}
-                  <div
-                    onClick={() => setPrintScope('FILTERED')}
-                    className={`flex items-start gap-3 p-3 rounded-xl border cursor-pointer transition-all ${
-                      printScope === 'FILTERED'
-                        ? 'border-blue-500 bg-blue-50/50 shadow-xs ring-1 ring-blue-500'
-                        : 'border-slate-200 bg-white hover:bg-slate-50'
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name="print_scope"
-                      checked={printScope === 'FILTERED'}
-                      onChange={() => setPrintScope('FILTERED')}
-                      className="mt-0.5 text-blue-600 cursor-pointer"
-                    />
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold text-slate-900">
-                          Sesuai Filter & Pencarian Aktif di Layar
-                        </span>
-                        <span className="px-2 py-0.5 text-[10px] font-bold rounded-full bg-slate-100 text-slate-700">
-                          {filteredPeople.length} Civitas
-                        </span>
+                  {scanResult && (
+                    <div className="alert alert-success flex-col items-start gap-2">
+                      <div className="flex items-center gap-2">
+                        <CheckCircle size={16} weight="duotone" className="shrink-0" aria-hidden="true" />
+                        <span className="list-title">Barcode Valid &amp; Terverifikasi</span>
                       </div>
-                      <p className="text-[11px] text-slate-500 mt-0.5">
-                        Mencetak data yang sedang aktif terfilter (Kategori: {roleFilter}, Rombel: {classFilter}{search ? `, Kata kunci: "${search}"` : ''}).
-                      </p>
+                      <div className="space-y-1">
+                        <p><strong>Nama:</strong> {scanResult.full_name}</p>
+                        <p><strong>Tipe:</strong> {scanResult.person_type}</p>
+                        {scanResult.nisn && <p><strong>NISN:</strong> {scanResult.nisn}</p>}
+                        {scanResult.nip && <p><strong>NIP:</strong> {scanResult.nip}</p>}
+                        {scanResult.class_name && <p><strong>Kelas / Rombel:</strong> {scanResult.class_name}</p>}
+                        <p>
+                          <strong>Status Barcode:</strong>{' '}
+                          <Badge tone="success">{scanResult.barcode_status}</Badge>
+                        </p>
+                      </div>
                     </div>
-                  </div>
-                </div>
+                  )}
+                </form>
               </div>
 
-              {/* Opsi Tata Letak & Pemisahan Lembar */}
-              {printScope === 'ALL_STUDENTS' && (
-                <div className="bg-slate-50 border border-slate-200 rounded-xl p-3">
-                  <label className="flex items-start gap-2.5 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={separatePagePerClass}
-                      onChange={(e) => setSeparatePagePerClass(e.target.checked)}
-                      className="mt-0.5 rounded text-blue-600 focus:ring-blue-500 cursor-pointer"
-                    />
-                    <div>
-                      <span className="text-xs font-bold text-slate-800">
-                        Pisahkan Halaman Baru untuk Setiap Kelas
-                      </span>
-                      <p className="text-[11px] text-slate-500 mt-0.5">
-                        {separatePagePerClass
-                          ? 'Aktif: Setiap rombel kelas selalu mulai di lembar baru sehingga sangat mudah dibagikan per wali kelas.'
-                          : 'Non-aktif (Hemat Kertas): Kartu dicetak bersambung 12 kartu per lembar tanpa jeda halaman kosong per kelas.'}
-                      </p>
-                    </div>
-                  </label>
-                </div>
-              )}
-
-              {/* Ringkasan & Spesifikasi Lembar Cetak */}
-              <div className="bg-blue-50/70 border border-blue-200/80 rounded-xl p-3.5 space-y-2 text-xs">
-                <div className="flex items-center justify-between font-semibold text-blue-900">
-                  <span>Total Data Akan Dicetak:</span>
-                  <span className="font-bold text-sm tabular-nums">{printSummary.count} Kartu Barcode</span>
-                </div>
-                <div className="flex items-center justify-between text-blue-800">
-                  <span>Estimasi Lembar Kertas A4:</span>
-                  <span className="font-bold text-sm tabular-nums">{printSummary.totalSheets} Halaman</span>
-                </div>
-                <div className="pt-2 border-t border-blue-200/60 flex items-center justify-between text-[11px] text-blue-700">
-                  <span>Layout: A4 Portrait • 3 Kolom × 4 Baris (12 Kartu/Halaman)</span>
-                  <span className="font-bold text-emerald-700 flex items-center gap-1">
-                    ✓ 100% Anti-Terpotong
-                  </span>
-                </div>
+              <div className="modal-foot">
+                <Button
+                  variant="secondary"
+                  onClick={() => setIsScannerOpen(false)}
+                >
+                  Tutup
+                </Button>
               </div>
-            </div>
-
-            {/* Footer Modal */}
-            <div className="flex items-center justify-end flex-wrap gap-2.5 pt-3 border-t border-slate-100">
-              <button
-                type="button"
-                onClick={() => setIsPrintModalOpen(false)}
-                className="px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold cursor-pointer"
-              >
-                Batal
-              </button>
-              <button
-                type="button"
-                disabled={isExportingExcel}
-                onClick={() => handleDownloadExcel()}
-                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-xs font-bold shadow-md hover:shadow-lg transition-all flex items-center gap-2 cursor-pointer"
-              >
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                </svg>
-                <span>{isExportingExcel ? 'Menyusun Excel...' : 'Download Excel (.xlsx)'}</span>
-              </button>
-              <button
-                type="button"
-                onClick={handleExecutePrint}
-                className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-md hover:shadow-lg transition-all flex items-center gap-2 cursor-pointer"
-              >
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
-                </svg>
-                <span>Cetak Sekarang / Simpan PDF</span>
-              </button>
             </div>
           </div>
-        </div>
-      )}
+        )}
+
+        {/* ===================== MODAL CETAK & EKSPOR BARCODE SUPERADMIN ===================== */}
+        {isPrintModalOpen && (
+          <div className="modal-overlay print:hidden">
+            <div className="modal modal-lg" role="dialog" aria-modal="true" aria-labelledby="print-modal-head">
+              {/* Header Modal */}
+              <div className="modal-head">
+                <div className="flex items-center gap-3">
+                  <div className="panel-head__icon" aria-hidden="true">
+                    <Printer size={20} weight="duotone" />
+                  </div>
+                  <div>
+                    <div id="print-modal-head">Cetak &amp; Ekspor Barcode Siswa (PDF)</div>
+                    <div className="modal-subtitle">
+                      Format Presisi A4 Portrait • 12 Kartu/Halaman • Bebas Terpotong
+                    </div>
+                  </div>
+                </div>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setIsPrintModalOpen(false)}
+                  className="btn-icon"
+                  aria-label="Tutup modal"
+                >
+                  <X size={16} weight="bold" aria-hidden="true" />
+                </Button>
+              </div>
+
+              {/* Konten Pilihan Cetak */}
+              <div className="modal-body">
+                <div className="field">
+                  <span className="section-heading">
+                    Pilih Data yang Akan Dicetak:
+                  </span>
+                  <div className="space-y-2 mt-1">
+                    {/* Opsi 1: Seluruh Siswa di Semua Kelas */}
+                    <div
+                      onClick={() => setPrintScope('ALL_STUDENTS')}
+                      className={`choice-card ${printScope === 'ALL_STUDENTS' ? 'is-active' : ''}`}
+                    >
+                      <div className="flex items-start gap-3 w-full">
+                        <input
+                          type="radio"
+                          name="print_scope"
+                          checked={printScope === 'ALL_STUDENTS'}
+                          onChange={() => setPrintScope('ALL_STUDENTS')}
+                          className="mt-1 cursor-pointer"
+                        />
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="list-title">
+                              Seluruh Siswa (Semua Kelas dalam 1 File)
+                            </span>
+                            <Badge category="data">
+                              {sortedStudents.length} Siswa
+                            </Badge>
+                          </div>
+                          <p className="list-meta mt-1">
+                            Mencetak barcode seluruh peserta didik dari kelas 7, 8, dan 9 ke dalam satu dokumen PDF siap cetak.
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Opsi 2: Per Rombel / Kelas Tertentu */}
+                    <div
+                      onClick={() => setPrintScope('BY_CLASS')}
+                      className={`choice-card ${printScope === 'BY_CLASS' ? 'is-active' : ''}`}
+                    >
+                      <div className="flex items-start gap-3 w-full">
+                        <input
+                          type="radio"
+                          name="print_scope"
+                          checked={printScope === 'BY_CLASS'}
+                          onChange={() => setPrintScope('BY_CLASS')}
+                          className="mt-1 cursor-pointer"
+                        />
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="list-title">
+                              Berdasarkan Rombel / Kelas Tertentu
+                            </span>
+                            {studentClasses.length > 0 && (
+                              <Badge category="data">
+                                {sortedStudents.filter((s) => (s.class_name || '').trim() === selectedPrintClass).length} Siswa
+                              </Badge>
+                            )}
+                          </div>
+                          <p className="list-meta mt-1">
+                            Hanya mencetak barcode siswa pada rombel kelas tertentu.
+                          </p>
+
+                          {printScope === 'BY_CLASS' && (
+                            <div className="mt-3 flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+                              <span className="hint whitespace-nowrap">Pilih Kelas:</span>
+                              <select
+                                value={selectedPrintClass}
+                                aria-label="Pilih kelas untuk dicetak"
+                                onChange={(e) => setSelectedPrintClass(e.target.value)}
+                                className="select w-auto"
+                              >
+                                {studentClasses.map((cls) => (
+                                  <option key={cls} value={cls}>
+                                    Kelas {cls} ({sortedStudents.filter((s) => (s.class_name || '').trim() === cls).length} Siswa)
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Opsi 3: Sesuai Filter / Pencarian Aktif */}
+                    <div
+                      onClick={() => setPrintScope('FILTERED')}
+                      className={`choice-card ${printScope === 'FILTERED' ? 'is-active' : ''}`}
+                    >
+                      <div className="flex items-start gap-3 w-full">
+                        <input
+                          type="radio"
+                          name="print_scope"
+                          checked={printScope === 'FILTERED'}
+                          onChange={() => setPrintScope('FILTERED')}
+                          className="mt-1 cursor-pointer"
+                        />
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="list-title">
+                              Sesuai Filter &amp; Pencarian Aktif di Layar
+                            </span>
+                            <Badge category="data">
+                              {filteredPeople.length} Civitas
+                            </Badge>
+                          </div>
+                          <p className="list-meta mt-1">
+                            Mencetak data yang sedang aktif terfilter (Kategori: {roleFilter}, Rombel: {classFilter}{search ? `, Kata kunci: "${search}"` : ''}).
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Opsi Tata Letak & Pemisahan Lembar */}
+                {printScope === 'ALL_STUDENTS' && (
+                  <div className="kv-panel">
+                    <label className="check items-start">
+                      <input
+                        type="checkbox"
+                        checked={separatePagePerClass}
+                        onChange={(e) => setSeparatePagePerClass(e.target.checked)}
+                        className="mt-1"
+                      />
+                      <div>
+                        <span className="list-title block">
+                          Pisahkan Halaman Baru untuk Setiap Kelas
+                        </span>
+                        <p className="hint mt-1">
+                          {separatePagePerClass
+                            ? 'Aktif: Setiap rombel kelas selalu mulai di lembar baru sehingga sangat mudah dibagikan per wali kelas.'
+                            : 'Non-aktif (Hemat Kertas): Kartu dicetak bersambung 12 kartu per lembar tanpa jeda halaman kosong per kelas.'}
+                        </p>
+                      </div>
+                    </label>
+                  </div>
+                )}
+
+                {/* Ringkasan & Spesifikasi Lembar Cetak */}
+                <div className="alert alert-info flex-col items-stretch gap-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span>Total Data Akan Dicetak:</span>
+                    <strong>{printSummary.count} Kartu Barcode</strong>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span>Estimasi Lembar Kertas A4:</span>
+                    <strong>{printSummary.totalSheets} Halaman</strong>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 flex-wrap pt-1">
+                    <span className="hint">Layout: A4 Portrait • 3 Kolom × 4 Baris (12 Kartu/Halaman)</span>
+                    <Badge tone="success">✓ 100% Anti-Terpotong</Badge>
+                  </div>
+                </div>
+              </div>
+
+              {/* Footer Modal */}
+              <div className="modal-foot">
+                <Button
+                  variant="secondary"
+                  onClick={() => setIsPrintModalOpen(false)}
+                >
+                  Batal
+                </Button>
+                <Button
+                  variant="secondary"
+                  disabled={isExportingExcel}
+                  loading={isExportingExcel}
+                  onClick={() => handleDownloadExcel()}
+                  startIcon={<DownloadSimple size={16} weight="duotone" aria-hidden="true" />}
+                >
+                  {isExportingExcel ? 'Menyusun Excel...' : 'Download Excel (.xlsx)'}
+                </Button>
+                <Button
+                  variant="primary"
+                  disabled={isPreparingPrint}
+                  loading={isPreparingPrint}
+                  onClick={handleExecutePrint}
+                  startIcon={<Printer size={16} weight="duotone" aria-hidden="true" />}
+                >
+                  Cetak Sekarang / Simpan PDF
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* ===================== DEDICATED PRINT CONTAINER (ANTI-TERPOTONG & 1 FILE MULTI-KELAS) ===================== */}

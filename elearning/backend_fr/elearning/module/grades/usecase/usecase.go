@@ -22,6 +22,15 @@ func NewUseCase(repo domain.Repository) domain.UseCase {
 	return &useCase{repo: repo}
 }
 
+func currentAcademicPeriod() (string, string) {
+	now := time.Now()
+	y := now.Year()
+	if now.Month() >= time.July {
+		return fmt.Sprintf("%d/%d", y, y+1), "GANJIL"
+	}
+	return fmt.Sprintf("%d/%d", y-1, y), "GENAP"
+}
+
 func Predicate(score float64) string {
 	switch {
 	case score >= 86:
@@ -46,11 +55,12 @@ func (u *useCase) SaveBulk(ctx context.Context, req domain.BulkGradeRequest, rea
 	if req.AssessmentType == "" {
 		req.AssessmentType = "PTS"
 	}
+	defYear, defSem := currentAcademicPeriod()
 	if req.AcademicYear == "" {
-		req.AcademicYear = "2025/2026"
+		req.AcademicYear = defYear
 	}
 	if req.Semester == "" {
-		req.Semester = "GENAP"
+		req.Semester = defSem
 	}
 	req.AssessmentType = strings.ToUpper(req.AssessmentType)
 	req.Semester = strings.ToUpper(req.Semester)
@@ -231,11 +241,12 @@ func (u *useCase) SaveDeadline(ctx context.Context, dl *domain.GradeDeadline) er
 // ===== Kunci Nilai & Log =====
 
 func (u *useCase) GetLock(ctx context.Context, className, subjectCode, assessmentType, academicYear, semester string) (*domain.GradeLock, error) {
+	defYear, defSem := currentAcademicPeriod()
 	if academicYear == "" {
-		academicYear = "2025/2026"
+		academicYear = defYear
 	}
 	if semester == "" {
-		semester = "GENAP"
+		semester = defSem
 	}
 	if assessmentType == "" {
 		assessmentType = "PTS"
@@ -253,11 +264,12 @@ func (u *useCase) SetLock(ctx context.Context, req domain.LockRequest) (*domain.
 	if req.AssessmentType == "" {
 		req.AssessmentType = "PTS"
 	}
+	defYear, defSem := currentAcademicPeriod()
 	if req.AcademicYear == "" {
-		req.AcademicYear = "2025/2026"
+		req.AcademicYear = defYear
 	}
 	if req.Semester == "" {
-		req.Semester = "GENAP"
+		req.Semester = defSem
 	}
 
 	lock := &domain.GradeLock{
@@ -293,11 +305,12 @@ func (u *useCase) GetChangeLogs(ctx context.Context, f domain.GradeChangeLogFilt
 // ===== Pengesahan Rapor Kepala Sekolah =====
 
 func (u *useCase) GetEndorsements(ctx context.Context, academicYear, semester string) ([]*domain.ReportEndorsement, error) {
+	defYear, defSem := currentAcademicPeriod()
 	if academicYear == "" {
-		academicYear = "2025/2026"
+		academicYear = defYear
 	}
 	if semester == "" {
-		semester = "GENAP"
+		semester = defSem
 	}
 	return u.repo.GetEndorsements(ctx, academicYear, semester)
 }
@@ -306,11 +319,12 @@ func (u *useCase) SaveEndorsement(ctx context.Context, endorsement *domain.Repor
 	if endorsement.ClassName == "" {
 		return errors.New("class_name wajib diisi")
 	}
+	defYear, defSem := currentAcademicPeriod()
 	if endorsement.AcademicYear == "" {
-		endorsement.AcademicYear = "2025/2026"
+		endorsement.AcademicYear = defYear
 	}
 	if endorsement.Semester == "" {
-		endorsement.Semester = "GENAP"
+		endorsement.Semester = defSem
 	}
 	if endorsement.AssessmentType == "" {
 		endorsement.AssessmentType = "PTS"

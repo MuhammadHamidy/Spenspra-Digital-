@@ -81,3 +81,88 @@ func TestListStudentsByClassAndSyncGradeConfig(t *testing.T) {
 		t.Fatalf("unexpected put path: %q", gotPutPath)
 	}
 }
+
+func TestListCoursesAndClassesFromRapor(t *testing.T) {
+	ssoSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.NotFound(w, r)
+	}))
+	defer ssoSrv.Close()
+
+	raporSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/school/courses":
+			_ = json.NewEncoder(w).Encode(map[string]interface{}{
+				"success": true,
+				"data": []Course{
+					{ID: "crs-bi", Code: "BI", Name: "Bahasa Indonesia", SKS: 4, JPPerGrade: map[string]int{"9": 5}},
+				},
+			})
+		case "/api/school/classes":
+			_ = json.NewEncoder(w).Encode(map[string]interface{}{
+				"success": true,
+				"data": []SchoolClass{
+					{ID: "cls-9a", CourseCode: "BI", CourseName: "Bahasa Indonesia", ClassCode: "9A", TeacherID: "guru-a", TeacherName: "Guru A"},
+				},
+			})
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer raporSrv.Close()
+
+	client := NewClientWithURLs(ssoSrv.URL, raporSrv.URL)
+	courses, err := client.ListCourses(context.Background(), "Bearer tok")
+	if err != nil || len(courses) != 1 {
+		t.Fatalf("expected 1 course from rapor, got %+v err=%v", courses, err)
+	}
+	if courses[0].ResolveJP("7") != 4 || courses[0].ResolveJP("IX-A") != 5 {
+		t.Fatalf("unexpected ResolveJP results for %+v", courses[0])
+	}
+	classes, err := client.ListClasses(context.Background(), "Bearer tok")
+	if err != nil || len(classes) != 1 || classes[0].CourseCode != "BI" || classes[0].TeacherID != "guru-a" {
+		t.Fatalf("expected 1 class assignment from rapor, got %+v err=%v", classes, err)
+	}
+}
+
+func TestGetAcademicPeriod_DecodesCamelCaseAndCalendarNonEffective(t *testing.T) {
+	isNonEffTrue := true
+	ssoSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/academic-period":
+			_ = json.NewEncoder(w).Encode(map[string]interface{}{
+				"success": true,
+				"data": map[string]interface{}{
+					"year":      "2026/2027",
+					"semester":  "GENAP",
+					"startDate": "2026-01-05",
+					"endDate":   "2026-06-20",
+					"kkm":       75,
+				},
+			})
+		case "/api/calendar/events":
+			_ = json.NewEncoder(w).Encode(map[string]interface{}{
+				"success": true,
+				"data": []CalendarEvent{
+					{ID: "ev-1", Title: "Libur Nasional", Category: "LIBUR", StartDate: "2026-01-12", EndDate: "2026-01-12", IsNonEffective: &isNonEffTrue},
+				},
+			})
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer ssoSrv.Close()
+
+	client := NewClientWithURLs(ssoSrv.URL, ssoSrv.URL)
+	period, err := client.GetAcademicPeriod(context.Background())
+	if err != nil || period == nil {
+		t.Fatalf("GetAcademicPeriod failed: %v", err)
+	}
+	if period.StartDate != "2026-01-05" || period.EndDate != "2026-06-20" {
+		t.Fatalf("expected camelCase startDate/endDate decoded into StartDate/EndDate, got %+v", period)
+	}
+
+	events, err := client.ListCalendarEvents(context.Background(), "Bearer tok", "2026-01-05", "2026-06-20")
+	if err != nil || len(events) != 1 || events[0].IsNonEffective == nil || !*events[0].IsNonEffective {
+		t.Fatalf("expected is_non_effective=true decoded, got %+v err=%v", events, err)
+	}
+}

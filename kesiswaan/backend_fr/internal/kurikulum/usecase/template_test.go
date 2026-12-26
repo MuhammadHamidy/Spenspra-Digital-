@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/spenspra/kesiswaan-be/internal/kurikulum/domain"
+	"github.com/spenspra/kesiswaan-be/internal/kurikulum/exporter"
 )
 
 type stubTemplateFullRepo struct {
@@ -240,5 +241,72 @@ func TestTemplateUseCase_UploadPublishPreviewExportAndSafeDelete(t *testing.T) {
 	archived, err := uc.DeleteTemplate(context.Background(), "wakakur-1", updated.ID)
 	if err != nil || !archived {
 		t.Fatalf("expected referenced template to be archived safely, got archived=%v err=%v", archived, err)
+	}
+}
+
+func TestTemplateXLSX_ReplaceFile_AndSubjectResolution(t *testing.T) {
+	specs, err := exporter.BuildOfficialSchoolTemplates()
+	if err != nil {
+		t.Fatalf("BuildOfficialSchoolTemplates failed: %v", err)
+	}
+	var promesSpec exporter.OfficialTemplateSpec
+	for _, s := range specs {
+		if s.DocType == domain.DocTypePromes {
+			promesSpec = s
+			break
+		}
+	}
+	if len(promesSpec.Bytes) == 0 {
+		t.Fatalf("PROMES official template not found")
+	}
+
+	repo := newStubTemplateFullRepo()
+	uc := NewUseCase(repo, &stubAIProvider{}, nil, nil, nil)
+
+	// 1. Upload template umum PROMES.xlsx
+	genResp, err := uc.UploadTemplate(context.Background(), "admin-1", domain.UploadTemplateRequest{
+		Name:      "Promes Umum",
+		DocType:   domain.DocTypePromes,
+		Status:    domain.TemplateStatusPublished,
+		IsDefault: true,
+		SkipAI:    true,
+	}, "promes_umum.xlsx", promesSpec.Bytes)
+	if err != nil || genResp.Template.FileFormat != domain.TemplateFormatXlsx {
+		t.Fatalf("upload general xlsx failed: %+v err=%v", genResp, err)
+	}
+
+	// 2. Upload template khusus PAI (tidak boleh menimpa default umum!)
+	paiResp, err := uc.UploadTemplate(context.Background(), "admin-1", domain.UploadTemplateRequest{
+		Name:        "Promes Khusus PAI",
+		DocType:     domain.DocTypePromes,
+		SubjectCode: "PAI_BP",
+		Status:      domain.TemplateStatusPublished,
+		IsDefault:   true,
+		SkipAI:      true,
+	}, "promes_pai.xlsx", promesSpec.Bytes)
+	if err != nil || paiResp.Template.SubjectCode != "PAI" {
+		t.Fatalf("upload PAI xlsx failed: %+v err=%v", paiResp, err)
+	}
+
+	// 3. Resolusi: PAI mendapat template khusus, INF mendapat template umum
+	gotPAI, err := uc.ResolveTemplate(context.Background(), domain.DocTypePromes, "PAI")
+	if err != nil || gotPAI == nil || gotPAI.ID != paiResp.Template.ID {
+		t.Fatalf("expected PAI specific template, got %+v err=%v", gotPAI, err)
+	}
+	gotINF, err := uc.ResolveTemplate(context.Background(), domain.DocTypePromes, "INF")
+	if err != nil || gotINF == nil || gotINF.ID != genResp.Template.ID {
+		t.Fatalf("expected general template for INF, got %+v err=%v", gotINF, err)
+	}
+
+	// 4. Admin mengganti berkas template -> ID sama, Version naik jadi 2
+	replaced, err := uc.ReplaceTemplateFile(context.Background(), "admin-1", paiResp.Template.ID, "promes_pai_v2.xlsx", promesSpec.Bytes)
+	if err != nil || replaced.Template.Version != 2 || replaced.Template.ID != paiResp.Template.ID {
+		t.Fatalf("ReplaceTemplateFile failed: %+v err=%v", replaced, err)
+	}
+
+	// 5. Unduh berkas sumber mengembalikan content-type xlsx
+	fname, ct, raw, err := uc.DownloadTemplateSource(context.Background(), "ADMIN", paiResp.Template.ID)
+	if err != nil || fname != "promes_pai_v2.xlsx" || !strings.Contains(ct, "spreadsheetml.sheet") || len(raw) == 0 {
+		t.Fatalf("DownloadTemplateSource failed: fname=%s ct=%s len=%d err=%v", fname, ct, len(raw), err)
 	}
 }

@@ -1,7 +1,32 @@
 'use client';
 
 import React, { useEffect, useState, useMemo } from 'react';
-import Link from 'next/link';
+import {
+  ArrowRight,
+  Books,
+  ChartBar,
+  ChartLineUp,
+  ChartPieSlice,
+  CheckCircle,
+  Clock,
+  FileText,
+  Medal,
+  NotePencil,
+  SealCheck,
+  Trophy,
+  UserFocus,
+  Warning,
+} from '@phosphor-icons/react';
+import { useRevealOnScroll } from '@/components/MotionPrimitives';
+import {
+  Badge,
+  Button,
+  PageHeader,
+  Panel,
+  ServiceCard,
+  StatCard,
+  Tile,
+} from '@/components/ui';
 import { gradeApi } from '@/lib/gradeApi';
 import { attendanceApi } from '@/lib/attendanceApi';
 import { accountApiAdapter } from '@/lib/features/auth/infrastructure/accountApiAdapter';
@@ -10,13 +35,24 @@ import { deadlineApiAdapter } from '@/lib/features/deadlines/infrastructure/dead
 
 import { getSchoolAcademicPeriod, syncSchoolAcademicPeriod } from '@/lib/academicPeriod';
 
-const DEFAULT_KKM = 75.0;
+function RevealBlock({ delay = 0, className = '', children }) {
+  const { ref, visible } = useRevealOnScroll(0.05);
+  const delayIndex = Math.min(Math.max(delay, 0), 11);
+  return (
+    <div
+      ref={ref}
+      className={`reveal reveal-d${delayIndex} ${visible ? 'is-visible' : ''} ${className}`.trim()}
+    >
+      {children}
+    </div>
+  );
+}
 
 export default function MainPage() {
   const [user, setUser] = useState(null);
-  const [academicYear, setAcademicYear] = useState(() => getSchoolAcademicPeriod().year || '2026/2027');
-  const [semester, setSemester] = useState(() => getSchoolAcademicPeriod().semester || 'GANJIL');
-  const [schoolKkm, setSchoolKkm] = useState(() => getSchoolAcademicPeriod().kkm || 75);
+  const [academicYear, setAcademicYear] = useState(() => getSchoolAcademicPeriod().year);
+  const [semester, setSemester] = useState(() => getSchoolAcademicPeriod().semester);
+  const [schoolKkm, setSchoolKkm] = useState(() => getSchoolAcademicPeriod().kkm);
   const [levelFilter, setLevelFilter] = useState('ALL');
   const [deadlines, setDeadlines] = useState([]);
   const [endorsements, setEndorsements] = useState([]);
@@ -463,740 +499,611 @@ export default function MainPage() {
     return serverSummary.remedial_students.slice(0, 5);
   }, [serverSummary, isTeacher, teacherGrades, schoolKkm]);
 
+  const headerMetaBadges = [
+    { label: 'Sistem Penilaian e-Rapor', tone: 'primary' },
+    ...(isTeacher
+      ? [
+          {
+            label: `Scope Guru: ${rawClasses.length} Rombel • ${rawSubjects.length} Mapel${
+              walasClass ? ` • Walas ${walasClass}` : ''
+            }`,
+            tone: 'info',
+          },
+        ]
+      : []),
+  ];
+
+  const predicateItems = [
+    {
+      grade: 'A',
+      label: 'Sangat Baik (88 – 100)',
+      tone: 'success',
+      progressClass: 'progress-success',
+      data: predicateDistribution.A,
+    },
+    {
+      grade: 'B',
+      label: 'Baik / Tuntas (76 – 87)',
+      tone: 'info',
+      progressClass: '',
+      data: predicateDistribution.B,
+    },
+    {
+      grade: 'C',
+      label: 'Cukup (65 – 75)',
+      tone: 'warning',
+      progressClass: '',
+      data: predicateDistribution.C,
+    },
+    {
+      grade: 'D',
+      label: 'Perlu Bimbingan (< 65)',
+      tone: 'danger',
+      progressClass: '',
+      data: predicateDistribution.D,
+    },
+  ];
+
+  const statItems = [
+    {
+      key: 'avg',
+      label: isTeacher ? 'Rata-rata Kelas Diampu' : 'Rata-rata Nilai Sekolah',
+      value: Number(metrics.schoolAvg) || 0,
+      tone: metrics.schoolAvg > 0 && metrics.schoolAvg < schoolKkm ? 'danger' : 'primary',
+      icon: <ChartLineUp size={24} weight="duotone" aria-hidden="true" />,
+      hint:
+        metrics.schoolAvg > 0
+          ? `Standar KKM: ${schoolKkm} (${metrics.schoolAvg >= schoolKkm ? '+' : ''}${(
+              metrics.schoolAvg - schoolKkm
+            ).toFixed(1)} KKM)`
+          : `Standar KKM: ${schoolKkm}`,
+    },
+    {
+      key: 'mastery',
+      label: 'Tingkat Ketuntasan',
+      value: Number(metrics.masteryRate) || 0,
+      tone: 'success',
+      icon: <CheckCircle size={24} weight="duotone" aria-hidden="true" />,
+      hint:
+        metrics.totalGraded > 0
+          ? `${metrics.masteryRate}% • ${metrics.totalPassed}/${metrics.totalGraded} dinilai • Target >= 75`
+          : 'Belum ada data • Target kelulusan nilai >= 75',
+    },
+    {
+      key: 'remedial',
+      label: 'Perlu Bimbingan / Remedial',
+      value: Number(metrics.totalRemedial) || 0,
+      tone: metrics.totalRemedial > 0 ? 'warning' : 'success',
+      icon: <Warning size={24} weight="duotone" aria-hidden="true" />,
+      hint:
+        metrics.totalRemedial > 0
+          ? 'Perlu tindakan • Nilai capaian di bawah batas KKM'
+          : 'Semua tuntas • Nilai capaian di bawah batas KKM',
+    },
+    {
+      key: 'endorse',
+      label: 'Pengesahan Rapor KS',
+      value: Number(metrics.endorsedCount) || 0,
+      tone: 'info',
+      icon: <SealCheck size={24} weight="duotone" aria-hidden="true" />,
+      hint: `/ ${
+        metrics.totalEndorsementsExpected > 0 ? `${metrics.totalEndorsementsExpected} Rombel` : '-'
+      } • Verifikasi tanda tangan digital`,
+    },
+  ];
+
   return (
-    <div className="max-w-7xl mx-auto space-y-6 pb-12">
-      {/* ────────────────────────────────────────────────────────── */}
-      {/* HEADER UTAMA & FILTER PERIODIK */}
-      {/* ────────────────────────────────────────────────────────── */}
-      <section className="bg-white border border-slate-200 border-l-4 border-l-[#4B3B78] rounded-xl p-5 shadow-xs">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
-          <div className="max-w-2xl space-y-1.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-md bg-[#EDEAF5] px-2.5 py-0.5 text-xs font-semibold text-[#4B3B78] border border-[#B9B0D2]">
-                <span className="h-1.5 w-1.5 rounded-full bg-[#4B3B78]" />
-                SMP NEGERI 1 PRAMBON
-              </span>
-              <span className="text-xs text-slate-500 font-medium">• Sistem Penilaian e-Rapor</span>
-              {isTeacher && (
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-2.5 py-0.5 text-[11px] font-semibold text-blue-800 border border-blue-200">
-                  <span>Scope Guru:</span>
-                  <strong>{rawClasses.length} Rombel</strong>
-                  <span>•</span>
-                  <strong>{rawSubjects.length} Mapel</strong>
-                  {walasClass && <span>• Walas {walasClass}</span>}
-                </span>
-              )}
-            </div>
+    <div className="page">
+        {/* ────────────────────────────────────────────────────────── */}
+        {/* HEADER UTAMA & FILTER PERIODIK */}
+        {/* ────────────────────────────────────────────────────────── */}
+        <PageHeader
+          badge="SMP NEGERI 1 PRAMBON"
+          category="akademik"
+          metaBadges={headerMetaBadges}
+          title={
+            isTeacher
+              ? 'Dashboard Capaian Nilai Kelas & Mapel Diampu'
+              : 'Dashboard Analitik Penilaian & Capaian Rapor'
+          }
+          keyword={isTeacher ? 'Capaian Nilai' : 'Analitik Penilaian'}
+          subtitle={
+            isTeacher
+              ? 'Pemantauan capaian nilai siswa khusus untuk rombongan belajar dan mata pelajaran yang Anda ampu serta kelas perwalian.'
+              : 'Supervisi terpadu mutu pembelajaran, ketuntasan KKM setiap rombel kelas, serta verifikasi pengesahan tanda tangan digital Kepala Sekolah.'
+          }
+          actions={
+            <>
+              <Badge tone="success">
+                T.A {academicYear} • Semester {semester === 'GANJIL' ? 'Ganjil' : 'Genap'}
+              </Badge>
 
-            <h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
-              {isTeacher ? 'Dashboard Capaian Nilai Kelas & Mapel Diampu' : 'Dashboard Analitik Penilaian & Capaian Rapor'}
-            </h1>
-            <p className="text-xs text-slate-500 leading-relaxed">
-              {isTeacher
-                ? 'Pemantauan capaian nilai siswa khusus untuk rombongan belajar dan mata pelajaran yang Anda ampu serta kelas perwalian.'
-                : 'Supervisi terpadu mutu pembelajaran, ketuntasan KKM setiap rombel kelas, serta verifikasi pengesahan tanda tangan digital Kepala Sekolah.'}
-            </p>
-          </div>
-
-          {/* Filter Bar Toolbar & Quick Action */}
-          <div className="flex flex-wrap items-center gap-3 bg-slate-50/80 p-2.5 rounded-lg border border-slate-200 shrink-0">
-            <div className="flex items-center gap-2.5 bg-white px-3.5 py-2 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 shadow-2xs">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-              <span>Tahun Ajaran: <strong className="text-slate-900">{academicYear}</strong></span>
-              <span className="text-slate-300">•</span>
-              <span>Semester: <strong className="text-slate-900">{semester === 'GANJIL' ? 'Ganjil' : 'Genap'}</strong></span>
-            </div>
-
-            <div className="self-center">
-              {isAdmin || isKepalaSekolah ? (
-                <Link
+              {(isAdmin || isKepalaSekolah) && (
+                <Button
                   href="/admin/monitoring"
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#193D9B] hover:bg-[#1E4DBD] text-white text-xs font-semibold shadow-2xs transition-colors"
+                  variant="primary"
+                  size="sm"
+                  endIcon={<ArrowRight size={16} weight="duotone" aria-hidden="true" />}
                 >
-                  <span>Monitoring e-Rapor</span>
-                  <span>→</span>
-                </Link>
-              ) : (
-                <Link
-                  href="/wali-kelas"
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#193D9B] hover:bg-[#1E4DBD] text-white text-xs font-semibold shadow-2xs transition-colors"
-                >
-                  <span>Rekap Nilai Walas</span>
-                  <span>→</span>
-                </Link>
+                  Monitoring e-Rapor
+                </Button>
               )}
-            </div>
-          </div>
-        </div>
-      </section>
+            </>
+          }
+        />
 
-      {/* ────────────────────────────────────────────────────────── */}
-      {/* 4 KARTU METRIK UTAMA (EXECUTIVE KPI) */}
-      {/* ────────────────────────────────────────────────────────── */}
-      <section className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* Metric 1: Rerata Nilai */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
-          <p className="text-xs font-semibold text-slate-500">
-            {isTeacher ? 'Rata-rata Kelas Diampu' : 'Rata-rata Nilai Sekolah'}
-          </p>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-3xl font-black text-slate-900 tracking-tight">
-              {metrics.schoolAvg > 0 ? metrics.schoolAvg : '-'}
-            </span>
-            {metrics.schoolAvg > 0 && (
-              <span className={`text-xs font-bold px-2 py-0.5 rounded-full border ${
-                metrics.schoolAvg >= schoolKkm
-                  ? 'text-emerald-700 bg-emerald-50 border-emerald-200'
-                  : 'text-rose-700 bg-rose-50 border-rose-200'
-              }`}>
-                {metrics.schoolAvg >= schoolKkm ? `+${(metrics.schoolAvg - schoolKkm).toFixed(1)} KKM` : `${(metrics.schoolAvg - schoolKkm).toFixed(1)} KKM`}
-              </span>
-            )}
-          </div>
-          <p className="mt-1.5 text-[11px] text-slate-400">Standar KKM: {schoolKkm}</p>
-        </div>
-
-        {/* Metric 2: Tingkat Ketuntasan Belajar */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
-          <p className="text-xs font-semibold text-slate-500">Tingkat Ketuntasan</p>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-3xl font-black text-emerald-600 tracking-tight">
-              {metrics.totalGraded > 0 ? `${metrics.masteryRate}%` : '-'}
-            </span>
-            <span className="text-xs font-semibold text-slate-500">
-              {metrics.totalGraded > 0 ? `(${metrics.totalPassed}/${metrics.totalGraded} dinilai)` : 'Belum ada data'}
-            </span>
-          </div>
-          <p className="mt-1.5 text-[11px] text-slate-400">Target kelulusan nilai &gt;= 75</p>
-        </div>
-
-        {/* Metric 3: Siswa Perlu Remedial */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
-          <p className="text-xs font-semibold text-slate-500">Perlu Bimbingan / Remedial</p>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-3xl font-black text-amber-600 tracking-tight">
-              {metrics.totalRemedial}
-            </span>
-            <span className="text-xs font-semibold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">
-              {metrics.totalRemedial > 0 ? 'Perlu tindakan' : 'Semua tuntas'}
-            </span>
-          </div>
-          <p className="mt-1.5 text-[11px] text-slate-400">Nilai capaian di bawah batas KKM</p>
-        </div>
-
-        {/* Metric 4: Pengesahan Rapor Kepala Sekolah */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
-          <p className="text-xs font-semibold text-slate-500">Pengesahan Rapor KS</p>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-3xl font-black text-slate-900 tracking-tight">
-              {metrics.endorsedCount}
-            </span>
-            <span className="text-xs text-slate-500 font-semibold">
-              / {metrics.totalEndorsementsExpected > 0 ? `${metrics.totalEndorsementsExpected} Rombel` : '-'}
-            </span>
-          </div>
-          <p className="mt-1.5 text-[11px] text-slate-400">Verifikasi tanda tangan digital</p>
-        </div>
-      </section>
-
-      {/* ────────────────────────────────────────────────────────── */}
-      {/* GRID CHART UTAMA (ROW 1: CHART NILAI KELAS & DISTRIBUSI PREDIKAT) */}
-      {/* ────────────────────────────────────────────────────────── */}
-      <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* CHART 1: Komparasi Rata-rata Nilai per Kelas vs KKM (8 Kolom) */}
-        <div className="lg:col-span-8 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs flex flex-col justify-between">
-          <div>
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
-              <div>
-                <div className="flex items-center gap-2">
-                  <h2 className="text-sm font-bold text-slate-900 tracking-tight">
-                    Komparasi Rata-rata Nilai per Kelas
-                  </h2>
-                  <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
-                    KKM: {schoolKkm}
-                  </span>
-                </div>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  {isTeacher
-                    ? 'Grafik capaian rerata rombongan belajar yang Anda ampu & kelas perwalian.'
-                    : 'Grafik perbandingan capaian rerata seluruh rombongan belajar.'}
-                </p>
-              </div>
-
-              {/* Filter Tingkat Kelas */}
-              {rawClasses.length > 0 && (
-                <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200 text-xs shrink-0">
-                  {[
-                    { key: 'ALL', label: 'Semua' },
-                    { key: '7', label: 'Kls 7' },
-                    { key: '8', label: 'Kls 8' },
-                    { key: '9', label: 'Kls 9' },
-                  ].map((f) => (
-                    <button
-                      key={f.key}
-                      type="button"
-                      onClick={() => setLevelFilter(f.key)}
-                      className={`px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
-                        levelFilter === f.key
-                          ? 'bg-white text-slate-900 shadow-2xs'
-                          : 'text-slate-500 hover:text-slate-900'
-                      }`}
-                    >
-                      {f.label}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {/* Visual Bar Chart SVG/CSS */}
-            {filteredClasses.length === 0 ? (
-              <div className="h-64 flex flex-col items-center justify-center text-center p-6 border-b border-slate-100">
-                <div className="w-12 h-12 rounded-full bg-slate-100 flex items-center justify-center text-slate-400 mb-2">
-                  <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
-                  </svg>
-                </div>
-                <p className="text-xs font-bold text-slate-700">Belum Ada Data Penilaian Kelas</p>
-                <p className="text-[11px] text-slate-400 max-w-sm mt-0.5">
-                  Diagram rata-rata kelas akan muncul otomatis setelah nilai peserta didik disimpan oleh guru pengampu.
-                </p>
-              </div>
-            ) : (
-              <div className="mt-6 relative">
-                <div className="relative h-64 border-b border-slate-200 flex items-end justify-around gap-2 sm:gap-4 px-2 pt-6">
-                  {/* Horizontal Guide Lines */}
-                  <div className="absolute inset-x-0 top-0 border-t border-slate-100" />
-                  <div className="absolute inset-x-0 top-1/4 border-t border-slate-100" />
-                  <div className="absolute inset-x-0 top-2/4 border-t border-slate-100" />
-                  <div className="absolute inset-x-0 top-3/4 border-t border-slate-100" />
-
-                  {/* Garis KKM 75 Line */}
-                  <div
-                    className="absolute inset-x-0 border-t-2 border-dashed border-rose-400 z-10 pointer-events-none"
-                    style={{ bottom: '50%' }}
+        {/* ────────────────────────────────────────────────────────── */}
+        {/* JADWAL & STATUS TENGGAT PENILAIAN RAPOR (QUICK INPUT NILAI) */}
+        {/* ────────────────────────────────────────────────────────── */}
+        {((deadlines && deadlines.length > 0) || isTeacher) && (
+          <RevealBlock delay={0}>
+            <Panel
+              title="Jadwal & Batas Waktu Pengisian Nilai"
+              subtitle="Akses cepat menu input nilai dan agenda resmi e-Rapor SMPN 1 Prambon"
+              icon={<Clock size={20} weight="duotone" aria-hidden="true" />}
+              action={
+                isAdmin ? (
+                  <Button
+                    href="/admin/monitoring"
+                    variant="ghost"
+                    size="sm"
+                    endIcon={<ArrowRight size={14} weight="duotone" aria-hidden="true" />}
                   >
-                    <span className="absolute -top-3 right-2 bg-rose-50 text-rose-700 text-[10px] font-black px-1.5 py-0.5 rounded border border-rose-200">
-                      Garis KKM 75.0
-                    </span>
-                  </div>
+                    Atur Batas Waktu
+                  </Button>
+                ) : null
+              }
+            >
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {deadlines && deadlines.length > 0
+                  ? deadlines.map((dl) => {
+                      const dDate = dl.deadline_at ? new Date(dl.deadline_at) : null;
+                      const isExpired = dDate ? dDate < new Date() : false;
+                      const isOpen = dl.is_open && !isExpired;
+                      const tone = isOpen ? 'success' : 'danger';
 
-                  {/* Bars for Each Class */}
-                  {filteredClasses.map((c) => {
-                    const heightPercent = Math.min(100, Math.max(8, ((c.avg - 50) / 50) * 100));
-                    const isAboveKkm = c.avg >= schoolKkm;
+                      return (
+                        <Tile
+                          key={dl.id || dl.type}
+                          tone={tone}
+                          className="flex flex-wrap items-center justify-between gap-3"
+                        >
+                          <div className="min-w-0 flex-1 space-y-1">
+                            <div className="actions">
+                              <span className="list-title">{dl.title}</span>
+                              <Badge tone={tone} useToneVar>
+                                {isOpen ? 'Aktif Dibuka' : 'Ditutup'}
+                              </Badge>
+                            </div>
+                            <p className="list-meta m-0">
+                              Batas Waktu:{' '}
+                              {dDate
+                                ? dDate.toLocaleDateString('id-ID', { dateStyle: 'full' })
+                                : 'Belum diatur'}
+                            </p>
+                          </div>
+
+                          <Button
+                            href={dl.type === 'PTS' ? '/penilaian/pts' : '/penilaian/uas'}
+                            variant="tone"
+                            tone={tone}
+                            size="sm"
+                            endIcon={<ArrowRight size={14} weight="duotone" aria-hidden="true" />}
+                          >
+                            Input Nilai
+                          </Button>
+                        </Tile>
+                      );
+                    })
+                  : [
+                      {
+                        type: 'PTS',
+                        title: 'Penilaian Tengah Semester (PTS)',
+                        desc: 'Input nilai USTS per kelas dan mata pelajaran yang diampu',
+                        href: '/penilaian/pts',
+                        icon: <NotePencil size={24} weight="duotone" aria-hidden="true" />,
+                      },
+                      {
+                        type: 'UAS',
+                        title: 'Penilaian Akhir Semester (PAS/SAS)',
+                        desc: 'Input nilai UAS / ASAS dan sinkronisasi dari hasil CBT',
+                        href: '/penilaian/uas',
+                        icon: <FileText size={24} weight="duotone" aria-hidden="true" />,
+                      },
+                    ].map((item) => (
+                      <ServiceCard
+                        key={item.type}
+                        title={item.title}
+                        description={item.desc}
+                        icon={item.icon}
+                        category="akademik"
+                        badge={item.type}
+                        ctaLabel="Input Nilai"
+                        href={item.href}
+                      />
+                    ))}
+              </div>
+            </Panel>
+          </RevealBlock>
+        )}
+
+        {/* ────────────────────────────────────────────────────────── */}
+        {/* 4 KARTU METRIK UTAMA (EXECUTIVE KPI) */}
+        {/* ────────────────────────────────────────────────────────── */}
+        <section className="stats-grid">
+          {statItems.map((item, idx) => (
+            <RevealBlock key={item.key} delay={idx} className="h-full">
+              <StatCard
+                label={item.label}
+                value={item.value}
+                hint={item.hint}
+                icon={item.icon}
+                tone={item.tone}
+                loading={isLoading}
+                className="h-full"
+              />
+            </RevealBlock>
+          ))}
+        </section>
+
+        {/* ────────────────────────────────────────────────────────── */}
+        {/* GRID CHART UTAMA (ROW 1: NILAI KELAS & DISTRIBUSI PREDIKAT) */}
+        {/* ────────────────────────────────────────────────────────── */}
+        <section className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          {/* CHART 1: Komparasi Rata-rata Nilai per Kelas vs KKM */}
+          <RevealBlock delay={1} className="lg:col-span-8 flex">
+            <Panel
+              title="Komparasi Rata-rata Nilai per Kelas"
+              subtitle={
+                isTeacher
+                  ? 'Grafik capaian rerata rombongan belajar yang Anda ampu & kelas perwalian.'
+                  : 'Grafik perbandingan capaian rerata seluruh rombongan belajar.'
+              }
+              icon={<ChartBar size={20} weight="duotone" aria-hidden="true" />}
+              badges={<Badge tone="primary">KKM: {schoolKkm}</Badge>}
+              action={
+                rawClasses.length > 0 ? (
+                  <div className="tabs shrink-0">
+                    {[
+                      { key: 'ALL', label: 'Semua' },
+                      { key: '7', label: 'Kls 7' },
+                      { key: '8', label: 'Kls 8' },
+                      { key: '9', label: 'Kls 9' },
+                    ].map((f) => (
+                      <button
+                        key={f.key}
+                        type="button"
+                        onClick={() => setLevelFilter(f.key)}
+                        className={`tab ${levelFilter === f.key ? 'is-active' : ''}`}
+                      >
+                        {f.label}
+                      </button>
+                    ))}
+                  </div>
+                ) : null
+              }
+              className="flex-1 flex flex-col justify-between"
+            >
+              <div className="space-y-4">
+                {filteredClasses.length === 0 ? (
+                  <Tile tone="primary" className="text-center py-8 space-y-1">
+                    <p className="list-title m-0">Belum Ada Data Penilaian Kelas</p>
+                    <p className="list-meta m-0">
+                      Diagram rata-rata kelas akan muncul otomatis setelah nilai peserta didik disimpan oleh guru pengampu.
+                    </p>
+                  </Tile>
+                ) : (
+                  <div className="list">
+                    {filteredClasses.map((c) => {
+                      const isAboveKkm = c.avg >= schoolKkm;
+                      const tone = isAboveKkm ? 'success' : 'danger';
+                      return (
+                        <Tile key={c.name} tone={tone} className="space-y-2">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="actions">
+                              <span className="list-title">Kelas {c.name}</span>
+                              <Badge tone={tone} useToneVar>
+                                {c.graded} Nilai
+                              </Badge>
+                            </div>
+                            <div className="actions">
+                              <span className="list-meta">
+                                Tuntas: {c.passed} • Remedial: {c.belowKkm}
+                              </span>
+                              <Badge tone={tone}>{c.avg}</Badge>
+                            </div>
+                          </div>
+                          <progress
+                            className={`progress ${isAboveKkm ? 'progress-success' : ''}`}
+                            value={Math.min(100, Math.max(0, Number(c.avg) || 0))}
+                            max={100}
+                          />
+                        </Tile>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              <div className="toolbar justify-between pt-2">
+                <div className="actions">
+                  <Badge tone="success">Rata-rata Di Atas KKM (&gt;= {schoolKkm})</Badge>
+                  <Badge tone="danger">Di Bawah KKM (&lt; {schoolKkm})</Badge>
+                </div>
+
+                <Button
+                  href="/wali-kelas"
+                  variant="ghost"
+                  size="sm"
+                  endIcon={<ArrowRight size={14} weight="duotone" aria-hidden="true" />}
+                >
+                  Buka Rekapitulasi Rapor per Rombel
+                </Button>
+              </div>
+            </Panel>
+          </RevealBlock>
+
+          {/* CHART 2: Distribusi Predikat Capaian Rapor */}
+          <RevealBlock delay={2} className="lg:col-span-4 flex">
+            <Panel
+              title="Distribusi Predikat Nilai Rapor"
+              subtitle={
+                isTeacher
+                  ? 'Proporsi predikat capaian siswa pada kelas & mapel yang Anda ampu.'
+                  : 'Proporsi predikat capaian A, B, C, dan D siswa sekolah.'
+              }
+              icon={<Medal size={20} weight="duotone" aria-hidden="true" />}
+              badges={<Badge tone="info">{predicateDistribution.total} Nilai Masuk</Badge>}
+              className="flex-1 flex flex-col justify-between"
+            >
+              <div className="space-y-3">
+                {predicateItems.map((item) => (
+                  <Tile key={item.grade} tone={item.tone} className="space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="actions">
+                        <Badge tone={item.tone}>{item.grade}</Badge>
+                        <span className="list-title">{item.label}</span>
+                      </div>
+                      <Badge tone={item.tone}>{item.data.percent}%</Badge>
+                    </div>
+                    <progress
+                      className={`progress ${item.progressClass}`.trim()}
+                      value={item.data.percent}
+                      max={100}
+                    />
+                    <span className="hint block">{item.data.count} Nilai</span>
+                  </Tile>
+                ))}
+              </div>
+
+              <p className="hint text-center m-0">
+                Rentang predikat otomatis sesuai Kurikulum Merdeka
+              </p>
+            </Panel>
+          </RevealBlock>
+        </section>
+
+        {/* ────────────────────────────────────────────────────────── */}
+        {/* GRID CHART 3 & 4 (CAPAIAN MAPEL & KETUNTASAN PER KELAS) */}
+        {/* ────────────────────────────────────────────────────────── */}
+        <section className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          {/* CHART 3: Analisis Capaian Rata-Rata per Mata Pelajaran */}
+          <RevealBlock delay={3} className="lg:col-span-7 flex">
+            <Panel
+              title="Analisis Rata-rata per Mata Pelajaran"
+              subtitle="Capaian nilai rerata mata pelajaran dari data penilaian e-Rapor."
+              icon={<Books size={20} weight="duotone" aria-hidden="true" />}
+              badges={<Badge tone="primary">{rawSubjects.length} Mapel Terdata</Badge>}
+              className="flex-1 flex flex-col justify-between"
+            >
+              {rawSubjects.length === 0 ? (
+                <Tile tone="primary" className="text-center py-8 space-y-1">
+                  <p className="list-title m-0">Belum Ada Nilai Mata Pelajaran</p>
+                  <p className="list-meta m-0">
+                    Statistik mata pelajaran akan tampil setelah guru melakukan input nilai.
+                  </p>
+                </Tile>
+              ) : (
+                <div className="list">
+                  {rawSubjects.map((sub, idx) => {
+                    const isHighest = idx === 0 && rawSubjects.length > 1;
+                    const isLowest = idx === rawSubjects.length - 1 && rawSubjects.length > 1;
+                    const isAboveKkm = sub.avg >= schoolKkm;
+                    const tone = isAboveKkm ? 'primary' : 'danger';
 
                     return (
-                      <div
-                        key={c.name}
-                        className="group relative flex-1 flex flex-col items-center h-full justify-end"
-                      >
-                        {/* Hover Tooltip */}
-                        <div className="absolute -top-14 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-20 bg-slate-900 text-white rounded-lg p-2 text-center shadow-lg text-[10px] whitespace-nowrap">
-                          <p className="font-bold text-white">Kelas {c.name}</p>
-                          <p className="text-blue-200">Rerata: <strong className="text-white">{c.avg}</strong></p>
-                          <p className="text-slate-300">Tuntas: {c.passed} • Remedial: {c.belowKkm}</p>
+                      <Tile key={sub.code || idx} tone={tone} className="space-y-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="actions">
+                            <span className="list-title">{sub.name}</span>
+                            {isHighest && <Badge tone="success">Tertinggi</Badge>}
+                            {isLowest && <Badge tone="warning">Perlu Penguatan</Badge>}
+                          </div>
+                          <div className="actions">
+                            <span className="list-meta">({sub.graded} siswa)</span>
+                            <Badge tone={tone}>{sub.avg}</Badge>
+                          </div>
                         </div>
 
-                        {/* Nilai di Atas Bar */}
-                        <span className={`text-xs font-black mb-1.5 transition-transform group-hover:scale-110 ${
-                          isAboveKkm ? 'text-[#4B3B78]' : 'text-rose-600'
-                        }`}>
-                          {c.avg}
-                        </span>
-
-                        {/* Batang Bar */}
-                        <div
-                          className={`w-full max-w-[48px] rounded-t-xl transition-all duration-500 group-hover:brightness-110 shadow-sm relative ${
-                            isAboveKkm
-                              ? 'bg-gradient-to-t from-[#4B3B78] to-[#4F8FBB]'
-                              : 'bg-gradient-to-t from-amber-600 to-rose-500'
-                          }`}
-                          style={{ height: `${heightPercent}%` }}
-                        >
-                          <div className="absolute inset-x-0 top-0 h-1 bg-white/40 rounded-t-xl" />
-                        </div>
-
-                        {/* Label Kelas */}
-                        <div className="mt-3 text-center">
-                          <span className="text-xs font-bold text-slate-800 block">
-                            Kelas {c.name}
-                          </span>
-                          <span className="text-[10px] text-slate-400">
-                            {c.graded} Nilai
-                          </span>
-                        </div>
-                      </div>
+                        <progress
+                          className={`progress ${isAboveKkm ? 'progress-success' : ''}`}
+                          value={Math.min(100, Math.max(0, Number(sub.avg) || 0))}
+                          max={100}
+                        />
+                      </Tile>
                     );
                   })}
                 </div>
+              )}
+
+              <div className="kv-panel">
+                <div className="kv-row">
+                  <span className="hint m-0">Batas standar ketuntasan KKM {schoolKkm}</span>
+                  <span className="hint m-0">Skala 0 – 100</span>
+                </div>
               </div>
-            )}
-          </div>
+            </Panel>
+          </RevealBlock>
 
-          {/* Quick Footer */}
-          <div className="mt-6 pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3 text-xs">
-            <div className="flex items-center gap-4 text-slate-600">
-              <span className="flex items-center gap-1.5">
-                <span className="w-3 h-3 rounded bg-[#4B3B78]" />
-                <span>Rata-rata Di Atas KKM (&gt;= 75)</span>
-              </span>
-              <span className="flex items-center gap-1.5">
-                <span className="w-3 h-3 rounded bg-[#F2C94C]" />
-                <span>Di Bawah KKM (&lt; 75)</span>
-              </span>
-            </div>
-
-            <Link
-              href="/wali-kelas"
-              className="text-xs font-bold text-[#4B3B78] hover:text-[#3D2E66] transition flex items-center gap-1"
+          {/* CHART 4: Rasio Ketuntasan Belajar per Kelas */}
+          <RevealBlock delay={4} className="lg:col-span-5 flex">
+            <Panel
+              title="Rasio Ketuntasan Belajar per Kelas"
+              subtitle="Perbandingan siswa tuntas vs siswa yang memerlukan remedial."
+              icon={<ChartPieSlice size={20} weight="duotone" aria-hidden="true" />}
+              className="flex-1 flex flex-col justify-between"
             >
-              <span>Buka Rekapitulasi Rapor per Rombel</span>
-              <span>→</span>
-            </Link>
-          </div>
-        </div>
-
-        {/* CHART 2: Distribusi Predikat Capaian Rapor (4 Kolom) */}
-        <div className="lg:col-span-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs flex flex-col justify-between">
-          <div>
-            <div className="border-b border-slate-100 pb-3">
-              <h2 className="text-sm font-bold text-slate-900 tracking-tight">
-                Distribusi Predikat Nilai Rapor
-              </h2>
-              <p className="text-xs text-slate-500 mt-0.5">
-                {isTeacher
-                  ? 'Proporsi predikat capaian siswa pada kelas & mapel yang Anda ampu.'
-                  : 'Proporsi predikat capaian A, B, C, dan D siswa sekolah.'}
-              </p>
-            </div>
-
-            {/* Segmented Meter */}
-            <div className="mt-5 space-y-2">
-              <div className="flex items-center justify-between text-xs font-bold text-slate-700">
-                <span>Distribusi Keseluruhan</span>
-                <span className="text-slate-400 font-semibold">{predicateDistribution.total} Nilai Masuk</span>
-              </div>
-              <div className="h-4 w-full rounded-full bg-slate-100 overflow-hidden flex shadow-inner">
-                {predicateDistribution.total === 0 ? (
-                  <div className="w-full bg-slate-200 h-full" />
+              <div className="space-y-4">
+                {filteredClasses.length === 0 ? (
+                  <Tile tone="info" className="text-center py-8 space-y-1">
+                    <p className="list-title m-0">Belum Ada Data Rombel</p>
+                    <p className="list-meta m-0">
+                      Rasio ketuntasan akan terhitung otomatis sesuai data rombel.
+                    </p>
+                  </Tile>
                 ) : (
-                  <>
-                    <div
-                      style={{ width: `${predicateDistribution.A.percent}%` }}
-                      className="bg-emerald-500 h-full transition-all"
-                      title={`Predikat A: ${predicateDistribution.A.count}`}
-                    />
-                    <div
-                      style={{ width: `${predicateDistribution.B.percent}%` }}
-                      className="bg-blue-500 h-full transition-all"
-                      title={`Predikat B: ${predicateDistribution.B.count}`}
-                    />
-                    <div
-                      style={{ width: `${predicateDistribution.C.percent}%` }}
-                      className="bg-amber-400 h-full transition-all"
-                      title={`Predikat C: ${predicateDistribution.C.count}`}
-                    />
-                    <div
-                      style={{ width: `${predicateDistribution.D.percent}%` }}
-                      className="bg-rose-500 h-full transition-all"
-                      title={`Predikat D: ${predicateDistribution.D.count}`}
-                    />
-                  </>
+                  <div className="list">
+                    {filteredClasses.map((c) => {
+                      const total = c.graded || 1;
+                      const passPercent = c.graded > 0 ? Math.round((c.passed / total) * 100) : 0;
+                      const tone = passPercent >= 75 ? 'success' : 'warning';
+
+                      return (
+                        <Tile key={c.name} tone={tone} className="space-y-2">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="list-title">Kelas {c.name}</span>
+                            <div className="actions">
+                              <Badge tone="success">{c.passed} Tuntas</Badge>
+                              <Badge tone="warning">{c.belowKkm} Remedial</Badge>
+                              <span className="hint">({passPercent}%)</span>
+                            </div>
+                          </div>
+
+                          <progress
+                            className="progress progress-success"
+                            value={passPercent}
+                            max={100}
+                          />
+                        </Tile>
+                      );
+                    })}
+                  </div>
                 )}
               </div>
-            </div>
 
-            {/* List Detail Predikat */}
-            <div className="mt-6 space-y-3">
-              <div className="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200 flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-lg bg-emerald-500 text-white font-black text-sm flex items-center justify-center shadow-xs">
-                    A
-                  </div>
-                  <div>
-                    <p className="text-xs font-bold text-emerald-950">Sangat Baik (88 – 100)</p>
-                    <p className="text-[11px] text-emerald-700">{predicateDistribution.A.count} Nilai</p>
-                  </div>
+              <div className="kv-panel">
+                <div className="kv-row">
+                  <Badge tone="success">Total Tuntas: {metrics.totalPassed}</Badge>
+                  <Badge tone="warning">Remedial: {metrics.totalRemedial}</Badge>
                 </div>
-                <span className="text-sm font-black text-emerald-800">{predicateDistribution.A.percent}%</span>
-              </div>
-
-              <div className="p-3 rounded-xl bg-blue-50/70 border border-blue-200 flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-lg bg-blue-600 text-white font-black text-sm flex items-center justify-center shadow-xs">
-                    B
-                  </div>
-                  <div>
-                    <p className="text-xs font-bold text-blue-950">Baik / Tuntas (76 – 87)</p>
-                    <p className="text-[11px] text-blue-700">{predicateDistribution.B.count} Nilai</p>
-                  </div>
-                </div>
-                <span className="text-sm font-black text-blue-800">{predicateDistribution.B.percent}%</span>
-              </div>
-
-              <div className="p-3 rounded-xl bg-amber-50/70 border border-amber-200 flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-lg bg-amber-500 text-white font-black text-sm flex items-center justify-center shadow-xs">
-                    C
-                  </div>
-                  <div>
-                    <p className="text-xs font-bold text-amber-950">Cukup (65 – 75)</p>
-                    <p className="text-[11px] text-amber-700">{predicateDistribution.C.count} Nilai</p>
-                  </div>
-                </div>
-                <span className="text-sm font-black text-amber-800">{predicateDistribution.C.percent}%</span>
-              </div>
-
-              <div className="p-3 rounded-xl bg-rose-50/70 border border-rose-200 flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-lg bg-rose-500 text-white font-black text-sm flex items-center justify-center shadow-xs">
-                    D
-                  </div>
-                  <div>
-                    <p className="text-xs font-bold text-rose-950">Perlu Bimbingan (&lt; 65)</p>
-                    <p className="text-[11px] text-rose-700">{predicateDistribution.D.count} Nilai</p>
-                  </div>
-                </div>
-                <span className="text-sm font-black text-rose-800">{predicateDistribution.D.percent}%</span>
-              </div>
-            </div>
-          </div>
-
-          <p className="mt-4 pt-3 border-t border-slate-100 text-[11px] text-slate-400 text-center">
-            Rentang predikat otomatis sesuai Kurikulum Merdeka
-          </p>
-        </div>
-      </section>
-
-      {/* ────────────────────────────────────────────────────────── */}
-      {/* GRID CHART 3 & 4 (CAPAIAN MAPEL & KETUNTASAN PER KELAS) */}
-      {/* ────────────────────────────────────────────────────────── */}
-      <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* CHART 3: Analisis Capaian Rata-Rata per Mata Pelajaran (7 Kolom) */}
-        <div className="lg:col-span-7 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
-          <div className="border-b border-slate-100 pb-3 flex items-center justify-between">
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-sm font-bold text-slate-900 tracking-tight">
-                  Analisis Rata-rata per Mata Pelajaran
-                </h2>
-                <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200">
-                  {rawSubjects.length} Mapel Terdata
-                </span>
-              </div>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Capaian nilai rerata mata pelajaran dari data penilaian e-Rapor.
-              </p>
-            </div>
-          </div>
-
-          {rawSubjects.length === 0 ? (
-            <div className="py-12 flex flex-col items-center justify-center text-center p-6">
-              <div className="w-12 h-12 rounded-full bg-slate-100 flex items-center justify-center text-slate-400 mb-2">
-                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
-                </svg>
-              </div>
-              <p className="text-xs font-bold text-slate-700">Belum Ada Nilai Mata Pelajaran</p>
-              <p className="text-[11px] text-slate-400 mt-0.5">
-                Statistik mata pelajaran akan tampil setelah guru melakukan input nilai.
-              </p>
-            </div>
-          ) : (
-            <div className="mt-5 space-y-3">
-              {rawSubjects.map((sub, idx) => {
-                const isHighest = idx === 0 && rawSubjects.length > 1;
-                const isLowest = idx === rawSubjects.length - 1 && rawSubjects.length > 1;
-                const isAboveKkm = sub.avg >= schoolKkm;
-                const barWidth = Math.min(100, Math.max(8, ((sub.avg - 50) / 50) * 100));
-
-                return (
-                  <div key={sub.code || idx} className="space-y-1">
-                    <div className="flex items-center justify-between text-xs">
-                      <div className="flex items-center gap-2">
-                        <span className="font-bold text-slate-700">{sub.name}</span>
-                        {isHighest && (
-                          <span className="text-[10px] font-black bg-emerald-100 text-emerald-800 px-1.5 py-0.2 rounded">
-                            Tertinggi
-                          </span>
-                        )}
-                        {isLowest && (
-                          <span className="text-[10px] font-bold bg-amber-100 text-amber-800 px-1.5 py-0.2 rounded">
-                            Perlu Penguatan
-                          </span>
-                        )}
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <span className={`font-black ${isAboveKkm ? 'text-[#193D9B]' : 'text-rose-600'}`}>
-                          {sub.avg}
-                        </span>
-                        <span className="text-[10px] text-slate-400">({sub.graded} siswa)</span>
-                      </div>
-                    </div>
-
-                    <div className="h-2.5 w-full bg-slate-100 rounded-full overflow-hidden flex relative">
-                      <div
-                        className="absolute top-0 bottom-0 w-0.5 bg-rose-400 z-10"
-                        style={{ left: '50%' }}
-                        title="Garis KKM 75"
-                      />
-                      <div
-                        className={`h-full rounded-full transition-all duration-500 ${
-                          isAboveKkm
-                            ? isHighest
-                              ? 'bg-gradient-to-r from-emerald-500 to-teal-500'
-                              : 'bg-gradient-to-r from-blue-500 to-[#193D9B]'
-                            : 'bg-gradient-to-r from-rose-500 to-amber-500'
-                        }`}
-                        style={{ width: `${barWidth}%` }}
-                      />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-
-          <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
-            <span>Garis vertikal penanda KKM 75.0</span>
-            <span className="font-semibold">Skala 50 – 100</span>
-          </div>
-        </div>
-
-        {/* CHART 4: Rasio Ketuntasan Belajar per Kelas (5 Kolom) */}
-        <div className="lg:col-span-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs flex flex-col justify-between">
-          <div>
-            <div className="border-b border-slate-100 pb-3">
-              <h2 className="text-sm font-bold text-slate-900 tracking-tight">
-                Rasio Ketuntasan Belajar per Kelas
-              </h2>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Perbandingan siswa tuntas vs siswa yang memerlukan remedial.
-              </p>
-            </div>
-
-            {filteredClasses.length === 0 ? (
-              <div className="py-12 flex flex-col items-center justify-center text-center p-6">
-                <p className="text-xs font-bold text-slate-700">Belum Ada Data Rombel</p>
-                <p className="text-[11px] text-slate-400 mt-0.5">
-                  Rasio ketuntasan akan terhitung otomatis sesuai data rombel.
+                <p className="hint m-0">
+                  Siswa dengan capaian di bawah batas KKM {schoolKkm} berhak mengikuti program tindak lanjut remedial.
                 </p>
               </div>
-            ) : (
-              <div className="mt-5 space-y-4">
-                {filteredClasses.map((c) => {
-                  const total = c.graded || 1;
-                  const passPercent = c.graded > 0 ? Math.round((c.passed / total) * 100) : 0;
-                  const remPercent = c.graded > 0 ? 100 - passPercent : 0;
+            </Panel>
+          </RevealBlock>
+        </section>
 
-                  return (
-                    <div key={c.name} className="space-y-1.5">
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="font-bold text-slate-800">Kelas {c.name}</span>
-                        <div className="flex items-center gap-2">
-                          <span className="text-emerald-700 font-bold">{c.passed} Tuntas</span>
-                          <span className="text-slate-300">•</span>
-                          <span className="text-amber-700 font-bold">{c.belowKkm} Remedial</span>
-                          <span className="text-slate-400 font-medium text-[11px]">({passPercent}%)</span>
+        {/* ────────────────────────────────────────────────────────── */}
+        {/* ACTIONABLE INSIGHTS: TOP STUDENTS & REMEDIAL FOCUS */}
+        {/* ────────────────────────────────────────────────────────── */}
+        <section className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          {/* Card: Top Siswa Berprestasi */}
+          <RevealBlock delay={5} className="flex">
+            <Panel
+              title="Siswa Peraih Rata-Rata Tertinggi"
+              subtitle="Peringkat capaian nilai tertinggi dari penilaian yang masuk"
+              icon={<Trophy size={20} weight="duotone" aria-hidden="true" />}
+              badges={<Badge tone="success">Prestasi</Badge>}
+              className="flex-1"
+            >
+              {topStudents.length === 0 ? (
+                <Tile tone="success" className="text-center py-8">
+                  <p className="list-meta m-0">
+                    Belum ada data peringkat siswa berprestasi untuk periode ini.
+                  </p>
+                </Tile>
+              ) : (
+                <div className="list">
+                  {topStudents.map((s, i) => (
+                    <Tile
+                      key={s.student_id || s.nisn || i}
+                      tone="success"
+                      className="flex items-center justify-between gap-3 flex-wrap"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <Badge tone={i === 0 ? 'warning' : 'primary'}>#{i + 1}</Badge>
+                        <div className="min-w-0">
+                          <p className="list-title truncate m-0">{s.student_name}</p>
+                          <p className="list-meta m-0">
+                            NISN: {s.nisn || '-'} • Kelas {s.class_name}
+                          </p>
                         </div>
                       </div>
 
-                      <div className="h-3 w-full bg-slate-100 rounded-full overflow-hidden flex shadow-inner">
-                        <div
-                          className="bg-emerald-500 h-full transition-all duration-500"
-                          style={{ width: `${passPercent}%` }}
-                        />
-                        <div
-                          className="bg-amber-500 h-full transition-all duration-500"
-                          style={{ width: `${remPercent}%` }}
-                        />
+                      <div className="text-right shrink-0">
+                        <Badge tone="success">
+                          {Number(s.average_score?.toFixed(1)) || s.average_score}
+                        </Badge>
+                        <span className="hint block mt-0.5">Rata-rata</span>
                       </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-
-          <div className="mt-6 p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
-            <div className="flex items-center justify-between text-xs font-semibold text-slate-700">
-              <span className="flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
-                <span>Total Tuntas: {metrics.totalPassed}</span>
-              </span>
-              <span className="flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-full bg-amber-500" />
-                <span>Remedial: {metrics.totalRemedial}</span>
-              </span>
-            </div>
-            <p className="text-[11px] text-slate-500">
-              Siswa dengan capaian di bawah batas KKM 75 berhak mengikuti program tindak lanjut remedial.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      {/* ────────────────────────────────────────────────────────── */}
-      {/* ACTIONABLE INSIGHTS: TOP STUDENTS & REMEDIAL FOCUS */}
-      {/* ────────────────────────────────────────────────────────── */}
-      <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Card: Top Siswa Berprestasi */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-            <div>
-              <h3 className="text-sm font-bold text-slate-900 tracking-tight">
-                🏆 Siswa Peraih Rata-Rata Tertinggi
-              </h3>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Peringkat capaian nilai tertinggi dari penilaian yang masuk
-              </p>
-            </div>
-            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800">
-              Prestasi
-            </span>
-          </div>
-
-          {topStudents.length === 0 ? (
-            <div className="py-8 text-center text-xs text-slate-400">
-              Belum ada data peringkat siswa berprestasi untuk periode ini.
-            </div>
-          ) : (
-            <div className="mt-4 divide-y divide-slate-100">
-              {topStudents.map((s, i) => (
-                <div key={s.student_id || s.nisn || i} className="py-2.5 flex items-center justify-between gap-3 text-xs">
-                  <div className="flex items-center gap-3">
-                    <span className={`w-6 h-6 rounded-full flex items-center justify-center font-black text-xs ${
-                      i === 0 ? 'bg-amber-400 text-slate-950 shadow-xs' : 'bg-slate-100 text-slate-600'
-                    }`}>
-                      {i + 1}
-                    </span>
-                    <div>
-                      <p className="font-bold text-slate-900">{s.student_name}</p>
-                      <p className="text-[11px] text-slate-400">NISN: {s.nisn || '-'} • Kelas {s.class_name}</p>
-                    </div>
-                  </div>
-
-                  <div className="text-right">
-                    <span className="text-sm font-black text-emerald-600">{Number(s.average_score?.toFixed(1)) || s.average_score}</span>
-                    <span className="text-[10px] text-slate-400 block">Rata-rata</span>
-                  </div>
+                    </Tile>
+                  ))}
                 </div>
-              ))}
-            </div>
-          )}
-        </div>
+              )}
+            </Panel>
+          </RevealBlock>
 
-        {/* Card: Siswa Butuh Pendampingan Remedial */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-            <div>
-              <h3 className="text-sm font-bold text-slate-900 tracking-tight">
-                ⚠️ Siswa Prioritas Pendampingan Remedial
-              </h3>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Peserta didik dengan nilai di bawah KKM 75
-              </p>
-            </div>
-            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800">
-              Perlu Tindakan
-            </span>
-          </div>
+          {/* Card: Siswa Butuh Pendampingan Remedial */}
+          <RevealBlock delay={6} className="flex">
+            <Panel
+              title="Siswa Prioritas Pendampingan Remedial"
+              subtitle={`Peserta didik dengan nilai di bawah KKM ${schoolKkm}`}
+              icon={<UserFocus size={20} weight="duotone" aria-hidden="true" />}
+              badges={<Badge tone="warning">Perlu Tindakan</Badge>}
+              className="flex-1"
+            >
+              {remedialStudents.length === 0 ? (
+                <Tile tone="warning" className="text-center py-8">
+                  <p className="list-meta m-0">
+                    {metrics.totalGraded > 0
+                      ? 'Seluruh siswa yang dinilai telah mencapai KKM 75 (tidak ada remedial).'
+                      : 'Belum ada data penilaian remedial untuk periode ini.'}
+                  </p>
+                </Tile>
+              ) : (
+                <div className="list">
+                  {remedialStudents.map((s, i) => (
+                    <Tile
+                      key={s.student_id || s.nisn || i}
+                      tone="warning"
+                      className="flex items-center justify-between gap-3 flex-wrap"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <p className="list-title truncate m-0">{s.student_name}</p>
+                        <p className="list-meta m-0">
+                          Kelas {s.class_name} • Mapel:{' '}
+                          <strong>
+                            {Array.isArray(s.subjects)
+                              ? s.subjects.join(', ')
+                              : s.subjects || s.subject || 'Mapel Rapor'}
+                          </strong>
+                        </p>
+                      </div>
 
-          {remedialStudents.length === 0 ? (
-            <div className="py-8 text-center text-xs text-slate-400">
-              {metrics.totalGraded > 0
-                ? 'Seluruh siswa yang dinilai telah mencapai KKM 75 (tidak ada remedial).'
-                : 'Belum ada data penilaian remedial untuk periode ini.'}
-            </div>
-          ) : (
-            <div className="mt-4 divide-y divide-slate-100">
-              {remedialStudents.map((s, i) => (
-                <div key={s.student_id || s.nisn || i} className="py-2.5 flex items-center justify-between gap-3 text-xs">
-                  <div>
-                    <p className="font-bold text-slate-900">{s.student_name}</p>
-                    <p className="text-[11px] text-slate-400">
-                      Kelas {s.class_name} • Mapel: <span className="text-amber-700 font-semibold">{Array.isArray(s.subjects) ? s.subjects.join(', ') : (s.subjects || s.subject || 'Mapel Rapor')}</span>
-                    </p>
-                  </div>
-
-                  <div className="text-right">
-                    <span className="text-sm font-black text-rose-600">{Number(s.lowest_score?.toFixed(1)) || s.lowest_score}</span>
-                    <span className="text-[10px] text-rose-500 font-semibold block">KKM {schoolKkm}</span>
-                  </div>
+                      <div className="text-right shrink-0">
+                        <Badge tone="danger">
+                          {Number(s.lowest_score?.toFixed(1)) || s.lowest_score}
+                        </Badge>
+                        <span className="hint block mt-0.5">KKM {schoolKkm}</span>
+                      </div>
+                    </Tile>
+                  ))}
                 </div>
-              ))}
-            </div>
-          )}
-        </div>
-      </section>
-
-      {/* ────────────────────────────────────────────────────────── */}
-      {/* JADWAL & STATUS TENGGAT PENILAIAN RAPOR (COMPACT WIDGET) */}
-      {/* ────────────────────────────────────────────────────────── */}
-      {deadlines && deadlines.length > 0 && (
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-xl bg-blue-50 text-[#193D9B] flex items-center justify-center">
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-              </div>
-              <div>
-                <h3 className="text-xs font-bold text-slate-900">Jadwal & Batas Waktu Pengisian Nilai</h3>
-                <p className="text-[11px] text-slate-400">Agenda resmi penilaian e-Rapor SMPN 1 Prambon</p>
-              </div>
-            </div>
-
-            {isAdmin && (
-              <Link
-                href="/admin/monitoring"
-                className="text-xs font-bold text-blue-600 hover:text-blue-800 transition"
-              >
-                Atur Batas Waktu →
-              </Link>
-            )}
-          </div>
-
-          <div className="mt-3.5 grid grid-cols-1 md:grid-cols-2 gap-3">
-            {deadlines.map((dl) => {
-              const dDate = dl.deadline_at ? new Date(dl.deadline_at) : null;
-              const isExpired = dDate ? dDate < new Date() : false;
-              const isOpen = dl.is_open && !isExpired;
-
-              return (
-                <div key={dl.id || dl.type} className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between text-xs">
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="font-bold text-slate-900">{dl.title}</span>
-                      {isOpen ? (
-                        <span className="px-2 py-0.2 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">
-                          Aktif Dibuka
-                        </span>
-                      ) : (
-                        <span className="px-2 py-0.2 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800">
-                          Ditutup
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-[11px] text-slate-500 mt-0.5">
-                      Batas Waktu: {dDate ? dDate.toLocaleDateString('id-ID', { dateStyle: 'full' }) : 'Belum diatur'}
-                    </p>
-                  </div>
-
-                  <Link
-                    href={dl.type === 'PTS' ? '/penilaian/pts' : '/penilaian/uas'}
-                    className="px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-[#193D9B] font-bold text-xs hover:bg-slate-100 shadow-2xs transition"
-                  >
-                    Input Nilai →
-                  </Link>
-                </div>
-              );
-            })}
-          </div>
+              )}
+            </Panel>
+          </RevealBlock>
         </section>
-      )}
     </div>
   );
 }

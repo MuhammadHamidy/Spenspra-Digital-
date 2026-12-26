@@ -335,7 +335,7 @@ func DayOfWeekFromDate(dateStr string) int {
 
 func IsAdminAccessRole(role string) bool {
 	switch strings.ToUpper(strings.TrimSpace(role)) {
-	case "ADMIN_RAPOR", "SUPER_ADMIN", "ADMIN":
+	case "ADMIN":
 		return true
 	default:
 		return false

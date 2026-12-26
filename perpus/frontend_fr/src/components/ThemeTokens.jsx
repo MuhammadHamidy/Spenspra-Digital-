@@ -1,35 +1,24 @@
 import React from 'react';
 
-// Design System Color Palette Tokens - Sesuai DESIGN fix.md
 export const THEME_PALETTE = {
-  bgApp: '#F8F9FC',
+  bgApp: '#F3F2FC',
   bgSurface: '#FFFFFF',
-  borderSubtle: '#E5E7EB',
-  borderStrong: '#98A2B3',
-  textPrimary: '#172033',
-  textSecondary: '#667085',
-  primary: '#4B3B78',
-  secondary: '#4F8FBB',
-  accent: '#F2C94C',
-  success: '#2E7D5B',
-  danger: '#C0392B',
+  borderSubtle: '#E3E1F0',
+  borderStrong: '#C9C5E0',
+  textPrimary: '#1E1B3A',
+  textSecondary: '#5F5B78',
+  primary: '#5B4BA8',
+  primaryHover: '#4A3C8F',
+  primarySoft: '#EDEAF9',
+  success: '#12714A',
+  warning: '#8F5300',
+  danger: '#C4161C',
 };
 
-// Reusable Theme Badge Component (Flat, sentence case, no glow)
 export function RoleThemeBadge({ role }) {
   const roleUpper = (role || 'GURU').toUpperCase();
-
-  if (roleUpper === 'ADMIN' || roleUpper === 'SUPER_ADMIN') {
-    return (
-      <span className="inline-flex items-center px-2.5 py-0.5 text-xs font-semibold rounded-full bg-[var(--color-primary-100,#EDEAF5)] text-[var(--color-primary-800,#30264F)] border border-[var(--color-primary-300,#B9B0D2)]">
-        Admin
-      </span>
-    );
+  if (roleUpper === 'ADMIN') {
+    return <span className="badge badge-primary">Admin</span>;
   }
-
-  return (
-    <span className="inline-flex items-center px-2.5 py-0.5 text-xs font-semibold rounded-full bg-[var(--color-neutral-100,#F8F9FC)] text-[var(--color-neutral-800,#344054)] border border-[var(--color-neutral-300,#E5E7EB)]">
-      Guru
-    </span>
-  );
+  return <span className="badge">Guru</span>;
 }

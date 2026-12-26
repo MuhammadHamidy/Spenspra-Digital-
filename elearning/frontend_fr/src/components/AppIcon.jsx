@@ -84,21 +84,23 @@ const ICON_REGISTRY = {
 const VALID_SIZES = [12, 16, 20, 24, 32];
 const VALID_COLORS = ['black', 'blue', 'green', 'grey', 'red', 'white', 'yellow'];
 
-const COLOR_HEX_MAP = {
-  white: '#FFFFFF',
-  black: '#0F172A',
-  grey: '#64748B',
-  gray: '#64748B',
-  blue: '#2563EB',
-  purple: '#4B3B78',
-  indigo: '#4F46E5',
-  green: '#059669',
-  emerald: '#059669',
-  red: '#E11D48',
-  rose: '#E11D48',
-  yellow: '#D97706',
-  amber: '#D97706',
-  orange: '#EA580C',
+const COLOR_VAR_MAP = {
+  current: 'currentColor',
+  white: 'var(--surface)',
+  black: 'var(--text)',
+  grey: 'var(--text-muted)',
+  gray: 'var(--text-muted)',
+  slate: 'var(--text-muted)',
+  blue: 'var(--info)',
+  purple: 'var(--primary)',
+  indigo: 'var(--primary)',
+  green: 'var(--success)',
+  emerald: 'var(--success)',
+  red: 'var(--danger)',
+  rose: 'var(--danger)',
+  yellow: 'var(--warning)',
+  amber: 'var(--warning)',
+  orange: 'var(--warning)',
 };
 
 function getClosestSize(size) {
@@ -122,12 +124,12 @@ function normalizeColor(color) {
 }
 
 function getStrokeColor(color) {
-  if (!color) return '#2563EB';
+  if (!color) return 'currentColor';
   const c = String(color).toLowerCase();
-  return COLOR_HEX_MAP[c] || '#2563EB';
+  return COLOR_VAR_MAP[c] || 'currentColor';
 }
 
-function renderInlineVectorIcon(name, strokeColor, size, className, style) {
+function renderInlineVectorIcon(name, strokeColor, size, className) {
   const n = String(name || '').toLowerCase();
   const commonProps = {
     width: size,
@@ -138,8 +140,7 @@ function renderInlineVectorIcon(name, strokeColor, size, className, style) {
     strokeWidth: 2.1,
     strokeLinecap: 'round',
     strokeLinejoin: 'round',
-    className: `inline-block flex-shrink-0 select-none ${className}`,
-    style: { width: size, height: size, verticalAlign: 'middle', ...style },
+    className: `inline-block shrink-0 select-none align-middle ${className}`.trim(),
   };
 
   if (n === 'circle-add' || n === 'add' || n === 'plus') {
@@ -322,7 +323,6 @@ export default function AppIcon({
   color = 'white',
   size = 20,
   className = '',
-  style = {},
   alt = '',
 }) {
   const [hasError, setHasError] = useState(false);
@@ -337,7 +337,7 @@ export default function AppIcon({
   const hasStaticColor = config && Array.isArray(config.colors) && config.colors.includes(selectedColor);
 
   if (!config || !hasStaticColor || hasError) {
-    return renderInlineVectorIcon(name, strokeColor, size, className, style);
+    return renderInlineVectorIcon(name, strokeColor, size, className);
   }
 
   const iconSrc = `/icon/${config.folder}/${config.prefix}${selectedColor}-${selectedSize}.svg`;
@@ -349,14 +349,7 @@ export default function AppIcon({
       width={size}
       height={size}
       onError={() => setHasError(true)}
-      className={`inline-block flex-shrink-0 select-none ${className}`}
-      style={{
-        width: size,
-        height: size,
-        objectFit: 'contain',
-        verticalAlign: 'middle',
-        ...style,
-      }}
+      className={`inline-block shrink-0 select-none object-contain align-middle ${className}`.trim()}
     />
   );
 }

@@ -370,35 +370,11 @@ func (r *repository) GetSummary(ctx context.Context, kkm float64) (*domain.Acade
 func (r *repository) GetDeadlines(ctx context.Context) ([]*domain.GradeDeadline, error) {
 	var list []*domain.GradeDeadline
 	err := r.db.WithContext(ctx).Table("grade_deadlines").Order("deadline_at ASC").Find(&list).Error
-	if err != nil || len(list) == 0 {
-		defaultList := []*domain.GradeDeadline{
-			{
-				ID:           "dl-pts-1",
-				Type:         "PTS",
-				Title:        "Penilaian Tengah Semester (PTS) Ganjil",
-				DeadlineAt:   time.Now().AddDate(0, 0, 7),
-				IsOpen:       true,
-				Announcement: "Batas akhir penginputan nilai PTS oleh guru mata pelajaran di SMPN 1 Prambon. Mohon selesaikan sebelum tenggat waktu.",
-				AcademicYear: "2026/2027",
-				Semester:     "1",
-				UpdatedAt:    time.Now(),
-			},
-			{
-				ID:           "dl-uas-1",
-				Type:         "UAS",
-				Title:        "Penilaian Akhir Semester (PAS/SAS) Ganjil",
-				DeadlineAt:   time.Now().AddDate(0, 1, 0),
-				IsOpen:       true,
-				Announcement: "Batas akhir penginputan nilai akhir semester untuk penerbitan dan cetak buku rapor.",
-				AcademicYear: "2026/2027",
-				Semester:     "1",
-				UpdatedAt:    time.Now(),
-			},
-		}
-		for _, dl := range defaultList {
-			_ = r.db.WithContext(ctx).Table("grade_deadlines").Save(dl).Error
-		}
-		return defaultList, nil
+	if err != nil {
+		return []*domain.GradeDeadline{}, err
+	}
+	if list == nil {
+		list = []*domain.GradeDeadline{}
 	}
 	return list, nil
 }

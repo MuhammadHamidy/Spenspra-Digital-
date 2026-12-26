@@ -12,7 +12,7 @@ import (
 
 var Module = fx.Options(
 	fx.Provide(
-		ai.NewGeminiProvider,
+		ai.NewLocalOnlyProvider,
 		postgresql.NewRepository,
 		usecase.NewUseCase,
 		http.NewKurikulumHandler,

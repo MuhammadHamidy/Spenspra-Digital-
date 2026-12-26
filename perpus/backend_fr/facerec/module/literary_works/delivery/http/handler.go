@@ -118,8 +118,20 @@ func (h *LiteraryWorkHandler) Create(c *fiber.Ctx) error {
 		return c.Status(http.StatusBadRequest).JSON(responses.Fail("VALIDATION_ERROR", "format JSON tidak valid"))
 	}
 	body.AuthorSsoID = actorID(c)
-	body.AuthorName = actorName(c)
-	body.AuthorRole = actorRole(c)
+	body.ActorName = actorName(c)
+	body.ActorRole = actorRole(c)
+	if !domain.CanCurateRole(body.ActorRole) {
+		body.AuthorName = body.ActorName
+		body.AuthorRole = body.ActorRole
+		body.PublishNow = false
+	} else {
+		if strings.TrimSpace(body.AuthorName) == "" {
+			body.AuthorName = body.ActorName
+		}
+		if strings.TrimSpace(body.AuthorRole) == "" {
+			body.AuthorRole = body.ActorRole
+		}
+	}
 
 	item, err := h.useCase.Create(c.Context(), body)
 	if err != nil {

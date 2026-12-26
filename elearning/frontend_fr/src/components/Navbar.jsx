@@ -2,14 +2,23 @@
 
 import React, { useState, useEffect, useRef, Suspense } from 'react';
 import Link from 'next/link';
-import { useRouter, usePathname, useSearchParams } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
+import {
+  CalendarBlank,
+  CaretDown,
+  Gear,
+  List,
+  Lock,
+  SignOut,
+  User,
+} from '@phosphor-icons/react';
+import { Badge, Button } from '@/components/ui';
 import { tokenStorage } from '@/lib/common/tokenStorage';
 import { getChannelMeta, normalizeChannel } from '@/lib/features/cbtChannels/channelConfig';
 import ProfileModal from './ProfileModal';
 import ConfirmModal from './ConfirmModal';
 
 function NavbarContent({ onToggleMobileSidebar = () => {} }) {
-  const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const [currentDateStr, setCurrentDateStr] = useState('');
@@ -126,11 +135,6 @@ function NavbarContent({ onToggleMobileSidebar = () => {} }) {
   const displayName = user?.fullName || user?.full_name || (isSiswa ? 'Siswa Belajar' : isKepalaSekolah ? 'Kepala Sekolah' : isAdmin ? 'Administrator LMS' : user?.username || 'Guru Pengampu');
   const displayNip = user?.nimNip || user?.nim_nip || user?.nip || (isSiswa ? `Kelas ${user?.className || user?.class_name || '7A'}` : isKepalaSekolah ? 'Kepala Sekolah SMPN 1 Prambon' : isAdmin ? 'Akses Administrator' : 'Akses SSO Sekolah');
   const roleName = isSiswa ? 'Siswa' : isKepalaSekolah ? 'Kepala Sekolah' : isAdmin ? 'Admin LMS' : (user?.roleName || user?.role_name || 'Guru Pengampu');
-  const initials = displayName
-    .split(' ')
-    .slice(0, 2)
-    .map((w) => w[0]?.toUpperCase() || '')
-    .join('') || (isSiswa ? 'SW' : isKepalaSekolah ? 'KS' : 'GR');
 
   const handleOpenModal = (tab) => {
     setModalTab(tab);
@@ -157,162 +161,143 @@ function NavbarContent({ onToggleMobileSidebar = () => {} }) {
 
   return (
     <>
-      <header className="h-16 bg-white border-b border-slate-200 px-4 sm:px-6 lg:px-8 flex items-center justify-between sticky top-0 z-20 shadow-xs">
+      <header className="navbar-bar">
         {/* Left: Hamburger (Mobile) & Breadcrumbs */}
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
+        <div className="flex items-center gap-3 min-w-0">
+          <Button
+            variant="ghost"
             onClick={onToggleMobileSidebar}
-            className="md:hidden p-2 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 cursor-pointer"
+            className="btn-icon md:hidden"
             aria-label="Buka Menu Navigasi"
           >
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6h16M4 12h16M4 18h16" />
-            </svg>
-          </button>
+            <List size={20} weight="duotone" aria-hidden="true" />
+          </Button>
 
-          <div className="flex items-center gap-2 text-xs text-slate-500">
-            <Link href="/" className="hover:text-primary-500 transition-colors font-medium">
+          <div className="topbar-title">
+            <Link href="/" className="list-meta">
               {breadcrumb.section}
             </Link>
-            <span className="text-slate-300">/</span>
-            <span className="text-slate-900 font-semibold">{breadcrumb.sub}</span>
+            <span className="hint">/</span>
+            <span className="list-title truncate max-w-40 sm:max-w-none">{breadcrumb.sub}</span>
           </div>
         </div>
 
         {/* Right: Date & Interactive User Profile Info */}
-        <div className="flex items-center gap-3 sm:gap-4">
+        <div className="flex items-center gap-3 sm:gap-4 shrink-0">
           {/* Date Chip */}
           {currentDateStr && (
-            <div className="hidden lg:flex items-center gap-1.5 px-3 py-1 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-600 font-medium">
-              <svg className="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-              </svg>
+            <Badge tone="primary" className="hidden lg:inline-flex">
+              <CalendarBlank size={14} weight="duotone" aria-hidden="true" className="shrink-0" />
               <span>{currentDateStr}</span>
-            </div>
+            </Badge>
           )}
 
           {/* User Profile Info Trigger (Clickable) */}
-          <div className="relative pl-2 sm:pl-3 border-l border-slate-200" ref={dropdownRef}>
+          <div className="relative" ref={dropdownRef}>
             <button
               type="button"
               onClick={() => setIsDropdownOpen((prev) => !prev)}
               aria-expanded={isDropdownOpen}
               aria-haspopup="true"
-              className="flex items-center gap-2.5 p-1.5 rounded-xl hover:bg-slate-100/80 active:bg-slate-200/70 transition-all cursor-pointer group focus:outline-none focus:ring-2 focus:ring-primary-500/20"
+              className="navbar-trigger"
               title="Klik untuk membuka menu profil & kata sandi"
             >
-              <div className="w-9 h-9 rounded-full bg-primary-100 group-hover:bg-primary-300/40 text-primary-500 border border-primary-300/50 flex items-center justify-center shadow-xs transition-all duration-200 overflow-hidden">
+              <div className="shell-avatar overflow-hidden">
                 {user?.avatar || user?.photo ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={user.avatar || user.photo} alt="Profil" className="w-full h-full object-cover" />
                 ) : (
-                  <svg className="w-5 h-5 text-primary-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-                  </svg>
+                  <User size={16} weight="duotone" aria-hidden="true" />
                 )}
               </div>
-              <div className="hidden md:block text-left text-xs max-w-40">
-                <p className="font-semibold text-slate-800 leading-tight truncate group-hover:text-primary-500 transition-colors">
+              <div className="hidden md:block text-left max-w-40 min-w-0">
+                <p className="list-title leading-tight truncate">
                   {displayName}
                 </p>
-                <p className="text-[11px] text-slate-500 truncate">
+                <p className="hint truncate">
                   {displayNip}
                 </p>
               </div>
               {/* Chevron icon */}
-              <svg
-                className={`w-3.5 h-3.5 text-slate-400 group-hover:text-slate-600 transition-transform duration-200 hidden sm:block ${
-                  isDropdownOpen ? 'rotate-180 text-primary-500' : ''
+              <CaretDown
+                size={14}
+                weight="bold"
+                aria-hidden="true"
+                className={`hidden sm:block transition-transform duration-200 ${
+                  isDropdownOpen ? 'rotate-180' : ''
                 }`}
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M19 9l-7 7-7-7" />
-              </svg>
+              />
             </button>
 
             {/* Floating Popover Menu */}
             {isDropdownOpen && (
-              <div className="absolute right-0 mt-2 w-72 bg-white rounded-2xl shadow-xl border border-slate-200 py-2 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
+              <div className="shell-dropdown">
                 {/* Header User Card */}
-                <div className="px-4 py-3 border-b border-slate-100 bg-gradient-to-b from-slate-50 to-white">
+                <div className="shell-dropdown-head">
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#193D9B] to-[#1E4DBD] text-white flex items-center justify-center shadow-sm overflow-hidden">
+                    <div className="shell-avatar overflow-hidden">
                       {user?.avatar || user?.photo ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img src={user.avatar || user.photo} alt="Profil" className="w-full h-full object-cover" />
                       ) : (
-                        <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-                        </svg>
+                        <User size={16} weight="duotone" aria-hidden="true" />
                       )}
                     </div>
                     <div className="min-w-0 flex-1">
-                      <p className="font-bold text-xs text-slate-900 truncate">
+                      <p className="list-title truncate">
                         {displayName}
                       </p>
-                      <p className="text-[11px] text-slate-500 truncate font-mono">
+                      <p className="list-meta truncate">
                         {displayNip}
                       </p>
-                      <span className="inline-block mt-0.5 px-2 py-0.5 rounded text-[10px] font-semibold bg-blue-50 text-blue-700 border border-blue-200">
-                        {roleName}
-                      </span>
+                      <div>
+                        <Badge tone="primary">{roleName}</Badge>
+                      </div>
                     </div>
                   </div>
                 </div>
 
                 {/* Quick Actions */}
-                <div className="px-2 py-1.5 space-y-0.5 text-xs">
+                <div className="py-1">
                   <button
                     type="button"
                     onClick={() => handleOpenModal('profile')}
-                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-slate-700 hover:text-[#193D9B] hover:bg-blue-50/70 font-medium transition cursor-pointer text-left"
+                    className="shell-dropdown-item"
                   >
-                    <svg className="w-4 h-4 text-[#193D9B]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-                    </svg>
+                    <User size={16} weight="duotone" aria-hidden="true" className="shrink-0" />
                     <span>Update Profile</span>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => handleOpenModal('password')}
-                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-slate-700 hover:text-[#193D9B] hover:bg-blue-50/70 font-medium transition cursor-pointer text-left"
+                    className="shell-dropdown-item"
                   >
-                    <svg className="w-4 h-4 text-[#193D9B]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-                    </svg>
+                    <Lock size={16} weight="duotone" aria-hidden="true" className="shrink-0" />
                     <span>Ubah Password</span>
                   </button>
 
                   <Link
                     href="/profile"
                     onClick={() => setIsDropdownOpen(false)}
-                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-slate-700 hover:text-slate-900 hover:bg-slate-100 font-medium transition cursor-pointer text-left"
+                    className="shell-dropdown-item"
                   >
-                    <svg className="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                    </svg>
+                    <Gear size={16} weight="duotone" aria-hidden="true" className="shrink-0" />
                     <span>Pengaturan Akun Lengkap</span>
                   </Link>
                 </div>
 
                 {/* Divider & Logout */}
-                <div className="pt-1.5 border-t border-slate-100 px-2">
+                <div>
                   <button
                     type="button"
                     onClick={() => {
                       setIsDropdownOpen(false);
                       setIsLogoutConfirmOpen(true);
                     }}
-                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-md text-danger-500 hover:bg-danger-50 font-medium transition cursor-pointer text-left text-xs"
+                    className="shell-dropdown-item is-danger"
                   >
-                    <svg className="w-4 h-4 text-danger-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
-                    </svg>
+                    <SignOut size={16} weight="duotone" aria-hidden="true" className="shrink-0" />
                     <span>Keluar (Logout)</span>
                   </button>
                 </div>
@@ -346,7 +331,7 @@ function NavbarContent({ onToggleMobileSidebar = () => {} }) {
 
 export default function Navbar({ onToggleMobileSidebar = () => {} }) {
   return (
-    <Suspense fallback={<header className="h-16 bg-white border-b border-neutral-300 px-4 sm:px-6 lg:px-8" />}>
+    <Suspense fallback={<header className="navbar-bar" />}>
       <NavbarContent onToggleMobileSidebar={onToggleMobileSidebar} />
     </Suspense>
   );

@@ -1,17 +1,29 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import Card from '@/components/Card';
-import Button from '@/components/Button';
+import React, { useState, useEffect, useMemo } from 'react';
+import {
+  CheckCircle,
+  ClipboardText,
+  Clock,
+  CloudArrowUp,
+  DownloadSimple,
+  FileText,
+  Paperclip,
+  Plus,
+  Trash,
+  UsersThree,
+  X,
+} from '@phosphor-icons/react';
 import Input from '@/components/Input';
 import Modal from '@/components/Modal';
 import ConfirmModal from '@/components/ConfirmModal';
-import StatusBadge from '@/components/StatusBadge';
-import AppIcon from '@/components/AppIcon';
+import { Badge, Button, PageHeader, Panel, StatCard, Tile } from '@/components/ui';
+import { useRevealOnScroll } from '@/components/MotionPrimitives';
 import { elearningApi } from '@/lib/elearningApi';
 import { tokenStorage } from '@/lib/common/tokenStorage';
 
 export default function TeacherAssignmentsManagementPage() {
+  const { ref: revealRef, visible } = useRevealOnScroll(0);
   const [user, setUser] = useState(null);
   const [assignments, setAssignments] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -26,7 +38,7 @@ export default function TeacherAssignmentsManagementPage() {
     title: '',
     message: '',
     confirmText: 'Konfirmasi',
-    confirmVariant: 'primary',
+    isDanger: true,
     onConfirm: () => {},
   });
 
@@ -219,7 +231,7 @@ export default function TeacherAssignmentsManagementPage() {
       title: 'Hapus Tugas',
       message: `Apakah Anda yakin ingin menghapus tugas "${item.title}"? Seluruh pengumpulan jawaban siswa untuk tugas ini juga akan terhapus.`,
       confirmText: 'Ya, Hapus Tugas',
-      confirmVariant: 'danger',
+      isDanger: true,
       onConfirm: async () => {
         try {
           await elearningApi.deleteAssignment(item.id);
@@ -275,210 +287,283 @@ export default function TeacherAssignmentsManagementPage() {
     alert('Nilai dan umpan balik berhasil disimpan!');
   };
 
-  return (
-    <div className="space-y-6 max-w-7xl mx-auto">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="min-w-0">
-          <h1 className="text-xl sm:text-2xl font-bold text-neutral-900 tracking-tight">
-            Bank Tugas & Penilaian Siswa
-          </h1>
-          <p className="text-xs sm:text-sm text-neutral-500 mt-0.5">
-            Buat tugas terstruktur, tentukan tenggat waktu, dan berikan nilai serta umpan balik bagi siswa.
-          </p>
-        </div>
+  const assignmentStats = useMemo(() => {
+    const list = Array.isArray(assignments) ? assignments : [];
+    return {
+      total: list.length,
+      active: list.filter((a) => a.status !== 'COMPLETED').length,
+      completed: list.filter((a) => a.status === 'COMPLETED').length,
+      submissions: list.reduce((sum, a) => sum + (Number(a.submittedCount) || 0), 0),
+    };
+  }, [assignments]);
 
-        <Button
-          variant="primary"
-          size="md"
-          onClick={handleOpenCreateModal}
-          className="w-full sm:w-auto justify-center shadow-sm flex items-center gap-1.5 whitespace-nowrap shrink-0"
-        >
-          <AppIcon name="circle-add" color="white" size={16} />
-          <span>Buat Tugas Baru</span>
-        </Button>
-      </div>
+  return (
+    <div ref={revealRef} className="page">
+      {/* Header */}
+      <PageHeader
+        category="guru"
+        badge="Penugasan Guru"
+        metaBadges={[{ label: `${assignmentStats.total} Penugasan`, tone: 'info' }]}
+        title="Bank Tugas & Penilaian Siswa"
+        keyword="Penilaian Siswa"
+        subtitle="Buat tugas terstruktur, tentukan tenggat waktu, dan berikan nilai serta umpan balik bagi siswa."
+        actions={
+          <Button
+            variant="primary"
+            size="md"
+            onClick={handleOpenCreateModal}
+            className="w-full sm:w-auto"
+            startIcon={<Plus size={16} weight="duotone" aria-hidden="true" />}
+          >
+            Buat Tugas Baru
+          </Button>
+        }
+      />
+
+      {/* Ringkasan Statistik Penugasan */}
+      <section className="stats-grid" aria-label="Ringkasan Penugasan">
+        <StatCard
+          label="Total Penugasan"
+          value={assignmentStats.total}
+          hint="Seluruh tugas dibuat"
+          tone="primary"
+          loading={loading}
+          icon={<ClipboardText size={24} weight="duotone" aria-hidden="true" />}
+        />
+        <StatCard
+          label="Tugas Aktif"
+          value={assignmentStats.active}
+          hint="Masih menerima jawaban"
+          tone="info"
+          loading={loading}
+          icon={<Clock size={24} weight="duotone" aria-hidden="true" />}
+        />
+        <StatCard
+          label="Tugas Selesai"
+          value={assignmentStats.completed}
+          hint="Penugasan ditutup"
+          tone="success"
+          loading={loading}
+          icon={<CheckCircle size={24} weight="duotone" aria-hidden="true" />}
+        />
+        <StatCard
+          label="Total Pengumpulan"
+          value={assignmentStats.submissions}
+          hint="Lembar kerja masuk"
+          tone="warning"
+          loading={loading}
+          icon={<UsersThree size={24} weight="duotone" aria-hidden="true" />}
+        />
+      </section>
 
       {/* MOBILE & TABLET VIEW (< lg): Responsive Cards */}
-      <div className="lg:hidden space-y-3.5">
+      <Panel
+        title="Daftar Penugasan Kelas"
+        subtitle="Pantau progres pengumpulan dan kelola penilaian tugas siswa."
+        icon={<ClipboardText size={20} weight="duotone" aria-hidden="true" />}
+        badges={<Badge tone="info">{assignmentStats.total} Tugas</Badge>}
+        className="lg:hidden"
+      >
         {loading ? (
-          <Card className="p-8 text-center text-xs text-neutral-400 border border-neutral-200 bg-white">
-            Memuat daftar tugas...
-          </Card>
+          <div className="list">
+            {[1, 2, 3].map((i) => (
+              <div key={i} className="skeleton h-32" />
+            ))}
+          </div>
         ) : assignments.length === 0 ? (
-          <Card className="p-8 text-center text-xs text-neutral-400 border border-neutral-200 bg-white">
-            Belum ada penugasan yang dibuat.
-          </Card>
+          <div className="kv-panel items-center text-center py-8 space-y-2">
+            <ClipboardText size={32} weight="duotone" aria-hidden="true" />
+            <p className="list-title m-0">Belum ada penugasan yang dibuat.</p>
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={handleOpenCreateModal}
+              startIcon={<Plus size={16} weight="duotone" aria-hidden="true" />}
+            >
+              Buat Tugas Baru
+            </Button>
+          </div>
         ) : (
-          assignments.map((item) => (
-            <Card key={item.id} noPadding className="p-4 border border-neutral-200 bg-white space-y-3">
-              <div className="flex items-center justify-between gap-2 flex-wrap">
-                <div className="flex items-center gap-2 text-xs">
-                  <span className="font-bold text-secondary-700">{item.subject || 'Mata Pelajaran'}</span>
-                  <span className="text-neutral-300">•</span>
-                  <span className="text-neutral-600 font-medium">
-                    {item.className ? `Kelas ${item.className}` : 'Semua Kelas'}
-                  </span>
+          <div className="list gap-3">
+            {assignments.map((item, idx) => (
+              <Tile
+                key={item.id}
+                tone={item.status === 'COMPLETED' ? 'success' : 'primary'}
+                className={`flex flex-col gap-3 reveal ${visible ? 'is-visible' : ''} reveal-d${idx % 12}`}
+              >
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="actions">
+                    <Badge tone="info">{item.subject || 'Mata Pelajaran'}</Badge>
+                    <span className="list-meta">
+                      {item.className ? `Kelas ${item.className}` : 'Semua Kelas'}
+                    </span>
+                  </div>
+                  <Badge tone={item.status === 'COMPLETED' ? 'primary' : 'success'}>
+                    {item.status === 'COMPLETED' ? 'Selesai' : 'Aktif'}
+                  </Badge>
                 </div>
-                <StatusBadge status={item.status || 'ACTIVE'} label={item.status === 'COMPLETED' ? 'Selesai' : 'Aktif'} />
-              </div>
 
-              <div className="space-y-1">
-                <p className="font-bold text-sm text-neutral-900 break-words">{item.title}</p>
-                {item.description && (
-                  <p className="text-xs text-neutral-500 line-clamp-2">{item.description}</p>
-                )}
-                {item.attachmentName && (
-                  <span className="inline-flex items-center gap-1 text-[11px] text-primary-600 font-semibold pt-0.5">
-                    <AppIcon name="link" color="blue" size={12} />
-                    <span>{item.attachmentName}</span>
-                  </span>
-                )}
-              </div>
-
-              <div className="flex items-center justify-between gap-2 p-2.5 rounded-lg bg-slate-50 border border-slate-200/80 text-xs">
-                <div className="flex items-center gap-1.5 text-neutral-600">
-                  <AppIcon name="schedule" color="grey" size={13} />
-                  <span>{formatDueDateSafe(item.dueDate)}</span>
+                <div className="flex flex-col gap-1 min-w-0">
+                  <div className="list-title">{item.title}</div>
+                  {item.description && (
+                    <p className="list-meta line-clamp-2 m-0">{item.description}</p>
+                  )}
+                  {item.attachmentName && (
+                    <Badge tone="primary" className="self-start mt-1">
+                      <Paperclip size={12} weight="duotone" aria-hidden="true" />
+                      <span>{item.attachmentName}</span>
+                    </Badge>
+                  )}
                 </div>
-                <span className="font-bold text-primary-600 whitespace-nowrap">
-                  {item.submittedCount || 0} / {item.totalStudents || 32} Siswa
-                </span>
-              </div>
 
-              <div className="flex flex-wrap items-center gap-2 pt-1">
-                <Button
-                  variant="primary"
-                  size="xs"
-                  onClick={() => handleOpenGrading(item)}
-                  className="flex-1 font-bold whitespace-nowrap"
-                >
-                  Periksa & Nilai
-                </Button>
-                <Button
-                  variant="outline"
-                  size="xs"
-                  onClick={() => handleOpenEditModal(item)}
-                  className="whitespace-nowrap"
-                >
-                  Edit
-                </Button>
-                <Button
-                  variant={item.status === 'COMPLETED' ? 'outline' : 'ghost'}
-                  size="xs"
-                  onClick={() => handleToggleStatus(item)}
-                  className="text-[11px] whitespace-nowrap"
-                >
-                  {item.status === 'COMPLETED' ? 'Buka' : 'Tutup'}
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="xs"
-                  onClick={() => handleDeleteAssignment(item)}
-                  className="text-danger-600 hover:text-danger-800 hover:bg-danger-50 text-[11px] whitespace-nowrap"
-                >
-                  Hapus
-                </Button>
-              </div>
-            </Card>
-          ))
+                <div className="kv-panel">
+                  <div className="kv-row flex-wrap">
+                    <div className="flex items-center gap-2 list-meta">
+                      <Clock size={14} weight="duotone" aria-hidden="true" />
+                      <span>{formatDueDateSafe(item.dueDate)}</span>
+                    </div>
+                    <Badge tone="primary">
+                      {item.submittedCount || 0} / {item.totalStudents || 32} Siswa
+                    </Badge>
+                  </div>
+                </div>
+
+                <div className="actions pt-1">
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => handleOpenGrading(item)}
+                    className="flex-1"
+                  >
+                    Periksa &amp; Nilai
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => handleOpenEditModal(item)}
+                  >
+                    Edit
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => handleToggleStatus(item)}
+                  >
+                    {item.status === 'COMPLETED' ? 'Buka' : 'Tutup'}
+                  </Button>
+                  <Button
+                    variant="danger"
+                    size="sm"
+                    onClick={() => handleDeleteAssignment(item)}
+                  >
+                    Hapus
+                  </Button>
+                </div>
+              </Tile>
+            ))}
+          </div>
         )}
-      </div>
+      </Panel>
 
       {/* DESKTOP VIEW (>= lg): Assignment Table */}
-      <Card noPadding className="hidden lg:block overflow-hidden border border-neutral-200 bg-white">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs">
-            <thead>
-              <tr className="bg-neutral-50 text-neutral-500 font-bold border-b border-neutral-200 uppercase text-[10px] tracking-wider">
-                <th className="py-3 px-4">Judul Penugasan</th>
-                <th className="py-3 px-4 whitespace-nowrap">Mapel</th>
-                <th className="py-3 px-4 whitespace-nowrap">Kelas</th>
-                <th className="py-3 px-4 whitespace-nowrap">Tenggat Waktu</th>
-                <th className="py-3 px-4 text-center whitespace-nowrap">Progres Pengumpulan</th>
-                <th className="py-3 px-4 whitespace-nowrap">Status</th>
-                <th className="py-3 px-4 text-right whitespace-nowrap">Aksi</th>
+      <div className="hidden lg:block table-wrap">
+        <table className="table">
+          <thead>
+            <tr>
+              <th>Judul Penugasan</th>
+              <th>Mapel</th>
+              <th>Kelas</th>
+              <th>Tenggat Waktu</th>
+              <th className="text-center">Progres Pengumpulan</th>
+              <th>Status</th>
+              <th className="text-right">Aksi</th>
+            </tr>
+          </thead>
+          <tbody>
+            {loading ? (
+              <tr>
+                <td colSpan={7} className="text-center py-8">
+                  <div className="actions justify-center">
+                    <span className="spinner" aria-hidden="true" />
+                    <span className="list-meta">Memuat daftar tugas...</span>
+                  </div>
+                </td>
               </tr>
-            </thead>
-            <tbody className="divide-y divide-neutral-100">
-              {loading ? (
-                <tr>
-                  <td colSpan={7} className="py-8 text-center text-neutral-400">
-                    Memuat daftar tugas...
-                  </td>
-                </tr>
-              ) : assignments.length === 0 ? (
-                <tr>
-                  <td colSpan={7} className="py-8 text-center text-neutral-400">
-                    Belum ada penugasan yang dibuat.
-                  </td>
-                </tr>
-              ) : (
+            ) : assignments.length === 0 ? (
+              <tr>
+                <td colSpan={7}>
+                  <div className="kv-panel items-center text-center py-8 space-y-2">
+                    <ClipboardText size={32} weight="duotone" aria-hidden="true" />
+                    <p className="list-title m-0">Belum ada penugasan yang dibuat.</p>
+                  </div>
+                </td>
+              </tr>
+            ) : (
               assignments.map((item) => (
-                <tr key={item.id} className="hover:bg-neutral-50/80 transition-colors">
-                  <td className="py-3 px-4 font-semibold text-neutral-900">
-                    <div className="space-y-0.5">
-                      <p className="truncate max-w-[260px] font-bold">{item.title}</p>
+                <tr key={item.id} className="is-hover">
+                  <td>
+                    <div className="flex flex-col gap-1 max-w-xs">
+                      <span className="list-title truncate">{item.title}</span>
                       {item.description && (
-                        <p className="text-[11px] text-neutral-400 truncate max-w-[260px]">{item.description}</p>
+                        <span className="list-meta truncate">{item.description}</span>
                       )}
                       {item.attachmentName && (
-                        <span className="inline-flex items-center gap-1 text-[10px] text-primary-600 font-medium">
-                          <AppIcon name="link" color="blue" size={11} />
+                        <Badge tone="primary" className="self-start">
+                          <Paperclip size={12} weight="duotone" aria-hidden="true" />
                           <span>{item.attachmentName}</span>
-                        </span>
+                        </Badge>
                       )}
                     </div>
                   </td>
-                  <td className="py-3 px-4 text-secondary-700 font-bold whitespace-nowrap">{item.subject || 'Mata Pelajaran'}</td>
-                  <td className="py-3 px-4 text-neutral-700 font-medium whitespace-nowrap">
+                  <td className="whitespace-nowrap">
+                    <Badge tone="info">{item.subject || 'Mata Pelajaran'}</Badge>
+                  </td>
+                  <td className="whitespace-nowrap">
                     {item.className ? `Kelas ${item.className}` : 'Semua Kelas'}
                   </td>
-                  <td className="py-3 px-4 text-neutral-600 whitespace-nowrap">
-                    {formatDueDateSafe(item.dueDate)}
+                  <td className="whitespace-nowrap">
+                    <span className="list-meta">{formatDueDateSafe(item.dueDate)}</span>
                   </td>
-                  <td className="py-3 px-4 text-center whitespace-nowrap">
-                    <span className="font-bold text-primary-600">
+                  <td className="text-center whitespace-nowrap">
+                    <Badge tone="primary">
                       {item.submittedCount || 0} / {item.totalStudents || 32} Siswa
-                    </span>
+                    </Badge>
                   </td>
-                  <td className="py-3 px-4 whitespace-nowrap">
-                    <StatusBadge status={item.status || 'ACTIVE'} label={item.status === 'COMPLETED' ? 'Selesai' : 'Aktif'} />
+                  <td className="whitespace-nowrap">
+                    <Badge tone={item.status === 'COMPLETED' ? 'primary' : 'success'}>
+                      {item.status === 'COMPLETED' ? 'Selesai' : 'Aktif'}
+                    </Badge>
                   </td>
-                  <td className="py-3 px-4 text-right whitespace-nowrap">
-                    <div className="inline-flex items-center justify-end gap-1.5">
+                  <td className="text-right whitespace-nowrap">
+                    <div className="actions justify-end">
                       <Button
-                        variant="primary"
-                        size="xs"
+                        variant="secondary"
+                        size="sm"
                         onClick={() => handleOpenGrading(item)}
-                        className="font-bold whitespace-nowrap"
                         title="Periksa dan beri nilai lembar kerja siswa"
                       >
-                        Periksa & Nilai
+                        Periksa &amp; Nilai
                       </Button>
                       <Button
-                        variant="outline"
-                        size="xs"
+                        variant="secondary"
+                        size="sm"
                         onClick={() => handleOpenEditModal(item)}
-                        className="whitespace-nowrap"
                         title="Edit rincian tugas"
                       >
                         Edit
                       </Button>
                       <Button
-                        variant={item.status === 'COMPLETED' ? 'outline' : 'ghost'}
-                        size="xs"
+                        variant="ghost"
+                        size="sm"
                         onClick={() => handleToggleStatus(item)}
-                        className="text-[11px] whitespace-nowrap"
                         title={item.status === 'COMPLETED' ? 'Buka kembali pengumpulan tugas' : 'Tutup pengumpulan tugas'}
                       >
                         {item.status === 'COMPLETED' ? 'Buka' : 'Tutup'}
                       </Button>
                       <Button
-                        variant="ghost"
-                        size="xs"
+                        variant="danger"
+                        size="sm"
                         onClick={() => handleDeleteAssignment(item)}
-                        className="text-danger-600 hover:text-danger-800 hover:bg-danger-50 text-[11px] whitespace-nowrap"
                         title="Hapus tugas ini"
                       >
                         Hapus
@@ -491,19 +576,44 @@ export default function TeacherAssignmentsManagementPage() {
           </tbody>
         </table>
       </div>
-    </Card>
 
-    {/* Modal Create/Edit Assignment */}
-    <Modal
-      isOpen={isCreateModalOpen}
-      onClose={() => !isSubmitting && setIsCreateModalOpen(false)}
-      title={editingAssignmentId ? 'Edit Penugasan' : 'Buat Penugasan Baru'}
-      size="lg"
-    >
-      <form onSubmit={handleSaveAssignment} className="space-y-4">
-          <div className="space-y-1">
-            <label className="text-xs font-bold text-neutral-800">Judul Penugasan</label>
+      {/* Modal Create/Edit Assignment */}
+      <Modal
+        isOpen={isCreateModalOpen}
+        onClose={() => !isSubmitting && setIsCreateModalOpen(false)}
+        title={editingAssignmentId ? 'Edit Penugasan' : 'Buat Penugasan Baru'}
+        size="lg"
+        footerActions={
+          <>
+            <Button
+              type="button"
+              variant="secondary"
+              size="md"
+              className="w-full sm:w-auto"
+              disabled={isSubmitting}
+              onClick={() => setIsCreateModalOpen(false)}
+            >
+              Batal
+            </Button>
+            <Button
+              type="submit"
+              form="assignment-form"
+              variant="primary"
+              size="md"
+              className="w-full sm:w-auto"
+              loading={isSubmitting}
+              disabled={isSubmitting || subjects.length === 0}
+            >
+              {editingAssignmentId ? 'Simpan Perubahan' : 'Simpan & Terbitkan Tugas'}
+            </Button>
+          </>
+        }
+      >
+        <form id="assignment-form" onSubmit={handleSaveAssignment} className="form">
+          <div className="field-full">
             <Input
+              label="Judul Penugasan"
+              id="assignment-title"
               type="text"
               placeholder="Contoh: Latihan Soal Persamaan Linear Satu Variabel"
               value={title}
@@ -512,168 +622,146 @@ export default function TeacherAssignmentsManagementPage() {
             />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="space-y-1">
-              <label className="text-xs font-bold text-neutral-800">Mata Pelajaran</label>
-              {subjects.length === 0 ? (
-                <div className="p-2.5 rounded-[8px] bg-amber-50 border border-amber-200 text-[11px] text-amber-800 leading-snug">
-                  ⚠️ Akun Anda belum memiliki mata pelajaran pengampu yang diatur oleh Administrator di SSO / e-Rapor.
-                </div>
-              ) : (
-                <select
-                  value={subject}
-                  onChange={(e) => {
-                    setSubject(e.target.value);
-                    const matched = subjects.find((s) => s.name === e.target.value);
-                    setSubjectCode(matched?.code || 'MAPEL');
-                  }}
-                  className="w-full text-xs p-2.5 rounded-[8px] border border-neutral-300 bg-white"
-                >
-                  {subjects.map((s) => (
-                    <option key={s.id || s.code} value={s.name}>
-                      {s.name} ({s.code})
-                    </option>
-                  ))}
-                </select>
-              )}
-            </div>
-
-            <div className="space-y-1">
-              <label className="text-xs font-bold text-neutral-800">Kelas / Rombel</label>
+          <div className="field">
+            <label htmlFor="assignment-subject" className="label required">
+              Mata Pelajaran
+            </label>
+            {subjects.length === 0 ? (
+              <div className="alert alert-warning">
+                Akun Anda belum memiliki mata pelajaran pengampu yang diatur oleh Administrator di SSO / e-Rapor.
+              </div>
+            ) : (
               <select
-                value={className}
-                onChange={(e) => setClassName(e.target.value)}
-                disabled={subjects.length === 0}
-                className="w-full text-xs p-2.5 rounded-[8px] border border-neutral-300 bg-white disabled:bg-neutral-100 disabled:text-neutral-400"
+                id="assignment-subject"
+                value={subject}
+                onChange={(e) => {
+                  setSubject(e.target.value);
+                  const matched = subjects.find((s) => s.name === e.target.value);
+                  setSubjectCode(matched?.code || 'MAPEL');
+                }}
+                className="select"
               >
-                {classes.map((cls) => (
-                  <option key={cls.id || cls.name} value={cls.name}>
-                    Kelas {cls.name}
+                {subjects.map((s) => (
+                  <option key={s.id || s.code} value={s.name}>
+                    {s.name} ({s.code})
                   </option>
                 ))}
               </select>
-            </div>
+            )}
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="space-y-1">
-              <label className="text-xs font-bold text-neutral-800">Tenggat Waktu</label>
-              <Input
-                type="datetime-local"
-                value={dueDate}
-                onChange={(e) => setDueDate(e.target.value)}
-                required
-              />
-            </div>
-
-            <div className="space-y-1">
-              <label className="text-xs font-bold text-neutral-800">Nilai Maksimal</label>
-              <Input
-                type="number"
-                value={maxScore}
-                onChange={(e) => setMaxScore(e.target.value)}
-                required
-              />
-            </div>
+          <div className="field">
+            <label htmlFor="assignment-class" className="label">
+              Kelas / Rombel
+            </label>
+            <select
+              id="assignment-class"
+              value={className}
+              onChange={(e) => setClassName(e.target.value)}
+              disabled={subjects.length === 0}
+              className="select"
+            >
+              {classes.map((cls) => (
+                <option key={cls.id || cls.name} value={cls.name}>
+                  Kelas {cls.name}
+                </option>
+              ))}
+            </select>
           </div>
 
-          <div className="space-y-1">
-            <label className="text-xs font-bold text-neutral-800">Instruksi Pengerjaan</label>
+          <Input
+            label="Tenggat Waktu"
+            id="assignment-due-date"
+            type="datetime-local"
+            value={dueDate}
+            onChange={(e) => setDueDate(e.target.value)}
+            required
+          />
+
+          <Input
+            label="Nilai Maksimal"
+            id="assignment-max-score"
+            type="number"
+            value={maxScore}
+            onChange={(e) => setMaxScore(e.target.value)}
+            required
+          />
+
+          <div className="field field-full">
+            <label htmlFor="assignment-description" className="label">
+              Instruksi Pengerjaan
+            </label>
             <textarea
+              id="assignment-description"
               rows={3}
               placeholder="Jelaskan petunjuk pengerjaan dan format berkas yang diminta..."
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              className="w-full text-xs p-2.5 rounded-[8px] border border-neutral-300 focus:outline-hidden focus:border-primary-500"
+              className="textarea"
             />
           </div>
 
           {/* Upload Berkas / Lembar Kerja Guru */}
-          <div className="space-y-2 p-3.5 rounded-xl bg-neutral-50 border border-neutral-200">
-            <div className="flex items-center justify-between">
-              <label className="text-xs font-bold text-neutral-800 flex items-center gap-1.5">
-                <span>📎</span>
-                <span>Upload Berkas / Lembar Kerja (LKPD / PDF / Dokumen)</span>
-              </label>
-              <span className="text-[10px] text-neutral-500 font-medium">Maks. 15MB</span>
-            </div>
-
-            {attachmentUrl ? (
-              <div className="flex items-center justify-between p-2.5 rounded-lg bg-white border border-primary-200 shadow-2xs">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <span className="text-2xl">📑</span>
-                  <div className="min-w-0">
-                    <p className="text-xs font-bold text-neutral-900 truncate">
-                      {attachmentName || 'Berkas Terlampir'}
-                    </p>
-                    <p className="text-[10px] text-neutral-500">
-                      {attachmentSize || 'Siap diunduh siswa'}
-                    </p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleRemoveFile}
-                  className="text-xs text-danger-600 hover:text-danger-800 font-bold px-2 py-1 rounded hover:bg-danger-50 transition-colors"
-                >
-                  ✕ Hapus Berkas
-                </button>
+          <div className="field field-full">
+            <Tile tone="primary" className="flex flex-col gap-3">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <span className="label flex items-center gap-2">
+                  <FileText size={16} weight="duotone" aria-hidden="true" />
+                  <span>Upload Berkas / Lembar Kerja (LKPD / PDF / Dokumen)</span>
+                </span>
+                <span className="hint">Maks. 15MB</span>
               </div>
-            ) : (
-              <label className="flex flex-col items-center justify-center p-4 border-2 border-dashed border-neutral-300 hover:border-primary-400 rounded-lg bg-white cursor-pointer transition-colors group">
-                <svg className="w-6 h-6 text-neutral-400 group-hover:text-primary-500 mb-1 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
-                </svg>
-                <p className="text-xs font-semibold text-neutral-700 group-hover:text-primary-600">
-                  Klik untuk pilih berkas dari komputer / HP
-                </p>
-                <p className="text-[10px] text-neutral-400 mt-0.5">
-                  Mendukung PDF, Word (DOC/DOCX), Excel, PPT, Gambar, atau ZIP
-                </p>
-                <input
-                  type="file"
-                  onChange={handleFileUpload}
-                  accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.png,.jpg,.jpeg,.zip"
-                  className="hidden"
-                />
-              </label>
-            )}
 
-            <div className="pt-1 space-y-1">
-              <label className="text-[11px] font-semibold text-neutral-600">
-                Atau cantumkan tautan eksternal (Google Drive / Canva / YouTube):
-              </label>
+              {attachmentUrl ? (
+                <div className="kv-panel flex-row items-center justify-between flex-wrap">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <FileText size={20} weight="duotone" aria-hidden="true" />
+                    <div className="min-w-0">
+                      <div className="list-title truncate">
+                        {attachmentName || 'Berkas Terlampir'}
+                      </div>
+                      <div className="list-meta">
+                        {attachmentSize || 'Siap diunduh siswa'}
+                      </div>
+                    </div>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="danger"
+                    size="sm"
+                    onClick={handleRemoveFile}
+                    startIcon={<Trash size={14} weight="duotone" aria-hidden="true" />}
+                  >
+                    Hapus Berkas
+                  </Button>
+                </div>
+              ) : (
+                <label className="dropzone">
+                  <CloudArrowUp size={24} weight="duotone" aria-hidden="true" />
+                  <span className="list-title">
+                    Klik untuk pilih berkas dari komputer / HP
+                  </span>
+                  <span className="hint">
+                    Mendukung PDF, Word (DOC/DOCX), Excel, PPT, Gambar, atau ZIP
+                  </span>
+                  <input
+                    type="file"
+                    onChange={handleFileUpload}
+                    accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.png,.jpg,.jpeg,.zip"
+                    className="hidden"
+                  />
+                </label>
+              )}
+
               <Input
+                label="Atau cantumkan tautan eksternal (Google Drive / Canva / YouTube)"
+                id="assignment-external-link"
                 type="url"
                 placeholder="https://drive.google.com/file/d/... atau https://canva.com/..."
                 value={externalLink}
                 onChange={(e) => setExternalLink(e.target.value)}
-                className="text-xs"
               />
-            </div>
-          </div>
-
-          <div className="flex flex-col-reverse sm:flex-row items-center justify-end gap-2 pt-3 border-t border-neutral-100">
-            <Button
-              type="button"
-              variant="outline"
-              size="md"
-              className="w-full sm:w-auto min-h-[42px]"
-              disabled={isSubmitting}
-              onClick={() => setIsCreateModalOpen(false)}
-            >
-              Batal
-            </Button>
-            <Button
-              type="submit"
-              variant="primary"
-              size="md"
-              className="w-full sm:w-auto min-h-[42px] font-bold"
-              loading={isSubmitting}
-              disabled={isSubmitting || subjects.length === 0}
-            >
-              {editingAssignmentId ? 'Simpan Perubahan' : 'Simpan & Terbitkan Tugas'}
-            </Button>
+            </Tile>
           </div>
         </form>
       </Modal>
@@ -692,27 +780,38 @@ export default function TeacherAssignmentsManagementPage() {
             : ''
         }
         size="lg"
+        footerActions={
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => {
+              setActiveGradingAssignment(null);
+              setSelectedSub(null);
+            }}
+          >
+            Tutup
+          </Button>
+        }
       >
-        <div className="space-y-4">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs">
+        <div className="flex flex-col gap-4">
+          <div className="overflow-x-auto border border-[var(--border)] rounded-[var(--radius-card)]">
+            <table className="table">
               <thead>
-                <tr className="bg-neutral-50 text-neutral-500 font-bold border-b border-neutral-200 uppercase text-[10px]">
-                  <th className="py-2.5 px-3">Nama Siswa</th>
-                  <th className="py-2.5 px-3">Waktu Kumpul</th>
-                  <th className="py-2.5 px-3">Jawaban / Berkas</th>
-                  <th className="py-2.5 px-3 text-center">Nilai</th>
-                  <th className="py-2.5 px-3 text-right">Aksi</th>
+                <tr>
+                  <th>Nama Siswa</th>
+                  <th>Waktu Kumpul</th>
+                  <th>Jawaban / Berkas</th>
+                  <th className="text-center">Nilai</th>
+                  <th className="text-right">Aksi</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-neutral-100">
+              <tbody>
                 {submissionsList.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="py-10 text-center">
-                      <div className="flex flex-col items-center justify-center space-y-1.5 text-neutral-400">
-                        <span className="text-3xl">📭</span>
-                        <p className="text-xs font-bold text-neutral-700">Belum Ada Pengumpulan Tugas</p>
-                        <p className="text-[11px] text-neutral-400 max-w-sm">
+                    <td colSpan={5}>
+                      <div className="kv-panel items-center text-center py-8 space-y-1">
+                        <div className="list-title">Belum Ada Pengumpulan Tugas</div>
+                        <p className="list-meta mt-1 m-0">
                           Siswa di Kelas {activeGradingAssignment?.className || ''} belum ada yang mengumpulkan lembar jawaban untuk tugas ini.
                         </p>
                       </div>
@@ -720,46 +819,48 @@ export default function TeacherAssignmentsManagementPage() {
                   </tr>
                 ) : (
                   submissionsList.map((sub) => (
-                    <tr key={sub.id} className="hover:bg-neutral-50/80">
-                      <td className="py-2.5 px-3 font-semibold text-neutral-900">
-                        {sub.studentName}
-                        {sub.nisn && <span className="block text-[10px] text-neutral-400 font-normal">NISN: {sub.nisn}</span>}
+                    <tr key={sub.id} className="is-hover">
+                      <td>
+                        <div className="list-title">{sub.studentName}</div>
+                        {sub.nisn && <div className="list-meta">NISN: {sub.nisn}</div>}
                       </td>
-                      <td className="py-2.5 px-3 text-neutral-500">
-                        {sub.submittedAt
-                          ? `${new Date(sub.submittedAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })} WIB`
-                          : '-'}
+                      <td className="whitespace-nowrap">
+                        <span className="list-meta">
+                          {sub.submittedAt
+                            ? `${new Date(sub.submittedAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })} WIB`
+                            : '-'}
+                        </span>
                       </td>
-                      <td className="py-2.5 px-3">
-                        <p className="text-[11px] text-neutral-700 line-clamp-2">{sub.notes || '-'}</p>
+                      <td>
+                        <p className="list-meta line-clamp-2 m-0">{sub.notes || '-'}</p>
                         {sub.fileUrl && (
-                          <a
+                          <Button
+                            variant="ghost"
+                            size="sm"
                             href={sub.fileUrl}
-                            target="_blank"
-                            rel="noreferrer"
+                            external
                             download={sub.fileName || 'berkas-tugas-siswa'}
-                            className="inline-flex items-center gap-1 text-[11px] text-primary-600 hover:text-primary-800 font-bold mt-1 bg-primary-50 px-2 py-0.5 rounded border border-primary-100"
+                            className="mt-1"
+                            startIcon={<DownloadSimple size={14} weight="duotone" aria-hidden="true" />}
                           >
-                            📎 {sub.fileName || 'Unduh / Lihat Berkas Siswa'}
-                          </a>
+                            {sub.fileName || 'Unduh / Lihat Berkas Siswa'}
+                          </Button>
                         )}
                       </td>
-                      <td className="py-2.5 px-3 text-center">
+                      <td className="text-center whitespace-nowrap">
                         {sub.score !== null && sub.score !== undefined ? (
-                          <span className="font-bold text-success-700 bg-success-50 border border-success-200 px-2.5 py-0.5 rounded-[999px]">
-                            {sub.score} Poin
-                          </span>
+                          <Badge tone="success">{sub.score} Poin</Badge>
                         ) : (
-                          <span className="text-neutral-400 font-medium">Belum Dinilai</span>
+                          <Badge tone="warning">Belum Dinilai</Badge>
                         )}
                       </td>
-                      <td className="py-2.5 px-3 text-right">
+                      <td className="text-right whitespace-nowrap">
                         <Button
-                          variant="primary"
-                          size="xs"
+                          variant="secondary"
+                          size="sm"
                           onClick={() => {
                             setSelectedSub(sub);
-                            setGradeScore(sub.score || '');
+                            setGradeScore(sub.score ?? '');
                             setGradeFeedback(sub.feedback || '');
                           }}
                         >
@@ -775,24 +876,28 @@ export default function TeacherAssignmentsManagementPage() {
 
           {/* Sub-form input nilai */}
           {selectedSub && (
-            <form onSubmit={handleSaveGrade} className="p-4 rounded-[8px] bg-neutral-50 border border-neutral-200 space-y-3">
-              <div className="flex items-center justify-between">
-                <h4 className="text-xs font-bold text-neutral-900">
-                  Formulir Penilaian: {selectedSub.studentName}
-                </h4>
-                <button
-                  type="button"
-                  onClick={() => setSelectedSub(null)}
-                  className="text-neutral-400 hover:text-neutral-700 text-xs"
-                >
-                  ✕
-                </button>
-              </div>
+            <form onSubmit={handleSaveGrade}>
+              <Tile tone="info" className="flex flex-col gap-4">
+                <div className="card-head">
+                  <h4 className="card-title">
+                    Formulir Penilaian: {selectedSub.studentName}
+                  </h4>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setSelectedSub(null)}
+                    aria-label="Tutup formulir penilaian"
+                    className="btn-icon"
+                  >
+                    <X size={16} weight="bold" aria-hidden="true" />
+                  </Button>
+                </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <label className="text-xs font-bold text-neutral-700">Skor / Nilai (0-100)</label>
+                <div className="form">
                   <Input
+                    label="Skor / Nilai (0-100)"
+                    id="grade-score"
                     type="number"
                     min="0"
                     max="100"
@@ -801,38 +906,24 @@ export default function TeacherAssignmentsManagementPage() {
                     onChange={(e) => setGradeScore(e.target.value)}
                     required
                   />
-                </div>
-                <div className="space-y-1">
-                  <label className="text-xs font-bold text-neutral-700">Umpan Balik Guru (Feedback)</label>
                   <Input
+                    label="Umpan Balik Guru (Feedback)"
+                    id="grade-feedback"
                     type="text"
                     placeholder="Bagus sekali, perbaiki penjelasan langkah 2..."
                     value={gradeFeedback}
                     onChange={(e) => setGradeFeedback(e.target.value)}
                   />
                 </div>
-              </div>
 
-              <div className="flex justify-end gap-2 pt-1">
-                <Button type="submit" variant="primary" size="md" className="w-full sm:w-auto font-bold">
-                  Simpan Nilai Siswa
-                </Button>
-              </div>
+                <div className="actions justify-end">
+                  <Button type="submit" variant="primary" size="md" className="w-full sm:w-auto">
+                    Simpan Nilai Siswa
+                  </Button>
+                </div>
+              </Tile>
             </form>
           )}
-
-          <div className="flex justify-end pt-2 border-t border-neutral-100">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                setActiveGradingAssignment(null);
-                setSelectedSub(null);
-              }}
-            >
-              Tutup
-            </Button>
-          </div>
         </div>
       </Modal>
 

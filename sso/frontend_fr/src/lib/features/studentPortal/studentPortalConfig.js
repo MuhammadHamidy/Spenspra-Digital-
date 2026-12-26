@@ -11,10 +11,22 @@ export const STUDENT_PORTAL_TABS = [
     description: 'Ringkasan profil belajar, pintasan Spenspra Belajar & ujian CBT, serta grafik performa belajar.',
   },
   {
+    key: 'profil',
+    label: 'Informasi Pribadi',
+    shortLabel: 'Informasi Pribadi',
+    description: 'Data diri lengkap siswa serta dashboard perkembangan nilai akhir setiap semester selama bersekolah.',
+  },
+  {
     key: 'jadwal',
     label: 'Jadwal Pelajaran',
     shortLabel: 'Jadwal',
     description: 'Jadwal pelajaran Senin–Sabtu sesuai rombel kelas aktif beserta nama guru mapel pengampu.',
+  },
+  {
+    key: 'jurnal',
+    label: 'Jurnal Pembelajaran',
+    shortLabel: 'Jurnal Pembelajaran',
+    description: 'Catatan pembelajaran dari guru dan status kehadiran Anda tiap pertemuan. Pilih tanggal, minggu, atau bulan sebelumnya.',
   },
   {
     key: 'kalender',
@@ -35,6 +47,12 @@ export const STUDENT_PORTAL_TABS = [
     description: 'Rekap Tugas, Keaktifan, Ulangan Harian, UTS, UAS, hingga TKA per mata pelajaran.',
   },
   {
+    key: 'sikap',
+    label: 'Jurnal Penilaian Sikap',
+    shortLabel: 'Jurnal Sikap',
+    description: 'Catatan observasi sikap spiritual & sosial dari guru secara langsung beserta apresiasi atau tindak lanjut.',
+  },
+  {
     key: 'pelanggaran',
     label: 'Poin Pelanggaran',
     shortLabel: 'Ketertiban',
@@ -42,9 +60,15 @@ export const STUDENT_PORTAL_TABS = [
   },
   {
     key: 'prestasi',
-    label: 'Catatan Prestasi',
+    label: 'Catatan & Pendaftaran Prestasi',
     shortLabel: 'Prestasi',
-    description: 'Daftar kejuaraan, penghargaan akademik/non-akademik, dan sertifikat terverifikasi.',
+    description: 'Ajukan prestasi baru untuk disetujui guru/kesiswaan atau pantau daftar kejuaraan terverifikasi.',
+  },
+  {
+    key: 'ekskul',
+    label: 'Ekstrakurikuler',
+    shortLabel: 'Ekstrakurikuler',
+    description: 'Lihat pembina & guru ekstrakurikuler, daftar kegiatan baru, dan kelola keanggotaan aktifmu.',
   },
   {
     key: 'bk',
@@ -134,11 +158,13 @@ function getRaporApiBases() {
       bases.push(`${protocol}//rapor.spenspra.sch.id/api`);
     }
     if (hostname.includes('localhost') || hostname === '127.0.0.1') {
+      bases.push('http://localhost:8082/api');
       bases.push('http://localhost:8080/api');
       bases.push('http://rapor.localhost/api');
       bases.push(`${origin}/api/rapor`);
     }
   }
+  bases.push('http://localhost:8082/api');
   bases.push('http://localhost:8080/api');
   return [...new Set(bases.map((b) => String(b || '').replace(/\/+$/, '')).filter(Boolean))];
 }
@@ -193,6 +219,46 @@ export async function fetchMyStudentGradeRecap({
   }
 
   return { subjects: [], trend: [], summary: null, kkm: Number(kkm) || 75, unavailable: true };
+}
+
+/**
+ * Mengambil riwayat perkembangan nilai akhir siswa per semester selama bersekolah di SMPN 1 Prambon.
+ */
+export async function fetchMyStudentSemesterHistory({
+  nisn = '',
+  className = '',
+  kkm = 75,
+} = {}) {
+  const token = tokenStorage.getToken();
+  if (!token) {
+    return { semesters: [], cumulative_average: null, total_semesters: 0, kkm: Number(kkm) || 75 };
+  }
+
+  const qs = new URLSearchParams();
+  if (nisn && nisn !== '-') qs.set('nisn', nisn);
+  if (className && className !== '-') qs.set('class_name', className);
+  if (kkm) qs.set('kkm', String(kkm));
+  const query = qs.toString();
+
+  for (const base of getRaporApiBases()) {
+    try {
+      const res = await fetch(`${base}/grades/components/student/me/history${query ? `?${query}` : ''}`, {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+      });
+      if (!res.ok) continue;
+      const json = await res.json();
+      if (json?.success && json.data) {
+        return json.data;
+      }
+    } catch {
+      // Coba kandidat API berikutnya
+    }
+  }
+  return { semesters: [], cumulative_average: null, total_semesters: 0, kkm: Number(kkm) || 75 };
 }
 
 function getKesiswaanApiBases() {

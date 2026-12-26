@@ -217,6 +217,12 @@ func (r *stubQuotaRepo) DeleteTemplate(context.Context, string) error { return n
 func (r *stubQuotaRepo) ListTeacherSchedules(context.Context, string, string, string, string) ([]domain.TeacherScheduleRow, error) {
 	return nil, nil
 }
+func (r *stubQuotaRepo) ListScheduleTeachers(context.Context, string, string) ([]domain.TeacherIdentity, error) {
+	return nil, nil
+}
+func (r *stubQuotaRepo) ListDistinctAcademicYears(context.Context) ([]string, error) {
+	return nil, nil
+}
 func (r *stubQuotaRepo) ListAISessions(context.Context, string, string, string, int) ([]domain.AISession, error) {
 	return nil, nil
 }

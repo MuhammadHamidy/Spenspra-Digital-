@@ -1,13 +1,17 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import Link from 'next/link';
+import { ArrowLeft, Key, UserCircle } from '@phosphor-icons/react';
 import { useAuth } from '@/lib/features/auth/presentation/useAuth';
 import { getDefaultLandingPath } from '@/lib/access/portalAccess';
 import { tokenStorage } from '@/lib/common/tokenStorage';
 import { accountApiAdapter } from '@/lib/features/auth/infrastructure/accountApiAdapter';
-import Button from '@/components/Button';
-import Card from '@/components/Card';
+import {
+  Badge,
+  Button,
+  PageHeader,
+  Panel,
+} from '@/components/ui';
 
 export default function ProfilePage() {
   const { user } = useAuth();
@@ -141,128 +145,102 @@ export default function ProfilePage() {
   const homeHref = getDefaultLandingPath(user) || '/';
 
   return (
-    <div className="space-y-6 font-sans">
-      <div>
-        <Link
-          href={homeHref}
-          className="inline-flex items-center gap-2 rounded-md border border-neutral-300 bg-neutral-50 px-3.5 py-2 text-xs font-semibold text-neutral-1000 shadow-sm hover:bg-neutral-100 transition"
-        >
-          <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" d="M19 12H5m5-5l-5 5 5 5" />
-          </svg>
-          <span>Kembali ke Menu Utama</span>
-        </Link>
-      </div>
-
-      {/* Header Card */}
-      <div className="rounded-lg border border-neutral-300 bg-neutral-50 p-5 sm:p-6 shadow-md">
-        <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-primary-100 text-primary-800 border border-primary-300 mb-2">
-          Akun &amp; Keamanan SSO
-        </span>
-        <h1 className="text-[22px] sm:text-[28px] font-bold leading-[1.3] text-neutral-1000">
-          Profil Akun &amp; Pengaturan Sandi
-        </h1>
-        <p className="text-xs text-neutral-700 mt-1">
-          Informasi identitas pengguna, penugasan mata pelajaran, dan pengaturan kata sandi.
-        </p>
-      </div>
+    <div className="page space-y-6">
+      <PageHeader
+        backAction={
+          <Button
+            variant="secondary"
+            size="sm"
+            href={homeHref}
+            startIcon={<ArrowLeft size={16} weight="bold" aria-hidden="true" />}
+          >
+            Kembali ke Menu Utama
+          </Button>
+        }
+        badge="Akun & Keamanan SSO"
+        category="akun"
+        title="Profil Akun & Pengaturan Sandi"
+        keyword="Profil"
+        subtitle="Informasi identitas pengguna, penugasan mata pelajaran, dan pengaturan kata sandi."
+      />
 
       {/* Alert Banner */}
       {statusMessage && (
         <div
-          className={`p-3.5 rounded-lg text-xs font-semibold border ${
-            statusMessage.type === 'success'
-              ? 'bg-success-50 border-success-300 text-success-800'
-              : 'bg-danger-50 border-danger-300 text-danger-500'
+          className={`alert ${
+            statusMessage.type === 'success' ? 'alert-success' : 'alert-danger'
           }`}
         >
-          {statusMessage.text}
+          <span>{statusMessage.text}</span>
         </div>
       )}
 
       {/* Main Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-start">
         {/* Left Column: Identitas */}
-        <div className="space-y-4">
-          <Card className="text-center p-6 space-y-4 rounded-lg border border-neutral-300 bg-neutral-50 shadow-md">
-            <div className="w-20 h-20 rounded-full bg-primary-100 text-primary-700 border border-primary-300 font-bold text-2xl flex items-center justify-center mx-auto">
-              {profile.fullName?.charAt(0) || 'G'}
-            </div>
-
-            <div>
-              <h2 className="text-base font-bold text-neutral-1000">
-                {profile.fullName || 'Nama Pengguna'}
-              </h2>
-              <p className="text-xs text-neutral-700 mt-0.5 tabular-nums">
-                NIP / NISN: {profile.nip}
-              </p>
-              <span className="inline-block mt-2 px-3 py-0.5 rounded-full bg-primary-100 border border-primary-300 text-xs font-semibold text-primary-800">
-                {profile.roleName || 'Civitas'}
-              </span>
-            </div>
-
-            <div className="pt-4 border-t border-neutral-300 text-left space-y-2 text-xs">
-              <div className="flex justify-between gap-2">
-                <span className="text-neutral-700">Username:</span>
-                <span className="font-semibold text-neutral-1000">@{profile.username}</span>
+        <div>
+          <Panel
+            title={profile.fullName || 'Nama Pengguna'}
+            subtitle={`NIP / NISN: ${profile.nip}`}
+            icon={<UserCircle size={20} weight="duotone" />}
+            badges={<Badge category="data">{profile.roleName || 'Civitas'}</Badge>}
+          >
+            <div className="kv-panel">
+              <div className="kv-row">
+                <span className="list-meta">Inisial:</span>
+                <Badge category="akademik">{profile.fullName?.charAt(0) || 'G'}</Badge>
               </div>
-              <div className="flex justify-between gap-2">
-                <span className="text-neutral-700">No. Telepon:</span>
-                <span className="font-semibold text-neutral-1000 tabular-nums">{profile.phone || '-'}</span>
+              <div className="kv-row">
+                <span className="list-meta">Username:</span>
+                <span className="list-title">@{profile.username}</span>
               </div>
-              <div className="flex justify-between gap-2">
-                <span className="text-neutral-700">Email:</span>
-                <span className="font-semibold text-neutral-1000 truncate">{profile.email || '-'}</span>
+              <div className="kv-row">
+                <span className="list-meta">No. Telepon:</span>
+                <span className="list-title">{profile.phone || '-'}</span>
+              </div>
+              <div className="kv-row">
+                <span className="list-meta">Email:</span>
+                <span className="list-title truncate">{profile.email || '-'}</span>
               </div>
             </div>
-          </Card>
+          </Panel>
         </div>
 
         {/* Right Column: Edit Profile & Password Form */}
         <div className="md:col-span-2">
-          <Card className="p-6 space-y-5 rounded-lg border border-neutral-300 bg-neutral-50 shadow-md">
-            <div>
-              <h3 className="text-[18px] sm:text-[20px] font-bold text-neutral-1000">
-                Ubah Informasi Profil &amp; Kata Sandi
-              </h3>
-              <p className="text-xs text-neutral-700 mt-0.5">
-                Kosongkan bagian kata sandi jika Anda hanya ingin memperbarui informasi kontak.
-              </p>
-            </div>
-
-            <form onSubmit={handleSubmit} className="space-y-4 text-xs">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                <div>
-                  <label className="block text-xs font-semibold text-neutral-800 mb-1">
-                    Nama Lengkap
-                  </label>
+          <Panel
+            title="Ubah Informasi Profil & Kata Sandi"
+            subtitle="Kosongkan bagian kata sandi jika Anda hanya ingin memperbarui informasi kontak."
+            icon={<Key size={20} weight="duotone" />}
+            className="space-y-5"
+          >
+            <form onSubmit={handleSubmit} className="form space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="field">
+                  <label className="label">Nama Lengkap</label>
                   <input
                     type="text"
                     required
                     value={form.fullName}
                     onChange={(e) => setForm({ ...form, fullName: e.target.value })}
-                    className="w-full bg-neutral-50 border border-neutral-300 rounded-sm px-3 py-2 text-xs text-neutral-1000 focus:outline-none focus:ring-2 focus:ring-primary-100 focus:border-primary-500"
+                    className="input"
                   />
                 </div>
 
-                <div>
-                  <label className="block text-xs font-semibold text-neutral-800 mb-1">
-                    Nomor WhatsApp / HP
-                  </label>
+                <div className="field">
+                  <label className="label">Nomor WhatsApp / HP</label>
                   <input
                     type="text"
                     value={form.phone}
                     onChange={(e) => setForm({ ...form, phone: e.target.value })}
                     placeholder="08123456789"
-                    className="w-full bg-neutral-50 border border-neutral-300 rounded-sm px-3 py-2 text-xs text-neutral-1000 focus:outline-none focus:ring-2 focus:ring-primary-100 focus:border-primary-500 tabular-nums"
+                    className="input"
                   />
                 </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-neutral-800 mb-1">
-                  Username Akun
-                </label>
+              <div className="field">
+                <label className="label">Username Akun</label>
                 <input
                   type="text"
                   required
@@ -273,82 +251,70 @@ export default function ProfilePage() {
                       username: e.target.value.toLowerCase().replace(/\s+/g, '_'),
                     })
                   }
-                  className="w-full bg-neutral-50 border border-neutral-300 rounded-sm px-3 py-2 text-xs text-neutral-1000 focus:outline-none focus:ring-2 focus:ring-primary-100 focus:border-primary-500"
+                  className="input"
                 />
               </div>
 
-              <div className="pt-4 border-t border-neutral-300 space-y-3.5">
-                <h4 className="text-xs font-bold text-neutral-1000">
-                  Ganti Kata Sandi (Opsional)
-                </h4>
+              <div className="kv-panel space-y-3.5">
+                <h4 className="list-title m-0">Ganti Kata Sandi (Opsional)</h4>
 
-                <div>
-                  <label className="block text-xs font-semibold text-neutral-700 mb-1">
-                    Kata Sandi Lama
-                  </label>
+                <div className="field">
+                  <label className="label">Kata Sandi Lama</label>
                   <input
                     type={showPassword ? 'text' : 'password'}
                     value={form.oldPassword}
                     onChange={(e) => setForm({ ...form, oldPassword: e.target.value })}
                     placeholder="Masukkan kata sandi saat ini"
-                    className="w-full bg-neutral-50 border border-neutral-300 rounded-sm px-3 py-2 text-xs text-neutral-1000 focus:outline-none focus:ring-2 focus:ring-primary-100 focus:border-primary-500"
+                    className="input"
                   />
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                  <div>
-                    <label className="block text-xs font-semibold text-neutral-700 mb-1">
-                      Kata Sandi Baru
-                    </label>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="field">
+                    <label className="label">Kata Sandi Baru</label>
                     <input
                       type={showPassword ? 'text' : 'password'}
                       value={form.newPassword}
                       onChange={(e) => setForm({ ...form, newPassword: e.target.value })}
                       placeholder="Minimal 6 karakter"
-                      className="w-full bg-neutral-50 border border-neutral-300 rounded-sm px-3 py-2 text-xs text-neutral-1000 focus:outline-none focus:ring-2 focus:ring-primary-100 focus:border-primary-500"
+                      className="input"
                     />
                   </div>
 
-                  <div>
-                    <label className="block text-xs font-semibold text-neutral-700 mb-1">
-                      Ulangi Kata Sandi Baru
-                    </label>
+                  <div className="field">
+                    <label className="label">Ulangi Kata Sandi Baru</label>
                     <input
                       type={showPassword ? 'text' : 'password'}
                       value={form.confirmPassword}
                       onChange={(e) => setForm({ ...form, confirmPassword: e.target.value })}
                       placeholder="Konfirmasi kata sandi"
-                      className="w-full bg-neutral-50 border border-neutral-300 rounded-sm px-3 py-2 text-xs text-neutral-1000 focus:outline-none focus:ring-2 focus:ring-primary-100 focus:border-primary-500"
+                      className="input"
                     />
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <label htmlFor="showPass" className="check">
                   <input
                     type="checkbox"
                     id="showPass"
                     checked={showPassword}
                     onChange={(e) => setShowPassword(e.target.checked)}
-                    className="rounded border-neutral-300 text-primary-500"
                   />
-                  <label htmlFor="showPass" className="text-xs text-neutral-700 cursor-pointer">
-                    Tampilkan karakter kata sandi
-                  </label>
-                </div>
+                  <span>Tampilkan karakter kata sandi</span>
+                </label>
               </div>
 
-              <div className="pt-2">
+              <div className="actions justify-end pt-2">
                 <Button
                   type="submit"
                   variant="primary"
-                  size="md"
                   loading={saving}
                 >
-                  Simpan Perubahan
+                  {saving ? 'Menyimpan...' : 'Simpan Perubahan'}
                 </Button>
               </div>
             </form>
-          </Card>
+          </Panel>
         </div>
       </div>
     </div>

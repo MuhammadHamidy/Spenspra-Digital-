@@ -22,6 +22,7 @@ type SessionUser struct {
 	Role      string `json:"role"`
 	ClassName string `json:"class_name"`
 	NISN      string `json:"nisn"`
+	NIP       string `json:"nip"`
 }
 
 func SessionUserFromClaims(claims jwt.MapClaims) SessionUser {
@@ -42,6 +43,7 @@ func SessionUserFromClaims(claims jwt.MapClaims) SessionUser {
 	}
 	className := strClaim("class_name")
 	nisn := strClaim("nisn")
+	nip := strClaim("nip", "nim_nip")
 
 	return SessionUser{
 		ID:        sub,
@@ -50,6 +52,7 @@ func SessionUserFromClaims(claims jwt.MapClaims) SessionUser {
 		Role:      normalizeSSORole(username, roleName),
 		ClassName: className,
 		NISN:      nisn,
+		NIP:       nip,
 	}
 }
 
@@ -188,6 +191,7 @@ func (a *AuthMiddleware) RegisterSessionRoutes(app *fiber.App, ssoClient *ssocli
 			Role:      ActorRole(c),
 			ClassName: ActorClassName(c),
 			NISN:      ActorNISN(c),
+			NIP:       ActorNIP(c),
 		}
 		return c.JSON(fiber.Map{
 			"success": true,

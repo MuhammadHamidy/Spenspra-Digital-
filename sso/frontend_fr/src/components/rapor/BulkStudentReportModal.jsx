@@ -28,8 +28,8 @@ export function generateSingleStudentSectionHTML({
   const displayTeacherNip = teacherNip || student?.homeroom_nip || '-';
 
   const period = getSchoolAcademicPeriod();
-  const displayAcademicYear = academicYear || period?.year || '2025/2026';
-  const displaySemester = (semester || period?.semester || 'GENAP').toUpperCase();
+  const displayAcademicYear = academicYear || period.year;
+  const displaySemester = (semester || period.semester).toUpperCase();
 
   let effectiveFormat = endorsementFormat;
   if (!effectiveFormat || effectiveFormat === 'AUTO') {
@@ -285,8 +285,8 @@ export function generateBulkPrintableHTML({
   const activeSubjects = subjects || getOrderedRaporSubjects();
 
   const period = getSchoolAcademicPeriod();
-  const displayAcademicYear = academicYear || period?.year || '2025/2026';
-  const displaySemester = (semester || period?.semester || 'GENAP').toUpperCase();
+  const displayAcademicYear = academicYear || period.year;
+  const displaySemester = (semester || period.semester).toUpperCase();
 
   const sectionsHTML = students
     .map((student, idx) =>
@@ -477,8 +477,8 @@ export default function BulkStudentReportModal({
   semester = '',
 }) {
   const period = getSchoolAcademicPeriod();
-  const activeAcademicYear = academicYear || period?.year || '2025/2026';
-  const activeSemester = (semester || period?.semester || 'GENAP').toUpperCase();
+  const activeAcademicYear = academicYear || period.year;
+  const activeSemester = (semester || period.semester).toUpperCase();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedStudentIds, setSelectedStudentIds] = useState(() =>
@@ -630,27 +630,25 @@ export default function BulkStudentReportModal({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 md:p-6 bg-slate-900/50 backdrop-blur-xs overflow-y-auto">
-      <div className="relative w-full max-w-6xl h-[92vh] sm:h-[88vh] bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden flex flex-col my-auto">
+    <div className="modal-overlay">
+      <div className="modal modal-xl h-[92vh] sm:h-[88vh]">
         {/* Header */}
-        <header className="flex-shrink-0 bg-white px-5 sm:px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-4">
+        <header className="modal-head shrink-0">
           <div>
-            <h2 className="text-base sm:text-lg font-bold text-slate-900 leading-tight">
-              Cetak Rapor Kelas {selectedClass}
-            </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <h2 className="page-title">Cetak Rapor Kelas {selectedClass}</h2>
+            <p className="modal-subtitle">
               Tahun Ajaran {activeAcademicYear} • Semester {activeSemester}
             </p>
           </div>
 
-          <div className="flex items-center gap-3">
-            <span className="hidden sm:inline-flex items-center text-xs font-semibold px-3 py-1.5 rounded-lg bg-blue-50 text-[#193D9B] border border-blue-100">
+          <div className="actions">
+            <span className="badge badge-primary hidden sm:inline-flex">
               {studentsToPrint.length} dari {totalStudents} Siswa Terpilih
             </span>
             <button
               type="button"
               onClick={onClose}
-              className="w-8 h-8 flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer text-base"
+              className="btn btn-ghost btn-sm"
               title="Tutup"
             >
               ✕
@@ -659,87 +657,73 @@ export default function BulkStudentReportModal({
         </header>
 
         {/* Workspace Body */}
-        <div className="flex-1 flex flex-col lg:flex-row overflow-hidden">
+        <div className="flex-1 flex flex-col lg:flex-row overflow-hidden min-h-0">
           {/* Left Column: Pengaturan */}
-          <aside className="w-full lg:w-80 xl:w-88 bg-slate-50/60 border-r border-slate-200 flex flex-col justify-between overflow-y-auto flex-shrink-0">
-            <div className="p-5 space-y-4">
+          <aside className="w-full lg:w-80 shrink-0 p-5 flex flex-col justify-between gap-4 overflow-y-auto">
+            <div className="space-y-4">
               {/* Ukuran Kertas */}
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                  Ukuran Kertas
-                </label>
+              <div className="field">
+                <label className="label">Ukuran Kertas</label>
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
                     onClick={() => setPaperSize('A4')}
-                    className={`py-2 px-3 rounded-xl border text-xs font-semibold transition cursor-pointer text-center ${
-                      paperSize === 'A4'
-                        ? 'bg-blue-50 border-[#193D9B] text-[#193D9B] ring-1 ring-[#193D9B]'
-                        : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
-                    }`}
+                    className={`choice-card ${paperSize === 'A4' ? 'is-active' : ''}`}
                   >
-                    A4 (Standar)
+                    <span className="list-title">A4 (Standar)</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setPaperSize('F4')}
-                    className={`py-2 px-3 rounded-xl border text-xs font-semibold transition cursor-pointer text-center ${
-                      paperSize === 'F4'
-                        ? 'bg-blue-50 border-[#193D9B] text-[#193D9B] ring-1 ring-[#193D9B]'
-                        : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
-                    }`}
+                    className={`choice-card ${paperSize === 'F4' ? 'is-active' : ''}`}
                   >
-                    F4 / Folio
+                    <span className="list-title">F4 / Folio</span>
                   </button>
                 </div>
               </div>
 
               {/* Tanggal Cetak */}
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                  Tanggal Cetak
-                </label>
+              <div className="field">
+                <label className="label">Tanggal Cetak</label>
                 <input
                   type="text"
                   value={reportDate}
                   onChange={(e) => setReportDate(e.target.value)}
                   placeholder="Contoh: 31 Oktober 2026"
-                  className="w-full px-3 py-2 text-xs font-medium rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-[#193D9B] text-slate-800"
+                  className="input"
                 />
               </div>
 
               {/* Format Pengesahan */}
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                  Pengesahan
-                </label>
+              <div className="field">
+                <label className="label">Pengesahan</label>
                 <select
                   value={endorsementFormat}
                   onChange={(e) => setEndorsementFormat(e.target.value)}
-                  className="w-full px-3 py-2 text-xs font-medium rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-[#193D9B] text-slate-800 cursor-pointer"
+                  className="select"
                 >
-                  <option value="STANDARD">Format Standar (Wali Kelas & Orang Tua)</option>
+                  <option value="STANDARD">Format Standar (Wali Kelas &amp; Orang Tua)</option>
                   <option value="KEPSEK">Pengesahan Kepala Sekolah</option>
                   <option value="ADMIN">Pengesahan Administrator / TU</option>
                 </select>
               </div>
 
               {/* Info Wali Kelas */}
-              <div className="pt-3 border-t border-slate-200 text-xs flex justify-between items-center text-slate-600">
-                <span className="font-medium">Wali Kelas:</span>
-                <span className="font-semibold text-slate-800 truncate max-w-[170px]" title={teacherName || 'Wali Kelas'}>
+              <div className="doc-box flex justify-between items-center gap-2">
+                <span className="list-meta">Wali Kelas:</span>
+                <span className="list-title truncate max-w-[170px]" title={teacherName || 'Wali Kelas'}>
                   {teacherName || 'Wali Kelas'}
                 </span>
               </div>
             </div>
 
             {/* Actions */}
-            <div className="p-5 border-t border-slate-200 bg-white space-y-2">
+            <div className="space-y-2 pt-2">
               <button
                 type="button"
                 onClick={handleBulkPrint}
                 disabled={studentsToPrint.length === 0 || isGenerating}
-                className="w-full py-2.5 px-4 rounded-xl bg-[#193D9B] hover:bg-[#1E4DBD] text-white font-semibold text-xs shadow-xs transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                className="btn btn-primary w-full"
               >
                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
@@ -756,10 +740,10 @@ export default function BulkStudentReportModal({
                   type="button"
                   onClick={handleDownloadCombinedHTML}
                   disabled={studentsToPrint.length === 0}
-                  className="flex-1 py-2 px-3 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-medium transition flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  className="btn btn-secondary btn-sm flex-1"
                   title="Unduh berkas HTML gabungan"
                 >
-                  <svg className="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
                   </svg>
                   <span>Unduh HTML</span>
@@ -768,7 +752,7 @@ export default function BulkStudentReportModal({
                 <button
                   type="button"
                   onClick={onClose}
-                  className="py-2 px-4 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 text-xs font-medium transition cursor-pointer"
+                  className="btn btn-ghost btn-sm"
                 >
                   Batal
                 </button>
@@ -777,32 +761,24 @@ export default function BulkStudentReportModal({
           </aside>
 
           {/* Right Column: Daftar Siswa */}
-          <main className="flex-1 flex flex-col overflow-hidden bg-white">
+          <main className="flex-1 flex flex-col overflow-hidden min-h-0 p-5 space-y-4">
             {/* Filter Bar */}
-            <div className="p-4 border-b border-slate-200 space-y-3">
+            <div className="space-y-3 shrink-0">
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
                 {/* Search */}
-                <div className="relative flex-1 max-w-sm">
-                  <svg
-                    className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                  </svg>
+                <div className="flex items-center gap-2 flex-1 max-w-sm">
                   <input
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Cari siswa..."
-                    className="w-full pl-9 pr-3 py-1.5 text-xs rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#193D9B] text-slate-800 transition"
+                    className="input flex-1"
                   />
                   {searchQuery && (
                     <button
                       type="button"
                       onClick={() => setSearchQuery('')}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs font-bold"
+                      className="btn btn-ghost btn-sm shrink-0"
                     >
                       ✕
                     </button>
@@ -810,37 +786,25 @@ export default function BulkStudentReportModal({
                 </div>
 
                 {/* Filter Tabs */}
-                <div className="flex items-center gap-1.5">
+                <div className="tabs">
                   <button
                     type="button"
                     onClick={() => setFilterType('ALL')}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer ${
-                      filterType === 'ALL'
-                        ? 'bg-[#193D9B] text-white shadow-2xs'
-                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                    }`}
+                    className={`tab ${filterType === 'ALL' ? 'is-active' : ''}`}
                   >
                     Semua ({totalStudents})
                   </button>
                   <button
                     type="button"
                     onClick={() => setFilterType('COMPLETE')}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer ${
-                      filterType === 'COMPLETE'
-                        ? 'bg-[#193D9B] text-white shadow-2xs'
-                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                    }`}
+                    className={`tab ${filterType === 'COMPLETE' ? 'is-active' : ''}`}
                   >
                     Nilai Lengkap ({completeStudents})
                   </button>
                   <button
                     type="button"
                     onClick={() => setFilterType('PASSED')}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer ${
-                      filterType === 'PASSED'
-                        ? 'bg-[#193D9B] text-white shadow-2xs'
-                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                    }`}
+                    className={`tab ${filterType === 'PASSED' ? 'is-active' : ''}`}
                   >
                     Tuntas ({passedStudents})
                   </button>
@@ -848,36 +812,33 @@ export default function BulkStudentReportModal({
               </div>
 
               {/* Select All / Deselect */}
-              <div className="flex items-center justify-between text-xs text-slate-600 pt-1 border-t border-slate-100">
-                <div className="flex items-center gap-2">
+              <div className="flex items-center justify-between gap-2">
+                <div className="actions">
                   <button
                     type="button"
                     onClick={handleSelectAllVisible}
-                    className="font-semibold text-[#193D9B] hover:underline cursor-pointer"
+                    className="btn btn-ghost btn-sm"
                   >
                     Pilih Semua ({filteredStudents.length})
                   </button>
-                  <span className="text-slate-300">|</span>
                   <button
                     type="button"
                     onClick={handleDeselectAllVisible}
-                    className="font-medium text-slate-500 hover:text-red-600 hover:underline cursor-pointer"
+                    className="btn btn-ghost btn-sm"
                   >
                     Batal Pilih
                   </button>
                 </div>
 
-                <span className="text-[11px] text-slate-400">
-                  {filteredStudents.length} siswa
-                </span>
+                <span className="hint">{filteredStudents.length} siswa</span>
               </div>
             </div>
 
             {/* List */}
-            <div className="flex-1 overflow-y-auto divide-y divide-slate-100">
+            <div className="list flex-1 overflow-y-auto">
               {filteredStudents.length === 0 ? (
-                <div className="h-64 flex flex-col items-center justify-center p-8 text-center">
-                  <p className="text-xs font-semibold text-slate-500">Tidak ada siswa ditemukan</p>
+                <div className="empty">
+                  Tidak ada siswa ditemukan
                 </div>
               ) : (
                 filteredStudents.map((s, idx) => {
@@ -888,11 +849,7 @@ export default function BulkStudentReportModal({
                     <div
                       key={s.id}
                       onClick={() => handleToggleStudent(s.id)}
-                      className={`flex items-center justify-between px-4 sm:px-5 py-3 hover:bg-slate-50/80 transition-colors cursor-pointer select-none ${
-                        isChecked
-                          ? 'bg-blue-50/30 border-l-4 border-l-[#193D9B]'
-                          : 'bg-white border-l-4 border-l-transparent'
-                      }`}
+                      className="list-item cursor-pointer select-none"
                     >
                       <div className="flex items-center gap-3 min-w-0">
                         <input
@@ -900,38 +857,39 @@ export default function BulkStudentReportModal({
                           checked={isChecked}
                           onChange={() => handleToggleStudent(s.id)}
                           onClick={(e) => e.stopPropagation()}
-                          className="w-4 h-4 rounded border-slate-300 text-[#193D9B] focus:ring-[#193D9B] cursor-pointer flex-shrink-0"
+                          className="w-4 h-4 shrink-0 cursor-pointer"
                         />
-                        <span className="text-xs font-mono text-slate-400 w-5 text-center flex-shrink-0">
+                        <span className="list-meta w-6 text-center shrink-0">
                           {idx + 1}
                         </span>
                         <div className="min-w-0">
-                          <p className={`text-xs sm:text-sm font-semibold truncate ${
-                            isChecked ? 'text-slate-900 font-bold' : 'text-slate-700'
-                          }`}>
+                          <p className="list-title truncate">
                             {s.name}
                           </p>
-                          <span className="text-[11px] text-slate-400">
+                          <span className="list-meta">
                             NISN: {s.nisn || '-'}
                           </span>
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-4 flex-shrink-0 pl-2">
+                      <div className="actions shrink-0">
+                        {isChecked && (
+                          <span className="badge badge-primary">Dipilih</span>
+                        )}
                         {scoreCount >= 12 ? (
-                          <span className="text-[11px] font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-100">
+                          <span className="badge badge-success">
                             12 Mapel
                           </span>
                         ) : (
-                          <span className="text-[11px] font-medium text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-100">
+                          <span className="badge badge-warning">
                             {scoreCount}/12 Mapel
                           </span>
                         )}
                         <div className="text-right w-14">
-                          <span className="text-xs font-bold text-slate-800 block">
+                          <span className="list-title block">
                             {s.avgScore || '-'}
                           </span>
-                          <span className="text-[10px] text-slate-400 block">
+                          <span className="list-meta block">
                             Rata-rata
                           </span>
                         </div>

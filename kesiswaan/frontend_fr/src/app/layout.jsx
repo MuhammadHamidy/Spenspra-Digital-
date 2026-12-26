@@ -1,11 +1,12 @@
 import './globals.css';
+import './design-system.css';
 
 export const metadata = {
-  title: 'Kesiswaan & BK | SMP Negeri 1 Prambon',
-  description: 'Portal Layanan Kesiswaan, Ketertiban, Prestasi & Bimbingan Konseling SMP Negeri 1 Prambon',
+  title: 'Kesiswaan | SMP Negeri 1 Prambon',
+  description: 'Portal Layanan Kesiswaan, Ketertiban, Prestasi & Perangkat Pembelajaran SMP Negeri 1 Prambon',
   icons: {
-    icon: '/image/logo_prambon.png',
-    apple: '/image/logo_prambon.png',
+    icon: '/image/new_logo_prambon.png',
+    apple: '/image/new_logo_prambon.png',
   },
 };
 
@@ -20,7 +21,7 @@ export default function RootLayout({ children }) {
           rel="stylesheet"
         />
       </head>
-      <body className="antialiased bg-[#F8F9FC] text-[#172033] min-h-screen">
+      <body className="antialiased bg-[var(--bg-page)] text-[var(--text-strong)] min-h-screen">
         {children}
       </body>
     </html>

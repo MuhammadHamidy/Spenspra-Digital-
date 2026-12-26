@@ -3,16 +3,7 @@ export function getRole(user) {
 }
 
 export function isAdminRole(role) {
-  const r = String(role || '').toUpperCase();
-  return [
-    'SUPER_ADMIN',
-    'ADMIN',
-    'ADMIN_RAPOR',
-    'ADMIN_ABSENSI',
-    'ADMIN_PROKTOR',
-    'ADMIN_PERPUS',
-    'PUSTAKAWAN',
-  ].includes(r);
+  return String(role || '').toUpperCase() === 'ADMIN';
 }
 
 export function isStudentRole(role) {
@@ -20,14 +11,17 @@ export function isStudentRole(role) {
   return r === 'SISWA' || r === 'STUDENT' || r === 'ROLE-SISWA' || r.includes('SISWA');
 }
 
-export function isPrincipalRole(role) {
+export function isPrincipalRole(role, access = null) {
   const r = String(role || '').toUpperCase();
-  return r === 'KEPALA_SEKOLAH' || r.includes('KEPALA');
+  const hasKepsekPos = Array.isArray(access?.positions)
+    ? access.positions.some((p) => String(p?.position_code || '').toUpperCase() === 'KEPALA_SEKOLAH')
+    : false;
+  return hasKepsekPos || r === 'KEPALA_SEKOLAH' || r.includes('KEPALA');
 }
 
 export function isTeacherPortalRole(role) {
   const r = String(role || '').toUpperCase();
-  if (!r || isStudentRole(r) || r === 'SUPER_ADMIN') return false;
+  if (!r || isStudentRole(r) || r === 'ADMIN') return false;
   return (
     [
       'GURU',
@@ -58,13 +52,40 @@ export function getTeacherCapabilities(user, access = null) {
     ? user?.classCodes || user?.class_codes || user?.classes
     : [];
 
+  const positions = Array.isArray(access?.positions) ? access.positions : [];
+  const positionCodes = new Set(
+    positions
+      .map((p) => String(p?.position_code || '').toUpperCase().trim())
+      .filter(Boolean)
+  );
+  const hasPos = (code) => positionCodes.has(code);
+  const getPositionScope = (code) => {
+    const found = positions.find((p) => String(p?.position_code || '').toUpperCase().trim() === code);
+    return String(found?.scope_label || '').trim();
+  };
+
   return {
     role,
-    isProctor: ['PROKTOR', 'ADMIN_PROKTOR', 'KOORDINATOR_UAS', 'GURU_PROKTOR'].includes(role),
-    isWaliKelas: role === 'WALI_KELAS' || Boolean(user?.waliKelas || user?.homeroom_class),
-    isGuruBK: role === 'GURU_BK' || role.includes('BK'),
-    isGuruTatib: role === 'GURU_TATIB' || role.includes('TATIB'),
-    isKepalaSekolah: role === 'KEPALA_SEKOLAH' || role.includes('KEPALA'),
+    positions,
+    positionCodes: [...positionCodes],
+    getPositionScope,
+    isProctor:
+      ['PROKTOR', 'KOORDINATOR_UAS', 'GURU_PROKTOR'].includes(role) || hasPos('PROKTOR_UJIAN'),
+    isWaliKelas:
+      role === 'WALI_KELAS' ||
+      Boolean(user?.waliKelas || user?.homeroom_class) ||
+      hasPos('WALI_KELAS'),
+    isGuruBK: role === 'GURU_BK' || role.includes('BK') || hasPos('GURU_BK'),
+    isGuruTatib:
+      role === 'GURU_TATIB' ||
+      role.includes('TATIB') ||
+      hasPos('TIM_KETERTIBAN') ||
+      hasPos('WAKA_KESISWAAN'),
+    isWakaKurikulum: hasPos('WAKA_KURIKULUM'),
+    isWakaKesiswaan: hasPos('WAKA_KESISWAAN'),
+    isKepalaSekolah: role === 'KEPALA_SEKOLAH' || role.includes('KEPALA') || hasPos('KEPALA_SEKOLAH'),
+    isPembinaEkskul: hasPos('PEMBINA_EKSKUL'),
+    isGuruPiket: hasPos('GURU_PIKET'),
     isUnifiedAdmin: isUnifiedAdminUser(user, access),
     subjectCount: courseList.length,
     classCount: classList.length,
@@ -73,9 +94,8 @@ export function getTeacherCapabilities(user, access = null) {
 
 export function getDefaultLandingPath(user, access = null) {
   const role = getRole(user);
-  if (role === 'SUPER_ADMIN') return '/superadmin';
+  if (role === 'ADMIN') return '/superadmin';
   if (isPrincipalRole(role)) return '/kepsek';
-  if (isAdminRole(role)) return '/admin/hub';
   if (isStudentRole(role)) return '/siswa';
   if (isTeacherPortalRole(role)) return '/guru';
   if (access?.is_unified_admin) return '/admin/hub';
@@ -84,7 +104,6 @@ export function getDefaultLandingPath(user, access = null) {
 
 export function isUnifiedAdminUser(user, access = null) {
   const role = getRole(user);
-  if (role === 'SUPER_ADMIN') return true;
   if (access && typeof access.is_unified_admin === 'boolean') {
     return access.is_unified_admin;
   }
@@ -97,12 +116,12 @@ export function isUnifiedAdminUser(user, access = null) {
 export function getPortalServices(user) {
   const role = getRole(user);
 
-  if (role === 'SUPER_ADMIN') {
+  if (role === 'ADMIN') {
     return [
       {
         id: 'admin_hub',
-        title: 'Unified Admin Hub',
-        description: 'Pusat kendali terpadu seluruh modul administrasi sekolah & delegasi hak sub-admin.',
+        title: 'Admin Sekolah',
+        description: 'Pusat kendali terpusat untuk mengelola layanan digital sekolah.',
         href: '/admin/hub',
         tone: 'purple',
         color: 'purple',
@@ -125,15 +144,6 @@ export function getPortalServices(user) {
         tone: 'indigo',
         color: 'blue',
         icon: '🔐',
-      },
-      {
-        id: 'sub_admin',
-        title: 'Delegasi Sub-Admin',
-        description: 'Atur izin sub-menu spesifik (Rapor, Presensi, CBT, Kesiswaan) per guru/tendik.',
-        href: '/admin/sub-admin',
-        tone: 'indigo',
-        color: 'blue',
-        icon: '🛡️',
       },
       {
         id: 'barcodes',
@@ -189,7 +199,6 @@ export function getPortalServices(user) {
 
 export function getAdminLandingPath(user) {
   const role = getRole(user);
-  if (role === 'SUPER_ADMIN') return '/';
-  if (isAdminRole(role)) return '/admin/hub';
+  if (isAdminRole(role)) return '/superadmin';
   return null;
 }

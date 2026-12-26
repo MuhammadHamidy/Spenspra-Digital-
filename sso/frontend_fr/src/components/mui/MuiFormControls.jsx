@@ -11,32 +11,32 @@ import { styled } from '@mui/material/styles';
 
 export const StyledTextField = styled(TextField)(() => ({
   '& .MuiOutlinedInput-root': {
-    backgroundColor: '#FFFFFF',
-    borderRadius: '6px',
-    transition: 'all 0.15s ease',
+    backgroundColor: 'var(--bg-surface)',
+    borderRadius: '10px',
+    minHeight: '42px',
     '& fieldset': {
-      borderColor: '#CBD5E1',
+      borderColor: 'var(--border)',
     },
     '&:hover fieldset': {
-      borderColor: '#94A3B8',
+      borderColor: 'var(--primary-300)',
     },
     '&.Mui-focused fieldset': {
-      borderColor: '#2563EB',
-      borderWidth: '1.5px',
+      borderColor: 'var(--primary-500)',
+      borderWidth: '2px',
     },
   },
   '& .MuiInputLabel-root': {
-    color: '#64748B',
+    color: 'var(--text-muted)',
     fontWeight: 500,
     fontSize: '0.875rem',
     '&.Mui-focused': {
-      color: '#2563EB',
+      color: 'var(--primary-700)',
       fontWeight: 600,
     },
   },
   '& .MuiInputBase-input': {
-    color: '#0F172A',
-    fontWeight: 500,
+    color: 'var(--text-strong)',
+    fontWeight: 400,
     fontSize: '0.875rem',
   },
 }));
@@ -61,7 +61,7 @@ export function MuiSearchInput({
         input: {
           startAdornment: (
             <InputAdornment position="start">
-              <SearchIcon sx={{ color: '#64748B', fontSize: 18 }} />
+              <SearchIcon sx={{ color: 'var(--text-muted)', fontSize: 18 }} />
             </InputAdornment>
           ),
         },
@@ -86,10 +86,10 @@ export function MuiSelectField({
       {label && (
         <InputLabel
           sx={{
-            color: '#64748B',
+            color: 'var(--text-muted)',
             fontWeight: 500,
             fontSize: '0.875rem',
-            '&.Mui-focused': { color: '#2563EB', fontWeight: 600 },
+            '&.Mui-focused': { color: 'var(--primary-700)', fontWeight: 600 },
           }}
         >
           {label}
@@ -100,19 +100,20 @@ export function MuiSelectField({
         label={label}
         onChange={onChange}
         sx={{
-          backgroundColor: '#FFFFFF',
-          borderRadius: '6px',
-          fontWeight: 500,
-          color: '#0F172A',
+          backgroundColor: 'var(--bg-surface)',
+          borderRadius: '10px',
+          minHeight: '42px',
+          fontWeight: 400,
+          color: 'var(--text-strong)',
           '& .MuiOutlinedInput-notchedOutline': {
-            borderColor: '#CBD5E1',
+            borderColor: 'var(--border)',
           },
           '&:hover .MuiOutlinedInput-notchedOutline': {
-            borderColor: '#94A3B8',
+            borderColor: 'var(--primary-300)',
           },
           '&.Mui-focused .MuiOutlinedInput-notchedOutline': {
-            borderColor: '#2563EB',
-            borderWidth: '1.5px',
+            borderColor: 'var(--primary-500)',
+            borderWidth: '2px',
           },
         }}
         {...props}

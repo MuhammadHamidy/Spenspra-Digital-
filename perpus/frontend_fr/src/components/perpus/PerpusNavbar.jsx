@@ -2,32 +2,37 @@
 
 import React from 'react';
 import Image from 'next/image';
+import { Badge } from '@/components/ui';
 
 export default function PerpusNavbar() {
   return (
-    <header className="relative w-full border-b border-slate-200/80 bg-white/95 backdrop-blur-md shadow-xs z-30">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-4 relative z-10">
+    <header className="portal-topbar relative z-30 bg-transparent border-b-0">
+      <div className="max-w-[1200px] mx-auto px-4 sm:px-6 min-h-[64px] flex items-center justify-between gap-4">
         {/* Brand Logo & Title */}
-        <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl overflow-hidden flex items-center justify-center bg-white shadow-xs border border-slate-100 flex-shrink-0 p-0.5">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="shell-brand-logo">
             <Image
               src="/image/logo_prambon.png"
               alt="Logo SMPN 1 Prambon"
-              width={34}
-              height={34}
+              width={28}
+              height={28}
               className="w-full h-full object-contain"
               priority
             />
           </div>
-          <div>
-            <p className="font-bold text-[#0A1931] text-sm leading-tight">
+          <div className="min-w-0">
+            <p className="font-semibold text-[var(--text)] text-sm leading-tight truncate m-0">
               Perpustakaan SMPN 1 Prambon
             </p>
-            <p className="text-[11px] text-slate-400 font-medium leading-tight">
+            <p className="text-xs text-[var(--text-muted)] font-normal leading-tight truncate m-0">
               Layanan Mandiri Perpustakaan
             </p>
           </div>
         </div>
+
+        <Badge category="perpus" className="hidden sm:inline-flex shrink-0">
+          Kiosk Mandiri
+        </Badge>
       </div>
     </header>
   );

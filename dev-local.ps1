@@ -125,9 +125,9 @@ function Get-NextDevCommand {
     $rootNext = Join-Path $root 'node_modules\.bin\next.cmd'
     $bin = if (Test-Path $localNext) { $localNext } elseif (Test-Path $rootNext) { $rootNext } else { '' }
     if ($bin) {
-        return "& '$($bin.Replace("'", "''"))' dev -p $Port"
+        return "& '$($bin.Replace("'", "''"))' dev --turbopack -p $Port"
     }
-    return "npx next dev -p $Port"
+    return "npx next dev --turbopack -p $Port"
 }
 
 if (-not $SkipInfra) {
@@ -257,6 +257,8 @@ $moduleSpecs = @{
             JWT_PUBLIC_KEY_PATH = $jwtPubPath
             SSO_API_URL = "http://127.0.0.1:$ssoApiPort"
             RAPOR_API_URL = "http://127.0.0.1:$raporApiPort"
+            AI_PROVIDER = $aiProvider
+            AI_API_KEY = $aiApiKey
             GEMINI_API_KEY = $geminiApiKey
             GEMINI_MODEL = $geminiModel
             AI_MODEL_DOC = $aiModelDoc

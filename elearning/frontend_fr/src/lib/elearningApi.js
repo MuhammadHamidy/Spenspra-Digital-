@@ -1,4 +1,5 @@
 import { tokenStorage } from './common/tokenStorage';
+import { getSchoolAcademicPeriod } from './academicPeriod';
 import {
   normalizeChannel,
   channelToCategory,
@@ -7,20 +8,19 @@ import {
 } from './features/cbtChannels/channelConfig';
 
 export function getElearningApiBase() {
+  if (process.env.NEXT_PUBLIC_ELEARNING_API_URL) {
+    return process.env.NEXT_PUBLIC_ELEARNING_API_URL.replace(/\/+$/, '');
+  }
   if (typeof window !== 'undefined') {
     const host = window.location.hostname;
     if (host.includes('spenspra.com')) return 'https://belajar.spenspra.com/api';
     if (host.includes('spenspra.sch.id')) return 'https://belajar.spenspra.sch.id/api';
-    if (!host.includes('localhost') && host !== '127.0.0.1') {
-      return `${window.location.origin}/api`;
-    }
-    const envUrl = process.env.NEXT_PUBLIC_API_URL;
-    if (envUrl && !envUrl.includes('localhost') && !envUrl.includes('belajar.localhost')) {
-      return envUrl;
+    if (host === 'localhost' || host === '127.0.0.1') {
+      return 'http://localhost:8084/api';
     }
     return `${window.location.origin}/api`;
   }
-  return process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080/api';
+  return process.env.NEXT_PUBLIC_ELEARNING_API_URL || 'http://localhost:8084/api';
 }
 
 function sanitizeHeaderValue(val) {
@@ -54,7 +54,7 @@ async function fetchJson(endpoint, options = {}) {
   };
 
   try {
-    const res = await fetch(url, { ...options, headers });
+    const res = await fetch(url, { ...options, credentials: 'include', headers });
     if (!res.ok) {
       const errJson = await res.json().catch(() => ({}));
       return {
@@ -84,22 +84,31 @@ export function getSsoApiBase() {
 }
 
 export function getRaporApiBase() {
+  if (process.env.NEXT_PUBLIC_RAPOR_API_URL) {
+    return process.env.NEXT_PUBLIC_RAPOR_API_URL.replace(/\/+$/, '');
+  }
   if (typeof window !== 'undefined') {
     const host = window.location.hostname;
     if (host.includes('spenspra.com')) return 'https://rapor.spenspra.com/api';
     if (host.includes('spenspra.sch.id')) return 'https://rapor.spenspra.sch.id/api';
-    if (host.includes('localhost') || host === '127.0.0.1') return 'http://localhost:8080/api';
+    if (host.includes('localhost') || host === '127.0.0.1') return 'http://localhost:8082/api';
   }
-  return process.env.NEXT_PUBLIC_RAPOR_API_URL || 'https://rapor.spenspra.com/api';
+  return 'http://localhost:8082/api';
 }
 
 async function fetchPublicJson(url) {
   try {
     const token = tokenStorage.getToken();
+    const institutionId =
+      typeof tokenStorage.getInstitutionId === 'function'
+        ? tokenStorage.getInstitutionId()
+        : 'smpn1prambon';
     const res = await fetch(url, {
       method: 'GET',
+      credentials: 'include',
       headers: {
         Accept: 'application/json',
+        ...(institutionId ? { 'X-Institution-Id': institutionId } : {}),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
     });
@@ -126,7 +135,7 @@ async function fetchSsoJson(endpoint, options = {}) {
   };
 
   try {
-    const res = await fetch(url, { ...options, headers });
+    const res = await fetch(url, { ...options, credentials: 'include', headers });
     if (!res.ok) {
       return { success: false, status: res.status };
     }
@@ -1283,6 +1292,12 @@ export const elearningApi = {
     });
 
     if (!res?.success) {
+      const errCode = String(res?.error?.code || '').toUpperCase();
+      if (errCode === 'NOT_FOUND' || res?.error?.code === 404 || String(res?.error?.message || '').toLowerCase() === 'not found') {
+        throw new Error(
+          'Ujian belum tercatat di server (data lama di penyimpanan lokal). Silakan muat ulang halaman lalu buat ulang jadwal ujian terlebih dahulu.'
+        );
+      }
       const errMsg =
         res?.error?.message ||
         (typeof res?.error === 'string' ? res.error : '') ||
@@ -1427,7 +1442,7 @@ export const elearningApi = {
           id: c.id || `cls-${cleanName.toLowerCase()}`,
           name: cleanName,
           level: levelNum,
-          academicYear: c.academic_year || c.academicYear || '2026/2027',
+          academicYear: c.academic_year || c.academicYear || getSchoolAcademicPeriod().year,
           teacherId: c.teacher_id || c.dosen_id || null,
           teacherName: c.teacher_name || null,
           courseId: c.course_id || null,
@@ -1467,7 +1482,7 @@ export const elearningApi = {
       id: `cls-${Date.now()}`,
       name: cleanName,
       level: Number(payload.level) || 7,
-      academicYear: payload.academicYear || '2026/2027',
+      academicYear: payload.academicYear || getSchoolAcademicPeriod().year,
       ...payload,
     };
     setLocal('custom_classes', [...list, newClass]);
@@ -1487,13 +1502,22 @@ export const elearningApi = {
         const ssoBase = getSsoApiBase();
         const raporBase = getRaporApiBase();
         const token = tokenStorage.getToken();
+        const institutionId =
+          typeof tokenStorage.getInstitutionId === 'function'
+            ? tokenStorage.getInstitutionId()
+            : 'smpn1prambon';
         const authHeaders = {
           Accept: 'application/json',
+          ...(institutionId ? { 'X-Institution-Id': institutionId } : {}),
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
         };
         const fetchWithAuth = async (url) => {
           try {
-            const res = await fetch(url, { method: 'GET', headers: authHeaders });
+            const res = await fetch(url, {
+              method: 'GET',
+              credentials: 'include',
+              headers: authHeaders,
+            });
             if (!res.ok) return null;
             const json = await res.json();
             return json?.data || json;
@@ -1502,13 +1526,27 @@ export const elearningApi = {
           }
         };
 
-        // Prioritaskan plotting guru pengampu terbaru dari e-Rapor terlebih dahulu; fallback berurutan bila kosong.
+        const hasAssignmentMeta = (items) =>
+          Array.isArray(items) &&
+          items.some((a) => a && (a.course_name || a.course_code || a.course_id || a.teacher_id || a.dosen_id));
+
+        // Prioritaskan plotting guru pengampu terbaru dari e-Rapor terlebih dahulu; fallback bila kosong/tanpa metadata pengampu.
         let list = extractClassesArray(await fetchWithAuth(`${raporBase}/school/classes`));
-        if (list.length === 0) {
-          list = extractClassesArray(await fetchWithAuth(`${ssoBase}/school/classes`));
+        if (!hasAssignmentMeta(list)) {
+          const ssoList = extractClassesArray(await fetchWithAuth(`${ssoBase}/school/classes`));
+          if (hasAssignmentMeta(ssoList)) {
+            list = list.length > 0 ? [...list, ...ssoList] : ssoList;
+          } else if (list.length === 0) {
+            list = ssoList;
+          }
         }
-        if (list.length === 0) {
-          list = extractClassesArray(await fetchJson('/school/classes').then((r) => r?.data || r).catch(() => null));
+        if (!hasAssignmentMeta(list)) {
+          const localList = extractClassesArray(await fetchJson('/school/classes').then((r) => r?.data || r).catch(() => null));
+          if (hasAssignmentMeta(localList)) {
+            list = list.length > 0 ? [...list, ...localList] : localList;
+          } else if (list.length === 0) {
+            list = localList;
+          }
         }
 
         if (list.length > 0) {
@@ -1554,9 +1592,9 @@ export const elearningApi = {
     const myId = String(currentUser?.id || currentUser?.person_id || '').toLowerCase().trim();
     const myNip = String(currentUser?.nimNip || currentUser?.nip || '').toLowerCase().trim();
     const myUsername = String(currentUser?.username || '').toLowerCase().trim();
-    const myName = String(currentUser?.fullName || currentUser?.full_name || '').toLowerCase().trim();
+    const myName = cleanTeacherNameStr(currentUser?.fullName || currentUser?.full_name || currentUser?.name || '');
 
-    // Kumpulkan seluruh data guru terdaftar dari SSO & e-Rapor untuk mencari profil aktif
+    // Kumpulkan seluruh data guru terdaftar dari SSO & e-Rapor untuk mencocokkan profil aktif
     const teacherProfiles = [];
     const appendProfiles = (res) => {
       if (!res) return;
@@ -1567,27 +1605,46 @@ export const elearningApi = {
     appendProfiles(ssoAccountsRes);
     appendProfiles(raporTeachersRes);
 
-    const matchedProfile = teacherProfiles.find((t) => {
+    const matchedProfiles = teacherProfiles.filter((t) => {
       if (!t) return false;
       const tId = String(t.id || t.person_id || '').toLowerCase().trim();
       const tNip = String(t.nim_nip || t.nimNip || t.nip || '').toLowerCase().trim();
       const tUsername = String(t.username || '').toLowerCase().trim();
-      const tName = String(t.full_name || t.fullName || t.name || '').toLowerCase().trim();
+      const tName = cleanTeacherNameStr(t.full_name || t.fullName || t.name || '');
 
       if (myId && tId && (tId === myId || myId.includes(tId) || tId.includes(myId))) return true;
       if (myNip && tNip && (tNip === myNip || tId === myNip)) return true;
       if (myUsername && tUsername && tUsername === myUsername) return true;
       if (myName && tName && (tName === myName || tName.includes(myName) || myName.includes(tName))) return true;
+      if (myUsername && tName && (tName === myUsername || tName.includes(myUsername))) return true;
       return false;
     });
+
+    const teacherIdSet = new Set();
+    const teacherNipSet = new Set();
+    const teacherNameSet = new Set();
+    if (myId) teacherIdSet.add(myId);
+    if (currentUser?.person_id) teacherIdSet.add(String(currentUser.person_id).toLowerCase().trim());
+    if (myNip) teacherNipSet.add(myNip);
+    if (myName) teacherNameSet.add(myName);
+    if (myUsername) teacherNameSet.add(cleanTeacherNameStr(myUsername));
 
     const teacherCourseNames = new Set();
     const teacherCourseCodes = new Set();
     const teacherClassCodes = new Set();
 
-    // A. Ambil dari matchedProfile (profil SSO / e-Rapor)
-    if (matchedProfile) {
-      const pCourses = matchedProfile.course_names || matchedProfile.courseNames || [];
+    // A. Ambil dari seluruh matchedProfiles (profil SSO & e-Rapor, termasuk jika UUID berbeda antar layanan)
+    matchedProfiles.forEach((profile) => {
+      if (profile.id) teacherIdSet.add(String(profile.id).toLowerCase().trim());
+      if (profile.person_id) teacherIdSet.add(String(profile.person_id).toLowerCase().trim());
+      const pNip = String(profile.nim_nip || profile.nimNip || profile.nip || '').toLowerCase().trim();
+      if (pNip) teacherNipSet.add(pNip);
+      const pUsername = cleanTeacherNameStr(profile.username || '');
+      if (pUsername) teacherNameSet.add(pUsername);
+      const pName = cleanTeacherNameStr(profile.full_name || profile.fullName || profile.name || '');
+      if (pName) teacherNameSet.add(pName);
+
+      const pCourses = profile.course_names || profile.courseNames || [];
       if (Array.isArray(pCourses)) {
         pCourses.forEach((c) => {
           const cName = typeof c === 'string' ? c.trim().toLowerCase() : (c.name || '').trim().toLowerCase();
@@ -1596,18 +1653,20 @@ export const elearningApi = {
           if (cCode) teacherCourseCodes.add(cCode);
         });
       }
-      const pClasses = matchedProfile.class_codes || matchedProfile.classCodes || [];
+      const pClasses = profile.class_codes || profile.classCodes || [];
       if (Array.isArray(pClasses)) {
         pClasses.forEach((cc) => {
           const clean = String(typeof cc === 'string' ? cc : cc.name || cc.code || '').replace(/^Kelas\s*/i, '').trim().toUpperCase();
           if (clean) teacherClassCodes.add(clean);
         });
       }
-      if (matchedProfile.class_name) {
-        const cleanWalas = String(matchedProfile.class_name).replace(/^Kelas\s*/i, '').trim().toUpperCase();
+      if (profile.class_name) {
+        const cleanWalas = String(profile.class_name).replace(/^Kelas\s*/i, '').trim().toUpperCase();
         if (cleanWalas) teacherClassCodes.add(cleanWalas);
       }
+    });
 
+    if (matchedProfiles.length > 0) {
       // Self-heal local session agar tidak perlu logout/login ulang
       try {
         const updatedUser = {
@@ -1645,17 +1704,24 @@ export const elearningApi = {
       if (!a) return false;
       const tId = String(a.teacher_id || a.dosen_id || '').toLowerCase().trim();
       const tNip = String(a.teacher_nip || a.dosen_nip || '').toLowerCase().trim();
-      const tName = String(a.teacher_name || a.dosen_name || '').toLowerCase().trim();
+      const tName = cleanTeacherNameStr(a.teacher_name || a.dosen_name || '');
 
-      if (myId && tId && (tId === myId || tId.includes(myId) || myId.includes(tId))) return true;
-      if (myNip && (tNip === myNip || tId === myNip)) return true;
-      if (myName && tName && (tName === myName || tName.includes(myName) || myName.includes(tName))) return true;
+      if (tId && Array.from(teacherIdSet).some((id) => id && (tId === id || tId.includes(id) || id.includes(tId)))) return true;
+      if (Array.from(teacherNipSet).some((nip) => nip && (tNip === nip || tId === nip))) return true;
+      if (tName && Array.from(teacherNameSet).some((nm) => nm && (tName === nm || tName.includes(nm) || nm.includes(tName)))) return true;
       return false;
     });
 
     myAssignments.forEach((a) => {
       if (a.course_name) teacherCourseNames.add(a.course_name.trim().toLowerCase());
       if (a.course_code) teacherCourseCodes.add(a.course_code.trim().toUpperCase());
+      if (!a.course_name && !a.course_code && a.course_id) {
+        const matchedSubj = (subjData || []).find((s) => String(s.id || '').toLowerCase() === String(a.course_id).toLowerCase());
+        if (matchedSubj) {
+          if (matchedSubj.name) teacherCourseNames.add(matchedSubj.name.trim().toLowerCase());
+          if (matchedSubj.code) teacherCourseCodes.add(matchedSubj.code.trim().toUpperCase());
+        }
+      }
       if (a.class_code) {
         const clean = a.class_code.replace(/^Kelas\s*/i, '').trim().toUpperCase();
         if (clean) teacherClassCodes.add(clean);
@@ -1679,29 +1745,29 @@ export const elearningApi = {
       teacherCourseNames.forEach((nameLower) => {
         const exists = filteredSubjects.some((s) => (s.name || '').toLowerCase() === nameLower || (s.name || '').toLowerCase().includes(nameLower));
         if (!exists) {
-          const matchingCode = Array.from(teacherCourseCodes)[0] || nameLower.slice(0, 3).toUpperCase();
+          const matchingAssignment = myAssignments.find((a) => String(a.course_name || '').trim().toLowerCase() === nameLower);
+          const matchingCode = matchingAssignment?.course_code || Array.from(teacherCourseCodes)[0] || nameLower.slice(0, 3).toUpperCase();
           filteredSubjects.push({
-            id: `crs-${matchingCode.toLowerCase()}`,
-            code: matchingCode,
+            id: matchingAssignment?.course_id || `crs-${String(matchingCode).toLowerCase()}`,
+            code: String(matchingCode).toUpperCase(),
             name: nameLower.split(' ').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' '),
           });
         }
       });
     }
 
-    // Filter daftar rombel kelas yang diampu
+    // Filter daftar rombel kelas yang diampu (gunakan normalizeClassCode agar VII-A == 7A)
+    const normalizedTeacherClassSet = new Set(Array.from(teacherClassCodes).map((cc) => normalizeClassCode(cc)).filter(Boolean));
     let filteredClasses = [];
     if (teacherClassCodes.size > 0) {
       filteredClasses = (clsData || []).filter((cls) => {
-        const cleanName = (cls.name || '').replace(/^Kelas\s*/i, '').trim().toUpperCase();
-        return (
-          teacherClassCodes.has(cleanName) ||
-          Array.from(teacherClassCodes).some((tc) => tc.includes(cleanName) || cleanName.includes(tc))
-        );
+        const normName = normalizeClassCode(cls.name || '');
+        return normName && normalizedTeacherClassSet.has(normName);
       });
 
       teacherClassCodes.forEach((cName) => {
-        const exists = filteredClasses.some((c) => (c.name || '').toUpperCase() === cName);
+        const normTarget = normalizeClassCode(cName);
+        const exists = filteredClasses.some((c) => normalizeClassCode(c.name || '') === normTarget);
         if (!exists) {
           filteredClasses.push({
             id: `cls-${cName.toLowerCase()}`,

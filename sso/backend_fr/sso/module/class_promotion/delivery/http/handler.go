@@ -13,11 +13,29 @@ import (
 )
 
 type Handler struct {
-	useCase domain.UseCase
+	useCase   domain.UseCase
+	onMutated []func()
 }
 
 func NewHandler(useCase domain.UseCase) *Handler {
 	return &Handler{useCase: useCase}
+}
+
+// SetCacheInvalidators registers callbacks (e.g. people/classes caches) invoked after execute or rollback.
+func (h *Handler) SetCacheInvalidators(fns ...func()) {
+	for _, fn := range fns {
+		if fn != nil {
+			h.onMutated = append(h.onMutated, fn)
+		}
+	}
+}
+
+func (h *Handler) notifyMutated() {
+	for _, fn := range h.onMutated {
+		if fn != nil {
+			fn()
+		}
+	}
 }
 
 func actorID(c *fiber.Ctx) string {
@@ -42,12 +60,9 @@ func actorName(c *fiber.Ctx) string {
 }
 
 func (h *Handler) requirePromotionAdmin(c *fiber.Ctx) error {
-	allowed, err := h.useCase.CanManagePromotion(c.Context(), actorID(c), actorRole(c))
-	if err != nil {
-		return c.Status(http.StatusInternalServerError).JSON(responses.Fail("SYSTEM_ERROR", err.Error()))
-	}
-	if !allowed {
-		return c.Status(http.StatusForbidden).JSON(responses.Fail("FORBIDDEN", "akses ditolak: hanya Super Admin atau Admin Identitas SSO yang dapat mengelola kenaikan kelas"))
+	username, _ := c.Locals("username").(string)
+	if actorRole(c) != "ADMIN" || !strings.EqualFold(strings.TrimSpace(username), "Admin_Spenspra") {
+		return c.Status(http.StatusForbidden).JSON(responses.Fail("FORBIDDEN", "akses ditolak: hanya Admin Sekolah yang dapat mengelola kenaikan kelas"))
 	}
 	return c.Next()
 }
@@ -143,19 +158,23 @@ func (h *Handler) Execute(c *fiber.Ctx) error {
 	if err := c.BodyParser(&req); err != nil {
 		return c.Status(http.StatusBadRequest).JSON(responses.Fail("BAD_REQUEST", err.Error()))
 	}
-	batch, err := h.useCase.Execute(c.Context(), actorID(c), actorName(c), req)
+	ctx := domain.WithAuthHeader(c.Context(), c.Get("Authorization"))
+	batch, err := h.useCase.Execute(ctx, actorID(c), actorName(c), req)
 	if err != nil {
 		return c.Status(http.StatusBadRequest).JSON(responses.Fail("EXECUTION_FAILED", err.Error()))
 	}
+	h.notifyMutated()
 	return c.Status(http.StatusCreated).JSON(responses.Success(batch, "Kenaikan kelas dan penyesuaian kode kelas berhasil diterapkan"))
 }
 
 func (h *Handler) Rollback(c *fiber.Ctx) error {
 	id := strings.Clone(strings.TrimSpace(c.Params("id")))
-	batch, err := h.useCase.Rollback(c.Context(), id, actorID(c))
+	ctx := domain.WithAuthHeader(c.Context(), c.Get("Authorization"))
+	batch, err := h.useCase.Rollback(ctx, id, actorID(c))
 	if err != nil {
 		return c.Status(http.StatusBadRequest).JSON(responses.Fail("ROLLBACK_FAILED", err.Error()))
 	}
+	h.notifyMutated()
 	return c.Status(http.StatusOK).JSON(responses.Success(batch, "Batch kenaikan kelas berhasil di-rollback"))
 }
 

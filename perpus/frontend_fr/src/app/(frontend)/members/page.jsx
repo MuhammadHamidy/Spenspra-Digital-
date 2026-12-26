@@ -1,7 +1,38 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
-import Link from 'next/link';
+import {
+  AddressBook,
+  ArrowsClockwise,
+  Camera,
+  ChalkboardTeacher,
+  CheckCircle,
+  DownloadSimple,
+  EnvelopeSimple,
+  Eye,
+  FilePlus,
+  FloppyDisk,
+  Image as ImageIcon,
+  Lightbulb,
+  MagnifyingGlass,
+  PencilSimple,
+  Phone,
+  Printer,
+  Smiley,
+  Sparkle,
+  Student,
+  Trash,
+  UploadSimple,
+  UserFocus,
+  UserPlus,
+  UsersThree,
+  WarningCircle,
+  X,
+} from '@phosphor-icons/react';
+import { Badge, Button, PageHeader, Panel, StatCard, Tile } from '@/components/ui';
+import { useRevealOnScroll } from '@/components/MotionPrimitives';
+import FaceCameraCapture from '@/components/FaceCameraCapture';
+import StudentBarcodeStickerModal from '@/components/StudentBarcodeStickerModal';
 import { membersApi } from '@/lib/features/library/api/membersApi';
 import { faceApiAdapter } from '@/lib/features/faces/infrastructure/faceApiAdapter';
 import { Barcode } from '@/lib/common/barcodeGenerator';
@@ -11,8 +42,6 @@ import {
   downloadStudentDapodikTemplate,
   SAMPLE_MEMBER_IMPORT_DATA,
 } from '@/lib/common/excelHelper';
-import CircularProgress from '@mui/material/CircularProgress';
-import StudentBarcodeStickerModal from '@/components/StudentBarcodeStickerModal';
 
 export function getMemberRole(m) {
   if (!m) return 'SISWA';
@@ -104,6 +133,9 @@ export default function MembersAndEnrollmentPage() {
   const [importDragActive, setImportDragActive] = useState(false);
   const importFileInputRef = useRef(null);
 
+  const statsReveal = useRevealOnScroll(0.05);
+  const tableReveal = useRevealOnScroll(0.05);
+
   useEffect(() => {
     loadMembers();
   }, []);
@@ -135,13 +167,20 @@ export default function MembersAndEnrollmentPage() {
 
       list = list.map((m) => {
         const role = getMemberRole(m);
-        const className = m.class_name || (m.address && !m.address.startsWith('Jl.') ? m.address : (role === 'GURU' ? 'Guru Pengajar' : 'VII-A'));
+        const className =
+          m.class_name ||
+          (m.address && !m.address.startsWith('Jl.')
+            ? m.address
+            : role === 'GURU'
+              ? 'Guru Pengajar'
+              : 'VII-A');
         const photoUrl = savedPhotos[m.id] || m.photo_url || null;
         return {
           ...m,
           member_type: role,
           class_name: className,
           photo_url: photoUrl,
+          barcode_token: m.barcode_token || m.member_code || m.identity_number || m.id,
           is_enrolled: Boolean(photoUrl || m.face_vector),
         };
       });
@@ -215,6 +254,7 @@ export default function MembersAndEnrollmentPage() {
     setUploadedFileName(member.photo_url ? 'foto_terdaftar.jpg' : '');
     setEnrollStatus(null);
     setEnrollMessage('');
+    setMemberPhotoInputMode('upload');
     setOpenUploadModal(true);
   };
 
@@ -222,6 +262,17 @@ export default function MembersAndEnrollmentPage() {
   const handleOpenCardModal = (member) => {
     setSelectedMember(member);
     setOpenCardModal(true);
+  };
+
+  // Open barcode sticker modal for a member
+  const handleOpenStickerModal = (member) => {
+    const memberWithToken = {
+      ...member,
+      barcode_token: member.barcode_token || member.member_code || member.identity_number || member.id,
+    };
+    setBarcodeStickerMember(memberWithToken);
+    setIsBatchSticker(false);
+    setOpenBarcodeStickerModal(true);
   };
 
   // Commit Face Enrollment
@@ -285,7 +336,7 @@ export default function MembersAndEnrollmentPage() {
 
       setEnrollStatus('success');
       setEnrollMessage(
-        `Foto wajah untuk ${selectedMember.full_name} (${selectedMember.member_type}) berhasil didaftarkan sebagai biometrik!`
+        `Foto wajah untuk ${selectedMember.full_name} (${selectedMember.member_type}) berhasil didaftarkan sebagai biometrik.`
       );
     } catch (err) {
       setEnrollStatus('error');
@@ -305,7 +356,9 @@ export default function MembersAndEnrollmentPage() {
         email: newMemberForm.email || `${newMemberForm.identity_number}@sekolah.id`,
         phone: newMemberForm.phone || '-',
         address: newMemberForm.class_name || '-',
-        max_borrow_limit: parseInt(newMemberForm.max_borrow_limit, 10) || (newMemberForm.member_type === 'GURU' ? 5 : 3),
+        max_borrow_limit:
+          parseInt(newMemberForm.max_borrow_limit, 10) ||
+          (newMemberForm.member_type === 'GURU' ? 5 : 3),
       };
 
       let created;
@@ -322,12 +375,19 @@ export default function MembersAndEnrollmentPage() {
         };
       }
 
+      const resolvedCode =
+        created?.member_code ||
+        (payload.identity_number
+          ? `MBR-${payload.identity_number}`
+          : `MBR-2026-${Date.now().toString().slice(-4)}`);
+
       const memberWithExtras = {
         ...created,
-        member_code: created?.member_code || (payload.identity_number ? `MBR-${payload.identity_number}` : `MBR-2026-${Date.now().toString().slice(-4)}`),
+        member_code: resolvedCode,
+        barcode_token: created?.barcode_token || resolvedCode || payload.identity_number,
         member_type: newMemberForm.member_type,
         class_name: newMemberForm.class_name,
-        is_enrolled: true,
+        is_enrolled: Boolean(newMemberForm.photo_url),
         photo_url: newMemberForm.photo_url || null,
       };
 
@@ -373,7 +433,11 @@ export default function MembersAndEnrollmentPage() {
       localStorage.setItem('lib_members_data', JSON.stringify(updated));
     }
     if (selectedMember?.id === memberId) setSelectedMember(updated[0] || null);
-    setSelectedIds((prev) => { const s = new Set(prev); s.delete(memberId); return s; });
+    setSelectedIds((prev) => {
+      const s = new Set(prev);
+      s.delete(memberId);
+      return s;
+    });
     if (detailMember?.id === memberId) setOpenDetailModal(false);
   };
 
@@ -383,7 +447,11 @@ export default function MembersAndEnrollmentPage() {
     if (!confirm(`Hapus ${selectedIds.size} anggota yang dipilih dari data perpustakaan?`)) return;
     const idsToDelete = Array.from(selectedIds);
     for (const id of idsToDelete) {
-      try { await membersApi.deleteMember(id); } catch (e) { console.warn('bulk delete fallback:', e); }
+      try {
+        await membersApi.deleteMember(id);
+      } catch (e) {
+        console.warn('bulk delete fallback:', e);
+      }
     }
     const updated = members.filter((m) => !selectedIds.has(m.id));
     setMembers(updated);
@@ -397,14 +465,18 @@ export default function MembersAndEnrollmentPage() {
   const toggleSelect = (id) => {
     setSelectedIds((prev) => {
       const s = new Set(prev);
-      if (s.has(id)) s.delete(id); else s.add(id);
+      if (s.has(id)) s.delete(id);
+      else s.add(id);
       return s;
     });
   };
 
   // Toggle select all (from filtered list)
   const toggleSelectAll = () => {
-    if (selectedIds.size === filteredMembers.length && filteredMembers.every((m) => selectedIds.has(m.id))) {
+    if (
+      filteredMembers.length > 0 &&
+      filteredMembers.every((m) => selectedIds.has(m.id))
+    ) {
       setSelectedIds(new Set());
     } else {
       setSelectedIds(new Set(filteredMembers.map((m) => m.id)));
@@ -431,9 +503,7 @@ export default function MembersAndEnrollmentPage() {
   const handleSaveDetailEdit = async () => {
     if (!detailMember) return;
     const updated = members.map((m) =>
-      m.id === detailMember.id
-        ? { ...m, ...detailEditForm }
-        : m
+      m.id === detailMember.id ? { ...m, ...detailEditForm } : m
     );
     setMembers(updated);
     const updatedMember = { ...detailMember, ...detailEditForm };
@@ -441,13 +511,13 @@ export default function MembersAndEnrollmentPage() {
     if (typeof window !== 'undefined') {
       localStorage.setItem('lib_members_data', JSON.stringify(updated));
     }
-    try { await membersApi.updateMember?.(detailMember.id, detailEditForm); } catch (e) {}
+    try {
+      await membersApi.updateMember?.(detailMember.id, detailEditForm);
+    } catch (e) {}
     setDetailEditMode(false);
   };
 
-  // -------------------------------------------------------------
-  // BATCH IMPORT HANDLERS (EXCEL / CSV)
-  // -------------------------------------------------------------
+  // Batch Import Handlers (Excel / CSV)
   const processImportFile = async (fileObj) => {
     setImportFile(fileObj);
     setIsParsingImport(true);
@@ -456,7 +526,9 @@ export default function MembersAndEnrollmentPage() {
     try {
       const parsed = await parseMemberSpreadsheet(fileObj);
       if (parsed.length === 0) {
-        throw new Error('File tidak memiliki data siswa/guru yang valid atau format kolom tidak sesuai.');
+        throw new Error(
+          'File tidak memiliki data siswa/guru yang valid atau format kolom tidak sesuai.'
+        );
       }
       setImportRows(parsed);
     } catch (err) {
@@ -494,26 +566,34 @@ export default function MembersAndEnrollmentPage() {
         try {
           const res = await membersApi.createMember({
             full_name: row.full_name,
-            member_type: row.member_type, // ← kirim peran ke backend
+            member_type: row.member_type,
             identity_number: row.identity_number,
             email: row.email || `${row.identity_number}@sekolah.id`,
             phone: row.phone || '-',
             address: row.class_name || '-',
-            max_borrow_limit: parseInt(row.max_borrow_limit, 10) || (row.member_type === 'GURU' ? 5 : 3),
+            max_borrow_limit:
+              parseInt(row.max_borrow_limit, 10) || (row.member_type === 'GURU' ? 5 : 3),
           });
           const created = res?.data || res;
           localInserted.push({
             ...row,
             id: created?.id || row.id,
             member_code: created?.member_code || row.member_code,
+            barcode_token:
+              created?.barcode_token ||
+              created?.member_code ||
+              row.member_code ||
+              row.identity_number,
           });
         } catch (e) {
           console.warn('Importing row to backend fallback:', row.full_name, e);
-          // Simpan lokal jika backend gagal
-          localInserted.push(row);
+          localInserted.push({
+            ...row,
+            barcode_token: row.member_code || row.identity_number || row.id,
+          });
         }
       }
-      // Gabungkan hasil import langsung ke state (tanpa reload yang membuang member_type)
+
       setMembers((prev) => {
         const existingIds = new Set(prev.map((m) => m.id));
         const newOnes = localInserted.filter((r) => !existingIds.has(r.id));
@@ -559,306 +639,315 @@ export default function MembersAndEnrollmentPage() {
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-12">
-      {/* 1. Page Header */}
-      <div className="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
-              <img src="/icon/student-profile/blue-20.svg" alt="Anggota" width={22} height={22} />
-            </div>
-            <div>
-              <h1 className="text-2xl font-black text-slate-900 tracking-tight">
-                Data Siswa & Guru (Anggota Perpustakaan)
-              </h1>
-              <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-                Kelola data seluruh siswa & guru SMPN 1 Prambon, status biometrik wajah, cetak kartu anggota digital, dan impor massal.
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2.5 shrink-0 flex-wrap">
-          {/* Sync from SSO Button */}
-          <button
-            onClick={handleSyncFromSSO}
-            disabled={isSyncingSSO}
-            className="px-3.5 py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-xl text-xs font-bold flex items-center gap-2 transition-all cursor-pointer shadow-md shadow-emerald-600/20"
-            title="Tarik dan perbarui data seluruh siswa & guru langsung dari Master Data SSO"
-          >
-            {isSyncingSSO ? (
-              <CircularProgress size={14} color="inherit" />
-            ) : (
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-              </svg>
-            )}
-            <span>{isSyncingSSO ? 'Menyinkronkan...' : 'Sinkronkan dari SSO'}</span>
-          </button>
-
-          {/* Download Template Button */}
-          <button
-            onClick={() => downloadMemberImportTemplate(true)}
-            className="px-3.5 py-2.5 bg-white hover:bg-slate-100 text-slate-700 rounded-xl text-xs font-bold border border-slate-300 flex items-center gap-2 transition-all cursor-pointer shadow-2xs"
-            title="Unduh berkas template Excel/CSV data siswa & guru sesuai format tabel sistem"
-          >
-            <img src="/icon/download/black-16.svg" alt="" width={16} height={16} />
-            <span>Unduh Template</span>
-          </button>
-
-          {/* Import Button */}
-          <button
-            onClick={() => {
-              setOpenImportModal(true);
-              setImportError('');
-              setImportRows([]);
-              setImportFile(null);
-            }}
-            className="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl text-xs font-bold border border-slate-300 flex items-center gap-2 transition-all cursor-pointer shadow-2xs"
-          >
-            <img src="/icon/upload/black-16.svg" alt="" width={16} height={16} />
-            <span>Import Data (Excel/CSV)</span>
-          </button>
-
-          {/* Add Single Member Button */}
-          <button
-            onClick={() => setOpenAddModal(true)}
-            className="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-md shadow-blue-600/25 flex items-center gap-2 transition-all cursor-pointer"
-          >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M12 4v16m8-8H4" />
-            </svg>
-            <span>Tambah Anggota</span>
-          </button>
-        </div>
-      </div>
-
-      {/* 2. Top Summary Stat Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        <div className="bg-white p-4 rounded-xl border border-slate-200/80 shadow-xs flex items-center gap-3">
-          <div className="w-11 h-11 rounded-xl bg-slate-100 flex items-center justify-center">
-            <img src="/icon/student-profile/grey-20.svg" alt="" width={22} height={22} />
-          </div>
-          <div>
-            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">Total Anggota</span>
-            <h4 className="text-xl font-black text-slate-900">{totalMembers} <span className="text-xs font-normal text-slate-500">Orang</span></h4>
-          </div>
-        </div>
-
-        <div className="bg-white p-4 rounded-xl border border-slate-200/80 shadow-xs flex items-center gap-3">
-          <div className="w-11 h-11 rounded-xl bg-blue-50 flex items-center justify-center">
-            <img src="/icon/student-profile/blue-20.svg" alt="" width={22} height={22} />
-          </div>
-          <div>
-            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">Siswa Terdaftar</span>
-            <h4 className="text-xl font-black text-blue-600">{totalSiswa} <span className="text-xs font-normal text-slate-500">Siswa</span></h4>
-          </div>
-        </div>
-
-        <div className="bg-white p-4 rounded-xl border border-slate-200/80 shadow-xs flex items-center gap-3">
-          <div className="w-11 h-11 rounded-xl bg-purple-50 flex items-center justify-center">
-            <img src="/icon/admin/blue-20.svg" alt="" width={22} height={22} />
-          </div>
-          <div>
-            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">Guru & Staf</span>
-            <h4 className="text-xl font-black text-purple-600">{totalGuru} <span className="text-xs font-normal text-slate-500">Guru</span></h4>
-          </div>
-        </div>
-
-        <div className="bg-white p-4 rounded-xl border border-slate-200/80 shadow-xs flex items-center gap-3">
-          <div className="w-11 h-11 rounded-xl bg-emerald-50 flex items-center justify-center">
-            <img src="/icon/presence/black-20.svg" alt="" width={22} height={22} className="opacity-75" />
-          </div>
-          <div>
-            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">Biometrik Wajah</span>
-            <h4 className="text-xl font-black text-emerald-600">{totalEnrolled} <span className="text-xs font-normal text-slate-500">Terdaftar</span></h4>
-          </div>
-        </div>
-      </div>
-
-      {/* 3. Filter & Search Toolbar */}
-      <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col md:flex-row md:items-center md:justify-between gap-3">
-        {/* Search input */}
-        <div className="relative flex-1 max-w-md">
-          <input
-            type="text"
-            placeholder="Cari nama anggota, NISN, NIP, kelas, email..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-9 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600 transition-all placeholder:text-slate-400"
-          />
-          <svg className="w-4 h-4 text-slate-400 absolute left-3 top-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-          </svg>
-          {search && (
-            <button
-              onClick={() => setSearch('')}
-              className="absolute right-3 top-2.5 text-xs text-slate-400 hover:text-slate-600 font-bold"
+      <PageHeader
+        badge="Keanggotaan"
+        category="siswa"
+        title="Data Siswa & Guru"
+        keyword="Siswa"
+        subtitle="Kelola data anggota perpustakaan, status biometrik wajah, kartu digital, dan impor massal."
+        actions={
+          <div className="actions">
+            <Button
+              type="button"
+              variant="tone"
+              category="perpus"
+              size="sm"
+              onClick={handleSyncFromSSO}
+              loading={isSyncingSSO}
+              startIcon={<ArrowsClockwise size={16} weight="duotone" aria-hidden="true" />}
+              title="Tarik dan perbarui data seluruh siswa dan guru langsung dari Master Data SSO"
             >
-              ✕
-            </button>
-          )}
-        </div>
-
-        {/* Filter Controls */}
-        <div className="flex items-center gap-2.5 flex-wrap">
-          {/* Role Filter Tabs */}
-          <div className="flex p-1 bg-slate-100 rounded-xl text-xs font-bold border border-slate-200/80 shrink-0">
-            {[
-              { id: 'ALL', label: 'Semua Peran' },
-              { id: 'SISWA', label: 'Siswa', icon: '/icon/student-profile/blue-16.svg', iconInactive: '/icon/student-profile/grey-16.svg' },
-              { id: 'GURU', label: 'Guru', icon: '/icon/admin/blue-16.svg', iconInactive: '/icon/admin/grey-16.svg' },
-            ].map((tab) => (
-              <button
-                key={tab.id}
-                onClick={() => setRoleFilter(tab.id)}
-                className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer flex items-center gap-1.5 ${
-                  roleFilter === tab.id
-                    ? 'bg-white text-blue-600 shadow-xs font-extrabold'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                {tab.icon && (
-                  <img
-                    src={roleFilter === tab.id ? tab.icon : tab.iconInactive}
-                    alt=""
-                    width={14}
-                    height={14}
-                  />
-                )}
-                <span>{tab.label}</span>
-              </button>
-            ))}
+              {isSyncingSSO ? 'Menyinkronkan...' : 'Sinkronkan SSO'}
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => downloadMemberImportTemplate(true)}
+              startIcon={<DownloadSimple size={16} weight="duotone" aria-hidden="true" />}
+              title="Unduh berkas template Excel/CSV data siswa dan guru"
+            >
+              Unduh Template
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                setOpenImportModal(true);
+                setImportError('');
+                setImportRows([]);
+                setImportFile(null);
+              }}
+              startIcon={<UploadSimple size={16} weight="duotone" aria-hidden="true" />}
+            >
+              Impor Data
+            </Button>
+            <Button
+              type="button"
+              variant="primary"
+              size="sm"
+              onClick={() => setOpenAddModal(true)}
+              startIcon={<UserPlus size={16} weight="duotone" aria-hidden="true" />}
+            >
+              Tambah Anggota
+            </Button>
           </div>
+        }
+      />
 
-          {/* Biometric Status Filter */}
-          <select
-            value={biometricFilter}
-            onChange={(e) => setBiometricFilter(e.target.value)}
-            className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-600 cursor-pointer"
-          >
-            <option value="ALL">Semua Status Wajah</option>
-            <option value="ENROLLED">Wajah Terdaftar</option>
-            <option value="NOT_ENROLLED">Belum Ada Foto</option>
-          </select>
-        </div>
+      <div
+        ref={statsReveal.ref}
+        className={`stats-grid reveal reveal-d0 ${statsReveal.visible ? 'is-visible' : ''}`}
+      >
+        <StatCard
+          label="Total Anggota"
+          value={totalMembers}
+          hint="Orang terdaftar"
+          category="akademik"
+          icon={<UsersThree size={24} weight="duotone" />}
+          loading={loading}
+        />
+        <StatCard
+          label="Siswa Terdaftar"
+          value={totalSiswa}
+          hint="Peserta didik"
+          category="siswa"
+          icon={<Student size={24} weight="duotone" />}
+          loading={loading}
+        />
+        <StatCard
+          label="Guru & Staf"
+          value={totalGuru}
+          hint="Pendidik & tenaga kependidikan"
+          category="akademik"
+          icon={<ChalkboardTeacher size={24} weight="duotone" />}
+          loading={loading}
+        />
+        <StatCard
+          label="Biometrik Wajah"
+          value={totalEnrolled}
+          hint="Wajah terverifikasi"
+          category="perpus"
+          icon={<Smiley size={24} weight="duotone" />}
+          loading={loading}
+        />
       </div>
 
-      {/* 4. Full-Width Data Table (Easy to Read & Organized) */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
-        {/* Table Subheader / Counter + Bulk Actions */}
-        <div className="px-6 py-3.5 border-b border-slate-100 bg-slate-50/70 flex items-center justify-between text-xs text-slate-500 flex-wrap gap-2">
-          <div className="flex items-center gap-3">
-            <span className="font-semibold">
-              Menampilkan <span className="font-bold text-slate-900">{filteredMembers.length}</span> dari {members.length} anggota terdaftar
-            </span>
-            {selectedIds.size > 0 && (
-              <span className="px-2.5 py-1 bg-blue-50 border border-blue-200 text-blue-700 rounded-lg font-bold">
-                {selectedIds.size} dipilih
-              </span>
-            )}
-          </div>
-          <div className="flex items-center gap-2">
-            {selectedIds.size > 0 && (
-              <button
-                onClick={handleBulkDelete}
-                className="flex items-center gap-1.5 px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white rounded-lg text-xs font-bold transition-colors cursor-pointer shadow-sm"
-              >
-                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                </svg>
-                Hapus {selectedIds.size} Terpilih
-              </button>
-            )}
-            {(search || roleFilter !== 'ALL' || biometricFilter !== 'ALL') && (
-              <button
-                onClick={() => { setSearch(''); setRoleFilter('ALL'); setBiometricFilter('ALL'); }}
-                className="text-blue-600 hover:underline font-bold text-xs cursor-pointer"
-              >
-                Reset Semua Filter
-              </button>
-            )}
-          </div>
-        </div>
-
-        {loading ? (
-          <div className="p-16 text-center space-y-3">
-            <CircularProgress size={32} />
-            <p className="text-xs font-bold text-slate-500">Memuat data siswa & guru...</p>
-          </div>
-        ) : filteredMembers.length === 0 ? (
-          <div className="p-16 text-center space-y-3">
-            <div className="w-12 h-12 mx-auto rounded-2xl bg-slate-100 flex items-center justify-center text-slate-400">
-              <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-              </svg>
+      <div
+        ref={tableReveal.ref}
+        className={`reveal reveal-d1 ${tableReveal.visible ? 'is-visible' : ''}`}
+      >
+        <Panel
+          title="Daftar Anggota Perpustakaan"
+          subtitle={`Menampilkan ${filteredMembers.length} dari ${members.length} anggota terdaftar`}
+          icon={<AddressBook size={20} weight="duotone" />}
+          badges={
+            selectedIds.size > 0 ? (
+              <Badge category="siswa">{`${selectedIds.size} dipilih`}</Badge>
+            ) : null
+          }
+          action={
+            <div className="actions">
+              {selectedIds.size > 0 && (
+                <Button
+                  type="button"
+                  variant="danger"
+                  size="sm"
+                  onClick={handleBulkDelete}
+                  startIcon={<Trash size={16} weight="duotone" aria-hidden="true" />}
+                >
+                  {`Hapus ${selectedIds.size} Terpilih`}
+                </Button>
+              )}
+              {(search || roleFilter !== 'ALL' || biometricFilter !== 'ALL') && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    setSearch('');
+                    setRoleFilter('ALL');
+                    setBiometricFilter('ALL');
+                  }}
+                >
+                  Reset Filter
+                </Button>
+              )}
             </div>
-            <h4 className="text-sm font-bold text-slate-800">Tidak ada anggota yang cocok</h4>
-            <p className="text-xs text-slate-400 max-w-sm mx-auto">
-              Coba sesuaikan kata kunci pencarian atau filter tipe anggota dan status biometrik di atas.
-            </p>
+          }
+        >
+          <div className="kv-panel">
+            <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+              <div className="relative flex-1 max-w-md">
+                <MagnifyingGlass
+                  size={16}
+                  weight="duotone"
+                  className="text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                  aria-hidden="true"
+                />
+                <input
+                  type="text"
+                  aria-label="Cari anggota"
+                  placeholder="Cari nama anggota, NISN, NIP, kelas, email..."
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  className="input pl-9 pr-9"
+                />
+                {search && (
+                  <button
+                    type="button"
+                    onClick={() => setSearch('')}
+                    aria-label="Bersihkan pencarian"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--primary)] bg-transparent border-0 p-1 cursor-pointer"
+                  >
+                    <X size={14} weight="duotone" aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="tabs" role="tablist" aria-label="Filter peran anggota">
+                  {[
+                    { id: 'ALL', label: 'Semua Peran', Icon: null },
+                    { id: 'SISWA', label: 'Siswa', Icon: Student },
+                    { id: 'GURU', label: 'Guru', Icon: ChalkboardTeacher },
+                  ].map((tab) => {
+                    const TabIcon = tab.Icon;
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={roleFilter === tab.id}
+                        onClick={() => setRoleFilter(tab.id)}
+                        className={`tab ${roleFilter === tab.id ? 'is-active' : ''}`}
+                      >
+                        {TabIcon && <TabIcon size={16} weight="duotone" aria-hidden="true" />}
+                        <span>{tab.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <select
+                  aria-label="Filter status wajah biometrik"
+                  value={biometricFilter}
+                  onChange={(e) => setBiometricFilter(e.target.value)}
+                  className="select w-auto min-w-[180px]"
+                >
+                  <option value="ALL">Semua Status Wajah</option>
+                  <option value="ENROLLED">Wajah Terdaftar</option>
+                  <option value="NOT_ENROLLED">Belum Ada Foto</option>
+                </select>
+              </div>
+            </div>
           </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="bg-slate-100/70 border-b border-slate-200/80 text-[11px] font-extrabold uppercase tracking-wider text-slate-600">
-                  {/* Checkbox select-all */}
-                  <th className="py-3.5 pl-4 pr-2 w-10 text-center">
-                    <input
-                      type="checkbox"
-                      checked={filteredMembers.length > 0 && filteredMembers.every((m) => selectedIds.has(m.id))}
-                      onChange={toggleSelectAll}
-                      className="w-3.5 h-3.5 rounded accent-blue-600 cursor-pointer"
-                      title="Pilih semua"
-                    />
-                  </th>
-                  <th className="py-3.5 px-2 w-10 text-center">No</th>
-                  <th className="py-3.5 px-3 w-16 text-center">Foto</th>
-                  <th className="py-3.5 px-4 min-w-[200px]">Nama Lengkap & Kode</th>
-                  <th className="py-3.5 px-4 min-w-[110px]">Peran</th>
-                  <th className="py-3.5 px-4 min-w-[140px]">NISN / NIP</th>
-                  <th className="py-3.5 px-4 min-w-[130px]">Kelas / Jabatan</th>
-                  <th className="py-3.5 px-4 min-w-[180px]">Kontak</th>
-                  <th className="py-3.5 px-4 min-w-[110px] text-center">Batas Pinjam</th>
-                  <th className="py-3.5 px-4 min-w-[150px] text-center">Status Biometrik</th>
-                  <th className="py-3.5 pl-4 pr-6 min-w-[160px] text-center">Aksi</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 text-xs">
-                {filteredMembers.map((member, index) => {
-                  const role = getMemberRole(member);
-                  const isGuru = role === 'GURU';
-                  const isChecked = selectedIds.has(member.id);
 
-                  return (
-                    <tr
-                      key={member.id}
-                      className={`hover:bg-blue-50/30 transition-colors group ${isChecked ? 'bg-blue-50/40' : ''}`}
-                    >
-                      {/* 0. Checkbox */}
-                      <td className="py-3.5 pl-4 pr-2 text-center">
-                        <input
-                          type="checkbox"
-                          checked={isChecked}
-                          onChange={() => toggleSelect(member.id)}
-                          className="w-3.5 h-3.5 rounded accent-blue-600 cursor-pointer"
-                        />
-                      </td>
+          {loading ? (
+            <div className="empty space-y-3">
+              <span className="spinner text-[var(--primary)]" aria-hidden="true" />
+              <p className="list-meta m-0">Memuat data siswa dan guru...</p>
+            </div>
+          ) : filteredMembers.length === 0 ? (
+            <div className="empty space-y-3">
+              <div className="flex justify-center">
+                <span className="tile__icon" aria-hidden="true">
+                  <MagnifyingGlass size={24} weight="duotone" />
+                </span>
+              </div>
+              <div className="space-y-1">
+                <h3 className="list-title m-0">Tidak ada anggota yang cocok</h3>
+                <p className="list-meta m-0 max-w-md mx-auto">
+                  Ubah kata kunci pencarian atau reset filter untuk melihat seluruh daftar anggota.
+                </p>
+              </div>
+              <div className="pt-1">
+                {search || roleFilter !== 'ALL' || biometricFilter !== 'ALL' ? (
+                  <Button
+                    type="button"
+                    variant="primary"
+                    size="sm"
+                    onClick={() => {
+                      setSearch('');
+                      setRoleFilter('ALL');
+                      setBiometricFilter('ALL');
+                    }}
+                  >
+                    Reset Semua Filter
+                  </Button>
+                ) : (
+                  <Button
+                    type="button"
+                    variant="primary"
+                    size="sm"
+                    onClick={() => setOpenAddModal(true)}
+                    startIcon={<UserPlus size={16} weight="duotone" aria-hidden="true" />}
+                  >
+                    Tambah Anggota
+                  </Button>
+                )}
+              </div>
+            </div>
+          ) : (
+            <div className="table-wrap">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th className="w-10 text-center">
+                      <input
+                        type="checkbox"
+                        checked={
+                          filteredMembers.length > 0 &&
+                          filteredMembers.every((m) => selectedIds.has(m.id))
+                        }
+                        onChange={toggleSelectAll}
+                        className="w-[18px] h-[18px] accent-[var(--primary)] cursor-pointer"
+                        aria-label="Pilih semua anggota"
+                      />
+                    </th>
+                    <th className="w-12 text-center">No</th>
+                    <th className="w-16 text-center">Foto</th>
+                    <th className="min-w-[200px]">Nama &amp; Kode</th>
+                    <th className="min-w-[110px]">Peran</th>
+                    <th className="min-w-[140px]">NISN / NIP</th>
+                    <th className="min-w-[130px]">Kelas / Jabatan</th>
+                    <th className="min-w-[180px]">Kontak</th>
+                    <th className="min-w-[110px] text-right">Batas Pinjam</th>
+                    <th className="min-w-[150px] text-center">Status Biometrik</th>
+                    <th className="min-w-[170px] text-right">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredMembers.map((member, index) => {
+                    const role = getMemberRole(member);
+                    const isGuru = role === 'GURU';
+                    const isChecked = selectedIds.has(member.id);
 
-                      {/* 1. Row Number */}
-                      <td className="py-3.5 px-2 text-center text-slate-400 font-mono text-[11px]">
-                        {index + 1}
-                      </td>
+                    return (
+                      <tr key={member.id} className={isChecked ? 'bg-[var(--primary-soft)]/50' : ''}>
+                        <td className="text-center">
+                          <input
+                            type="checkbox"
+                            checked={isChecked}
+                            onChange={() => toggleSelect(member.id)}
+                            className="w-[18px] h-[18px] accent-[var(--primary)] cursor-pointer"
+                            aria-label={`Pilih ${member.full_name}`}
+                          />
+                        </td>
 
-                      {/* 2. Photo / Avatar (Clickable to Upload/Change) */}
-                      <td className="py-3.5 px-3 text-center">
-                        <button
-                          type="button"
-                          onClick={() => handleOpenUploadModal(member)}
-                          className="relative group/avatar inline-block cursor-pointer focus:outline-none"
-                          title="Klik untuk unggah atau ubah foto wajah"
-                        >
-                          <div className="w-10 h-10 rounded-full overflow-hidden bg-slate-100 border border-slate-200 mx-auto flex items-center justify-center transition-all group-hover/avatar:ring-2 group-hover/avatar:ring-blue-500 shadow-2xs">
+                        <td className="text-center tabular-nums text-[var(--text-muted)] text-xs">
+                          {index + 1}
+                        </td>
+
+                        <td className="text-center">
+                          <button
+                            type="button"
+                            onClick={() => handleOpenUploadModal(member)}
+                            className="relative group inline-flex items-center justify-center w-10 h-10 rounded-full overflow-hidden bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--border)] cursor-pointer p-0"
+                            title="Klik untuk unggah atau ubah foto wajah"
+                            aria-label={`Ubah foto wajah ${member.full_name}`}
+                          >
                             {member.photo_url ? (
                               <img
                                 src={member.photo_url}
@@ -866,285 +955,234 @@ export default function MembersAndEnrollmentPage() {
                                 className="w-full h-full object-cover"
                               />
                             ) : (
-                              <span className="font-black text-xs text-slate-500">
+                              <span className="font-bold text-xs">
                                 {(member.full_name || 'U')[0]}
                               </span>
                             )}
+                            <span className="absolute inset-0 bg-[var(--text)]/50 text-[var(--surface)] opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                              <Camera size={14} weight="duotone" aria-hidden="true" />
+                            </span>
+                          </button>
+                        </td>
+
+                        <td>
+                          <div className="list-title">{member.full_name}</div>
+                          <div className="hint tabular-nums">
+                            ID: {member.member_code || member.id}
                           </div>
-                          {/* Hover Overlay Indicator */}
-                          <div className="absolute inset-0 rounded-full bg-black/40 opacity-0 group-hover/avatar:opacity-100 transition-opacity flex items-center justify-center text-white">
-                            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
-                            </svg>
+                        </td>
+
+                        <td>
+                          <Badge category={isGuru ? 'akademik' : 'siswa'}>
+                            {isGuru ? (
+                              <ChalkboardTeacher size={12} weight="duotone" aria-hidden="true" />
+                            ) : (
+                              <Student size={12} weight="duotone" aria-hidden="true" />
+                            )}
+                            <span>{isGuru ? 'GURU' : 'SISWA'}</span>
+                          </Badge>
+                        </td>
+
+                        <td className="tabular-nums text-xs font-medium">
+                          <Badge category="akademik" className="tabular-nums">
+                            {member.identity_number || '-'}
+                          </Badge>
+                        </td>
+
+                        <td className="font-medium text-sm">{member.class_name || '-'}</td>
+
+                        <td>
+                          <div className="space-y-1 text-xs">
+                            {member.email && (
+                              <div
+                                className="text-[var(--text-muted)] flex items-center gap-1.5 truncate max-w-[170px]"
+                                title={member.email}
+                              >
+                                <EnvelopeSimple size={14} weight="duotone" className="shrink-0" aria-hidden="true" />
+                                <span className="truncate">{member.email}</span>
+                              </div>
+                            )}
+                            {member.phone && (
+                              <div className="text-[var(--text-muted)] flex items-center gap-1.5 tabular-nums">
+                                <Phone size={14} weight="duotone" className="shrink-0" aria-hidden="true" />
+                                <span>{member.phone}</span>
+                              </div>
+                            )}
+                            {!member.email && !member.phone && (
+                              <span className="hint">-</span>
+                            )}
                           </div>
-                        </button>
-                      </td>
+                        </td>
 
-                      {/* 3. Full Name & Member Code */}
-                      <td className="py-3.5 px-4">
-                        <div className="font-bold text-slate-900 group-hover:text-blue-600 transition-colors">
-                          {member.full_name}
-                        </div>
-                        <div className="text-[11px] text-slate-400 font-mono mt-0.5">
-                          ID: {member.member_code || member.id}
-                        </div>
-                      </td>
-
-                      {/* 4. Role Badge */}
-                      <td className="py-3.5 px-4">
-                        <span
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[10px] font-black uppercase tracking-wide ${
-                            isGuru
-                              ? 'bg-purple-50 text-purple-700 border border-purple-200'
-                              : 'bg-blue-50 text-blue-700 border border-blue-200'
-                          }`}
-                        >
-                          <img
-                            src={isGuru ? '/icon/admin/blue-12.svg' : '/icon/student-profile/blue-12.svg'}
-                            alt=""
-                            width={12}
-                            height={12}
-                          />
-                          <span>{isGuru ? 'GURU' : 'SISWA'}</span>
-                        </span>
-                      </td>
-
-                      {/* 5. Identity Number (NISN / NIP) */}
-                      <td className="py-3.5 px-4 font-mono font-medium text-slate-700 text-xs">
-                        <span className="bg-slate-100 px-2 py-1 rounded-md border border-slate-200/80">
-                          {member.identity_number || '-'}
-                        </span>
-                      </td>
-
-                      {/* 6. Class / Position */}
-                      <td className="py-3.5 px-4 text-slate-800 font-semibold">
-                        {member.class_name || '-'}
-                      </td>
-
-                      {/* 7. Contact (Email & Phone) */}
-                      <td className="py-3.5 px-4">
-                        <div className="space-y-0.5 text-[11px]">
-                          {member.email ? (
-                            <div className="text-slate-600 flex items-center gap-1.5 truncate max-w-[170px]" title={member.email}>
-                              <svg className="w-3 h-3 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
-                              </svg>
-                              <span>{member.email}</span>
-                            </div>
-                          ) : null}
-                          {member.phone ? (
-                            <div className="text-slate-500 flex items-center gap-1.5 font-mono">
-                              <svg className="w-3 h-3 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />
-                              </svg>
-                              <span>{member.phone}</span>
-                            </div>
-                          ) : null}
-                          {!member.email && !member.phone && (
-                            <span className="text-slate-400 italic text-[11px]">-</span>
-                          )}
-                        </div>
-                      </td>
-
-                      {/* 8. Borrow Limit */}
-                      <td className="py-3.5 px-4 text-center">
-                        <span className="inline-block px-2.5 py-0.5 rounded-md bg-slate-100 text-slate-700 font-bold text-[11px]">
+                        <td className="text-right tabular-nums font-semibold">
                           {member.max_borrow_limit || (isGuru ? 5 : 3)} Buku
-                        </span>
-                      </td>
+                        </td>
 
-                      {/* 9. Biometric Status Badge */}
-                      <td className="py-3.5 px-4 text-center">
-                        {member.is_enrolled ? (
-                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                            <span>Terdaftar</span>
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
-                            <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
-                            <span>Belum Ada Foto</span>
-                          </span>
-                        )}
-                      </td>
+                        <td className="text-center">
+                          <Badge category={member.is_enrolled ? 'perpus' : 'peringatan'}>
+                            {member.is_enrolled ? 'Terdaftar' : 'Belum Ada Foto'}
+                          </Badge>
+                        </td>
 
-                      {/* 10. Actions */}
-                      <td className="py-3.5 pl-4 pr-6 text-center">
-                        <div className="inline-flex items-center gap-1.5">
-                          {/* Unggah Foto Wajah */}
-                          <button
-                            type="button"
-                            onClick={() => handleOpenUploadModal(member)}
-                            className="px-2.5 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-lg text-[11px] font-bold transition-all cursor-pointer flex items-center gap-1.5 shadow-2xs"
-                            title="Unggah foto wajah biometrik"
-                          >
-                            <img src="/icon/presence/blue-12.svg" alt="" width={12} height={12} />
-                            <span>Foto</span>
-                          </button>
-
-                          {/* Lihat Detail */}
-                          <button
-                            type="button"
-                            onClick={() => handleOpenDetailModal(member)}
-                            className="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 rounded-lg text-[11px] font-bold transition-all cursor-pointer flex items-center gap-1.5 shadow-2xs"
-                            title="Lihat detail, kartu, edit, atau hapus anggota"
-                          >
-                            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                            </svg>
-                            <span>Detail</span>
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
+                        <td className="text-right">
+                          <div className="actions justify-end">
+                            <Button
+                              type="button"
+                              variant="tone"
+                              category="siswa"
+                              size="sm"
+                              onClick={() => handleOpenUploadModal(member)}
+                              startIcon={<Camera size={14} weight="duotone" aria-hidden="true" />}
+                              title="Unggah foto wajah biometrik"
+                            >
+                              Foto
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => handleOpenDetailModal(member)}
+                              startIcon={<Eye size={14} weight="duotone" aria-hidden="true" />}
+                              title="Lihat detail, kartu, edit, atau hapus anggota"
+                            >
+                              Detail
+                            </Button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Panel>
       </div>
 
-      {/* =========================================================================
-          MODAL 1: UNGGAH FOTO WAJAH BIOMETRIK ANGGOTA (GAMBAR SAJA, NO WEBCAM)
-          ========================================================================= */}
+      {/* MODAL 1: UNGGAH FOTO WAJAH BIOMETRIK ANGGOTA */}
       {openUploadModal && selectedMember && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-            {/* Modal Header */}
-            <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
-                  <img src="/icon/presence/blue-20.svg" alt="" width={18} height={18} />
-                </div>
-                <div>
-                  <h3 className="text-sm font-extrabold text-slate-900 leading-tight">
-                    Unggah Foto Wajah Biometrik
-                  </h3>
-                  <p className="text-[11px] text-slate-500">
-                    Untuk pemindaian wajah otomatis di Layanan Mandiri Perpustakaan
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setOpenUploadModal(false)}
-                className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
-              >
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              </button>
-            </div>
-
-            {/* Member Info Card Banner */}
-            <div className="bg-slate-50 px-6 py-3.5 border-b border-slate-100 flex items-center justify-between">
+        <div
+          className="modal-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="upload-face-modal-title"
+        >
+          <div className="modal modal-lg">
+            <div className="modal-head">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-slate-200 overflow-hidden flex items-center justify-center font-bold text-slate-600 text-xs">
-                  {selectedMember.photo_url ? (
-                    <img src={selectedMember.photo_url} alt={selectedMember.full_name} className="w-full h-full object-cover" />
-                  ) : (
-                    (selectedMember.full_name || 'U')[0]
-                  )}
-                </div>
+                <span className="panel-head__icon" aria-hidden="true">
+                  <UserFocus size={20} weight="duotone" />
+                </span>
                 <div>
-                  <h4 className="font-bold text-xs text-slate-900">{selectedMember.full_name}</h4>
-                  <p className="text-[11px] text-slate-500 font-mono">
-                    {selectedMember.identity_number} &bull; {selectedMember.class_name}
+                  <h2 id="upload-face-modal-title" className="card-title m-0">
+                    Unggah Foto Wajah Biometrik
+                  </h2>
+                  <p className="modal-subtitle m-0">
+                    Untuk pemindaian wajah otomatis di Layanan Mandiri Perpustakaan.
                   </p>
                 </div>
               </div>
-              <span
-                className={`px-2.5 py-0.5 rounded-md text-[10px] font-black uppercase ${
-                  selectedMember.member_type === 'GURU'
-                    ? 'bg-purple-100 text-purple-700'
-                    : 'bg-blue-100 text-blue-700'
-                }`}
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="btn-icon"
+                onClick={() => setOpenUploadModal(false)}
+                aria-label="Tutup modal"
               >
-                {selectedMember.member_type}
-              </span>
+                <X size={18} weight="duotone" aria-hidden="true" />
+              </Button>
             </div>
 
-            {/* Modal Body: Upload Area & Camera */}
-            <div className="p-6 space-y-4">
-              {/* Mode Selector Tabs (Unggah Berkas vs Ambil Kamera) */}
+            <div className="modal-body">
+              <Tile
+                category={selectedMember.member_type === 'GURU' ? 'akademik' : 'siswa'}
+                className="flex items-center justify-between gap-3 flex-wrap"
+              >
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-full bg-[var(--surface)] border border-[var(--border-strong)] overflow-hidden flex items-center justify-center font-bold text-xs text-[var(--primary)] shrink-0">
+                    {selectedMember.photo_url ? (
+                      <img
+                        src={selectedMember.photo_url}
+                        alt={selectedMember.full_name}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      (selectedMember.full_name || 'U')[0]
+                    )}
+                  </div>
+                  <div>
+                    <p className="list-title m-0">{selectedMember.full_name}</p>
+                    <p className="hint m-0 tabular-nums">
+                      {selectedMember.identity_number} &middot; {selectedMember.class_name}
+                    </p>
+                  </div>
+                </div>
+                <Badge
+                  category={selectedMember.member_type === 'GURU' ? 'akademik' : 'siswa'}
+                  className="bg-[var(--surface)] border border-[var(--border-strong)]"
+                >
+                  {selectedMember.member_type}
+                </Badge>
+              </Tile>
+
               {!uploadedImage && (
-                <div className="flex bg-slate-100 p-1 rounded-xl gap-1">
+                <div className="tabs" role="tablist" aria-label="Pilih sumber foto">
                   <button
                     type="button"
+                    role="tab"
+                    aria-selected={memberPhotoInputMode === 'upload'}
                     onClick={() => setMemberPhotoInputMode('upload')}
-                    className={`flex-1 py-1.5 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
-                      memberPhotoInputMode === 'upload'
-                        ? 'bg-white text-slate-800 shadow-xs'
-                        : 'text-slate-500 hover:text-slate-800'
-                    }`}
+                    className={`tab ${memberPhotoInputMode === 'upload' ? 'is-active' : ''}`}
                   >
-                    <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                    </svg>
+                    <ImageIcon size={16} weight="duotone" aria-hidden="true" />
                     <span>Unggah Berkas</span>
                   </button>
                   <button
                     type="button"
+                    role="tab"
+                    aria-selected={memberPhotoInputMode === 'camera'}
                     onClick={() => setMemberPhotoInputMode('camera')}
-                    className={`flex-1 py-1.5 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
-                      memberPhotoInputMode === 'camera'
-                        ? 'bg-blue-600 text-white shadow-xs'
-                        : 'text-slate-500 hover:text-slate-800'
-                    }`}
+                    className={`tab ${memberPhotoInputMode === 'camera' ? 'is-active' : ''}`}
                   >
-                    <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
-                    </svg>
+                    <Camera size={16} weight="duotone" aria-hidden="true" />
                     <span>Ambil dari Kamera</span>
                   </button>
                 </div>
               )}
 
               {uploadedImage ? (
-                // Image Preview
-                <div className="space-y-3">
-                  <div className="relative aspect-[4/3] rounded-2xl overflow-hidden bg-slate-950 flex items-center justify-center border border-slate-800 shadow-inner">
-                    <img
-                      src={uploadedImage}
-                      alt="Face Preview"
-                      className="w-full h-full object-cover"
-                    />
-
-                    {/* Face Frame Box Overlay */}
-                    <div className="absolute inset-0 pointer-events-none flex items-center justify-center">
-                      <div className="w-48 h-60 border-2 border-dashed border-emerald-400/80 rounded-3xl flex items-center justify-center shadow-[0_0_20px_rgba(52,211,153,0.3)]">
-                        <span className="w-6 h-6 border border-emerald-400/50 rounded-full flex items-center justify-center">
-                          <span className="w-2 h-2 bg-emerald-400 rounded-full animate-ping" />
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="absolute bottom-3 left-3 bg-slate-900/80 backdrop-blur-xs text-white text-[10px] font-mono px-2.5 py-1 rounded-lg border border-slate-700">
+                <div className="viewfinder">
+                  <img
+                    src={uploadedImage}
+                    alt="Face Preview"
+                    className="w-full h-full object-cover"
+                  />
+                  <div className="absolute inset-0 pointer-events-none flex items-center justify-center">
+                    <div className="viewfinder-reticle" />
+                  </div>
+                  <div className="absolute bottom-3 left-3">
+                    <Badge category="akademik" className="bg-[var(--surface)] tabular-nums">
                       {uploadedFileName || 'foto_anggota.jpg'}
-                    </div>
-
-                    <button
+                    </Badge>
+                  </div>
+                  <div className="absolute top-3 right-3">
+                    <Button
                       type="button"
+                      variant="secondary"
+                      size="sm"
                       onClick={() => {
                         setUploadedImage(null);
                         setUploadedFileName('');
                         setEnrollStatus(null);
                       }}
-                      className="absolute top-3 right-3 px-3 py-1.5 bg-black/60 hover:bg-black/80 text-white rounded-xl text-xs font-bold backdrop-blur-sm transition-all cursor-pointer flex items-center gap-1.5"
+                      startIcon={<ArrowsClockwise size={14} weight="duotone" aria-hidden="true" />}
                     >
-                      <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                      </svg>
-                      <span>Ganti / Foto Ulang</span>
-                    </button>
+                      Ganti / Foto Ulang
+                    </Button>
                   </div>
                 </div>
               ) : memberPhotoInputMode === 'camera' ? (
-                // Camera Capture Mode
                 <FaceCameraCapture
                   onCapture={(base64) => {
                     setUploadedImage(base64);
@@ -1154,39 +1192,35 @@ export default function MembersAndEnrollmentPage() {
                   showConfirmStep={true}
                 />
               ) : (
-                // Drag & Drop Upload Zone
                 <div
+                  role="button"
+                  tabIndex={0}
                   onDragEnter={handleDrag}
                   onDragLeave={handleDrag}
                   onDragOver={handleDrag}
                   onDrop={handleDrop}
                   onClick={() => fileInputRef.current?.click()}
-                  className={`aspect-[4/3] rounded-2xl border-2 border-dashed transition-all flex flex-col items-center justify-center p-6 text-center space-y-3 cursor-pointer ${
-                    dragActive
-                      ? 'border-blue-500 bg-blue-50/50'
-                      : 'border-slate-300 hover:border-blue-400 bg-slate-50/50'
-                  }`}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      fileInputRef.current?.click();
+                    }
+                  }}
+                  className={`dropzone py-10 ${dragActive ? 'border-[var(--primary)] bg-[var(--primary-soft)]' : ''}`}
                 >
-                  <div className="w-14 h-14 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center shadow-xs">
-                    <svg className="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                    </svg>
-                  </div>
-                  <div>
-                    <h4 className="text-xs font-bold text-slate-800">
-                      Klik atau Tarik Berkas Foto ke Sini
-                    </h4>
-                    <p className="text-[11px] text-slate-400 mt-1 max-w-xs mx-auto">
-                      Format file: <strong>.JPG, .JPEG, .PNG, atau .WEBP</strong> (Maks. 5MB).
-                    </p>
-                  </div>
-                  <span className="px-3.5 py-1.5 bg-blue-600 text-white rounded-xl text-xs font-bold shadow-sm hover:bg-blue-700 transition-colors">
-                    Pilih Berkas Foto
+                  <span className="tile__icon w-14 h-14" aria-hidden="true">
+                    <ImageIcon size={28} weight="duotone" />
                   </span>
+                  <div className="space-y-1">
+                    <p className="list-title m-0">Klik atau Tarik Berkas Foto ke Sini</p>
+                    <p className="hint m-0">Format .JPG, .JPEG, .PNG, atau .WEBP (Maks. 5MB)</p>
+                  </div>
+                  <Button type="button" variant="secondary" size="sm">
+                    Pilih Berkas Foto
+                  </Button>
                 </div>
               )}
 
-              {/* Hidden File Input */}
               <input
                 ref={fileInputRef}
                 type="file"
@@ -1195,340 +1229,444 @@ export default function MembersAndEnrollmentPage() {
                 className="hidden"
               />
 
-              {/* Status Feedback */}
               {enrollStatus && (
                 <div
-                  className={`p-3 rounded-xl text-xs font-semibold flex items-center gap-2 ${
-                    enrollStatus === 'success'
-                      ? 'bg-emerald-50 border border-emerald-200 text-emerald-800'
-                      : 'bg-red-50 border border-red-200 text-red-800'
-                  }`}
+                  role="status"
+                  className={`alert ${enrollStatus === 'success' ? 'alert-success' : 'alert-danger'}`}
                 >
-                  <span>{enrollStatus === 'success' ? '✓' : '⚠️'}</span>
-                  <span>{enrollMessage}</span>
+                  {enrollStatus === 'success' ? (
+                    <CheckCircle size={20} weight="duotone" className="shrink-0 mt-0.5" aria-hidden="true" />
+                  ) : (
+                    <WarningCircle size={20} weight="duotone" className="shrink-0 mt-0.5" aria-hidden="true" />
+                  )}
+                  <span className="font-medium">{enrollMessage}</span>
                 </div>
               )}
 
-              {/* Guidelines */}
-              <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-200/80 text-[11px] text-slate-500 space-y-1">
-                <div className="font-bold text-slate-700 flex items-center gap-1.5">
-                  <svg className="w-3.5 h-3.5 text-amber-500" fill="currentColor" viewBox="0 0 20 20">
-                    <path d="M11 3a1 1 0 10-2 0v1a1 1 0 102 0V3zM15.657 5.757a1 1 0 00-1.414-1.414l-.707.707a1 1 0 001.414 1.414l.707-.707zM18 10a1 1 0 01-1 1h-1a1 1 0 110-2h1a1 1 0 011 1zM5.05 6.464A1 1 0 106.464 5.05l-.707-.707a1 1 0 00-1.414 1.414l.707.707zM5 10a1 1 0 01-1 1H3a1 1 0 110-2h1a1 1 0 011 1zM8 16v-1h4v1a2 2 0 11-4 0zM12 14H8a4 4 0 01-.8-7.92 4.002 4.002 0 017.6 0A4 4 0 0112 14z" />
-                  </svg>
-                  <span>Tips Foto Wajah:</span>
+              <div className="kv-panel text-xs text-[var(--text-muted)] space-y-1.5">
+                <div className="list-title flex items-center gap-1.5">
+                  <Lightbulb size={16} weight="duotone" className="text-[var(--warning)]" aria-hidden="true" />
+                  <span>Tips Foto Wajah</span>
                 </div>
-                <p>• Wajah menghadap lurus ke depan dengan pencahayaan terang merata.</p>
-                <p>• Tanpa masker, kacamata hitam, atau penutup wajah agar biometrik akurat.</p>
+                <p className="m-0">Wajah menghadap lurus ke depan dengan pencahayaan merata.</p>
+                <p className="m-0">Hindari masker, kacamata hitam, atau penutup wajah.</p>
               </div>
             </div>
 
-            {/* Modal Footer */}
-            <div className="px-6 py-3.5 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-2">
-              <button
+            <div className="modal-foot">
+              <Button
                 type="button"
+                variant="secondary"
+                size="sm"
                 onClick={() => setOpenUploadModal(false)}
-                className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition-colors cursor-pointer"
               >
                 Tutup
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
+                variant="primary"
+                size="sm"
                 onClick={handleSaveFaceEnrollment}
-                disabled={isProcessing || !uploadedImage}
-                className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-md shadow-blue-600/25 flex items-center gap-2 transition-all cursor-pointer disabled:opacity-50"
+                loading={isProcessing}
+                disabled={!uploadedImage}
+                startIcon={<FloppyDisk size={16} weight="duotone" aria-hidden="true" />}
               >
-                {isProcessing ? (
-                  <>
-                    <CircularProgress size={14} color="inherit" />
-                    <span>Mendaftarkan Biometrik...</span>
-                  </>
-                ) : (
-                  <>
-                    <span>Simpan & Daftarkan Wajah</span>
-                  </>
-                )}
-              </button>
+                {isProcessing ? 'Mendaftarkan Biometrik...' : 'Simpan & Daftarkan Wajah'}
+              </Button>
             </div>
           </div>
         </div>
       )}
 
-      {/* =========================================================================
-          MODAL 2: KARTU ANGGOTA DIGITAL BER-BARCODE
-          ========================================================================= */}
+      {/* MODAL 2: KARTU ANGGOTA DIGITAL BER-BARCODE */}
       {openCardModal && selectedMember && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-sm w-full border border-slate-200 p-6 space-y-5 animate-in fade-in zoom-in-95 duration-150 flex flex-col items-center">
-            <div className="w-full flex items-center justify-between border-b border-slate-100 pb-3">
-              <h3 className="text-base font-black text-slate-900">
+        <div
+          className="modal-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="digital-card-modal-title"
+        >
+          <div className="modal">
+            <div className="modal-head">
+              <h2 id="digital-card-modal-title" className="card-title m-0">
                 Kartu Anggota Digital
-              </h3>
-              <button
+              </h2>
+              <Button
                 type="button"
+                variant="ghost"
+                size="sm"
+                className="btn-icon"
                 onClick={() => setOpenCardModal(false)}
-                className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
+                aria-label="Tutup modal"
               >
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              </button>
+                <X size={18} weight="duotone" aria-hidden="true" />
+              </Button>
             </div>
 
-            {/* Card Graphic */}
-            <div className="w-full bg-gradient-to-br from-slate-900 to-blue-950 text-white p-5 rounded-2xl shadow-xl space-y-4 border border-slate-800">
-              <div className="flex items-center justify-between border-b border-white/10 pb-3">
-                <div>
-                  <h3 className="text-xs font-black tracking-wider text-blue-400 uppercase">
-                    Perpustakaan SMPN 1 Prambon
-                  </h3>
-                  <p className="text-[10px] text-slate-300">Perpustakaan Digital Sekolah</p>
-                </div>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-white/20">
-                  {selectedMember.member_type}
-                </span>
-              </div>
-
-              <div className="flex items-center gap-3">
-                <div className="w-14 h-14 rounded-xl overflow-hidden bg-slate-800 border border-white/20 flex items-center justify-center shrink-0">
-                  {selectedMember.photo_url ? (
-                    <img src={selectedMember.photo_url} alt={selectedMember.full_name} className="w-full h-full object-cover" />
-                  ) : (
-                    <span className="text-base font-black text-white">{(selectedMember.full_name || 'U')[0]}</span>
-                  )}
-                </div>
-                <div>
-                  <h4 className="font-bold text-sm text-white leading-tight">{selectedMember.full_name}</h4>
-                  <p className="text-xs text-slate-300 font-mono mt-0.5">{selectedMember.identity_number}</p>
-                  <p className="text-[11px] text-blue-300">{selectedMember.class_name}</p>
-                </div>
-              </div>
-
-              {/* Barcode on Card */}
-              <div className="bg-white p-2 rounded-xl flex flex-col items-center justify-center text-center">
-                <Barcode value={selectedMember.identity_number || selectedMember.id} height={36} width={1.2} fontSize={10} />
-              </div>
-            </div>
-
-            <div className="w-full flex items-center justify-end gap-2 pt-2">
-              <button
-                onClick={() => setOpenCardModal(false)}
-                className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition-colors cursor-pointer"
-              >
-                Tutup
-              </button>
-              <button
-                onClick={() => window.print()}
-                className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition-colors cursor-pointer"
-              >
-                Cetak Kartu
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* =========================================================================
-          MODAL 3: TAMBAH ANGGOTA BARU (SISWA / GURU)
-          ========================================================================= */}
-
-      {/* =========================================================================
-          MODAL 5: DETAIL ANGGOTA (INFO LENGKAP + KARTU + EDIT + HAPUS)
-          ========================================================================= */}
-      {openDetailModal && detailMember && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150 flex flex-col max-h-[92vh]">
-            {/* Header */}
-            <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${
-                  getMemberRole(detailMember) === 'GURU' ? 'bg-purple-50' : 'bg-blue-50'
-                }`}>
-                  <img
-                    src={getMemberRole(detailMember) === 'GURU' ? '/icon/admin/blue-20.svg' : '/icon/student-profile/blue-20.svg'}
-                    alt="" width={18} height={18}
-                  />
-                </div>
-                <div>
-                  <h3 className="text-sm font-extrabold text-slate-900 leading-tight">Detail Anggota Perpustakaan</h3>
-                  <p className="text-[11px] text-slate-400">Informasi lengkap, kartu digital, serta aksi edit dan hapus.</p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => { setOpenDetailModal(false); setDetailEditMode(false); }}
-                className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
-              >
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              </button>
-            </div>
-
-            <div className="overflow-y-auto flex-1">
-              <div className="p-6 space-y-5">
-                {/* Profile Header */}
-                <div className="flex items-center gap-4">
-                  <button
-                    type="button"
-                    onClick={() => { setSelectedMember(detailMember); setOpenDetailModal(false); handleOpenUploadModal(detailMember); }}
-                    className="relative group/av w-20 h-20 rounded-2xl overflow-hidden bg-slate-100 border-2 border-slate-200 flex items-center justify-center flex-shrink-0 cursor-pointer"
-                    title="Klik untuk ubah foto wajah"
+            <div className="modal-body">
+              <Tile category="akademik" className="w-full space-y-4">
+                <div className="flex items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
+                  <div>
+                    <p className="list-title m-0 uppercase tracking-wide">
+                      Perpustakaan SMPN 1 Prambon
+                    </p>
+                    <p className="hint m-0">Kartu Anggota Digital Sekolah</p>
+                  </div>
+                  <Badge
+                    category="akademik"
+                    className="bg-[var(--surface)] border border-[var(--border-strong)]"
                   >
-                    {detailMember.photo_url ? (
-                      <img src={detailMember.photo_url} alt={detailMember.full_name} className="w-full h-full object-cover" />
-                    ) : (
-                      <span className="text-2xl font-black text-slate-400">{(detailMember.full_name || 'U')[0]}</span>
-                    )}
-                    <div className="absolute inset-0 bg-black/40 opacity-0 group-hover/av:opacity-100 transition-opacity flex items-center justify-center text-white text-[10px] font-bold">
-                      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
-                      </svg>
-                    </div>
-                  </button>
-                  <div className="flex-1 min-w-0">
-                    {detailEditMode ? (
-                      <input
-                        type="text"
-                        value={detailEditForm.full_name}
-                        onChange={(e) => setDetailEditForm((f) => ({ ...f, full_name: e.target.value }))}
-                        className="w-full text-lg font-black text-slate-900 border-b-2 border-blue-400 bg-transparent focus:outline-none pb-0.5"
+                    {selectedMember.member_type}
+                  </Badge>
+                </div>
+
+                <div className="flex items-center gap-3">
+                  <div className="w-14 h-14 rounded-[var(--radius-sm)] overflow-hidden bg-[var(--surface)] border border-[var(--border-strong)] flex items-center justify-center shrink-0">
+                    {selectedMember.photo_url ? (
+                      <img
+                        src={selectedMember.photo_url}
+                        alt={selectedMember.full_name}
+                        className="w-full h-full object-cover"
                       />
                     ) : (
-                      <h2 className="text-lg font-black text-slate-900 leading-tight truncate">{detailMember.full_name}</h2>
-                    )}
-                    <div className="flex items-center gap-2 mt-1.5 flex-wrap">
-                      <span className={`px-2.5 py-0.5 rounded-md text-[10px] font-black uppercase ${
-                        getMemberRole(detailMember) === 'GURU'
-                          ? 'bg-purple-50 text-purple-700 border border-purple-200'
-                          : 'bg-blue-50 text-blue-700 border border-blue-200'
-                      }`}>
-                        {getMemberRole(detailMember)}
+                      <span className="text-base font-bold text-[var(--primary)]">
+                        {(selectedMember.full_name || 'U')[0]}
                       </span>
-                      <span className="text-[11px] text-slate-400 font-mono">{detailMember.member_code || detailMember.id}</span>
-                      {detailMember.is_enrolled ? (
-                        <span className="flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />Biometrik Terdaftar
-                        </span>
-                      ) : (
-                        <span className="flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
-                          <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />Belum Ada Foto
-                        </span>
-                      )}
-                    </div>
+                    )}
+                  </div>
+                  <div className="min-w-0">
+                    <p className="list-title m-0 truncate">{selectedMember.full_name}</p>
+                    <p className="list-meta m-0 tabular-nums">{selectedMember.identity_number}</p>
+                    <p className="hint m-0">{selectedMember.class_name}</p>
                   </div>
                 </div>
 
-                {/* Info Fields Grid */}
-                <div className="grid grid-cols-2 gap-3">
+                <div className="bg-[var(--surface)] p-3 rounded-[var(--radius-sm)] border border-[var(--border)] flex flex-col items-center justify-center text-center">
+                  <Barcode
+                    value={selectedMember.identity_number || selectedMember.id}
+                    height={36}
+                    width={1.2}
+                    fontSize={10}
+                  />
+                </div>
+              </Tile>
+            </div>
+
+            <div className="modal-foot">
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => setOpenCardModal(false)}
+              >
+                Tutup
+              </Button>
+              <Button
+                type="button"
+                variant="tone"
+                category="perpus"
+                size="sm"
+                onClick={() => {
+                  setOpenCardModal(false);
+                  handleOpenStickerModal(selectedMember);
+                }}
+              >
+                Stiker Barcode
+              </Button>
+              <Button
+                type="button"
+                variant="primary"
+                size="sm"
+                onClick={() => window.print()}
+                startIcon={<Printer size={16} weight="duotone" aria-hidden="true" />}
+              >
+                Cetak Kartu
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL 5: DETAIL ANGGOTA (INFO LENGKAP + KARTU + EDIT + HAPUS) */}
+      {openDetailModal && detailMember && (
+        <div
+          className="modal-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="member-detail-modal-title"
+        >
+          <div className="modal modal-lg">
+            <div className="modal-head">
+              <div className="flex items-center gap-3">
+                <span className="panel-head__icon" aria-hidden="true">
+                  {getMemberRole(detailMember) === 'GURU' ? (
+                    <ChalkboardTeacher size={20} weight="duotone" />
+                  ) : (
+                    <Student size={20} weight="duotone" />
+                  )}
+                </span>
+                <div>
+                  <h2 id="member-detail-modal-title" className="card-title m-0">
+                    Detail Anggota Perpustakaan
+                  </h2>
+                  <p className="modal-subtitle m-0">
+                    Informasi lengkap, kartu digital, serta aksi edit dan hapus.
+                  </p>
+                </div>
+              </div>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="btn-icon"
+                onClick={() => {
+                  setOpenDetailModal(false);
+                  setDetailEditMode(false);
+                }}
+                aria-label="Tutup modal"
+              >
+                <X size={18} weight="duotone" aria-hidden="true" />
+              </Button>
+            </div>
+
+            <div className="modal-body">
+              <Tile
+                category={getMemberRole(detailMember) === 'GURU' ? 'akademik' : 'siswa'}
+                className="flex items-center gap-4 flex-wrap"
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedMember(detailMember);
+                    setOpenDetailModal(false);
+                    handleOpenUploadModal(detailMember);
+                  }}
+                  className="relative group w-20 h-20 rounded-[var(--radius-md)] overflow-hidden bg-[var(--surface)] border border-[var(--border-strong)] flex items-center justify-center shrink-0 cursor-pointer p-0"
+                  title="Klik untuk ubah foto wajah"
+                  aria-label="Ubah foto wajah"
+                >
+                  {detailMember.photo_url ? (
+                    <img
+                      src={detailMember.photo_url}
+                      alt={detailMember.full_name}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <span className="text-2xl font-bold text-[var(--primary)]">
+                      {(detailMember.full_name || 'U')[0]}
+                    </span>
+                  )}
+                  <span className="absolute inset-0 bg-[var(--text)]/50 text-[var(--surface)] opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                    <Camera size={20} weight="duotone" aria-hidden="true" />
+                  </span>
+                </button>
+
+                <div className="flex-1 min-w-0 space-y-2">
+                  {detailEditMode ? (
+                    <input
+                      type="text"
+                      aria-label="Nama lengkap anggota"
+                      value={detailEditForm.full_name}
+                      onChange={(e) =>
+                        setDetailEditForm((f) => ({ ...f, full_name: e.target.value }))
+                      }
+                      className="input font-semibold"
+                    />
+                  ) : (
+                    <h3 className="card-title m-0 truncate">{detailMember.full_name}</h3>
+                  )}
+
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <Badge
+                      category={getMemberRole(detailMember) === 'GURU' ? 'akademik' : 'siswa'}
+                      className="bg-[var(--surface)] border border-[var(--border-strong)]"
+                    >
+                      {getMemberRole(detailMember)}
+                    </Badge>
+                    <span className="hint tabular-nums">
+                      {detailMember.member_code || detailMember.id}
+                    </span>
+                    <Badge category={detailMember.is_enrolled ? 'perpus' : 'peringatan'}>
+                      {detailMember.is_enrolled ? 'Biometrik Terdaftar' : 'Belum Ada Foto'}
+                    </Badge>
+                  </div>
+                </div>
+              </Tile>
+
+              <div className="kv-panel">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {[
-                    { label: getMemberRole(detailMember) === 'GURU' ? 'NIP / NUPTK' : 'NISN / No. Induk', field: 'identity_number', type: 'text' },
-                    { label: getMemberRole(detailMember) === 'GURU' ? 'Mata Pelajaran / Jabatan' : 'Kelas / Rombel', field: 'class_name', type: 'text' },
+                    {
+                      label:
+                        getMemberRole(detailMember) === 'GURU'
+                          ? 'NIP / NUPTK'
+                          : 'NISN / No. Induk',
+                      field: 'identity_number',
+                      type: 'text',
+                    },
+                    {
+                      label:
+                        getMemberRole(detailMember) === 'GURU'
+                          ? 'Mata Pelajaran / Jabatan'
+                          : 'Kelas / Rombel',
+                      field: 'class_name',
+                      type: 'text',
+                    },
                     { label: 'Email', field: 'email', type: 'email' },
                     { label: 'No. HP / WhatsApp', field: 'phone', type: 'text' },
                     { label: 'Batas Pinjam (Buku)', field: 'max_borrow_limit', type: 'number' },
                   ].map(({ label, field, type }) => (
-                    <div key={field} className={field === 'email' || field === 'identity_number' ? 'col-span-2' : ''}>
-                      <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">{label}</label>
+                    <div
+                      key={field}
+                      className={`field ${
+                        field === 'email' || field === 'identity_number' ? 'sm:col-span-2' : ''
+                      }`}
+                    >
+                      <label htmlFor={`detail-${field}`} className="label">
+                        {label}
+                      </label>
                       {detailEditMode ? (
                         <input
+                          id={`detail-${field}`}
                           type={type}
                           value={detailEditForm[field] ?? ''}
-                          onChange={(e) => setDetailEditForm((f) => ({ ...f, [field]: e.target.value }))}
-                          className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-600 bg-slate-50"
+                          onChange={(e) =>
+                            setDetailEditForm((f) => ({ ...f, [field]: e.target.value }))
+                          }
+                          className="input"
                         />
                       ) : (
-                        <p className="text-sm font-semibold text-slate-800 px-3 py-2 bg-slate-50 rounded-xl border border-slate-100">
-                          {detailMember[field] || <span className="text-slate-300 italic text-xs">Tidak diisi</span>}
-                        </p>
+                        <div className="px-3 py-2 rounded-[var(--radius-sm)] bg-[var(--surface)] border border-[var(--border)] text-sm font-medium text-[var(--text)] tabular-nums">
+                          {detailMember[field] || (
+                            <span className="text-[var(--text-muted)]">Tidak diisi</span>
+                          )}
+                        </div>
                       )}
                     </div>
                   ))}
                 </div>
+              </div>
 
-                {/* Kartu Anggota Digital Mini */}
-                <div>
-                  <div className="flex items-center justify-between mb-2">
-                    <h4 className="text-xs font-bold text-slate-700">Kartu Anggota Digital</h4>
-                    <button
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <span className="label">Kartu Anggota Digital</span>
+                  <div className="actions">
+                    <Button
                       type="button"
-                      onClick={() => { setSelectedMember(detailMember); setOpenDetailModal(false); handleOpenCardModal(detailMember); }}
-                      className="text-xs text-blue-600 hover:underline font-semibold cursor-pointer"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        setOpenDetailModal(false);
+                        handleOpenStickerModal(detailMember);
+                      }}
                     >
-                      Cetak Kartu →
-                    </button>
-                  </div>
-                  <div className="w-full bg-gradient-to-br from-slate-900 to-blue-950 text-white p-4 rounded-2xl shadow-md border border-slate-800">
-                    <div className="flex items-center justify-between border-b border-white/10 pb-2.5 mb-3">
-                      <div>
-                        <p className="text-[10px] font-black tracking-wider text-blue-400 uppercase">Perpustakaan SMPN 1 Prambon</p>
-                        <p className="text-[9px] text-slate-400">Kartu Anggota Digital</p>
-                      </div>
-                      <span className="text-[9px] font-bold px-2 py-0.5 rounded bg-white/20">{getMemberRole(detailMember)}</span>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <div className="w-11 h-11 rounded-xl overflow-hidden bg-slate-800 border border-white/20 flex items-center justify-center shrink-0">
-                        {detailMember.photo_url ? (
-                          <img src={detailMember.photo_url} alt={detailMember.full_name} className="w-full h-full object-cover" />
-                        ) : (
-                          <span className="text-base font-black text-white">{(detailMember.full_name || 'U')[0]}</span>
-                        )}
-                      </div>
-                      <div>
-                        <h4 className="font-bold text-xs text-white leading-tight">{detailMember.full_name}</h4>
-                        <p className="text-[10px] text-slate-300 font-mono mt-0.5">{detailMember.identity_number}</p>
-                        <p className="text-[10px] text-blue-300">{detailMember.class_name}</p>
-                      </div>
-                    </div>
-                    <div className="bg-white mt-3 p-1.5 rounded-xl flex items-center justify-center">
-                      <Barcode value={detailMember.identity_number || detailMember.id} height={28} width={1} fontSize={9} />
-                    </div>
+                      Stiker Barcode
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        setSelectedMember(detailMember);
+                        setOpenDetailModal(false);
+                        handleOpenCardModal(detailMember);
+                      }}
+                    >
+                      Lihat Kartu Penuh
+                    </Button>
                   </div>
                 </div>
+
+                <Tile category="akademik" className="space-y-3">
+                  <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border)]">
+                    <div>
+                      <p className="list-title m-0 uppercase tracking-wide">
+                        Perpustakaan SMPN 1 Prambon
+                      </p>
+                      <p className="hint m-0">Kartu Anggota Digital</p>
+                    </div>
+                    <Badge
+                      category="akademik"
+                      className="bg-[var(--surface)] border border-[var(--border-strong)]"
+                    >
+                      {getMemberRole(detailMember)}
+                    </Badge>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <div className="w-12 h-12 rounded-[var(--radius-sm)] overflow-hidden bg-[var(--surface)] border border-[var(--border-strong)] flex items-center justify-center shrink-0">
+                      {detailMember.photo_url ? (
+                        <img
+                          src={detailMember.photo_url}
+                          alt={detailMember.full_name}
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <span className="text-base font-bold text-[var(--primary)]">
+                          {(detailMember.full_name || 'U')[0]}
+                        </span>
+                      )}
+                    </div>
+                    <div className="min-w-0">
+                      <p className="list-title m-0 truncate">{detailMember.full_name}</p>
+                      <p className="hint m-0 tabular-nums">{detailMember.identity_number}</p>
+                      <p className="hint m-0">{detailMember.class_name}</p>
+                    </div>
+                  </div>
+                  <div className="bg-[var(--surface)] p-2 rounded-[var(--radius-sm)] border border-[var(--border)] flex items-center justify-center">
+                    <Barcode
+                      value={detailMember.identity_number || detailMember.id}
+                      height={28}
+                      width={1}
+                      fontSize={9}
+                    />
+                  </div>
+                </Tile>
               </div>
             </div>
 
-            {/* Footer Actions */}
-            <div className="px-6 py-4 bg-slate-50 border-t border-slate-100 flex items-center justify-between gap-2">
-              {/* Hapus */}
-              <button
+            <div className="modal-foot justify-between">
+              <Button
                 type="button"
+                variant="danger"
+                size="sm"
                 onClick={() => handleDeleteMember(detailMember.id, detailMember.full_name)}
-                className="flex items-center gap-1.5 px-3.5 py-2 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 rounded-xl text-xs font-bold transition-colors cursor-pointer"
+                startIcon={<Trash size={16} weight="duotone" aria-hidden="true" />}
               >
-                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                </svg>
                 Hapus Anggota
-              </button>
+              </Button>
 
-              <div className="flex items-center gap-2">
-                <button
+              <div className="actions">
+                <Button
                   type="button"
-                  onClick={() => { setOpenDetailModal(false); setDetailEditMode(false); }}
-                  className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition-colors cursor-pointer"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    setOpenDetailModal(false);
+                    setDetailEditMode(false);
+                  }}
                 >
                   Tutup
-                </button>
+                </Button>
                 {detailEditMode ? (
-                  <button
+                  <Button
                     type="button"
+                    variant="primary"
+                    size="sm"
                     onClick={handleSaveDetailEdit}
-                    className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition-colors cursor-pointer"
+                    startIcon={<FloppyDisk size={16} weight="duotone" aria-hidden="true" />}
                   >
                     Simpan Perubahan
-                  </button>
+                  </Button>
                 ) : (
-                  <button
+                  <Button
                     type="button"
+                    variant="primary"
+                    size="sm"
                     onClick={() => setDetailEditMode(true)}
-                    className="flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition-colors cursor-pointer"
+                    startIcon={<PencilSimple size={16} weight="duotone" aria-hidden="true" />}
                   >
-                    <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                    </svg>
                     Edit Data
-                  </button>
+                  </Button>
                 )}
               </div>
             </div>
@@ -1536,155 +1674,199 @@ export default function MembersAndEnrollmentPage() {
         </div>
       )}
 
+      {/* MODAL 3: TAMBAH ANGGOTA BARU (SISWA / GURU) */}
       {openAddModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+        <div
+          className="modal-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="add-member-modal-title"
+        >
+          <div className="modal">
             <form onSubmit={handleCreateNewMember}>
-              <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
-                <h3 className="text-base font-extrabold text-slate-900">
+              <div className="modal-head">
+                <h2 id="add-member-modal-title" className="card-title m-0">
                   Pendaftaran Anggota Perpustakaan
-                </h3>
-                <button
+                </h2>
+                <Button
                   type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="btn-icon"
                   onClick={() => setOpenAddModal(false)}
-                  className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
+                  aria-label="Tutup modal"
                 >
-                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
-                  </svg>
-                </button>
+                  <X size={18} weight="duotone" aria-hidden="true" />
+                </Button>
               </div>
 
-              <div className="p-6 space-y-4 max-h-[75vh] overflow-y-auto">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Tipe Anggota *</label>
+              <div className="modal-body">
+                <div className="field">
+                  <span className="label required">Tipe Anggota</span>
                   <div className="grid grid-cols-2 gap-3">
-                    <button
+                    <Button
                       type="button"
-                      onClick={() => setNewMemberForm({ ...newMemberForm, member_type: 'SISWA', max_borrow_limit: 3 })}
-                      className={`py-2 px-3 rounded-xl text-xs font-bold border text-center cursor-pointer transition-colors ${
-                        newMemberForm.member_type === 'SISWA'
-                          ? 'bg-blue-600 text-white border-blue-600'
-                          : 'bg-slate-50 text-slate-700 border-slate-200'
-                      }`}
+                      variant={newMemberForm.member_type === 'SISWA' ? 'primary' : 'secondary'}
+                      size="sm"
+                      onClick={() =>
+                        setNewMemberForm({
+                          ...newMemberForm,
+                          member_type: 'SISWA',
+                          max_borrow_limit: 3,
+                        })
+                      }
+                      startIcon={<Student size={16} weight="duotone" aria-hidden="true" />}
                     >
                       Siswa
-                    </button>
-                    <button
+                    </Button>
+                    <Button
                       type="button"
-                      onClick={() => setNewMemberForm({ ...newMemberForm, member_type: 'GURU', max_borrow_limit: 5 })}
-                      className={`py-2 px-3 rounded-xl text-xs font-bold border text-center cursor-pointer transition-colors ${
-                        newMemberForm.member_type === 'GURU'
-                          ? 'bg-purple-600 text-white border-purple-600'
-                          : 'bg-slate-50 text-slate-700 border-slate-200'
-                      }`}
+                      variant={newMemberForm.member_type === 'GURU' ? 'primary' : 'secondary'}
+                      size="sm"
+                      onClick={() =>
+                        setNewMemberForm({
+                          ...newMemberForm,
+                          member_type: 'GURU',
+                          max_borrow_limit: 5,
+                        })
+                      }
+                      startIcon={<ChalkboardTeacher size={16} weight="duotone" aria-hidden="true" />}
                     >
-                      Guru / Tenaga Pendidik
-                    </button>
+                      Guru / Staf
+                    </Button>
                   </div>
                 </div>
 
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Nama Lengkap *</label>
+                <div className="field">
+                  <label htmlFor="new-member-name" className="label required">
+                    Nama Lengkap
+                  </label>
                   <input
+                    id="new-member-name"
                     type="text"
                     required
                     value={newMemberForm.full_name}
-                    onChange={(e) => setNewMemberForm({ ...newMemberForm, full_name: e.target.value })}
-                    placeholder="Contoh: Muhammad Farhan / Dra. Hj. Ratna, M.Pd"
-                    className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                    onChange={(e) =>
+                      setNewMemberForm({ ...newMemberForm, full_name: e.target.value })
+                    }
+                    placeholder="Contoh: Muhammad Farhan"
+                    className="input"
                   />
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">
-                      {newMemberForm.member_type === 'GURU' ? 'NIP / NUPTK *' : 'NISN / Nomor Induk *'}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="field">
+                    <label htmlFor="new-member-id" className="label required">
+                      {newMemberForm.member_type === 'GURU'
+                        ? 'NIP / NUPTK'
+                        : 'NISN / Nomor Induk'}
                     </label>
                     <input
+                      id="new-member-id"
                       type="text"
                       required
                       value={newMemberForm.identity_number}
-                      onChange={(e) => setNewMemberForm({ ...newMemberForm, identity_number: e.target.value })}
-                      placeholder={newMemberForm.member_type === 'GURU' ? 'NIP. 198...' : '202300...'}
-                      className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                      onChange={(e) =>
+                        setNewMemberForm({ ...newMemberForm, identity_number: e.target.value })
+                      }
+                      placeholder={newMemberForm.member_type === 'GURU' ? '198...' : '202300...'}
+                      className="input tabular-nums"
                     />
                   </div>
 
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">
-                      {newMemberForm.member_type === 'GURU' ? 'Mata Pelajaran / Posisi' : 'Kelas / Rombel'}
+                  <div className="field">
+                    <label htmlFor="new-member-class" className="label">
+                      {newMemberForm.member_type === 'GURU'
+                        ? 'Mata Pelajaran / Posisi'
+                        : 'Kelas / Rombel'}
                     </label>
                     <input
+                      id="new-member-class"
                       type="text"
                       value={newMemberForm.class_name}
-                      onChange={(e) => setNewMemberForm({ ...newMemberForm, class_name: e.target.value })}
-                      placeholder={newMemberForm.member_type === 'GURU' ? 'Guru Matematika' : 'X-IPA-1'}
-                      className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                      onChange={(e) =>
+                        setNewMemberForm({ ...newMemberForm, class_name: e.target.value })
+                      }
+                      placeholder={
+                        newMemberForm.member_type === 'GURU' ? 'Guru Matematika' : 'VII-A'
+                      }
+                      className="input"
                     />
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">Email</label>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="field">
+                    <label htmlFor="new-member-email" className="label">
+                      Email
+                    </label>
                     <input
+                      id="new-member-email"
                       type="email"
                       value={newMemberForm.email}
-                      onChange={(e) => setNewMemberForm({ ...newMemberForm, email: e.target.value })}
+                      onChange={(e) =>
+                        setNewMemberForm({ ...newMemberForm, email: e.target.value })
+                      }
                       placeholder="anggota@sekolah.sch.id"
-                      className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                      className="input"
                     />
                   </div>
 
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">No. WhatsApp / HP</label>
+                  <div className="field">
+                    <label htmlFor="new-member-phone" className="label">
+                      No. WhatsApp / HP
+                    </label>
                     <input
+                      id="new-member-phone"
                       type="text"
                       value={newMemberForm.phone}
-                      onChange={(e) => setNewMemberForm({ ...newMemberForm, phone: e.target.value })}
+                      onChange={(e) =>
+                        setNewMemberForm({ ...newMemberForm, phone: e.target.value })
+                      }
                       placeholder="0812..."
-                      className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                      className="input tabular-nums"
                     />
                   </div>
                 </div>
 
-                {/* Direct Image Upload Inside Modal */}
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Foto Wajah Anggota (Opsional)
-                  </label>
+                <div className="kv-panel">
+                  <span className="label">Foto Wajah Anggota (Opsional)</span>
                   <div className="flex items-center gap-3">
-                    <div className="w-14 h-14 rounded-xl border border-slate-200 bg-slate-50 overflow-hidden flex items-center justify-center shrink-0">
+                    <div className="w-14 h-14 rounded-[var(--radius-sm)] border border-[var(--border-strong)] bg-[var(--surface)] overflow-hidden flex items-center justify-center shrink-0">
                       {newMemberForm.photo_url ? (
-                        <img src={newMemberForm.photo_url} alt="Preview" className="w-full h-full object-cover" />
+                        <img
+                          src={newMemberForm.photo_url}
+                          alt="Preview"
+                          className="w-full h-full object-cover"
+                        />
                       ) : (
-                        <img src="/icon/student-profile/grey-20.svg" alt="" width={24} height={24} />
+                        <UserFocus size={24} weight="duotone" className="text-[var(--text-muted)]" aria-hidden="true" />
                       )}
                     </div>
                     <div className="space-y-1.5">
-                      <div className="flex items-center gap-2">
-                        <button
+                      <div className="actions">
+                        <Button
                           type="button"
+                          variant="secondary"
+                          size="sm"
                           onClick={() => modalFileInputRef.current?.click()}
-                          className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-semibold cursor-pointer transition-colors"
+                          startIcon={<UploadSimple size={14} weight="duotone" aria-hidden="true" />}
                         >
                           {newMemberForm.photo_url ? 'Ganti File' : 'Unggah File'}
-                        </button>
-                        <button
+                        </Button>
+                        <Button
                           type="button"
+                          variant="tone"
+                          category="siswa"
+                          size="sm"
                           onClick={() => setShowAddMemberCam(true)}
-                          className="px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-lg text-xs font-semibold cursor-pointer transition-colors flex items-center gap-1.5"
+                          startIcon={<Camera size={14} weight="duotone" aria-hidden="true" />}
                         >
-                          <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
-                          </svg>
-                          <span>Ambil Kamera</span>
-                        </button>
+                          Ambil Kamera
+                        </Button>
                       </div>
-                      <p className="text-[10px] text-slate-400">
-                        Bisa juga diunggah atau difoto nanti melalui tabel data anggota.
+                      <p className="hint m-0">
+                        Bisa juga diunggah nanti melalui tabel data anggota.
                       </p>
                     </div>
                     <input
@@ -1707,20 +1889,23 @@ export default function MembersAndEnrollmentPage() {
                 </div>
               </div>
 
-              <div className="px-6 py-3.5 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-2">
-                <button
+              <div className="modal-foot">
+                <Button
                   type="button"
+                  variant="secondary"
+                  size="sm"
                   onClick={() => setOpenAddModal(false)}
-                  className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition-colors cursor-pointer"
                 >
                   Batal
-                </button>
-                <button
+                </Button>
+                <Button
                   type="submit"
-                  className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition-colors shadow-sm cursor-pointer"
+                  variant="primary"
+                  size="sm"
+                  startIcon={<FloppyDisk size={16} weight="duotone" aria-hidden="true" />}
                 >
                   Simpan Anggota
-                </button>
+                </Button>
               </div>
             </form>
           </div>
@@ -1729,124 +1914,160 @@ export default function MembersAndEnrollmentPage() {
 
       {/* POPUP KAMERA UNTUK FORM TAMBAH ANGGOTA */}
       {showAddMemberCam && (
-        <div className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-slate-900/70 backdrop-blur-xs">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150 p-6 space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <h3 className="text-sm font-extrabold text-slate-900">Ambil Foto Wajah Anggota</h3>
-              <button
+        <div
+          className="modal-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="add-member-cam-title"
+        >
+          <div className="modal">
+            <div className="modal-head">
+              <h2 id="add-member-cam-title" className="card-title m-0">
+                Ambil Foto Wajah Anggota
+              </h2>
+              <Button
                 type="button"
+                variant="ghost"
+                size="sm"
+                className="btn-icon"
                 onClick={() => setShowAddMemberCam(false)}
-                className="text-slate-400 hover:text-slate-600 text-lg cursor-pointer"
+                aria-label="Tutup kamera"
               >
-                ✕
-              </button>
+                <X size={18} weight="duotone" aria-hidden="true" />
+              </Button>
             </div>
-            <FaceCameraCapture
-              onCapture={(b64) => {
-                setNewMemberForm((prev) => ({ ...prev, photo_url: b64 }));
-                setShowAddMemberCam(false);
-              }}
-              onCancel={() => setShowAddMemberCam(false)}
-              autoStart={true}
-              showConfirmStep={true}
-            />
+            <div className="modal-body">
+              <FaceCameraCapture
+                onCapture={(b64) => {
+                  setNewMemberForm((prev) => ({ ...prev, photo_url: b64 }));
+                  setShowAddMemberCam(false);
+                }}
+                onCancel={() => setShowAddMemberCam(false)}
+                autoStart={true}
+                showConfirmStep={true}
+              />
+            </div>
           </div>
         </div>
       )}
 
-      {/* =========================================================================
-          MODAL 4: IMPORT BATCH DATA SISWA & GURU (EXCEL / CSV)
-          ========================================================================= */}
+      {/* MODAL 4: IMPORT BATCH DATA SISWA & GURU (EXCEL / CSV) */}
       {openImportModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-3xl w-full border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150 flex flex-col max-h-[90vh]">
-            <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
-                  <img src="/icon/upload/black-16.svg" alt="" width={16} height={16} />
-                </div>
-                <h3 className="text-base font-black text-slate-900">
-                  Import Data Siswa & Guru (Excel / CSV)
-                </h3>
+        <div
+          className="modal-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="import-members-modal-title"
+        >
+          <div className="modal modal-lg">
+            <div className="modal-head">
+              <div className="flex items-center gap-3">
+                <span className="panel-head__icon" aria-hidden="true">
+                  <UploadSimple size={20} weight="duotone" />
+                </span>
+                <h2 id="import-members-modal-title" className="card-title m-0">
+                  Import Data Siswa &amp; Guru (Excel / CSV)
+                </h2>
               </div>
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="sm"
+                className="btn-icon"
                 onClick={() => setOpenImportModal(false)}
-                className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
+                aria-label="Tutup modal"
               >
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              </button>
+                <X size={18} weight="duotone" aria-hidden="true" />
+              </Button>
             </div>
 
-            <div className="p-6 space-y-4 overflow-y-auto">
-              {/* Template download & Sample Data */}
-              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
-                <div>
-                  <h4 className="text-xs font-bold text-slate-800">Format Spreadsheet yang Didukung</h4>
-                  <p className="text-[11px] text-slate-500 mt-0.5">
-                    Mendukung <strong>Format Data Siswa (4 Kolom: NISN, NAMA SISWA, JK, KELAS)</strong> tanpa perlu email/no. HP, maupun format lengkap sistem.
+            <div className="modal-body">
+              <Tile
+                category="siswa"
+                className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+              >
+                <div className="space-y-1">
+                  <p className="list-title m-0">Format Spreadsheet yang Didukung</p>
+                  <p className="hint m-0">
+                    Mendukung Format Data Siswa (NISN, NAMA SISWA, JK, KELAS) maupun format lengkap sistem.
                   </p>
                 </div>
-                <div className="flex flex-wrap items-center gap-2 shrink-0">
-                  <button
+                <div className="actions shrink-0">
+                  <Button
                     type="button"
+                    variant="tone"
+                    category="perpus"
+                    size="sm"
                     onClick={() => downloadStudentDapodikTemplate(true)}
-                    className="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 rounded-lg text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5 shadow-2xs"
-                    title="Unduh format tabel siswa sekolah (NISN, Nama, JK, Kelas)"
+                    startIcon={<DownloadSimple size={14} weight="duotone" aria-hidden="true" />}
                   >
-                    <img src="/icon/download/black-16.svg" alt="" width={14} height={14} />
-                    <span>Template Siswa (NISN)</span>
-                  </button>
-                  <button
+                    Template Siswa (NISN)
+                  </Button>
+                  <Button
                     type="button"
+                    variant="secondary"
+                    size="sm"
                     onClick={() => downloadMemberImportTemplate(true)}
-                    className="px-3 py-1.5 bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 rounded-lg text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5 shadow-2xs"
+                    startIcon={<DownloadSimple size={14} weight="duotone" aria-hidden="true" />}
                   >
-                    <img src="/icon/download/black-16.svg" alt="" width={14} height={14} />
-                    <span>Template Lengkap</span>
-                  </button>
-                  <button
+                    Template Lengkap
+                  </Button>
+                  <Button
                     type="button"
+                    variant="tone"
+                    category="siswa"
+                    size="sm"
                     onClick={handleUseDemoImportData}
-                    className="px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-lg text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5 shadow-2xs"
+                    startIcon={<Sparkle size={14} weight="duotone" aria-hidden="true" />}
                   >
-                    <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
-                    </svg>
-                    <span>Data Sampel</span>
-                  </button>
+                    Data Sampel
+                  </Button>
                 </div>
-              </div>
+              </Tile>
 
-              {/* Drag & Drop File Zone */}
               <div
-                onDragEnter={(e) => { e.preventDefault(); setImportDragActive(true); }}
-                onDragLeave={(e) => { e.preventDefault(); setImportDragActive(false); }}
-                onDragOver={(e) => { e.preventDefault(); setImportDragActive(true); }}
+                role="button"
+                tabIndex={0}
+                onDragEnter={(e) => {
+                  e.preventDefault();
+                  setImportDragActive(true);
+                }}
+                onDragLeave={(e) => {
+                  e.preventDefault();
+                  setImportDragActive(false);
+                }}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setImportDragActive(true);
+                }}
                 onDrop={(e) => {
                   e.preventDefault();
                   setImportDragActive(false);
                   if (e.dataTransfer.files?.[0]) processImportFile(e.dataTransfer.files[0]);
                 }}
                 onClick={() => importFileInputRef.current?.click()}
-                className={`p-6 rounded-2xl border-2 border-dashed transition-all flex flex-col items-center justify-center text-center space-y-2 cursor-pointer ${
-                  importDragActive
-                    ? 'border-blue-500 bg-blue-50/50'
-                    : 'border-slate-300 hover:border-blue-400 bg-slate-50/50'
-                }`}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    importFileInputRef.current?.click();
+                  }
+                }}
+                className={`dropzone ${importDragActive ? 'border-[var(--primary)] bg-[var(--primary-soft)]' : ''}`}
               >
-                <div className="w-12 h-12 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
-                  <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 13h6m-3-3v6m5 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                  </svg>
-                </div>
-                <div>
-                  <p className="text-xs font-bold text-slate-800">
-                    {importFile ? `Berkas terpilih: ${importFile.name}` : 'Tarik & lepas file Excel/CSV ke sini, atau klik untuk memilih file'}
+                <span className="tile__icon w-12 h-12" aria-hidden="true">
+                  <FilePlus size={24} weight="duotone" />
+                </span>
+                <div className="space-y-1">
+                  <p className="list-title m-0">
+                    {isParsingImport
+                      ? 'Membaca berkas spreadsheet...'
+                      : importFile
+                        ? `Berkas terpilih: ${importFile.name}`
+                        : 'Tarik & lepas file Excel/CSV ke sini, atau klik untuk memilih'}
                   </p>
-                  <p className="text-[11px] text-slate-400 mt-0.5">Mendukung format .CSV atau .TXT berpemisah koma/titik-koma</p>
+                  <p className="hint m-0">
+                    Mendukung format .CSV, .TXT, .XLS, dan .XLSX
+                  </p>
                 </div>
                 <input
                   ref={importFileInputRef}
@@ -1859,65 +2080,59 @@ export default function MembersAndEnrollmentPage() {
                 />
               </div>
 
-              {/* Error Message if any */}
               {importError && (
-                <div className="p-3 bg-red-50 border border-red-200 text-red-700 rounded-xl text-xs font-semibold flex items-center gap-2">
-                  <svg className="w-4 h-4 shrink-0 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-                  </svg>
-                  <span>{importError}</span>
+                <div role="alert" className="alert alert-danger">
+                  <WarningCircle size={20} weight="duotone" className="shrink-0 mt-0.5" aria-hidden="true" />
+                  <span className="font-medium">{importError}</span>
                 </div>
               )}
 
-              {/* Parsed Rows Preview Table */}
               {importRows.length > 0 && (
                 <div className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <h4 className="text-xs font-bold text-slate-900">
-                      Pratinjau Data Impor ({importRows.length} Anggota Terdeteksi):
-                    </h4>
-                    <button
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="list-title">
+                      Pratinjau Data Impor ({importRows.length} anggota terdeteksi)
+                    </span>
+                    <Button
                       type="button"
-                      onClick={() => { setImportRows([]); setImportFile(null); }}
-                      className="text-xs text-red-600 hover:underline font-semibold cursor-pointer"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        setImportRows([]);
+                        setImportFile(null);
+                      }}
                     >
                       Bersihkan
-                    </button>
+                    </Button>
                   </div>
 
-                  <div className="max-h-60 overflow-y-auto border border-slate-200 rounded-xl overflow-x-auto">
-                    <table className="w-full text-left text-xs">
-                      <thead className="bg-slate-100 text-slate-600 font-bold border-b border-slate-200">
+                  <div className="table-wrap max-h-60 overflow-y-auto">
+                    <table className="table">
+                      <thead>
                         <tr>
-                          <th className="p-2.5 pl-3">No</th>
-                          <th className="p-2.5">Nama Lengkap</th>
-                          <th className="p-2.5">Tipe</th>
-                          <th className="p-2.5">No. Identitas</th>
-                          <th className="p-2.5">Kelas / Jabatan</th>
-                          <th className="p-2.5">Email</th>
-                          <th className="p-2.5 pr-3">No. HP</th>
+                          <th>No</th>
+                          <th>Nama Lengkap</th>
+                          <th>Tipe</th>
+                          <th>No. Identitas</th>
+                          <th>Kelas / Jabatan</th>
+                          <th>Email</th>
+                          <th>No. HP</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-100">
+                      <tbody>
                         {importRows.map((row, idx) => (
-                          <tr key={idx} className="hover:bg-slate-50">
-                            <td className="p-2.5 pl-3 text-slate-400 font-mono">{idx + 1}</td>
-                            <td className="p-2.5 font-bold text-slate-800">{row.full_name}</td>
-                            <td className="p-2.5">
-                              <span
-                                className={`px-2 py-0.5 rounded text-[10px] font-extrabold ${
-                                  row.member_type === 'GURU'
-                                    ? 'bg-purple-50 text-purple-700 border border-purple-200'
-                                    : 'bg-blue-50 text-blue-700 border border-blue-200'
-                                }`}
-                              >
+                          <tr key={idx}>
+                            <td className="tabular-nums text-[var(--text-muted)]">{idx + 1}</td>
+                            <td className="font-semibold">{row.full_name}</td>
+                            <td>
+                              <Badge category={row.member_type === 'GURU' ? 'akademik' : 'siswa'}>
                                 {row.member_type}
-                              </span>
+                              </Badge>
                             </td>
-                            <td className="p-2.5 font-mono text-slate-600">{row.identity_number}</td>
-                            <td className="p-2.5 text-slate-700">{row.class_name}</td>
-                            <td className="p-2.5 text-slate-500">{row.email || '-'}</td>
-                            <td className="p-2.5 pr-3 text-slate-500">{row.phone || '-'}</td>
+                            <td className="tabular-nums">{row.identity_number}</td>
+                            <td>{row.class_name}</td>
+                            <td className="text-[var(--text-muted)]">{row.email || '-'}</td>
+                            <td className="text-[var(--text-muted)] tabular-nums">{row.phone || '-'}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -1927,35 +2142,41 @@ export default function MembersAndEnrollmentPage() {
               )}
             </div>
 
-            <div className="px-6 py-3.5 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-2">
-              <button
+            <div className="modal-foot">
+              <Button
                 type="button"
+                variant="secondary"
+                size="sm"
                 onClick={() => setOpenImportModal(false)}
-                className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition-colors cursor-pointer"
               >
                 Batal
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
+                variant="primary"
+                size="sm"
                 onClick={handleCommitImport}
-                disabled={importRows.length === 0 || isCommittingImport}
-                className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition-all shadow-sm cursor-pointer disabled:opacity-50 flex items-center gap-2"
+                loading={isCommittingImport}
+                disabled={importRows.length === 0}
+                startIcon={<FloppyDisk size={16} weight="duotone" aria-hidden="true" />}
               >
-                {isCommittingImport ? (
-                  <>
-                    <CircularProgress size={14} color="inherit" />
-                    <span>Menyimpan ke Sistem...</span>
-                  </>
-                ) : (
-                  <>
-                    <span>Simpan & Import ({importRows.length}) Anggota</span>
-                  </>
-                )}
-              </button>
+                {isCommittingImport
+                  ? 'Menyimpan ke Sistem...'
+                  : `Simpan & Import (${importRows.length}) Anggota`}
+              </Button>
             </div>
           </div>
         </div>
       )}
+
+      {/* MODAL STIKER BARCODE KARTU PELAJAR */}
+      <StudentBarcodeStickerModal
+        isOpen={openBarcodeStickerModal}
+        onClose={() => setOpenBarcodeStickerModal(false)}
+        member={barcodeStickerMember}
+        members={filteredMembers}
+        isBatch={isBatchSticker}
+      />
     </div>
   );
 }

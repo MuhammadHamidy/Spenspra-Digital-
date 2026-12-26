@@ -5,6 +5,21 @@ import { tokenStorage } from '@/lib/common/tokenStorage';
 import { loginUseCase, logoutUseCase } from '../application/loginUseCase';
 import { useRouter, usePathname } from 'next/navigation';
 
+function isSameUser(a, b) {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  return (
+    String(a.id || '') === String(b.id || '') &&
+    String(a.username || '') === String(b.username || '') &&
+    String(a.roleName || '') === String(b.roleName || '') &&
+    String(a.fullName || '') === String(b.fullName || '') &&
+    String(a.className || '') === String(b.className || '') &&
+    String(a.email || '') === String(b.email || '') &&
+    String(a.phone || '') === String(b.phone || '') &&
+    String(a.photoUrl || '') === String(b.photoUrl || '')
+  );
+}
+
 export function useAuth() {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -35,8 +50,8 @@ export function useAuth() {
 
     if (pathname === '/login') {
       const stored = tokenStorage.getUser();
-      setUser(stored);
-      setLoading(false);
+      setUser((prev) => (isSameUser(prev, stored) ? prev : stored));
+      setLoading((prev) => (prev ? false : prev));
       return;
     }
 
@@ -44,16 +59,21 @@ export function useAuth() {
     const token = tokenStorage.getToken();
 
     if (!storedUser || !token) {
-      setUser(null);
-      setLoading(false);
-      if (pathname !== '/' && pathname !== '/kiosk') {
+      setUser((prev) => (prev === null ? prev : null));
+      setLoading((prev) => (prev ? false : prev));
+      const isPublicRoute =
+        pathname === '/' ||
+        pathname === '/kiosk' ||
+        pathname === '/perangkat' ||
+        pathname.startsWith('/perangkat/');
+      if (!isPublicRoute) {
         router.replace('/login');
       }
       return;
     }
 
-    setUser(storedUser);
-    setLoading(false);
+    setUser((prev) => (isSameUser(prev, storedUser) ? prev : storedUser));
+    setLoading((prev) => (prev ? false : prev));
   }, [pathname, router]);
 
   useEffect(() => {

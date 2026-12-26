@@ -20,6 +20,10 @@ const (
 
 	JournalStatusOpen   = "OPEN"
 	JournalStatusClosed = "CLOSED"
+
+	DeliveryStatusSelesai  = "SELESAI"
+	DeliveryStatusSebagian = "SEBAGIAN"
+	DeliveryStatusBelum    = "BELUM"
 )
 
 type LessonSchedule struct {
@@ -62,6 +66,9 @@ type LessonJournal struct {
 	ID                    string    `json:"id" gorm:"column:id;primaryKey"`
 	ScheduleID            *string   `json:"schedule_id,omitempty" gorm:"column:schedule_id"`
 	TeachingDocID         *string   `json:"teaching_doc_id,omitempty" gorm:"column:teaching_doc_id"`
+	MeetingID             *string   `json:"meeting_id,omitempty" gorm:"column:meeting_id"`
+	MeetingNumber         int       `json:"meeting_number" gorm:"column:meeting_number;default:0"`
+	DeliveryStatus        string    `json:"delivery_status" gorm:"column:delivery_status;default:''"`
 	AcademicYear          string    `json:"academic_year" gorm:"column:academic_year"`
 	Semester              string    `json:"semester" gorm:"column:semester"`
 	SessionDate           string    `json:"session_date" gorm:"column:session_date"`
@@ -153,6 +160,8 @@ type TodayDutyStatus struct {
 
 type JournalFilter struct {
 	SessionDate  string
+	DateFrom     string
+	DateTo       string
 	ClassName    string
 	SubjectCode  string
 	TeacherID    string
@@ -163,6 +172,9 @@ type JournalFilter struct {
 type OpenJournalRequest struct {
 	ScheduleID       string  `json:"schedule_id"`
 	TeachingDocID    *string `json:"teaching_doc_id,omitempty"`
+	MeetingID        *string `json:"meeting_id,omitempty"`
+	MeetingNumber    int     `json:"meeting_number,omitempty"`
+	DeliveryStatus   string  `json:"delivery_status,omitempty"`
 	AcademicYear     string  `json:"academic_year"`
 	Semester         string  `json:"semester"`
 	SessionDate      string  `json:"session_date"`
@@ -173,9 +185,10 @@ type OpenJournalRequest struct {
 	ClassName        string  `json:"class_name"`
 	SubjectCode      string  `json:"subject_code"`
 	SubjectName      string  `json:"subject_name"`
-	TopicSummary     string  `json:"topic_summary"`
-	CpTpRef          string  `json:"cp_tp_ref"`
-	IsSubstitute     bool    `json:"is_substitute"`
+	TopicSummary       string  `json:"topic_summary"`
+	CpTpRef            string  `json:"cp_tp_ref"`
+	SkipModuleAutoFill bool    `json:"skip_module_autofill,omitempty"`
+	IsSubstitute       bool    `json:"is_substitute"`
 	SubstituteReason string  `json:"substitute_reason"`
 }
 
@@ -188,9 +201,245 @@ type JournalAttendanceInput struct {
 }
 
 type UpdateJournalAttendancesRequest struct {
-	TopicSummary string                   `json:"topic_summary"`
-	CpTpRef      string                   `json:"cp_tp_ref"`
-	Attendances  []JournalAttendanceInput `json:"attendances"`
+	TopicSummary   string                   `json:"topic_summary"`
+	CpTpRef        string                   `json:"cp_tp_ref"`
+	TeachingDocID  *string                  `json:"teaching_doc_id,omitempty"`
+	MeetingID      *string                  `json:"meeting_id,omitempty"`
+	MeetingNumber  int                      `json:"meeting_number,omitempty"`
+	DeliveryStatus string                   `json:"delivery_status,omitempty"`
+	Attendances    []JournalAttendanceInput `json:"attendances"`
+}
+
+type TeacherRef struct {
+	ID       string `json:"id"`
+	NIP      string `json:"nip"`
+	FullName string `json:"full_name"`
+	Username string `json:"username"`
+}
+
+type BulkScheduleRow struct {
+	RowNumber    int    `json:"row_number"`
+	Day          string `json:"day"`
+	DayOfWeek    int    `json:"day_of_week"`
+	PeriodNumber int    `json:"period_number"`
+	StartTime    string `json:"start_time"`
+	EndTime      string `json:"end_time"`
+	ClassName    string `json:"class_name"`
+	SubjectCode  string `json:"subject_code"`
+	SubjectName  string `json:"subject_name"`
+	TeacherQuery string `json:"teacher_query"`
+	TeacherSsoID string `json:"teacher_sso_id"`
+	TeacherName  string `json:"teacher_name"`
+	RoomName     string `json:"room_name"`
+}
+
+type BulkScheduleImportRequest struct {
+	AcademicYear string            `json:"academic_year"`
+	Semester     string            `json:"semester"`
+	DryRun       bool              `json:"dry_run"`
+	Rows         []BulkScheduleRow `json:"rows"`
+}
+
+type BulkScheduleRowResult struct {
+	RowNumber int             `json:"row_number"`
+	Valid     bool            `json:"valid"`
+	Status    string          `json:"status"`
+	Message   string          `json:"message"`
+	Schedule  *LessonSchedule `json:"schedule,omitempty"`
+}
+
+type BulkScheduleImportResponse struct {
+	DryRun        bool                    `json:"dry_run"`
+	TotalRows     int                     `json:"total_rows"`
+	ValidCount    int                     `json:"valid_count"`
+	ImportedCount int                     `json:"imported_count"`
+	ErrorCount    int                     `json:"error_count"`
+	Results       []BulkScheduleRowResult `json:"results"`
+}
+
+type TeachingDocCpTpOption struct {
+	ID                  string   `json:"id"`
+	Title               string   `json:"title"`
+	DocType             string   `json:"doc_type"`
+	SubjectCode         string   `json:"subject_code"`
+	SubjectName         string   `json:"subject_name"`
+	GradeLevel          string   `json:"grade_level"`
+	TeacherName         string   `json:"teacher_name"`
+	Status              string   `json:"status"`
+	AcademicYear        string   `json:"academic_year"`
+	Semester            string   `json:"semester"`
+	MateriPokok         string   `json:"materi_pokok"`
+	CapaianPembelajaran string   `json:"capaian_pembelajaran"`
+	TujuanPembelajaran  []string `json:"tujuan_pembelajaran"`
+	AlurTujuan          []string `json:"alur_tujuan"`
+}
+
+type ApprovedModuleMeetingRef struct {
+	DocumentID             string
+	DocumentTitle          string
+	DocType                string
+	Version                int
+	SubjectCode            string
+	SubjectName            string
+	GradeLevel             string
+	AcademicYear           string
+	Semester               string
+	TeacherID              string
+	TeacherName            string
+	PrincipalSignatureCode string
+	MeetingID              string
+	MeetingNumber          int
+	JP                     int
+	DurationMinutes        int
+	ATPRowID               string
+	ATPMateri              string
+	ATPTP                  string
+	Focus                  string
+	Objective              string
+	Material               string
+	Activities             string
+	Pendahuluan            string
+	IntiMemahami           string
+	IntiMengaplikasi       string
+	IntiMerefleksi         string
+	Penutup                string
+	Assessment             string
+}
+
+// SubjectCodeAliases mengembalikan himpunan alias resmi kode mata pelajaran SMP
+// agar pencarian antara presensi dan kurikulum konsisten tanpa salah cocok (mis. BI vs BIG).
+func SubjectCodeAliases(code string) []string {
+	norm := strings.ToUpper(strings.TrimSpace(code))
+	norm = strings.ReplaceAll(norm, "-", "_")
+	norm = strings.ReplaceAll(norm, " ", "_")
+	if norm == "" {
+		return nil
+	}
+	groups := [][]string{
+		{"BI", "BIND", "BINDO", "B_INDO", "B.INDO", "B_INDONESIA", "BAHASA_INDONESIA"},
+		{"BIG", "BING", "B_ING", "B.ING", "BINGGRIS", "B_INGGRIS", "BAHASA_INGGRIS"},
+		{"MAT", "MTK", "MATEMATIKA"},
+		{"PP", "PKN", "PPKN", "PANCASILA", "PENDIDIKAN_PANCASILA"},
+		{"SBP", "SBK", "SBDP", "SENI", "SENI_BUDAYA", "PRAKARYA", "SENI_BUDAYA_DAN_PRAKARYA"},
+		{"PAI", "PABP", "PAI_BP", "AGAMA_ISLAM", "PENDIDIKAN_AGAMA_ISLAM"},
+		{"INF", "TIK", "INFORMATIKA"},
+		{"PJOK", "PENJAS", "OR"},
+		{"IPA", "SAINS", "ILMU_PENGETAHUAN_ALAM"},
+		{"IPS", "ILMU_PENGETAHUAN_SOSIAL"},
+		{"BJ", "BJAWA", "B_JAWA", "BAHASA_JAWA"},
+		{"BTQ"},
+	}
+	rawUp := strings.ToUpper(strings.TrimSpace(code))
+	seen := make(map[string]bool)
+	out := make([]string, 0, 8)
+	add := func(v string) {
+		v = strings.ToUpper(strings.TrimSpace(v))
+		if v != "" && !seen[v] {
+			seen[v] = true
+			out = append(out, v)
+		}
+	}
+	add(rawUp)
+	add(norm)
+	for _, grp := range groups {
+		matched := false
+		for _, g := range grp {
+			if norm == g || rawUp == g {
+				matched = true
+				break
+			}
+		}
+		if matched {
+			for _, g := range grp {
+				add(g)
+			}
+			break
+		}
+	}
+	return out
+}
+
+type MeetingCatalogProvider interface {
+	ListApprovedModuleMeetings(ctx context.Context, subjectCode, subjectName, gradeLevel, academicYear, semester, teacherID string) ([]ApprovedModuleMeetingRef, error)
+}
+
+type MeetingProgressRow struct {
+	MeetingID      string `gorm:"column:meeting_id"`
+	MeetingNumber  int    `gorm:"column:meeting_number"`
+	TeachingDocID  string `gorm:"column:teaching_doc_id"`
+	DeliveryStatus string `gorm:"column:delivery_status"`
+	SessionDate    string `gorm:"column:session_date"`
+	PeriodNumber   int    `gorm:"column:period_number"`
+	JournalID      string `gorm:"column:id"`
+}
+
+type SuggestedMeetingItem struct {
+	DocumentID             string `json:"document_id"`
+	DocumentTitle          string `json:"document_title"`
+	DocType                string `json:"doc_type"`
+	Version                int    `json:"version"`
+	SubjectCode            string `json:"subject_code"`
+	SubjectName            string `json:"subject_name"`
+	GradeLevel             string `json:"grade_level"`
+	TeacherName            string `json:"teacher_name"`
+	PrincipalSignatureCode string `json:"principal_signature_code"`
+	MeetingID              string `json:"meeting_id"`
+	MeetingNumber          int    `json:"meeting_number"`
+	JP                     int    `json:"jp"`
+	DurationMinutes        int    `json:"duration_minutes"`
+	ATPRowID               string `json:"atp_row_id,omitempty"`
+	ATPMateri              string `json:"atp_materi,omitempty"`
+	ATPTP                  string `json:"atp_tp,omitempty"`
+	Focus                  string `json:"focus"`
+	Objective              string `json:"objective"`
+	Material               string `json:"material"`
+	Activities             string `json:"activities"`
+	Pendahuluan            string `json:"pendahuluan,omitempty"`
+	IntiMemahami           string `json:"inti_memahami,omitempty"`
+	IntiMengaplikasi       string `json:"inti_mengaplikasi,omitempty"`
+	IntiMerefleksi         string `json:"inti_merefleksi,omitempty"`
+	Penutup                string `json:"penutup,omitempty"`
+	Assessment             string `json:"assessment"`
+	DeliveryStatus         string `json:"delivery_status"` // SELESAI | SEBAGIAN | BELUM
+	LastSessionDate        string `json:"last_session_date,omitempty"`
+	LastJournalID          string `json:"last_journal_id,omitempty"`
+	IsRecommended          bool   `json:"is_recommended"`
+}
+
+type SuggestedMeetingsResponse struct {
+	ClassName           string                 `json:"class_name"`
+	GradeLevel          string                 `json:"grade_level"`
+	SubjectCode         string                 `json:"subject_code"`
+	SubjectName         string                 `json:"subject_name"`
+	ApprovedModuleCount int                    `json:"approved_module_count"`
+	Suggested           *SuggestedMeetingItem  `json:"suggested,omitempty"`
+	Meetings            []SuggestedMeetingItem `json:"meetings"`
+}
+
+type StudentLearningLogItem struct {
+	JournalID        string `json:"journal_id"`
+	SessionDate      string `json:"session_date"`
+	DayOfWeek        int    `json:"day_of_week"`
+	PeriodNumber     int    `json:"period_number"`
+	StartTime        string `json:"start_time"`
+	EndTime          string `json:"end_time"`
+	ClassName        string `json:"class_name"`
+	SubjectCode      string `json:"subject_code"`
+	SubjectName      string `json:"subject_name"`
+	TeacherName      string `json:"teacher_name"`
+	CpTpRef          string `json:"cp_tp_ref"`
+	TopicSummary     string `json:"topic_summary"`
+	JournalStatus    string `json:"journal_status"`
+	AttendanceStatus string `json:"attendance_status"`
+	ReasonNote       string `json:"reason_note"`
+}
+
+type StudentLearningLogResponse struct {
+	ClassName    string                   `json:"class_name"`
+	AcademicYear string                   `json:"academic_year"`
+	Semester     string                   `json:"semester"`
+	Summary      map[string]int           `json:"summary"`
+	Logs         []StudentLearningLogItem `json:"logs"`
 }
 
 type ScanQRRequest struct {
@@ -254,6 +503,7 @@ type Repository interface {
 	GetScheduleByID(ctx context.Context, id string) (*LessonSchedule, error)
 	UpsertSchedule(ctx context.Context, s *LessonSchedule) error
 	DeleteSchedule(ctx context.Context, id string) error
+	ListTeachers(ctx context.Context) ([]TeacherRef, error)
 
 	ListDutySchedules(ctx context.Context, academicYear, semester string, dayOfWeek int) ([]DutyTeacherSchedule, error)
 	IsTeacherOnDuty(ctx context.Context, academicYear, semester string, dayOfWeek int, teacherID string) (bool, error)
@@ -266,8 +516,12 @@ type Repository interface {
 	GetJournalByID(ctx context.Context, id string) (*LessonJournal, error)
 	GetJournalAttendances(ctx context.Context, journalID string) ([]LessonAttendance, error)
 	ListJournals(ctx context.Context, f JournalFilter) ([]LessonJournal, error)
-	UpdateJournalAndAttendances(ctx context.Context, journalID, topicSummary, cpTpRef string, items []LessonAttendance) error
+	UpdateJournalAndAttendances(ctx context.Context, journalID, topicSummary, cpTpRef string, teachingDocID, meetingID *string, meetingNumber int, deliveryStatus string, items []LessonAttendance) error
 	CloseJournal(ctx context.Context, journalID, actorID string) error
+
+	ListClassMeetingProgress(ctx context.Context, className, subjectCode string) ([]MeetingProgressRow, error)
+	ListCpTpOptions(ctx context.Context, subjectCode, className, academicYear, semester, teacherID string) ([]TeachingDocCpTpOption, error)
+	GetStudentLearningLog(ctx context.Context, studentID, nisn, className, academicYear, semester, sessionDate, dateFrom, dateTo string, limit int) (*StudentLearningLogResponse, error)
 
 	ResolveStudentByScanToken(ctx context.Context, token string) (*StudentAccountRef, error)
 	UpsertSingleAttendance(ctx context.Context, att *LessonAttendance) error
@@ -280,6 +534,7 @@ type UseCase interface {
 	ListSchedules(ctx context.Context, f ScheduleFilter) ([]LessonSchedule, error)
 	SaveSchedule(ctx context.Context, req SaveScheduleRequest) (*LessonSchedule, error)
 	DeleteSchedule(ctx context.Context, id string) error
+	ImportSchedules(ctx context.Context, req BulkScheduleImportRequest) (*BulkScheduleImportResponse, error)
 
 	ListDutySchedules(ctx context.Context, academicYear, semester string, dayOfWeek int) ([]DutyTeacherSchedule, error)
 	GetTodayDutyStatus(ctx context.Context, sessionDate, academicYear, semester, teacherID string) (*TodayDutyStatus, error)
@@ -292,6 +547,10 @@ type UseCase interface {
 	UpdateJournalAttendances(ctx context.Context, actorID, actorRole, journalID string, req UpdateJournalAttendancesRequest) (*JournalDetailResponse, error)
 	ScanStudentQR(ctx context.Context, actorID, actorRole, journalID, token string) (*JournalDetailResponse, error)
 	CloseJournal(ctx context.Context, actorID, actorRole, journalID string) (*JournalDetailResponse, error)
+
+	ListCpTpOptions(ctx context.Context, subjectCode, className, academicYear, semester, teacherID string) ([]TeachingDocCpTpOption, error)
+	GetSuggestedMeetings(ctx context.Context, className, subjectCode, subjectName, academicYear, semester, teacherID string) (*SuggestedMeetingsResponse, error)
+	GetStudentLearningLog(ctx context.Context, studentID, nisn, className, academicYear, semester, sessionDate, dateFrom, dateTo string, limit int) (*StudentLearningLogResponse, error)
 
 	GetWalasRecap(ctx context.Context, className, academicYear, semester string) (*WalasRecapResponse, error)
 	SyncWalasRecap(ctx context.Context, className, academicYear, semester string) (*WalasRecapResponse, error)
@@ -306,6 +565,18 @@ func NormalizeAttendanceStatus(raw string) (string, error) {
 		return StatusAlpha, nil
 	default:
 		return "", fmt.Errorf("status presensi '%s' tidak valid (gunakan HADIR, SAKIT, IZIN, ALPHA, TERLAMBAT, BOLOS, atau DISPENSASI)", raw)
+	}
+}
+
+func NormalizeDeliveryStatus(raw string) (string, error) {
+	s := strings.ToUpper(strings.TrimSpace(raw))
+	switch s {
+	case "":
+		return "", nil
+	case DeliveryStatusSelesai, DeliveryStatusSebagian, DeliveryStatusBelum:
+		return s, nil
+	default:
+		return "", fmt.Errorf("status keterlaksanaan materi '%s' tidak valid (gunakan SELESAI, SEBAGIAN, atau BELUM)", raw)
 	}
 }
 
@@ -327,6 +598,46 @@ func DayNameFromNumber(day int) string {
 		return "Minggu"
 	default:
 		return "Hari Sekolah"
+	}
+}
+
+// ParseDayOfWeek menerima angka 1..6 atau nama hari bahasa Indonesia/Inggris (Senin..Sabtu).
+func ParseDayOfWeek(raw string) int {
+	s := strings.ToUpper(strings.TrimSpace(raw))
+	switch s {
+	case "1", "SENIN", "MONDAY", "MON":
+		return 1
+	case "2", "SELASA", "TUESDAY", "TUE":
+		return 2
+	case "3", "RABU", "WEDNESDAY", "WED":
+		return 3
+	case "4", "KAMIS", "THURSDAY", "THU":
+		return 4
+	case "5", "JUMAT", "JUM'AT", "FRIDAY", "FRI":
+		return 5
+	case "6", "SABTU", "SATURDAY", "SAT":
+		return 6
+	default:
+		return 0
+	}
+}
+
+// ExtractGradeLevel mengubah nama rombel seperti "VII-A", "Kelas 8B", atau "9-C" menjadi tingkat kelas ("7", "8", "9").
+func ExtractGradeLevel(className string) string {
+	s := strings.ToUpper(strings.TrimSpace(className))
+	s = strings.TrimSpace(strings.TrimPrefix(s, "KELAS"))
+	switch {
+	case strings.HasPrefix(s, "VII") || strings.HasPrefix(s, "7"):
+		if !strings.HasPrefix(s, "VIII") {
+			return "7"
+		}
+		return "8"
+	case strings.HasPrefix(s, "VIII") || strings.HasPrefix(s, "8"):
+		return "8"
+	case strings.HasPrefix(s, "IX") || strings.HasPrefix(s, "9"):
+		return "9"
+	default:
+		return ""
 	}
 }
 

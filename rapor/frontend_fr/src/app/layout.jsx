@@ -1,7 +1,9 @@
 import './globals.css';
+import './design-system.css';
 import { AppRouterCacheProvider } from '@mui/material-nextjs/v15-appRouter';
 import ThemeRegistry from '@/theme/ThemeRegistry';
 import AppLayoutWrapper from '@/components/AppLayoutWrapper';
+import { cookies } from 'next/headers';
 
 export const metadata = {
   title: 'e-Rapor Spenspra | SMP Negeri 1 Prambon',
@@ -12,13 +14,19 @@ export const metadata = {
   },
 };
 
-export default function RootLayout({ children }) {
+export default async function RootLayout({ children }) {
+  const cookieStore = await cookies();
+  const initialSidebarCollapsed =
+    cookieStore.get('spenspra_sidebar_collapsed')?.value === 'true';
+
   return (
     <html lang="id">
-      <body className="antialiased bg-slate-50 text-slate-800 min-h-screen font-sans">
+      <body className="antialiased min-h-screen font-sans">
         <AppRouterCacheProvider>
           <ThemeRegistry>
-            <AppLayoutWrapper>{children}</AppLayoutWrapper>
+            <AppLayoutWrapper initialSidebarCollapsed={initialSidebarCollapsed}>
+              {children}
+            </AppLayoutWrapper>
           </ThemeRegistry>
         </AppRouterCacheProvider>
       </body>

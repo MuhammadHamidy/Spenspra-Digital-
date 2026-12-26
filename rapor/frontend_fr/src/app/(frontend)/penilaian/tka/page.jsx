@@ -8,6 +8,22 @@ import { getSchoolAcademicPeriod } from '@/lib/academicPeriod';
 import { exportToExcelXml } from '@/lib/excelExport';
 import { cbtAdapter } from '@/lib/cbtAdapter';
 import Pagination from '@/components/Pagination';
+import { Badge, Button, PageHeader, Panel, StatCard, Tile } from '@/components/ui';
+import { useRevealOnScroll } from '@/components/MotionPrimitives';
+import {
+  ArrowsClockwise,
+  ChartLineUp,
+  CheckCircle,
+  CloudArrowDown,
+  FileXls,
+  FloppyDisk,
+  Funnel,
+  GraduationCap,
+  Info,
+  Trophy,
+  Users,
+  WarningCircle,
+} from '@phosphor-icons/react';
 
 const normalizeClassCode = (c) => {
   if (!c) return '';
@@ -568,90 +584,96 @@ export default function HasilTKAPage() {
     return { total: rows.length, done: scored.length, avg, max };
   }, [rows]);
 
-  return (
-    <div className="space-y-6 max-w-7xl mx-auto pb-12">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-violet-100 text-violet-800 border border-violet-200">
-              Terpisah dari UAS / ASAS
-            </span>
-            <span className="text-xs text-slate-500 font-medium">
-              T.A. {academicYear} • Semester {semester}
-            </span>
-          </div>
-          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 mt-1">
-            Hasil Ujian TKA (Tes Kemampuan Akademik)
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-            Pantau, tarik nilai otomatis dari sesi CBT TKA, dan ekspor hasil TKA sesuai mata pelajaran &amp; rombel yang Anda ampu.
-          </p>
-        </div>
+  const statsReveal = useRevealOnScroll(0.1);
 
-        <div className="flex items-center gap-2 flex-wrap">
-          <button
-            type="button"
-            onClick={handleExportExcel}
-            disabled={visibleRows.length === 0}
-            className="px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-50 text-slate-700 text-xs font-bold cursor-pointer"
-          >
-            Ekspor Excel
-          </button>
-          {!isKepalaSekolah && (
-            <button
-              type="button"
-              onClick={handleSaveTkaGrades}
-              disabled={isSaving || rows.length === 0}
-              className="px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 disabled:opacity-50 text-white text-xs font-bold shadow-xs cursor-pointer"
+  return (
+    <div className="page">
+      {/* Header */}
+      <PageHeader
+        category="akademik"
+        badge="Terpisah dari UAS / ASAS"
+        metaBadges={[
+          { label: `T.A. ${academicYear} · Semester ${semester}`, category: 'data' },
+        ]}
+        title="Hasil Ujian TKA (Tes Kemampuan Akademik)"
+        keyword="TKA"
+        subtitle="Pantau, tarik nilai otomatis dari sesi CBT TKA, dan ekspor hasil TKA sesuai mata pelajaran & rombel yang Anda ampu."
+        actions={
+          <>
+            <Button
+              variant="secondary"
+              onClick={handleExportExcel}
+              disabled={visibleRows.length === 0}
+              startIcon={<FileXls size={16} weight="duotone" aria-hidden="true" />}
             >
-              {isSaving ? 'Menyimpan...' : 'Simpan Hasil TKA'}
-            </button>
-          )}
-        </div>
-      </div>
+              Ekspor Excel
+            </Button>
+            {!isKepalaSekolah && (
+              <Button
+                variant="primary"
+                onClick={handleSaveTkaGrades}
+                disabled={isSaving || rows.length === 0}
+                loading={isSaving}
+                startIcon={<FloppyDisk size={16} weight="duotone" aria-hidden="true" />}
+              >
+                {isSaving ? 'Menyimpan...' : 'Simpan Hasil TKA'}
+              </Button>
+            )}
+          </>
+        }
+      />
 
       {/* KPI Ringkasan */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
-        <div className="bg-white rounded-2xl border border-slate-200 p-4">
-          <p className="text-[11px] font-semibold text-slate-500">Total Siswa Rombel</p>
-          <p className="text-2xl font-black text-slate-900 mt-1">{stats.total}</p>
+      <section ref={statsReveal.ref} className="stats-grid">
+        <div className={`reveal reveal-d0 ${statsReveal.visible ? 'is-visible' : ''}`}>
+          <StatCard
+            category="data"
+            label="Total Siswa Rombel"
+            value={stats.total}
+            icon={<Users size={24} weight="duotone" aria-hidden="true" />}
+          />
         </div>
-        <div className="bg-white rounded-2xl border border-emerald-200 p-4">
-          <p className="text-[11px] font-semibold text-emerald-700">Sudah Ada Nilai TKA</p>
-          <p className="text-2xl font-black text-emerald-700 mt-1">{stats.done}</p>
+        <div className={`reveal reveal-d1 ${statsReveal.visible ? 'is-visible' : ''}`}>
+          <StatCard
+            category="berhasil"
+            label="Sudah Ada Nilai TKA"
+            value={stats.done}
+            icon={<CheckCircle size={24} weight="duotone" aria-hidden="true" />}
+          />
         </div>
-        <div className="bg-white rounded-2xl border border-violet-200 p-4">
-          <p className="text-[11px] font-semibold text-violet-700">Rata-Rata Skor TKA</p>
-          <p className="text-2xl font-black text-violet-700 mt-1">{stats.avg}</p>
+        <div className={`reveal reveal-d2 ${statsReveal.visible ? 'is-visible' : ''}`}>
+          <StatCard
+            category="akademik"
+            label="Rata-Rata Skor TKA"
+            value={Number(stats.avg)}
+            icon={<ChartLineUp size={24} weight="duotone" aria-hidden="true" />}
+          />
         </div>
-        <div className="bg-white rounded-2xl border border-blue-200 p-4">
-          <p className="text-[11px] font-semibold text-blue-700">Skor Tertinggi</p>
-          <p className="text-2xl font-black text-blue-700 mt-1">{stats.max}</p>
+        <div className={`reveal reveal-d3 ${statsReveal.visible ? 'is-visible' : ''}`}>
+          <StatCard
+            category="perhatian"
+            label="Skor Tertinggi"
+            value={stats.max}
+            icon={<Trophy size={24} weight="duotone" aria-hidden="true" />}
+          />
         </div>
-      </div>
+      </section>
 
       {/* Panel Tarik Nilai TKA dari CBT */}
-      <div className="rounded-2xl border border-violet-200 bg-violet-50/70 p-4 sm:p-5 space-y-3">
-        <div className="flex items-start gap-3">
-          <div className="w-9 h-9 rounded-xl bg-violet-600 text-white flex items-center justify-center font-black text-sm shrink-0">
-            TKA
-          </div>
-          <div>
-            <h2 className="text-sm font-bold text-violet-950">
-              Tarik Hasil Ujian TKA dari e-Ujian CBT
-            </h2>
-            <p className="text-xs text-violet-800">
-              Menampilkan khusus sesi ujian berkategori <strong>TKA</strong> yang sesuai dengan mata pelajaran dan jenjang kelas yang Anda ampu.
-            </p>
-          </div>
-        </div>
-
+      <Panel
+        title="Tarik Hasil Ujian TKA dari e-Ujian CBT"
+        subtitle={
+          <>
+            Menampilkan khusus sesi ujian berkategori <strong>TKA</strong> yang sesuai dengan mata pelajaran dan jenjang kelas yang Anda ampu.
+          </>
+        }
+        icon={<CloudArrowDown size={20} weight="duotone" aria-hidden="true" />}
+      >
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
           <select
             value={selectedExamId}
             onChange={(e) => setSelectedExamId(e.target.value)}
-            className="flex-1 rounded-xl border border-violet-300 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-violet-500"
+            className="select flex-1"
           >
             {availableTkaExams.length === 0 ? (
               <option value="">Belum ada jadwal ujian TKA untuk mapel &amp; tingkat kelas ini</option>
@@ -664,137 +686,156 @@ export default function HasilTKAPage() {
             )}
           </select>
 
-          <button
-            type="button"
+          <Button
+            variant="secondary"
             disabled={isSyncing || !selectedExamId}
+            loading={isSyncing}
             onClick={handlePullTkaScores}
-            className="px-5 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-700 disabled:opacity-50 text-white text-xs font-bold shadow-xs cursor-pointer whitespace-nowrap"
+            startIcon={<ArrowsClockwise size={16} weight="duotone" aria-hidden="true" />}
+            className="shrink-0"
           >
-            {isSyncing ? 'Menarik Nilai...' : '↻ Tarik Nilai TKA'}
-          </button>
+            {isSyncing ? 'Menarik Nilai...' : 'Tarik Nilai TKA'}
+          </Button>
         </div>
 
         {notice && (
           <div
-            className={`rounded-xl px-3.5 py-2.5 text-xs font-semibold border ${
+            className={`alert ${
               notice.type === 'success'
-                ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                ? 'alert-success'
                 : notice.type === 'error'
-                  ? 'bg-rose-50 border-rose-200 text-rose-800'
-                  : 'bg-white border-violet-200 text-violet-900'
+                ? 'alert-danger'
+                : 'alert-info'
             }`}
           >
-            {notice.text}
+            {notice.type === 'success' ? (
+              <CheckCircle size={20} weight="duotone" className="shrink-0" aria-hidden="true" />
+            ) : notice.type === 'error' ? (
+              <WarningCircle size={20} weight="duotone" className="shrink-0" aria-hidden="true" />
+            ) : (
+              <Info size={20} weight="duotone" className="shrink-0" aria-hidden="true" />
+            )}
+            <span>{notice.text}</span>
           </div>
         )}
-      </div>
+      </Panel>
 
       {/* Filter Mapel, Rombel, Cari Siswa */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-4 grid grid-cols-1 sm:grid-cols-4 gap-3">
-        <div>
-          <label className="block text-[11px] font-bold text-slate-600 mb-1">Mata Pelajaran</label>
-          <select
-            value={subject}
-            onChange={(e) => setSubject(e.target.value)}
-            className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800"
-          >
-            {subjects.length === 0 ? (
-              <option value="">Tidak ada mapel pengampu</option>
-            ) : (
-              subjects.map((s) => (
-                <option key={s.code} value={s.code}>
-                  {s.code} — {s.name}
-                </option>
-              ))
-            )}
-          </select>
-        </div>
+      <Panel
+        title="Filter Mata Pelajaran & Rombel"
+        icon={<Funnel size={20} weight="duotone" aria-hidden="true" />}
+      >
+        <div className="form">
+          <div className="field">
+            <label className="label">Mata Pelajaran</label>
+            <select
+              value={subject}
+              onChange={(e) => setSubject(e.target.value)}
+              className="select"
+            >
+              {subjects.length === 0 ? (
+                <option value="">Tidak ada mapel pengampu</option>
+              ) : (
+                subjects.map((s) => (
+                  <option key={s.code} value={s.code}>
+                    {s.code} — {s.name}
+                  </option>
+                ))
+              )}
+            </select>
+          </div>
 
-        <div>
-          <label className="block text-[11px] font-bold text-slate-600 mb-1">Rombel Kelas</label>
-          <select
-            value={className}
-            onChange={(e) => setClassName(e.target.value)}
-            className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800"
-          >
-            {classes.length === 0 ? (
-              <option value="">Belum ada rombel</option>
-            ) : (
-              classes.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))
-            )}
-          </select>
-        </div>
+          <div className="field">
+            <label className="label">Rombel Kelas</label>
+            <select
+              value={className}
+              onChange={(e) => setClassName(e.target.value)}
+              className="select"
+            >
+              {classes.length === 0 ? (
+                <option value="">Belum ada rombel</option>
+              ) : (
+                classes.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))
+              )}
+            </select>
+          </div>
 
-        <div>
-          <label className="block text-[11px] font-bold text-slate-600 mb-1">Urutkan</label>
-          <select
-            value={sortBy}
-            onChange={(e) => setSortBy(e.target.value)}
-            className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800"
-          >
-            <option value="ABSEN">Urutan Absen (A–Z)</option>
-            <option value="SCORE_DESC">Skor Tertinggi</option>
-            <option value="SCORE_ASC">Skor Terendah</option>
-          </select>
-        </div>
+          <div className="field">
+            <label className="label">Urutkan</label>
+            <select
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value)}
+              className="select"
+            >
+              <option value="ABSEN">Urutan Absen (A–Z)</option>
+              <option value="SCORE_DESC">Skor Tertinggi</option>
+              <option value="SCORE_ASC">Skor Terendah</option>
+            </select>
+          </div>
 
-        <div>
-          <label className="block text-[11px] font-bold text-slate-600 mb-1">Cari Siswa</label>
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              setCurrentPage(1);
-            }}
-            placeholder="Cari NISN atau nama..."
-            className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-slate-800"
-          />
+          <div className="field">
+            <label className="label">Cari Siswa</label>
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setCurrentPage(1);
+              }}
+              placeholder="Cari NISN atau nama..."
+              className="input"
+            />
+          </div>
         </div>
-      </div>
+      </Panel>
 
       {/* Tabel Hasil TKA */}
-      <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-2xs">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs">
+      <Panel
+        title="Daftar Nilai TKA Siswa"
+        subtitle={className ? `Kelas ${className} · ${visibleRows.length} siswa` : undefined}
+        icon={<GraduationCap size={20} weight="duotone" aria-hidden="true" />}
+      >
+        <div className="table-wrap">
+          <table className="table">
             <thead>
-              <tr className="bg-slate-50 border-b border-slate-200 text-[11px] uppercase tracking-wider text-slate-500 font-bold">
-                <th className="py-3 px-4 w-14 text-center">No</th>
-                <th className="py-3 px-4">NISN</th>
-                <th className="py-3 px-4">Nama Siswa</th>
-                <th className="py-3 px-4 text-center">Status</th>
-                <th className="py-3 px-4 w-36 text-center">Skor TKA</th>
+              <tr>
+                <th className="w-14">No</th>
+                <th>NISN</th>
+                <th>Nama Siswa</th>
+                <th>Status</th>
+                <th className="w-36">Skor TKA</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody>
               {paginatedRows.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="py-10 text-center text-slate-400">
-                    Belum ada data siswa pada kelas/mapel ini.
+                  <td colSpan={5}>
+                    <Tile category="data" className="text-center flex flex-col items-center gap-2">
+                      <Users size={32} weight="duotone" aria-hidden="true" />
+                      <span className="list-meta">Belum ada data siswa pada kelas/mapel ini.</span>
+                    </Tile>
                   </td>
                 </tr>
               ) : (
                 paginatedRows.map((row) => (
-                  <tr key={row.id} className="hover:bg-slate-50/70">
-                    <td className="py-3 px-4 text-center font-bold text-slate-500">{row.absenNo}</td>
-                    <td className="py-3 px-4 font-mono text-slate-600">{row.nisn}</td>
-                    <td className="py-3 px-4 font-bold text-slate-900">{row.name}</td>
-                    <td className="py-3 px-4 text-center">
-                      <span
-                        className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold border ${
-                          row.score !== ''
-                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                            : 'bg-slate-100 text-slate-500 border-slate-200'
-                        }`}
-                      >
-                        {row.score !== '' ? row.status : 'Belum Ada Nilai'}
-                      </span>
+                  <tr key={row.id} className="is-hover">
+                    <td>{row.absenNo}</td>
+                    <td>
+                      <span className="list-meta">{row.nisn}</span>
                     </td>
-                    <td className="py-3 px-4 text-center">
+                    <td>
+                      <span className="list-title">{row.name}</span>
+                    </td>
+                    <td>
+                      <Badge category={row.score !== '' ? 'berhasil' : 'data'}>
+                        {row.score !== '' ? row.status : 'Belum Ada Nilai'}
+                      </Badge>
+                    </td>
+                    <td>
                       <input
                         type="number"
                         min="0"
@@ -811,7 +852,7 @@ export default function HasilTKAPage() {
                           );
                         }}
                         placeholder="-"
-                        className="w-24 text-center font-mono font-bold text-sm rounded-lg border border-slate-300 px-2 py-1 focus:outline-none focus:ring-2 focus:ring-violet-500 disabled:bg-slate-100"
+                        className="input w-24 text-center"
                       />
                     </td>
                   </tr>
@@ -821,21 +862,19 @@ export default function HasilTKAPage() {
           </table>
         </div>
 
-        <div className="p-4 border-t border-slate-100">
-          <Pagination
-            currentPage={currentPage}
-            totalItems={visibleRows.length}
-            pageSize={pageSize}
-            onPageChange={setCurrentPage}
-            onPageSizeChange={(n) => {
-              setPageSize(n);
-              setCurrentPage(1);
-            }}
-            pageSizeOptions={[15, 30, 50]}
-            itemLabel="siswa"
-          />
-        </div>
-      </div>
+        <Pagination
+          currentPage={currentPage}
+          totalItems={visibleRows.length}
+          pageSize={pageSize}
+          onPageChange={setCurrentPage}
+          onPageSizeChange={(n) => {
+            setPageSize(n);
+            setCurrentPage(1);
+          }}
+          pageSizeOptions={[15, 30, 50]}
+          itemLabel="siswa"
+        />
+      </Panel>
     </div>
   );
 }

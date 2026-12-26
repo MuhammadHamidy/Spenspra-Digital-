@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/rapor/rapor-be/rapor/libraries/ssoclient"
@@ -91,5 +92,81 @@ func TestResolveBarcode_EmptyToken(t *testing.T) {
 	_, err := client.ResolveBarcode(context.Background(), "")
 	if err == nil {
 		t.Fatal("expected error for empty token")
+	}
+}
+
+func TestFetchAllPeopleAndClasses_ForwardsAuthHeader(t *testing.T) {
+	var seenAuths []string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		seenAuths = append(seenAuths, r.Header.Get("Authorization"))
+		w.Header().Set("Content-Type", "application/json")
+		if r.URL.Path == "/api/master/people" {
+			_ = json.NewEncoder(w).Encode(map[string]interface{}{
+				"success": true,
+				"data":    []ssoclient.Person{{ID: "p-1", FullName: "Budi", PersonType: "GURU", IsActive: true}},
+			})
+			return
+		}
+		if r.URL.Path == "/api/school/classes" {
+			_ = json.NewEncoder(w).Encode(map[string]interface{}{
+				"success": true,
+				"data":    []ssoclient.SSOClass{{ID: "c-1", ClassCode: "VII-A"}},
+			})
+			return
+		}
+		w.WriteHeader(http.StatusNotFound)
+	}))
+	defer server.Close()
+
+	client := ssoclient.NewWithConfig(server.URL, "")
+	ctx := ssoclient.WithAuthHeader(context.Background(), "Bearer test-jwt-token")
+
+	people, err := client.FetchAllPeople(ctx, "")
+	if err != nil {
+		t.Fatalf("FetchAllPeople failed: %v", err)
+	}
+	if len(people) != 1 || people[0].ID != "p-1" {
+		t.Fatalf("unexpected people: %+v", people)
+	}
+
+	classes, err := client.FetchAllClasses(ctx)
+	if err != nil {
+		t.Fatalf("FetchAllClasses failed: %v", err)
+	}
+	if len(classes) != 1 || classes[0].ClassCode != "VII-A" {
+		t.Fatalf("unexpected classes: %+v", classes)
+	}
+
+	if len(seenAuths) != 2 || seenAuths[0] != "Bearer test-jwt-token" || seenAuths[1] != "Bearer test-jwt-token" {
+		t.Fatalf("expected Authorization header forwarded on both calls, got %+v", seenAuths)
+	}
+}
+
+func TestFetchAllPeople_Non200IncludesResponseDetail(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusUnauthorized)
+		_, _ = w.Write([]byte(`{"success":false,"message":"token expired"}`))
+	}))
+	defer server.Close()
+
+	client := ssoclient.NewWithConfig(server.URL+"/", "")
+	_, err := client.FetchAllPeople(context.Background(), "")
+	if err == nil {
+		t.Fatal("expected error for 401 response")
+	}
+	if !strings.Contains(err.Error(), "status 401") || !strings.Contains(err.Error(), "token expired") {
+		t.Fatalf("expected status 401 and response detail in error, got: %v", err)
+	}
+}
+
+func TestNewClient_DefaultsLocalSSOURLWhenLocalEnv(t *testing.T) {
+	t.Setenv("SSO_API_URL", "")
+	t.Setenv("APP_ENV", "local")
+
+	// Pastikan New() memakai http://127.0.0.1:8080 (bukan http://sso-api:8080) saat APP_ENV=local
+	client := ssoclient.New()
+	_, err := client.FetchAllClasses(context.Background())
+	if err != nil && strings.Contains(err.Error(), "sso-api:8080") {
+		t.Fatalf("expected local default 127.0.0.1:8080 when APP_ENV=local, got error referencing sso-api: %v", err)
 	}
 }

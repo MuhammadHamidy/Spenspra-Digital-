@@ -7,6 +7,7 @@ import (
 	"github.com/gofiber/fiber/v2"
 	"github.com/sso/sso-be/libraries/middleware"
 	"github.com/sso/sso-be/libraries/responses"
+	authdomain "github.com/sso/sso-be/sso/module/auth/domain"
 	"github.com/sso/sso-be/sso/module/academic_calendar/domain"
 )
 
@@ -50,14 +51,13 @@ func paramStr(c *fiber.Ctx, key string) string {
 }
 
 func requireCalendarAdmin(c *fiber.Ctx) error {
-	switch actorRole(c) {
-	case "SUPER_ADMIN", "ADMIN", "ADMIN_RAPOR", "ADMIN_ABSENSI", "ADMIN_PROKTOR", "ADMIN_PERPUS", "KEPALA_SEKOLAH":
+	username, _ := c.Locals("username").(string)
+	if actorRole(c) == "ADMIN" && strings.EqualFold(strings.TrimSpace(username), authdomain.CentralAdminUsername) {
 		return c.Next()
-	default:
-		return c.Status(http.StatusForbidden).JSON(
-			responses.Fail("FORBIDDEN", "hanya Admin Sekolah atau Kepala Sekolah yang dapat mengelola kalender pendidikan"),
-		)
 	}
+	return c.Status(http.StatusForbidden).JSON(
+		responses.Fail("FORBIDDEN", "hanya Admin Sekolah yang dapat mengelola kalender pendidikan"),
+	)
 }
 
 func (h *AcademicCalendarHandler) RegisterRoutes(app *fiber.App, authMw *middleware.AuthorizationMiddleware) {

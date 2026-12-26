@@ -2,6 +2,9 @@
 
 import React, { Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { ArrowRight, WarningCircle } from '@phosphor-icons/react';
+import { PageBackgroundDecor } from '@/components/MotionPrimitives';
+import { Badge, Button, Panel, Tile } from '@/components/ui';
 import { kesiswaanApi } from '@/lib/kesiswaanApi';
 import {
   buildSsoLoginUrl,
@@ -111,6 +114,11 @@ function SsoCallbackHandler() {
 
       const role = getUserRole(userObj);
       let target = redirect && redirect.startsWith('/') ? redirect : '';
+      if (target && target.includes('embed=1') && typeof window !== 'undefined') {
+        try {
+          sessionStorage.setItem('spenspra_embed_mode', '1');
+        } catch {}
+      }
       if (!target) {
         if (isPrincipalRole(role)) {
           target = '/ketertiban';
@@ -123,7 +131,8 @@ function SsoCallbackHandler() {
         }
       }
 
-      setStatus('Autentikasi aman berhasil! Membuka layanan Kesiswaan & BK...');
+      const serviceLabel = target?.startsWith('/bk') ? 'BK' : 'Kesiswaan';
+      setStatus(`Autentikasi aman berhasil! Membuka layanan ${serviceLabel}...`);
       router.replace(target);
     })();
 
@@ -132,30 +141,67 @@ function SsoCallbackHandler() {
     };
   }, [router, searchParams]);
 
+  const redirectParam = searchParams?.get('redirect') || '';
+  const isEmbeddedView =
+    redirectParam.includes('embed=1') ||
+    (typeof window !== 'undefined' && window.self !== window.top);
+
+  if (isEmbeddedView && !failed) {
+    return (
+      <div className="min-h-screen flex items-center justify-center p-6 bg-[var(--bg)]">
+        <div className="inline-flex items-center gap-3 px-4 py-3 rounded-[var(--radius-md)] bg-[var(--surface)] border border-[var(--border)] shadow-sm text-sm text-[var(--text-muted)]">
+          <span className="spinner shrink-0" aria-hidden="true" />
+          <span>Membuka modul...</span>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="kesiswaan-callback">
-      <div className="kesiswaan-callback-card space-y-3">
-        <div className="kesiswaan-callback-logo">
+    <div className="callback-page">
+      <PageBackgroundDecor />
+      <Panel className="callback-card">
+        <div className="shell-brand-logo">
           <img src="/image/new_logo_prambon.png" alt="SMPN 1 Prambon" className="h-full w-full object-contain" />
         </div>
-        <h1 className="text-base font-bold text-[#172033]">SSO Callback — Kesiswaan &amp; BK</h1>
-        <p className="text-xs text-[#667085]">{status}</p>
+        <Badge tone={failed ? 'danger' : 'primary'}>
+          {failed ? 'Autentikasi Gagal' : 'Single Sign-On'}
+        </Badge>
+        <h1 className="card-title m-0">SSO Callback — Spenspra</h1>
+        <Tile tone={failed ? 'danger' : 'primary'} className="w-full flex items-center justify-center gap-2.5 text-left">
+          {failed ? (
+            <WarningCircle size={20} weight="duotone" className="shrink-0" aria-hidden="true" />
+          ) : (
+            <span className="spinner shrink-0" aria-hidden="true" />
+          )}
+          <p className="list-meta m-0">{status}</p>
+        </Tile>
         {failed && (
-          <a
+          <Button
             href={buildSsoLoginUrl('/')}
-            className="inline-block px-4 py-2 rounded-lg bg-[#4B3B78] text-xs font-bold text-white"
+            variant="primary"
+            endIcon={<ArrowRight size={16} weight="bold" aria-hidden="true" />}
           >
-            Ulangi Masuk SSO →
-          </a>
+            Ulangi Masuk SSO
+          </Button>
         )}
-      </div>
+      </Panel>
     </div>
   );
 }
 
 export default function KesiswaanSsoCallbackPage() {
   return (
-    <Suspense fallback={<div className="kesiswaan-callback-fallback p-8 text-center text-xs text-[#667085]">Memuat sesi SSO...</div>}>
+    <Suspense
+      fallback={
+        <div className="callback-page">
+          <PageBackgroundDecor />
+          <Panel className="callback-card">
+            <p className="list-meta m-0">Memuat sesi SSO...</p>
+          </Panel>
+        </div>
+      }
+    >
       <SsoCallbackHandler />
     </Suspense>
   );

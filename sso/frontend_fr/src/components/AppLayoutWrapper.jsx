@@ -2,15 +2,39 @@
 
 import React, { useState, useEffect, useRef, Suspense } from 'react';
 import Link from 'next/link';
-import Navbar from './Navbar';
-import Sidebar from './Sidebar';
+import dynamic from 'next/dynamic';
+import { CaretDown, SignOut } from '@phosphor-icons/react';
+import { PageBackgroundDecor } from './MotionPrimitives';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/lib/features/auth/presentation/useAuth';
 import { getRole, isStudentRole, isUnifiedAdminUser } from '@/lib/access/portalAccess';
 import { useAdminAccess } from '@/lib/features/adminAccess/useAdminAccess';
-import Image from 'next/image';
 import { useInactivityTimeout } from '@/hooks/useInactivityTimeout';
-import ConfirmModal from './ConfirmModal';
+import OnboardingTour, {
+  triggerOpenRoleGuide,
+  triggerRestartTour,
+} from './OnboardingTour';
+import { resolveRoleGuide, resolveTour } from '@/lib/tourGuides';
+
+function SsoTourBridge({ pathname, user, role, disabled = false }) {
+  const searchParams = useSearchParams();
+  return (
+    <OnboardingTour
+      appKey="sso"
+      pathname={pathname}
+      searchParamsString={searchParams ? searchParams.toString() : ''}
+      user={user}
+      role={role}
+      disabled={disabled}
+      resolveTour={resolveTour}
+      resolveRoleGuide={resolveRoleGuide}
+    />
+  );
+}
+
+const Navbar = dynamic(() => import('./Navbar'), { ssr: false });
+const Sidebar = dynamic(() => import('./Sidebar'), { ssr: false });
+const ConfirmModal = dynamic(() => import('./ConfirmModal'), { ssr: false });
 
 function getInitials(name) {
   const parts = String(name || 'U').trim().split(/\s+/).filter(Boolean);
@@ -19,75 +43,34 @@ function getInitials(name) {
   return `${parts[0][0] || ''}${parts[1][0] || ''}`.toUpperCase();
 }
 
-function CivitasCenterNav({ pathname, homePortalHref, isSiswa, isUnifiedAdmin, mobile = false }) {
-  const searchParams = useSearchParams();
-  const currentTab = String(searchParams?.get('tab') || '').toLowerCase();
-
-  const items = [
-    {
-      label: 'Menu Utama',
-      href: homePortalHref,
-      active: pathname === homePortalHref && currentTab !== 'kalender',
-    },
-    {
-      label: 'Kalender',
-      href: `${homePortalHref}?tab=kalender`,
-      active: pathname === homePortalHref && currentTab === 'kalender',
-    },
-    ...(isSiswa
-      ? [
-          {
-            label: 'Konseling BK',
-            href: '/konseling',
-            active: pathname.startsWith('/konseling'),
-          },
-        ]
-      : []),
-    ...(isUnifiedAdmin
-      ? [
-          {
-            label: 'Admin Hub',
-            href: '/admin/hub',
-            active: pathname.startsWith('/admin'),
-          },
-        ]
-      : []),
-  ];
-
-  return (
-    <nav
-      aria-label="Navigasi Portal Civitas"
-      className={`inline-flex items-center gap-1 rounded-full bg-neutral-100 border border-neutral-300 p-1 ${
-        mobile ? 'min-w-max' : ''
-      }`}
-    >
-      {items.map((item) => (
-        <Link
-          key={item.href}
-          href={item.href}
-          className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition ${
-            item.active
-              ? 'bg-primary-500 text-neutral-50 shadow-sm'
-              : 'text-neutral-700 hover:bg-neutral-50 hover:text-primary-500'
-          }`}
-        >
-          {item.label}
-        </Link>
-      ))}
-    </nav>
-  );
-}
-
 export default function AppLayoutWrapper({ children }) {
   const pathname = usePathname();
   const { user, logout } = useAuth();
   const role = getRole(user);
   const { access } = useAdminAccess(user);
   const isUnifiedAdmin = isUnifiedAdminUser(user, access);
+  const isSiswa = isStudentRole(role);
+  const isPortalRoute =
+    pathname.startsWith('/siswa') ||
+    pathname.startsWith('/guru') ||
+    pathname.startsWith('/kepsek');
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(true);
   const [isLogoutConfirmOpen, setIsLogoutConfirmOpen] = useState(false);
   const [isAccountDropdownOpen, setIsAccountDropdownOpen] = useState(false);
   const accountDropdownRef = useRef(null);
+
+  const handleToggleSidebar = () => {
+    if (typeof window !== 'undefined' && window.innerWidth >= 768) {
+      setDesktopSidebarOpen((prev) => !prev);
+    } else {
+      setMobileSidebarOpen((prev) => !prev);
+    }
+  };
+
+  useEffect(() => {
+    setMobileSidebarOpen(false);
+  }, [pathname]);
 
   useEffect(() => {
     const handleOutside = (event) => {
@@ -116,21 +99,23 @@ export default function AppLayoutWrapper({ children }) {
   if (
     pathname === '/login' ||
     (pathname === '/' && !user) ||
-    (pathname.startsWith('/konseling') && !user)
+    (pathname.startsWith('/konseling') && !user) ||
+    (pathname.startsWith('/perangkat') && !user)
   ) {
     return children;
   }
 
-  // Untuk Portal Siswa (/siswa), Portal Guru (/guru), Konseling (/konseling), atau Civitas non-admin:
-  // gunakan shell header Civitas yang bersih sesuai DESIGN fix.md
+  // Portal civitas uses a centered photo-backed shell; other pages keep the compact layout.
   if (
     !isUnifiedAdmin ||
     pathname.startsWith('/siswa') ||
     pathname.startsWith('/guru') ||
-    pathname.startsWith('/konseling')
+    pathname.startsWith('/kepsek') ||
+    pathname.startsWith('/konseling') ||
+    pathname.startsWith('/perangkat')
   ) {
-    const isSiswa = isStudentRole(role);
-    const homePortalHref = isSiswa ? '/siswa' : '/guru';
+    const isKepsek = role.includes('KEPALA');
+    const homePortalHref = isSiswa ? '/siswa' : isKepsek ? '/kepsek' : '/guru';
     const roleBadge = isSiswa
       ? 'Peserta Didik'
       : role.includes('KEPALA')
@@ -140,180 +125,204 @@ export default function AppLayoutWrapper({ children }) {
       : role === 'GURU_BK'
       ? 'Guru BK'
       : role === 'GURU_TATIB'
-      ? 'Tim Tata Tertib'
+      ? 'Tim Ketertiban'
       : role === 'WALI_KELAS'
       ? 'Wali Kelas'
-      : role === 'ADMIN_PERPUS' || role === 'PUSTAKAWAN'
-      ? 'Admin Perpustakaan'
-      : role === 'ADMIN_RAPOR'
-      ? 'Admin e-Rapor'
       : 'Pendidik';
 
     const displayName = user?.fullName || user?.full_name || user?.username || 'Civitas Sekolah';
     const displayId = user?.nimNip || user?.nip || user?.nisn || 'Terverifikasi';
+    const isKepsekPage = pathname.startsWith('/kepsek');
+    const shellClassName = isKepsekPage ? 'min-h-screen' : 'page-hero-shell min-h-screen';
+    const panelClassName = 'app-print-shell flex min-h-screen flex-col print:block print:min-h-0 print:h-auto';
 
     return (
-      <div className="app-print-shell min-h-screen bg-neutral-100 text-neutral-1000 font-sans flex flex-col print:block print:min-h-0 print:h-auto print:bg-white">
-        {/* Header 3-Zona Terpadu Sesuai DESIGN fix.md */}
-        <header className="sticky top-0 z-30 bg-neutral-50 border-b border-neutral-300">
-          <div className="w-full max-w-6xl mx-auto px-5 sm:px-8 h-[72px] flex items-center justify-between gap-4">
-            {/* Kiri: Brand Sekolah & Identitas Portal */}
-            <Link href={homePortalHref} className="flex items-center gap-3 min-w-0 shrink-0">
-              <div className="h-10 w-10 rounded-md bg-neutral-50 p-1 border border-neutral-300 shadow-sm flex items-center justify-center shrink-0">
-                <img
-                  src="/image/new_logo_prambon.png"
-                  alt="Logo SMPN 1 Prambon"
-                  className="h-full w-full object-contain"
-                />
-              </div>
-              <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <span className="text-sm sm:text-base font-bold text-primary-500 leading-tight tracking-tight truncate">
-                    SMP NEGERI 1 PRAMBON
-                  </span>
-                  <span className="hidden lg:inline-block px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-primary-100 text-primary-800 border border-primary-300">
-                    {isSiswa ? 'Portal Siswa' : 'Portal Guru'}
-                  </span>
+      <div className={shellClassName} style={isKepsekPage ? { background: '#F6F5FC' } : undefined}>
+        {!isKepsekPage && <PageBackgroundDecor />}
+        <div className={panelClassName}>
+          <header className="shell-header print:hidden">
+            <div className="shell-header-inner">
+              <Link href={homePortalHref} className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
+                <div className="shell-brand-logo">
+                  <img
+                    src="/image/new_logo_prambon.png"
+                    alt="Logo SMPN 1 Prambon"
+                    className="h-full w-full object-contain"
+                  />
                 </div>
-                <p className="text-xs text-neutral-700 truncate">
-                  {isSiswa ? 'Portal Pribadi Peserta Didik' : 'Ruang Kerja Pendidik Terpadu'}
-                </p>
-              </div>
-            </Link>
-
-            {/* Tengah: Pill Navigation Terpusat */}
-            <div className="hidden md:flex justify-center">
-              <Suspense fallback={null}>
-                <CivitasCenterNav
-                  pathname={pathname}
-                  homePortalHref={homePortalHref}
-                  isSiswa={isSiswa}
-                  isUnifiedAdmin={isUnifiedAdmin}
-                />
-              </Suspense>
-            </div>
-
-            {/* Kanan: Account Pill Dropdown */}
-            <div className="relative shrink-0" ref={accountDropdownRef}>
-              <button
-                type="button"
-                onClick={() => setIsAccountDropdownOpen((prev) => !prev)}
-                className="inline-flex items-center gap-2.5 rounded-full border border-neutral-300 bg-neutral-50 hover:border-primary-300 pl-1.5 pr-3 py-1 shadow-sm transition cursor-pointer"
-                title="Menu Akun & Sesi"
-              >
-                <span className="w-8 h-8 rounded-full bg-primary-100 text-primary-700 border border-primary-300 font-bold text-xs flex items-center justify-center shrink-0">
-                  {getInitials(displayName)}
-                </span>
-                <span className="hidden sm:block text-xs font-semibold text-neutral-1000 max-w-36 truncate">
-                  {displayName}
-                </span>
-                <svg
-                  className={`w-3.5 h-3.5 text-neutral-700 transition-transform ${
-                    isAccountDropdownOpen ? 'rotate-180' : ''
-                  }`}
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" />
-                </svg>
-              </button>
-
-              {isAccountDropdownOpen && (
-                <div className="absolute right-0 top-full mt-2 w-64 rounded-xl bg-neutral-50 border border-neutral-300 shadow-lg py-2 z-50">
-                  <div className="px-4 py-3 border-b border-neutral-300 bg-primary-50 space-y-1">
-                    <p className="text-xs font-bold text-neutral-1000 truncate">{displayName}</p>
-                    <p className="text-[11px] font-mono text-neutral-700 truncate">{displayId}</p>
-                    <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-primary-100 text-primary-800 border border-primary-300">
-                      {roleBadge}
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className="list-title truncate">
+                      SMP Negeri 1 Prambon
                     </span>
-                  </div>
-
-                  <div className="py-1">
-                    <Link
-                      href="/profile"
-                      onClick={() => setIsAccountDropdownOpen(false)}
-                      className="flex items-center justify-between px-4 py-2 text-xs font-semibold text-neutral-1000 hover:bg-primary-50 hover:text-primary-500 transition"
-                    >
-                      <span>Profil &amp; Keamanan Akun</span>
-                    </Link>
-                    {isUnifiedAdmin && (
-                      <Link
-                        href="/admin/hub"
-                        onClick={() => setIsAccountDropdownOpen(false)}
-                        className="flex items-center justify-between px-4 py-2 text-xs font-semibold text-primary-500 hover:bg-primary-50 transition"
-                      >
-                        <span>Unified Admin Hub</span>
-                      </Link>
+                    {isPortalRoute && (
+                      <span className="portal-header-badge hidden sm:inline-flex">
+                        {isSiswa ? 'Portal Siswa' : 'Portal Guru'}
+                      </span>
                     )}
                   </div>
-
-                  <div className="border-t border-neutral-300 pt-1 mt-1">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setIsAccountDropdownOpen(false);
-                        setIsLogoutConfirmOpen(true);
-                      }}
-                      className="w-full flex items-center gap-2 px-4 py-2 text-xs font-semibold text-danger-500 hover:bg-danger-50 transition cursor-pointer text-left"
-                    >
-                      <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
-                      </svg>
-                      <span>Keluar Sesi</span>
-                    </button>
-                  </div>
+                  <p className="list-meta truncate">
+                    {isSiswa ? 'Portal Peserta Didik' : 'Ruang Kerja Pendidik'}
+                  </p>
                 </div>
-              )}
+              </Link>
+
+              <div className="relative shrink-0" ref={accountDropdownRef}>
+                <button
+                  type="button"
+                  onClick={() => setIsAccountDropdownOpen((prev) => !prev)}
+                  className={isPortalRoute ? 'portal-header-btn' : 'navbar-trigger'}
+                  title="Menu Akun & Sesi"
+                >
+                  <span className="shell-avatar">
+                    {getInitials(displayName)}
+                  </span>
+                  <span className="hidden max-w-36 truncate text-xs font-semibold sm:block">
+                    {displayName}
+                  </span>
+                  <CaretDown
+                    size={14}
+                    weight="bold"
+                    className={`transition-transform ${isAccountDropdownOpen ? 'rotate-180' : ''}`}
+                    aria-hidden="true"
+                  />
+                </button>
+
+                {isAccountDropdownOpen && (
+                  <div className="shell-dropdown">
+                    <div className="shell-dropdown-head">
+                      <p className="list-title truncate">{displayName}</p>
+                      <p className="list-meta truncate">{displayId}</p>
+                      <div>
+                        <span className="badge badge-primary">{roleBadge}</span>
+                      </div>
+                    </div>
+
+                    <div className="py-1">
+                      <Link
+                        href="/profile"
+                        onClick={() => setIsAccountDropdownOpen(false)}
+                        className="shell-dropdown-item"
+                      >
+                        <span>Profil &amp; Keamanan Akun</span>
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsAccountDropdownOpen(false);
+                          triggerRestartTour();
+                        }}
+                        className="shell-dropdown-item"
+                      >
+                        <span>Ulangi Tur Halaman</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsAccountDropdownOpen(false);
+                          triggerOpenRoleGuide();
+                        }}
+                        className="shell-dropdown-item"
+                      >
+                        <span>Panduan Peran</span>
+                      </button>
+                      {isUnifiedAdmin && (
+                        <Link
+                          href="/admin/hub"
+                          onClick={() => setIsAccountDropdownOpen(false)}
+                          className="shell-dropdown-item"
+                        >
+                          <span>Unified Admin Hub</span>
+                        </Link>
+                      )}
+                    </div>
+
+                    <div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsAccountDropdownOpen(false);
+                          setIsLogoutConfirmOpen(true);
+                        }}
+                        className="shell-dropdown-item is-danger"
+                      >
+                        <SignOut size={16} weight="duotone" className="shrink-0" aria-hidden="true" />
+                        <span>Keluar Sesi</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
-          </div>
+          </header>
 
-          {/* Mobile Pill Strip */}
-          <div className="md:hidden border-t border-neutral-300 bg-neutral-50 px-4 py-2 overflow-x-auto">
-            <Suspense fallback={null}>
-              <CivitasCenterNav
-                pathname={pathname}
-                homePortalHref={homePortalHref}
-                isSiswa={isSiswa}
-                isUnifiedAdmin={isUnifiedAdmin}
-                mobile={true}
-              />
-            </Suspense>
-          </div>
-        </header>
+          <ConfirmModal
+            isOpen={isLogoutConfirmOpen}
+            title="Konfirmasi Keluar Sesi"
+            message="Keluar dari sesi portal SSO SMPN 1 Prambon? Seluruh sesi aktif pada layanan sekolah akan diakhiri secara aman."
+            confirmText="Ya, Keluar Sesi"
+            cancelText="Batal"
+            isDanger={true}
+            onConfirm={logout}
+            onCancel={() => setIsLogoutConfirmOpen(false)}
+          />
 
-        <ConfirmModal
-          isOpen={isLogoutConfirmOpen}
-          title="Konfirmasi Keluar Sesi"
-          message="Keluar dari sesi portal SSO SMPN 1 Prambon? Seluruh sesi aktif pada layanan sekolah akan diakhiri secara aman."
-          confirmText="Ya, Keluar Sesi"
-          cancelText="Batal"
-          isDanger={true}
-          onConfirm={logout}
-          onCancel={() => setIsLogoutConfirmOpen(false)}
-        />
-
-        {/* Konten Utama Terpusat */}
-        <main className="flex-1 w-full max-w-6xl mx-auto px-5 sm:px-8 py-6 sm:py-8">
-          {children}
-        </main>
+          <main className="design-page-enter flex-1 w-full min-w-0">
+            {children}
+          </main>
+          <Suspense fallback={null}>
+            <SsoTourBridge
+              pathname={pathname}
+              user={user}
+              role={role}
+              disabled={pathname === '/login' || pathname.startsWith('/docs')}
+            />
+          </Suspense>
+        </div>
       </div>
     );
   }
 
-  // Tampilan Unified Admin Hub (Super Admin & Admin Sub-Bagian) memakai Sidebar dan Navbar terpadu
+  // Satu Admin Sekolah memakai navigasi terpadu untuk seluruh modul administrasi.
+  const isEmbeddedModuleRoute = pathname.startsWith('/admin/modul');
+
   return (
-    <div className="app-print-shell min-h-screen flex bg-neutral-100 text-neutral-1000 font-sans relative print:block print:min-h-0 print:h-auto print:bg-white">
-      <Suspense fallback={<aside className="hidden md:block w-64 bg-white border-r border-neutral-300 min-h-screen shrink-0 print:hidden" />}>
+    <div className="app-print-shell min-h-screen flex relative print:block print:min-h-0 print:h-auto">
+      <Suspense fallback={<aside className="app-sidebar sidebar-panel hidden md:block w-[260px] min-h-screen shrink-0 print:hidden" />}>
         <Sidebar
           mobileOpen={mobileSidebarOpen}
+          desktopOpen={desktopSidebarOpen}
           onCloseMobile={() => setMobileSidebarOpen(false)}
           access={access}
         />
       </Suspense>
-      <div className="app-print-col flex-1 flex flex-col min-w-0 min-h-screen print:block print:min-h-0 print:h-auto print:overflow-visible">
-        <Navbar onToggleMobileSidebar={() => setMobileSidebarOpen((prev) => !prev)} />
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto min-w-0 print:block print:p-0 print:m-0 print:overflow-visible">{children}</main>
+      <div
+        className={`app-print-col flex-1 flex flex-col min-w-0 print:block print:min-h-0 print:h-auto print:overflow-visible ${
+          isEmbeddedModuleRoute ? 'h-dvh overflow-hidden bg-[var(--bg)]' : 'page-hero-shell min-h-screen'
+        }`}
+      >
+        {!isEmbeddedModuleRoute && <PageBackgroundDecor />}
+        <Navbar
+          onToggleMobileSidebar={handleToggleSidebar}
+          isSidebarOpen={desktopSidebarOpen}
+        />
+        <main
+          className={
+            isEmbeddedModuleRoute
+              ? 'relative z-10 flex-1 min-h-0 overflow-hidden p-0 print:block print:p-0 print:m-0 print:overflow-visible'
+              : 'app-admin-main design-page-enter relative z-10 flex-1 overflow-y-auto min-w-0 print:block print:p-0 print:m-0 print:overflow-visible'
+          }
+        >
+          {children}
+        </main>
+        <Suspense fallback={null}>
+          <SsoTourBridge
+            pathname={pathname}
+            user={user}
+            role={role}
+            disabled={isEmbeddedModuleRoute || pathname === '/login' || pathname.startsWith('/docs')}
+          />
+        </Suspense>
       </div>
     </div>
   );

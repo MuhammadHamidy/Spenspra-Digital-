@@ -5,11 +5,12 @@ import { useAuth } from '@/lib/features/auth/presentation/useAuth';
 import { getRole } from '@/lib/access/portalAccess';
 import { tokenStorage } from '@/lib/common/tokenStorage';
 import { getDynamicAppUrl } from '@/lib/common/urlHelper';
+import { Panel } from '@/components/ui';
 
 export default function DashboardPage() {
   const { user, loading } = useAuth();
   const role = getRole(user);
-  const isSuperAdmin = role === 'SUPER_ADMIN';
+  const isAdmin = role === 'ADMIN';
 
   useEffect(() => {
     if (loading) return;
@@ -19,7 +20,7 @@ export default function DashboardPage() {
       return;
     }
 
-    if (isSuperAdmin) {
+    if (isAdmin) {
       window.location.replace('/superadmin');
       return;
     }
@@ -45,14 +46,14 @@ export default function DashboardPage() {
     const encodedUser = typeof window !== 'undefined' ? btoa(unescape(encodeURIComponent(JSON.stringify(userPayload)))) : '';
     const belajarBaseUrl = getDynamicAppUrl(process.env.NEXT_PUBLIC_ELEARNING_URL || process.env.NEXT_PUBLIC_BELAJAR_URL, 'belajar');
     window.location.replace(`${belajarBaseUrl}/sso/callback?access_token=${encodeURIComponent(token)}&institution_id=smpn1prambon&sub=${encodeURIComponent(user?.id || '')}&user=${encodedUser}`);
-  }, [user, loading, isSuperAdmin, role]);
+  }, [user, loading, isAdmin, role]);
 
   return (
-    <div className="flex min-h-[60vh] items-center justify-center">
-      <div className="flex flex-col items-center gap-3">
-        <div className="h-8 w-8 animate-spin rounded-full border-3 border-[#193D9B] border-t-transparent" />
-        <p className="text-xs font-semibold text-slate-500">Mengarahkan langsung ke Spenspra Belajar...</p>
-      </div>
+    <div className="page items-center justify-center min-h-[60vh]">
+      <Panel className="callback-card">
+        <span className="spinner" />
+        <p className="list-meta">Mengarahkan langsung ke Spenspra Belajar...</p>
+      </Panel>
     </div>
   );
 }

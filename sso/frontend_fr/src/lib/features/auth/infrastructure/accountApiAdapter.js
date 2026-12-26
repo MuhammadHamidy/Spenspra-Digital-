@@ -3,17 +3,13 @@ import { tokenStorage } from '@/lib/common/tokenStorage';
 
 export function mapToDbRoleId(role) {
   const r = String(role || '').toUpperCase();
-  if (r.includes('SUPER')) return 'role-super-admin';
-  if (r.includes('RAPOR')) return 'role-admin-rapor';
-  if (r.includes('PERPUS')) return 'role-admin-perpus';
-  if (r.includes('ABSENSI')) return 'role-admin-absensi';
+  if (r === 'ADMIN') return 'role-admin';
   if (r.includes('WALI')) return 'role-wali-kelas';
   if (r === 'PROKTOR' || r === 'ADMIN_PROKTOR' || r === 'KOORDINATOR_UAS') return 'role-proktor';
   if (r.includes('GURU')) return 'role-guru';
   if (r.includes('SISWA')) return 'role-siswa';
   if (r.includes('KEPALA')) return 'role-kepala-sekolah';
-  if (r.includes('TENDIK') || r.includes('KEPENDIDIKAN')) return 'role-admin';
-  if (r.includes('ADMIN')) return 'role-admin';
+  if (r.includes('TENDIK') || r.includes('KEPENDIDIKAN')) return 'role-guru';
   return 'role-guru';
 }
 

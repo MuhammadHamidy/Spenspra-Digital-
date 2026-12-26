@@ -1,8 +1,17 @@
 'use client';
 
 import React, { useState } from 'react';
-import Link from 'next/link';
 import Image from 'next/image';
+import {
+  ArrowRight,
+  Books,
+  ChalkboardTeacher,
+  Gear,
+  GraduationCap,
+  QrCode,
+  Question,
+} from '@phosphor-icons/react';
+import { Badge, Button, PageHeader, Panel, Tile } from '@/components/ui';
 
 export default function DocsPage() {
   const [activeSection, setActiveSection] = useState('alur');
@@ -11,498 +20,396 @@ export default function DocsPage() {
     { id: 'alur', title: '1. Alur Sistem SSO', icon: '🔄' },
     { id: 'guru', title: '2. Panduan Guru & GTK', icon: '👨‍🏫' },
     { id: 'siswa', title: '3. Siswa & Kartu Barcode', icon: '💳' },
-    { id: 'admin', title: '4. Panduan Super Admin', icon: '⚙️' },
+    { id: 'admin', title: '4. Panduan Admin Sekolah', icon: '⚙️' },
     { id: 'kepsek', title: '5. Panduan Kepala Sekolah', icon: '🎓' },
     { id: 'faq', title: '6. Kendala & Tanya Jawab', icon: '❓' },
   ];
 
   return (
-    <div className="space-y-6 pb-12">
+    <div className="page space-y-6">
       {/* ──────────────────────────────────────────────────────── */}
       {/* HEADER UTAMA */}
       {/* ──────────────────────────────────────────────────────── */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs sm:p-8">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6">
-          <div className="space-y-2">
-            <div className="inline-flex items-center gap-2 rounded-full bg-blue-50 border border-blue-200 px-3 py-1 text-xs font-bold text-blue-700">
-              <span>📖</span>
-              <span>Buku Panduan Pengguna (User Manual)</span>
-            </div>
-            <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
-              Panduan Operasional & Alur Sistem SSO
-            </h1>
-            <p className="text-xs sm:text-sm text-slate-600 max-w-2xl leading-relaxed">
-              Petunjuk komprehensif cara pakai ekosistem Single Sign-On (SSO) SMP Negeri 1 Prambon, 
-              mencakup autentikasi akun terpadu, integrasi e-Rapor, perpustakaan digital, serta kartu barcode civitas sekolah.
-            </p>
-          </div>
-
-          <div className="flex sm:flex-col items-center justify-center gap-2 shrink-0 bg-slate-50 p-4 rounded-2xl border border-slate-100">
+      <PageHeader
+        badge="📖 Buku Panduan Pengguna (User Manual)"
+        category="akademik"
+        title="Panduan Operasional & Alur Sistem SSO"
+        keyword="Single Sign-On (SSO)"
+        subtitle="Petunjuk komprehensif cara pakai ekosistem Single Sign-On (SSO) SMP Negeri 1 Prambon, mencakup autentikasi akun terpadu, integrasi e-Rapor, perpustakaan digital, serta kartu barcode civitas sekolah."
+        actions={
+          <div className="kv-panel flex sm:flex-col items-center justify-center gap-2 shrink-0">
             <Image
               src="/image/new_logo_prambon.png"
               alt="Logo SMPN 1 Prambon"
               width={56}
               height={56}
-              className="h-14 w-auto object-contain"
+              className="shell-brand-logo shrink-0"
               priority
             />
             <div className="text-center">
-              <span className="block text-[11px] font-black text-slate-800">SMPN 1 PRAMBON</span>
-              <span className="block text-[9px] font-semibold text-slate-400">Digital Ecosystem</span>
+              <span className="list-title block">SMPN 1 PRAMBON</span>
+              <span className="list-meta block">Digital Ecosystem</span>
             </div>
           </div>
-        </div>
+        }
+      />
 
-        {/* TAB NAVIGASI CEPAT */}
-        <div className="mt-8 flex flex-wrap gap-2 border-t border-slate-100 pt-5">
-          {sections.map((sec) => (
-            <button
-              key={sec.id}
-              type="button"
-              onClick={() => setActiveSection(sec.id)}
-              className={`flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-bold transition cursor-pointer ${
-                activeSection === sec.id
-                  ? 'bg-[#193D9B] text-white shadow-xs'
-                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200/80 hover:text-slate-900'
-              }`}
-            >
-              <span>{sec.icon}</span>
-              <span>{sec.title}</span>
-            </button>
-          ))}
-        </div>
+      {/* TAB NAVIGASI CEPAT */}
+      <div className="tabs">
+        {sections.map((sec) => (
+          <button
+            key={sec.id}
+            type="button"
+            onClick={() => setActiveSection(sec.id)}
+            className={`tab ${activeSection === sec.id ? 'is-active' : ''}`}
+          >
+            <span>{sec.icon}</span>
+            <span>{sec.title}</span>
+          </button>
+        ))}
       </div>
 
       {/* ──────────────────────────────────────────────────────── */}
       {/* SECTION 1: ALUR SISTEM TERPADU SSO */}
       {/* ──────────────────────────────────────────────────────── */}
       {activeSection === 'alur' && (
-        <div className="space-y-6">
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 shadow-xs space-y-6">
-            <div className="border-b border-slate-100 pb-4">
-              <h2 className="text-xl font-bold text-slate-900 flex items-center gap-2">
-                <span>🔄</span> Alur Kerja Ekosistem Single Sign-On (SSO)
-              </h2>
-              <p className="text-xs text-slate-500 mt-1">
-                Prinsip kerja autentikasi terpusat: 1 akun dan 1 kali login untuk semua aplikasi sekolah.
+        <Panel
+          title="🔄 Alur Kerja Ekosistem Single Sign-On (SSO)"
+          subtitle="Prinsip kerja autentikasi terpusat: 1 akun dan 1 kali login untuk semua aplikasi sekolah."
+          icon={<ArrowRight size={20} weight="duotone" />}
+          className="space-y-6"
+        >
+          {/* FLOW STEPS VISUAL */}
+          <div className="grid gap-4 md:grid-cols-4">
+            <div className="kv-panel space-y-2">
+              <Badge tone="primary" className="self-start">Langkah 1</Badge>
+              <h3 className="list-title">Masuk Portal SSO</h3>
+              <p className="list-meta">
+                Pengguna (Guru / Admin / Siswa) membuka portal utama SSO dan memasukkan Username serta Password akun.
               </p>
             </div>
 
-            {/* FLOW STEPS VISUAL */}
-            <div className="grid gap-4 md:grid-cols-4">
-              <div className="rounded-xl border border-blue-100 bg-blue-50/50 p-4 space-y-2 relative">
-                <div className="w-7 h-7 rounded-lg bg-blue-600 text-white flex items-center justify-center font-bold text-xs">
-                  1
-                </div>
-                <h3 className="font-bold text-slate-900 text-sm">Masuk Portal SSO</h3>
-                <p className="text-xs text-slate-600 leading-relaxed">
-                  Pengguna (Guru / Admin / Siswa) membuka portal utama SSO dan memasukkan Username serta Password akun.
-                </p>
-              </div>
-
-              <div className="rounded-xl border border-indigo-100 bg-indigo-50/50 p-4 space-y-2 relative">
-                <div className="w-7 h-7 rounded-lg bg-indigo-600 text-white flex items-center justify-center font-bold text-xs">
-                  2
-                </div>
-                <h3 className="font-bold text-slate-900 text-sm">Validasi & Token Sesi</h3>
-                <p className="text-xs text-slate-600 leading-relaxed">
-                  Server SSO memvalidasi kredensial dan menerbitkan cookie sesi terenkripsi yang berlaku di semua subdomain sekolah.
-                </p>
-              </div>
-
-              <div className="rounded-xl border border-emerald-100 bg-emerald-50/50 p-4 space-y-2 relative">
-                <div className="w-7 h-7 rounded-lg bg-emerald-600 text-white flex items-center justify-center font-bold text-xs">
-                  3
-                </div>
-                <h3 className="font-bold text-slate-900 text-sm">Akses Multi-Aplikasi</h3>
-                <p className="text-xs text-slate-600 leading-relaxed">
-                  Pengguna bebas membuka aplikasi e-Rapor, Perpustakaan, atau Absensi tanpa perlu memasukkan password lagi.
-                </p>
-              </div>
-
-              <div className="rounded-xl border border-amber-100 bg-amber-50/50 p-4 space-y-2 relative">
-                <div className="w-7 h-7 rounded-lg bg-amber-600 text-white flex items-center justify-center font-bold text-xs">
-                  4
-                </div>
-                <h3 className="font-bold text-slate-900 text-sm">Sinkronisasi Data</h3>
-                <p className="text-xs text-slate-600 leading-relaxed">
-                  Perubahan profil, kata sandi, atau rombel di Data Master otomatis tersinkron ke semua subsistem terkait.
-                </p>
-              </div>
+            <div className="kv-panel space-y-2">
+              <Badge tone="info" className="self-start">Langkah 2</Badge>
+              <h3 className="list-title">Validasi & Token Sesi</h3>
+              <p className="list-meta">
+                Server SSO memvalidasi kredensial dan menerbitkan cookie sesi terenkripsi yang berlaku di semua subdomain sekolah.
+              </p>
             </div>
 
-            {/* DIAGRAM LAYANAN */}
-            <div className="rounded-2xl border border-slate-200 bg-slate-50 p-6 space-y-4">
-              <h3 className="text-sm font-bold text-slate-900">
-                Peta Aplikasi dalam Ekosistem Spenspra:
-              </h3>
-              <div className="grid gap-3 sm:grid-cols-3 text-xs">
-                <div className="bg-white p-4 rounded-xl border border-slate-200 space-y-1.5 shadow-2xs">
-                  <span className="font-bold text-blue-700 flex items-center gap-1.5">
-                    <span>🔐</span> Portal Utama SSO
-                  </span>
-                  <p className="text-slate-600">Pusat autentikasi, manajemen data civitas, dan kartu identitas barcode.</p>
-                  <span className="inline-block font-mono text-[10px] bg-slate-100 text-slate-600 px-2 py-0.5 rounded">
-                    Port :3000 / sso.domain
-                  </span>
-                </div>
+            <div className="kv-panel space-y-2">
+              <Badge tone="success" className="self-start">Langkah 3</Badge>
+              <h3 className="list-title">Akses Multi-Aplikasi</h3>
+              <p className="list-meta">
+                Pengguna bebas membuka aplikasi e-Rapor, Perpustakaan, atau Absensi tanpa perlu memasukkan password lagi.
+              </p>
+            </div>
 
-                <div className="bg-white p-4 rounded-xl border border-slate-200 space-y-1.5 shadow-2xs">
-                  <span className="font-bold text-emerald-700 flex items-center gap-1.5">
-                    <span>📊</span> Sistem e-Rapor
-                  </span>
-                  <p className="text-slate-600">Pengelolaan nilai rapor, capaian kompetensi, rombel, dan cetak lembar rapor.</p>
-                  <span className="inline-block font-mono text-[10px] bg-slate-100 text-slate-600 px-2 py-0.5 rounded">
-                    Port :3001 / rapor.domain
-                  </span>
-                </div>
-
-                <div className="bg-white p-4 rounded-xl border border-slate-200 space-y-1.5 shadow-2xs">
-                  <span className="font-bold text-purple-700 flex items-center gap-1.5">
-                    <span>📚</span> Perpustakaan Digital
-                  </span>
-                  <p className="text-slate-600">Katalog buku, transaksi sirkulasi peminjaman, dan scan barcode kartu siswa.</p>
-                  <span className="inline-block font-mono text-[10px] bg-slate-100 text-slate-600 px-2 py-0.5 rounded">
-                    Port :3002 / perpus.domain
-                  </span>
-                </div>
-              </div>
+            <div className="kv-panel space-y-2">
+              <Badge tone="warning" className="self-start">Langkah 4</Badge>
+              <h3 className="list-title">Sinkronisasi Data</h3>
+              <p className="list-meta">
+                Perubahan profil, kata sandi, atau rombel di Data Master otomatis tersinkron ke semua subsistem terkait.
+              </p>
             </div>
           </div>
-        </div>
+
+          {/* DIAGRAM LAYANAN */}
+          <div className="kv-panel space-y-4">
+            <h3 className="list-title">
+              Peta Aplikasi dalam Ekosistem Spenspra:
+            </h3>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <Tile category="sso" className="space-y-2">
+                <Badge category="sso">🔐 Portal Utama SSO</Badge>
+                <p className="list-meta">Pusat autentikasi, manajemen data civitas, dan kartu identitas barcode.</p>
+                <Badge category="sso" useToneVar>Port :3000 / sso.domain</Badge>
+              </Tile>
+
+              <Tile category="rapor" className="space-y-2">
+                <Badge category="rapor">📊 Sistem e-Rapor</Badge>
+                <p className="list-meta">Pengelolaan nilai rapor, capaian kompetensi, rombel, dan cetak lembar rapor.</p>
+                <Badge category="rapor" useToneVar>Port :3001 / rapor.domain</Badge>
+              </Tile>
+
+              <Tile category="perpus" className="space-y-2">
+                <Badge category="perpus">📚 Perpustakaan Digital</Badge>
+                <p className="list-meta">Katalog buku, transaksi sirkulasi peminjaman, dan scan barcode kartu siswa.</p>
+                <Badge category="perpus" useToneVar>Port :3002 / perpus.domain</Badge>
+              </Tile>
+            </div>
+          </div>
+        </Panel>
       )}
 
       {/* ──────────────────────────────────────────────────────── */}
       {/* SECTION 2: PANDUAN GURU & GTK */}
       {/* ──────────────────────────────────────────────────────── */}
       {activeSection === 'guru' && (
-        <div className="space-y-6">
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 shadow-xs space-y-6">
-            <div className="border-b border-slate-100 pb-4">
-              <h2 className="text-xl font-bold text-slate-900 flex items-center gap-2">
-                <span>👨‍🏫</span> Panduan Penggunaan untuk Guru & Tenaga Kependidikan
-              </h2>
-              <p className="text-xs text-slate-500 mt-1">
-                Langkah-langkah login, mengelola akun, dan mengakses portal e-Rapor.
+        <Panel
+          title="👨‍🏫 Panduan Penggunaan untuk Guru & Tenaga Kependidikan"
+          subtitle="Langkah-langkah login, mengelola akun, dan mengakses portal e-Rapor."
+          icon={<ChalkboardTeacher size={20} weight="duotone" />}
+          className="space-y-6"
+        >
+          <div className="space-y-4">
+            <div className="kv-panel space-y-2">
+              <h3 className="list-title">1. Cara Mendapatkan Akun Login</h3>
+              <p className="list-meta">
+                Data master guru secara otomatis menjadi akun login SSO Anda. Kredensial akun terdiri dari:
+              </p>
+              <ul className="list-disc pl-5 space-y-1 list-meta">
+                <li><strong>Username:</strong> Nomor Induk Pegawai (NIP) Anda. Jika tidak memiliki NIP, username dibuat dari nama Anda (contoh: <Badge category="akademik">etik_masrufah</Badge>).</li>
+                <li><strong>Password:</strong> Ditentukan langsung oleh Admin Sekolah atau default sesuai NIP/Username Anda.</li>
+                <li>Admin dapat mengirimkan kredensial resmi melalui WhatsApp atau Email Anda.</li>
+              </ul>
+            </div>
+
+            <div className="kv-panel space-y-2">
+              <h3 className="list-title">2. Masuk ke Sistem (Login)</h3>
+              <ol className="list-decimal pl-5 space-y-1 list-meta">
+                <li>Buka halaman login SSO SMPN 1 Prambon.</li>
+                <li>Ketikkan Username dan Password Anda pada form yang tersedia.</li>
+                <li>Gunakan tombol icon mata (👁️) jika ingin memastikan ketikan kata sandi sudah benar.</li>
+                <li>Klik tombol <strong>Masuk Portal</strong>.</li>
+              </ol>
+            </div>
+
+            <div className="kv-panel space-y-2">
+              <h3 className="list-title">3. Mengakses e-Rapor</h3>
+              <p className="list-meta">
+                Setelah berhasil login di SSO, Anda dapat langsung mengklik menu atau kartu <strong>e-Rapor SMPN 1 Prambon</strong>. Sistem akan langsung mengenali identitas Anda tanpa memerlukan login ulang.
               </p>
             </div>
 
-            <div className="space-y-5 text-xs text-slate-700">
-              <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-4 space-y-2">
-                <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                  <span>1.</span> Cara Mendapatkan Akun Login
-                </h3>
-                <p className="leading-relaxed">
-                  Data master guru secara otomatis menjadi akun login SSO Anda. Kredensial akun terdiri dari:
-                </p>
-                <ul className="list-disc pl-5 space-y-1 text-slate-600">
-                  <li><strong>Username:</strong> Nomor Induk Pegawai (NIP) Anda. Jika tidak memiliki NIP, username dibuat dari nama Anda (contoh: <code className="bg-slate-200 px-1 rounded text-blue-700 font-mono">etik_masrufah</code>).</li>
-                  <li><strong>Password:</strong> Ditentukan langsung oleh Admin Sekolah atau default sesuai NIP/Username Anda.</li>
-                  <li>Admin dapat mengirimkan kredensial resmi melalui WhatsApp atau Email Anda.</li>
-                </ul>
-              </div>
-
-              <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-4 space-y-2">
-                <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                  <span>2.</span> Masuk ke Sistem (Login)
-                </h3>
-                <ol className="list-decimal pl-5 space-y-1 text-slate-600">
-                  <li>Buka halaman login SSO SMPN 1 Prambon.</li>
-                  <li>Ketikkan Username dan Password Anda pada form yang tersedia.</li>
-                  <li>Gunakan tombol icon mata (👁️) jika ingin memastikan ketikan kata sandi sudah benar.</li>
-                  <li>Klik tombol <strong>Masuk Portal</strong>.</li>
-                </ol>
-              </div>
-
-              <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-4 space-y-2">
-                <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                  <span>3.</span> Mengakses e-Rapor
-                </h3>
-                <p className="leading-relaxed">
-                  Setelah berhasil login di SSO, Anda dapat langsung mengklik menu atau kartu <strong>e-Rapor SMPN 1 Prambon</strong>. Sistem akan langsung mengenali identitas Anda tanpa memerlukan login ulang.
-                </p>
-              </div>
-
-              <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-4 space-y-2">
-                <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                  <span>4.</span> Mengubah Password & Profil Mandiri
-                </h3>
-                <p className="leading-relaxed">
-                  Untuk keamanan akun, Anda disarankan mengubah kata sandi berkala:
-                </p>
-                <ol className="list-decimal pl-5 space-y-1 text-slate-600">
-                  <li>Klik menu <strong>Profil Pengguna</strong> di sidebar kiri atau avatar di pojok kanan atas.</li>
-                  <li>Pada tab <strong>Ubah Kata Sandi</strong>, masukkan kata sandi baru yang mudah Anda ingat.</li>
-                  <li>Klik <strong>Simpan Perubahan</strong>. Kata sandi baru akan langsung aktif di seluruh aplikasi.</li>
-                </ol>
-              </div>
+            <div className="kv-panel space-y-2">
+              <h3 className="list-title">4. Mengubah Password & Profil Mandiri</h3>
+              <p className="list-meta">
+                Untuk keamanan akun, Anda disarankan mengubah kata sandi berkala:
+              </p>
+              <ol className="list-decimal pl-5 space-y-1 list-meta">
+                <li>Klik menu <strong>Profil Pengguna</strong> di sidebar kiri atau avatar di pojok kanan atas.</li>
+                <li>Pada tab <strong>Ubah Kata Sandi</strong>, masukkan kata sandi baru yang mudah Anda ingat.</li>
+                <li>Klik <strong>Simpan Perubahan</strong>. Kata sandi baru akan langsung aktif di seluruh aplikasi.</li>
+              </ol>
             </div>
           </div>
-        </div>
+        </Panel>
       )}
 
       {/* ──────────────────────────────────────────────────────── */}
       {/* SECTION 3: PANDUAN SISWA & BARCODE */}
       {/* ──────────────────────────────────────────────────────── */}
       {activeSection === 'siswa' && (
-        <div className="space-y-6">
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 shadow-xs space-y-6">
-            <div className="border-b border-slate-100 pb-4">
-              <h2 className="text-xl font-bold text-slate-900 flex items-center gap-2">
-                <span>💳</span> Panduan Identitas Siswa & Kartu Barcode Terpadu
-              </h2>
-              <p className="text-xs text-slate-500 mt-1">
-                Pemanfaatan kartu barcode siswa untuk presensi dan layanan perpustakaan digital sekolah.
+        <Panel
+          title="💳 Panduan Identitas Siswa & Kartu Barcode Terpadu"
+          subtitle="Pemanfaatan kartu barcode siswa untuk presensi dan layanan perpustakaan digital sekolah."
+          icon={<QrCode size={20} weight="duotone" />}
+          className="space-y-6"
+        >
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="kv-panel space-y-3">
+              <h3 className="list-title">🏷️ Format Barcode Token Sekolah</h3>
+              <p className="list-meta">
+                Setiap siswa SMPN 1 Prambon memiliki Barcode Token unik berformat:
+              </p>
+              <Tile category="barcode" className="text-center font-bold">
+                PRAMBON-[HASH-IDENTITAS-32-CHAR]
+              </Tile>
+              <p className="hint">
+                Token ini diterbitkan otomatis saat siswa terdaftar di data master dan tidak akan tertukar antar siswa.
               </p>
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-2 text-xs">
-              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-5 space-y-3">
-                <h3 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
-                  <span>🏷️</span> Format Barcode Token Sekolah
-                </h3>
-                <p className="text-slate-600 leading-relaxed">
-                  Setiap siswa SMPN 1 Prambon memiliki Barcode Token unik berformat:
-                </p>
-                <div className="bg-white p-3 rounded-lg border border-slate-300 font-mono text-center font-bold text-blue-700">
-                  PRAMBON-[HASH-IDENTITAS-32-CHAR]
-                </div>
-                <p className="text-slate-500 text-[11px] leading-relaxed">
-                  Token ini diterbitkan otomatis saat siswa terdaftar di data master dan tidak akan tertukar antar siswa.
-                </p>
-              </div>
-
-              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-5 space-y-3">
-                <h3 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
-                  <span>⚡</span> Fungsi & Pemanfaatan Barcode
-                </h3>
-                <ul className="list-disc pl-4 space-y-1.5 text-slate-600">
-                  <li><strong>Presensi Harian / Kelas:</strong> Cukup dekatkan kartu ke scanner barcode USB atau kamera scanner.</li>
-                  <li><strong>Peminjaman Buku Perpustakaan:</strong> Petugas perpustakaan men-scan barcode siswa untuk mencatat peminjaman tanpa mengetik manual.</li>
-                  <li><strong>Login Kiosk Siswa:</strong> Akses mandiri informasi akademik dan riwayat bacaan.</li>
-                </ul>
-              </div>
-            </div>
-
-            <div className="rounded-xl border border-blue-100 bg-blue-50/60 p-5 space-y-2 text-xs">
-              <h3 className="font-bold text-blue-900 text-sm">🖨️ Cara Cetak Kartu Barcode Siswa (Untuk Admin):</h3>
-              <p className="text-blue-800 leading-relaxed">
-                Buka menu <strong>Kartu QR / Barcode</strong> di sidebar. Anda dapat mencetak kartu siswa per kelas atau seluruh sekolah. Tersedia opsi ukuran kertas cetak standar seperti <strong>A4</strong> dan <strong>F4</strong> dengan format tata letak rapi, logo resmi sekolah, dan barcode beresolusi tinggi.
-              </p>
+            <div className="kv-panel space-y-3">
+              <h3 className="list-title">⚡ Fungsi & Pemanfaatan Barcode</h3>
+              <ul className="list-disc pl-4 space-y-1.5 list-meta">
+                <li><strong>Presensi Harian / Kelas:</strong> Cukup dekatkan kartu ke scanner barcode USB atau kamera scanner.</li>
+                <li><strong>Peminjaman Buku Perpustakaan:</strong> Petugas perpustakaan men-scan barcode siswa untuk mencatat peminjaman tanpa mengetik manual.</li>
+                <li><strong>Login Kiosk Siswa:</strong> Akses mandiri informasi akademik dan riwayat bacaan.</li>
+              </ul>
             </div>
           </div>
-        </div>
+
+          <div className="alert alert-info space-y-1">
+            <h3 className="list-title">🖨️ Cara Cetak Kartu Barcode Siswa (Untuk Admin):</h3>
+            <p className="list-meta">
+              Buka menu <strong>Kartu QR / Barcode</strong> di sidebar. Anda dapat mencetak kartu siswa per kelas atau seluruh sekolah. Tersedia opsi ukuran kertas cetak standar seperti <strong>A4</strong> dan <strong>F4</strong> dengan format tata letak rapi, logo resmi sekolah, dan barcode beresolusi tinggi.
+            </p>
+          </div>
+        </Panel>
       )}
 
       {/* ──────────────────────────────────────────────────────── */}
-      {/* SECTION 4: PANDUAN SUPER ADMINISTRATOR */}
+      {/* SECTION 4: PANDUAN ADMIN SEKOLAH */}
       {/* ──────────────────────────────────────────────────────── */}
       {activeSection === 'admin' && (
-        <div className="space-y-6">
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 shadow-xs space-y-6">
-            <div className="border-b border-slate-100 pb-4">
-              <h2 className="text-xl font-bold text-slate-900 flex items-center gap-2">
-                <span>⚙️</span> Panduan Operasional Super Administrator
-              </h2>
-              <p className="text-xs text-slate-500 mt-1">
-                Pengelolaan penuh data master, akun guru, kata sandi, dan periode akademik.
+        <Panel
+          title="⚙️ Panduan Operasional Admin Sekolah"
+          subtitle="Pengelolaan penuh data master, akun guru, kata sandi, dan periode akademik."
+          icon={<Gear size={20} weight="duotone" />}
+          className="space-y-6"
+        >
+          <div className="space-y-4">
+            {/* Item 1 */}
+            <div className="kv-panel space-y-2">
+              <h3 className="list-title">1. Manajemen Data Master Guru & Akun Login Terpadu</h3>
+              <p className="list-meta">
+                Data guru di Data Master secara langsung menjadi akun login SSO:
+              </p>
+              <ul className="list-disc pl-5 space-y-1 list-meta">
+                <li><strong>Melihat Kata Sandi:</strong> Pada tabel guru, klik tombol mata (👁️) di kolom <em>Akun Login SSO</em> untuk melihat password guru secara langsung.</li>
+                <li><strong>Mengatur Kata Sandi:</strong> Klik tombol <strong>🔑 Atur Sandi</strong> pada baris guru untuk mengganti kata sandi secara instan tanpa perlu masuk ke database.</li>
+                <li><strong>Membagikan Akun:</strong> Klik tombol <strong>✉️ Kirim Akun</strong> untuk mengirimkan detail username & password kepada guru via WhatsApp, Email, atau menyalin teks format siap kirim.</li>
+                <li><strong>Guru Tanpa NIP:</strong> Guru tanpa NIP tetap dapat dibuatkan akun dengan aman; sistem akan otomatis menghasilkan username dari nama guru.</li>
+              </ul>
+            </div>
+
+            {/* Item 2 */}
+            <div className="kv-panel space-y-2">
+              <h3 className="list-title">2. Pengaturan Periode Akademik (T.A & Semester)</h3>
+              <p className="list-meta">
+                Pada tab <strong>T.A & Semester</strong> di Data Master:
+              </p>
+              <ul className="list-disc pl-5 space-y-1 list-meta">
+                <li>Admin dapat mengganti status periode aktif antara <strong>Semester Ganjil</strong> atau <strong>Semester Genap</strong>.</li>
+                <li>Dapat mengatur Standar KKM Sekolah (misal: 75) dan rentang tanggal mulai/selesai semester.</li>
+                <li>Penggantian periode di SSO otomatis memperbarui acuan nilai e-Rapor dan absensi di seluruh sistem secara real-time.</li>
+              </ul>
+            </div>
+
+            {/* Item 3 */}
+            <div className="kv-panel space-y-2">
+              <h3 className="list-title">3. Import Data Massal dari Excel</h3>
+              <p className="list-meta">
+                Gunakan menu <strong>Import Excel</strong> di sidebar untuk mengunggah ratusan data siswa atau guru sekaligus melalui file template <Badge category="akademik">.xlsx</Badge>. Sistem akan otomatis memvalidasi kolom dan menyinkronkan token barcode.
               </p>
             </div>
 
-            <div className="space-y-4 text-xs text-slate-700">
-              {/* Item 1 */}
-              <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-2 shadow-2xs">
-                <h3 className="text-sm font-bold text-slate-900 text-blue-800 flex items-center gap-2">
-                  <span>1.</span> Manajemen Data Master Guru & Akun Login Terpadu
-                </h3>
-                <p className="leading-relaxed text-slate-600">
-                  Data guru di Data Master secara langsung menjadi akun login SSO:
-                </p>
-                <ul className="list-disc pl-5 space-y-1 text-slate-600">
-                  <li><strong>Melihat Kata Sandi:</strong> Pada tabel guru, klik tombol mata (👁️) di kolom <em>Akun Login SSO</em> untuk melihat password guru secara langsung.</li>
-                  <li><strong>Mengatur Kata Sandi:</strong> Klik tombol <strong>🔑 Atur Sandi</strong> pada baris guru untuk mengganti kata sandi secara instan tanpa perlu masuk ke database.</li>
-                  <li><strong>Membagikan Akun:</strong> Klik tombol <strong>✉️ Kirim Akun</strong> untuk mengirimkan detail username & password kepada guru via WhatsApp, Email, atau menyalin teks format siap kirim.</li>
-                  <li><strong>Guru Tanpa NIP:</strong> Guru tanpa NIP tetap dapat dibuatkan akun dengan aman; sistem akan otomatis menghasilkan username dari nama guru.</li>
-                </ul>
-              </div>
-
-              {/* Item 2 */}
-              <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-2 shadow-2xs">
-                <h3 className="text-sm font-bold text-slate-900 text-blue-800 flex items-center gap-2">
-                  <span>2.</span> Pengaturan Periode Akademik (T.A & Semester)
-                </h3>
-                <p className="leading-relaxed text-slate-600">
-                  Pada tab <strong>T.A & Semester</strong> di Data Master:
-                </p>
-                <ul className="list-disc pl-5 space-y-1 text-slate-600">
-                  <li>Admin dapat mengganti status periode aktif antara <strong>Semester Ganjil</strong> atau <strong>Semester Genap</strong>.</li>
-                  <li>Dapat mengatur Standar KKM Sekolah (misal: 75) dan rentang tanggal mulai/selesai semester.</li>
-                  <li>Penggantian periode di SSO otomatis memperbarui acuan nilai e-Rapor dan absensi di seluruh sistem secara real-time.</li>
-                </ul>
-              </div>
-
-              {/* Item 3 */}
-              <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-2 shadow-2xs">
-                <h3 className="text-sm font-bold text-slate-900 text-blue-800 flex items-center gap-2">
-                  <span>3.</span> Import Data Massal dari Excel
-                </h3>
-                <p className="leading-relaxed text-slate-600">
-                  Gunakan menu <strong>Import Excel</strong> di sidebar untuk mengunggah ratusan data siswa atau guru sekaligus melalui file template <code className="bg-slate-100 px-1 rounded font-mono">.xlsx</code>. Sistem akan otomatis memvalidasi kolom dan menyinkronkan token barcode.
-                </p>
-              </div>
-
-              {/* Item 4 */}
-              <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-2 shadow-2xs">
-                <h3 className="text-sm font-bold text-slate-900 text-blue-800 flex items-center gap-2">
-                  <span>4.</span> Pemantauan Jejak Audit (Audit Log)
-                </h3>
-                <p className="leading-relaxed text-slate-600">
-                  Setiap aktivitas krusial seperti login pengguna, perubahan kata sandi, pergantian semester, dan modifikasi data tercatat rapi di menu <strong>Audit Log</strong> untuk transparansi dan audit keamanan IT sekolah.
-                </p>
-              </div>
+            {/* Item 4 */}
+            <div className="kv-panel space-y-2">
+              <h3 className="list-title">4. Pemantauan Jejak Audit (Audit Log)</h3>
+              <p className="list-meta">
+                Setiap aktivitas krusial seperti login pengguna, perubahan kata sandi, pergantian semester, dan modifikasi data tercatat rapi di menu <strong>Audit Log</strong> untuk transparansi dan audit keamanan IT sekolah.
+              </p>
             </div>
           </div>
-        </div>
+        </Panel>
       )}
 
       {/* ──────────────────────────────────────────────────────── */}
       {/* SECTION 5: PANDUAN KEPALA SEKOLAH (SUPERVISI EKSEKUTIF) */}
       {/* ──────────────────────────────────────────────────────── */}
       {activeSection === 'kepsek' && (
-        <div className="space-y-6">
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 shadow-xs space-y-6">
-            <div className="border-b border-slate-100 pb-4">
-              <h2 className="text-xl font-bold text-slate-900 flex items-center gap-2">
-                <span>🎓</span> Panduan Fitur & Supervisi Kepala Sekolah
-              </h2>
-              <p className="text-xs text-slate-500 mt-1">
-                Wewenang dan alur penggunaan sistem bagi Kepala Sekolah SMP Negeri 1 Prambon.
+        <Panel
+          title="🎓 Panduan Fitur & Supervisi Kepala Sekolah"
+          subtitle="Wewenang dan alur penggunaan sistem bagi Kepala Sekolah SMP Negeri 1 Prambon."
+          icon={<GraduationCap size={20} weight="duotone" />}
+          className="space-y-6"
+        >
+          <div className="space-y-4">
+            <div className="kv-panel space-y-2">
+              <h3 className="list-title">1. Peran & Wewenang Kepala Sekolah dalam Sistem</h3>
+              <p className="list-meta">
+                Kepala Sekolah memegang peran <strong>Supervisi Eksekutif</strong> (Executive Oversight).
+                Kepala Sekolah tidak dibebani input data teknis harian, melainkan fokus pada:
+              </p>
+              <ul className="list-disc pl-5 space-y-1 list-meta">
+                <li>Pengawasan capaian mutu akademik seluruh rombongan belajar (Kelas VII, VIII, IX).</li>
+                <li>Monitoring ketepatan waktu penginputan nilai rapor oleh seluruh guru mapel dan wali kelas.</li>
+                <li>Pengesahan rapor secara resmi dengan <strong>Tanda Tangan Digital</strong> sebelum cetak massal.</li>
+                <li>Evaluasi sirkulasi literasi perpustakaan dan kehadiran siswa.</li>
+              </ul>
+            </div>
+
+            <div className="kv-panel space-y-2">
+              <h3 className="list-title">2. Alur Pengesahan Rapor (Tanda Tangan Digital Resmi)</h3>
+              <ol className="list-decimal pl-5 space-y-1 list-meta">
+                <li>Masuk ke Portal SSO menggunakan akun Kepala Sekolah, lalu klik <strong>e-Rapor Spenspra</strong>.</li>
+                <li>Pilih menu <strong>Supervisi & Pengesahan Rapor</strong> di sidebar e-Rapor.</li>
+                <li>Periksa rekapitulasi nilai seluruh kelas apakah sudah berstatus 100% lengkap.</li>
+                <li>Klik tombol <strong>Bubuhi Tanda Tangan Digital</strong>, masukkan catatan/pesan pimpinan, dan konfirmasi.</li>
+                <li>Sistem secara otomatis menyematkan tanda tangan dan NIP Kepala Sekolah ke seluruh lembar rapor siswa dalam format 3 kolom pengesahan resmi.</li>
+              </ol>
+            </div>
+
+            <div className="kv-panel space-y-2">
+              <h3 className="list-title">3. Monitoring Nilai Guru Secara Real-Time</h3>
+              <p className="list-meta">
+                Melalui dashboard monitoring e-Rapor, Kepala Sekolah dapat melihat matriks progres penginputan nilai per mata pelajaran.
+                Jika terdapat guru yang belum menyelesaikan penilaian menjelang batas waktu, sistem menyediakan ringkasan nama guru dan kelas yang bersangkutan untuk tindak lanjut cepat.
               </p>
             </div>
-
-            <div className="space-y-4 text-xs text-slate-700">
-              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-2">
-                <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                  <span>1.</span> Peran & Wewenang Kepala Sekolah dalam Sistem
-                </h3>
-                <p className="leading-relaxed text-slate-600">
-                  Kepala Sekolah memegang peran <strong>Supervisi Eksekutif</strong> (Executive Oversight). 
-                  Kepala Sekolah tidak dibebani input data teknis harian, melainkan fokus pada:
-                </p>
-                <ul className="list-disc pl-5 space-y-1 text-slate-600">
-                  <li>Pengawasan capaian mutu akademik seluruh rombongan belajar (Kelas VII, VIII, IX).</li>
-                  <li>Monitoring ketepatan waktu penginputan nilai rapor oleh seluruh guru mapel dan wali kelas.</li>
-                  <li>Pengesahan rapor secara resmi dengan <strong>Tanda Tangan Digital</strong> sebelum cetak massal.</li>
-                  <li>Evaluasi sirkulasi literasi perpustakaan dan kehadiran siswa.</li>
-                </ul>
-              </div>
-
-              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-2">
-                <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                  <span>2.</span> Alur Pengesahan Rapor (Tanda Tangan Digital Resmi)
-                </h3>
-                <ol className="list-decimal pl-5 space-y-1 text-slate-600">
-                  <li>Masuk ke Portal SSO menggunakan akun Kepala Sekolah, lalu klik <strong>e-Rapor Spenspra</strong>.</li>
-                  <li>Pilih menu <strong>Supervisi & Pengesahan Rapor</strong> di sidebar e-Rapor.</li>
-                  <li>Periksa rekapitulasi nilai seluruh kelas apakah sudah berstatus 100% lengkap.</li>
-                  <li>Klik tombol <strong>Bubuhi Tanda Tangan Digital</strong>, masukkan catatan/pesan pimpinan, dan konfirmasi.</li>
-                  <li>Sistem secara otomatis menyematkan tanda tangan dan NIP Kepala Sekolah ke seluruh lembar rapor siswa dalam format 3 kolom pengesahan resmi.</li>
-                </ol>
-              </div>
-
-              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-2">
-                <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                  <span>3.</span> Monitoring Nilai Guru Secara Real-Time
-                </h3>
-                <p className="leading-relaxed text-slate-600">
-                  Melalui dashboard monitoring e-Rapor, Kepala Sekolah dapat melihat matriks progres penginputan nilai per mata pelajaran. 
-                  Jika terdapat guru yang belum menyelesaikan penilaian menjelang batas waktu, sistem menyediakan ringkasan nama guru dan kelas yang bersangkutan untuk tindak lanjut cepat.
-                </p>
-              </div>
-            </div>
           </div>
-        </div>
+        </Panel>
       )}
 
       {/* ──────────────────────────────────────────────────────── */}
       {/* SECTION 6: KENDALA & FAQ */}
       {/* ──────────────────────────────────────────────────────── */}
       {activeSection === 'faq' && (
-        <div className="space-y-6">
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 shadow-xs space-y-6">
-            <div className="border-b border-slate-100 pb-4">
-              <h2 className="text-xl font-bold text-slate-900 flex items-center gap-2">
-                <span>❓</span> Solusi Kendala & Pertanyaan Umum (FAQ)
-              </h2>
-              <p className="text-xs text-slate-500 mt-1">
-                Panduan penanganan cepat bila terjadi kendala saat menggunakan sistem SSO.
+        <Panel
+          title="❓ Solusi Kendala & Pertanyaan Umum (FAQ)"
+          subtitle="Panduan penanganan cepat bila terjadi kendala saat menggunakan sistem SSO."
+          icon={<Question size={20} weight="duotone" />}
+          className="space-y-6"
+        >
+          <div className="space-y-4">
+            <div className="kv-panel space-y-1.5">
+              <h4 className="list-title">
+                Q: Guru lupa kata sandi login, bagaimana cara mengatasinya?
+              </h4>
+              <p className="list-meta">
+                <strong>Jawab:</strong> Hubungi Admin Sekolah. Admin dapat membuka menu <strong>Data Master &gt; Guru & GTK</strong>, mencari nama guru yang bersangkutan, lalu mengklik tombol <strong>🔑 Atur Sandi</strong> untuk mengatur ulang kata sandi.
               </p>
             </div>
 
-            <div className="space-y-4 text-xs">
-              <div className="rounded-xl border border-slate-200 p-4 bg-slate-50/50 space-y-1.5">
-                <h4 className="font-bold text-slate-900 text-sm">
-                  Q: Guru lupa kata sandi login, bagaimana cara mengatasinya?
-                </h4>
-                <p className="text-slate-600 leading-relaxed">
-                  <strong>Jawab:</strong> Hubungi Super Admin sekolah. Admin dapat membuka menu <strong>Data Master &gt; Guru & GTK</strong>, mencari nama guru yang bersangkutan, lalu mengklik tombol <strong>🔑 Atur Sandi</strong> untuk melihat sandi lama atau memasukkan kata sandi baru.
-                </p>
-              </div>
+            <div className="kv-panel space-y-1.5">
+              <h4 className="list-title">
+                Q: Saat membuka e-Rapor atau Perpustakaan, mengapa diminta login kembali?
+              </h4>
+              <p className="list-meta">
+                <strong>Jawab:</strong> Hal ini biasanya terjadi jika cookie sesi kedaluwarsa atau peramban (browser) memblokir third-party cookies. Solusinya: buka portal utama SSO terlebih dahulu, pastikan Anda dalam status login, lalu klik tautan aplikasi tujuan.
+              </p>
+            </div>
 
-              <div className="rounded-xl border border-slate-200 p-4 bg-slate-50/50 space-y-1.5">
-                <h4 className="font-bold text-slate-900 text-sm">
-                  Q: Saat membuka e-Rapor atau Perpustakaan, mengapa diminta login kembali?
-                </h4>
-                <p className="text-slate-600 leading-relaxed">
-                  <strong>Jawab:</strong> Hal ini biasanya terjadi jika cookie sesi kedaluwarsa atau peramban (browser) memblokir third-party cookies. Solusinya: buka portal utama SSO terlebih dahulu, pastikan Anda dalam status login, lalu klik tautan aplikasi tujuan.
-                </p>
-              </div>
+            <div className="kv-panel space-y-1.5">
+              <h4 className="list-title">
+                Q: Scanner barcode tidak merespons saat memindai kartu siswa?
+              </h4>
+              <p className="list-meta">
+                <strong>Jawab:</strong> Pastikan kabel scanner USB terhubung dengan baik atau lensa kamera bersih. Pastikan pula kartu barcode dicetak dengan jelas (tidak buram/terpotong). Jika token rusak, admin dapat mencetak ulang kartu dari menu <em>Kartu QR / Barcode</em>.
+              </p>
+            </div>
 
-              <div className="rounded-xl border border-slate-200 p-4 bg-slate-50/50 space-y-1.5">
-                <h4 className="font-bold text-slate-900 text-sm">
-                  Q: Scanner barcode tidak merespons saat memindai kartu siswa?
-                </h4>
-                <p className="text-slate-600 leading-relaxed">
-                  <strong>Jawab:</strong> Pastikan kabel scanner USB terhubung dengan baik atau lensa kamera bersih. Pastikan pula kartu barcode dicetak dengan jelas (tidak buram/terpotong). Jika token rusak, admin dapat mencetak ulang kartu dari menu <em>Kartu QR / Barcode</em>.
-                </p>
-              </div>
-
-              <div className="rounded-xl border border-slate-200 p-4 bg-slate-50/50 space-y-1.5">
-                <h4 className="font-bold text-slate-900 text-sm">
-                  Q: Bagaimana jika seorang guru belum memiliki NIP resmi?
-                </h4>
-                <p className="text-slate-600 leading-relaxed">
-                  <strong>Jawab:</strong> Field NIP bersifat opsional. Admin dapat mengosongkan NIP saat menambah atau mengedit guru. Sistem secara otomatis membuatkan username unik dari nama guru (misal: <em>ahmad_subandi</em>).
-                </p>
-              </div>
+            <div className="kv-panel space-y-1.5">
+              <h4 className="list-title">
+                Q: Bagaimana jika seorang guru belum memiliki NIP resmi?
+              </h4>
+              <p className="list-meta">
+                <strong>Jawab:</strong> Field NIP bersifat opsional. Admin dapat mengosongkan NIP saat menambah atau mengedit guru. Sistem secara otomatis membuatkan username unik dari nama guru (misal: <em>ahmad_subandi</em>).
+              </p>
             </div>
           </div>
-        </div>
+        </Panel>
       )}
 
       {/* FOOTER BANTUAN */}
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-4 rounded-2xl bg-gradient-to-r from-blue-900 to-[#193D9B] p-6 text-white shadow-sm">
-        <div>
-          <h3 className="font-bold text-sm">Butuh bantuan teknis lebih lanjut?</h3>
-          <p className="text-xs text-blue-200 mt-0.5">
-            Tim IT SMP Negeri 1 Prambon siap membantu pengelolaan ekosistem digital sekolah.
-          </p>
-        </div>
-        <div className="flex items-center gap-3">
-          <Link
-            href="/admin/master-data"
-            className="rounded-xl bg-white px-4 py-2 text-xs font-bold text-blue-900 hover:bg-blue-50 transition shadow-xs"
-          >
-            Buka Data Master
-          </Link>
-          <Link
-            href="/"
-            className="rounded-xl bg-blue-800/80 hover:bg-blue-800 px-4 py-2 text-xs font-semibold text-white transition border border-blue-700/50"
-          >
-            Kembali ke Dashboard
-          </Link>
-        </div>
-      </div>
+      <Panel
+        title="Butuh bantuan teknis lebih lanjut?"
+        subtitle="Tim IT SMP Negeri 1 Prambon siap membantu pengelolaan ekosistem digital sekolah."
+        icon={<Books size={20} weight="duotone" />}
+        action={
+          <>
+            <Button href="/admin/master-data" variant="primary" size="sm">
+              Buka Data Master
+            </Button>
+            <Button href="/" variant="secondary" size="sm">
+              Kembali ke Dashboard
+            </Button>
+          </>
+        }
+      />
     </div>
   );
 }

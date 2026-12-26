@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/lib/features/auth/presentation/useAuth';
 import { tokenStorage } from '@/lib/common/tokenStorage';
 import { getDynamicAppUrl } from '@/lib/common/urlHelper';
+import { PageBackgroundDecor } from '@/components/MotionPrimitives';
 
 function LoginForm() {
   const router = useRouter();
@@ -68,6 +69,7 @@ function LoginForm() {
     if (appParam === 'portal_siswa' || appParam === 'siswa' || redirectUriParam.startsWith('/siswa')) return 'Portal Khusus Siswa';
     if (appParam === 'portal_guru' || appParam === 'guru' || redirectUriParam.startsWith('/guru')) return 'Portal Khusus Guru';
     if (appParam === 'konseling' || appParam === 'bk' || redirectUriParam.startsWith('/konseling')) return 'Layanan Bimbingan Konseling (BK)';
+    if (appParam === 'perangkat' || appParam === 'kurikulum' || redirectUriParam.startsWith('/kurikulum')) return 'Perangkat Pembelajaran Guru';
     if (appParam === 'rapor' || appParam === 'erapor') return 'e-Rapor Spenspra';
     if (appParam === 'uh') return 'Ulangan Harian (UH)';
     if (appParam === 'uts') return 'Ujian UTS (ASTS)';
@@ -171,7 +173,7 @@ function LoginForm() {
       const isDualGuruProctor = ['PROKTOR', 'GURU_PROKTOR', 'KOORDINATOR_UAS'].includes(roleName);
       const isKepalaSekolah = roleName === 'KEPALA_SEKOLAH';
       const isSiswa = roleName.includes('SISWA') || roleName.includes('STUDENT');
-      const isEducator = isProctor || ['GURU', 'WALI_KELAS', 'PENDIDIK', 'GURU_BK', 'GURU_TATIB', 'KEPALA_SEKOLAH', 'TENDIK', 'TENAGA_KEPENDIDIKAN'].includes(roleName);
+      const isEducator = isProctor || ['GURU', 'WALI_KELAS', 'WAKA_KURIKULUM', 'PENDIDIK', 'GURU_BK', 'GURU_TATIB', 'KEPALA_SEKOLAH', 'TENDIK', 'TENAGA_KEPENDIDIKAN'].includes(roleName);
       const isPureAdmin = roleName === 'ADMIN';
 
       // 0. MENU KHUSUS ADMIN / PORTAL KHUSUS SISWA / PORTAL KHUSUS GURU / KONSELING
@@ -186,23 +188,39 @@ function LoginForm() {
         return;
       }
 
-      if (requestedApp === 'portal_siswa' || requestedApp === 'siswa' || requestedApp.startsWith('/siswa')) {
-        if (!isSiswa) {
-          setError('Portal Khusus Siswa hanya dapat diakses menggunakan akun Peserta Didik (NISN).');
-          setLoading(false);
+      if (
+        requestedApp === 'portal_siswa' ||
+        requestedApp === 'siswa' ||
+        requestedApp.startsWith('/siswa') ||
+        requestedApp === 'portal_guru' ||
+        requestedApp === 'guru' ||
+        requestedApp.startsWith('/guru')
+      ) {
+        if (isSiswa) {
+          redirectTo('/siswa');
           return;
         }
-        redirectTo('/siswa');
-        return;
+        if (isKepalaSekolah) {
+          redirectTo('/kepsek');
+          return;
+        }
+        if (isEducator) {
+          redirectTo('/guru');
+          return;
+        }
+        if (isPureAdmin) {
+          redirectTo('/superadmin');
+          return;
+        }
       }
 
-      if (requestedApp === 'portal_guru' || requestedApp === 'guru' || requestedApp.startsWith('/guru')) {
-        if (!isEducator) {
-          setError('Portal Khusus Guru hanya dapat diakses menggunakan akun Guru / Pendidik.');
+      if (requestedApp === 'kepsek' || requestedApp === 'kepala_sekolah' || requestedApp.startsWith('/kepsek')) {
+        if (!isKepalaSekolah && !isPureAdmin) {
+          setError('Dashboard Eksekutif Kepala Sekolah hanya dapat diakses menggunakan akun Kepala Sekolah.');
           setLoading(false);
           return;
         }
-        redirectTo('/guru');
+        redirectTo('/kepsek');
         return;
       }
 
@@ -343,6 +361,27 @@ function LoginForm() {
           return;
         }
 
+        // D2. Perangkat Pembelajaran & Folder Guru (Kesiswaan / Kurikulum)
+        if (['perangkat', 'kurikulum'].some((k) => requestedApp.includes(k))) {
+          if (isSiswa) {
+            setError('Layanan Perangkat Pembelajaran hanya dapat diakses oleh akun Guru, Wakakur, Kepala Sekolah, atau Administrator.');
+            setLoading(false);
+            return;
+          }
+          const kesiswaanBaseUrl = getDynamicAppUrl(process.env.NEXT_PUBLIC_KESISWAAN_URL, 'kesiswaan');
+          const perangkatRole = isPureAdmin
+            ? 'ADMIN'
+            : isKepalaSekolah
+              ? 'KEPALA_SEKOLAH'
+              : roleName === 'WAKA_KURIKULUM'
+                ? 'WAKA_KURIKULUM'
+                : 'GURU';
+          const pPayload = { ...userPayload, roleName: perangkatRole, peran: perangkatRole };
+          const pEncoded = typeof window !== 'undefined' ? btoa(unescape(encodeURIComponent(JSON.stringify(pPayload)))) : '';
+          redirectTo(`${kesiswaanBaseUrl}/sso/callback?access_token=${encodeURIComponent(token)}&institution_id=smpn1prambon&sub=${encodeURIComponent(user?.id || '')}&user=${pEncoded}&redirect=${encodeURIComponent('/kurikulum/perangkat')}`);
+          return;
+        }
+
         // E. Direct Web URL (misal redirect_uri external)
         if (requestedApp.startsWith('http://') || requestedApp.startsWith('https://')) {
           redirectTo(requestedApp);
@@ -353,6 +392,10 @@ function LoginForm() {
       // Default landing untuk akun civitas jika tidak memilih layanan tertentu.
       if (isSiswa) {
         redirectTo('/siswa');
+        return;
+      }
+      if (isKepalaSekolah) {
+        redirectTo('/kepsek');
         return;
       }
       if (isEducator) {
@@ -411,14 +454,14 @@ function LoginForm() {
           <div className="login-target-app" role="status">
             <span className="login-target-dot" />
             <span>
-              Menuju Langsung: <strong className="font-bold text-primary-900">{targetAppName}</strong>
+              Menuju Langsung: <strong className="font-bold">{targetAppName}</strong>
             </span>
           </div>
         )}
 
         {isLogout && (
           <div className="login-notice login-notice--success">
-            <svg className="w-4 h-4 text-emerald-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 13l4 4L19 7" />
             </svg>
             <span>Anda telah berhasil keluar dari akun SSO Spenspra.</span>
@@ -427,7 +470,7 @@ function LoginForm() {
 
         {reason === 'inactivity' && (
           <div className="login-notice login-notice--warning">
-            <svg className="w-4 h-4 text-amber-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
             </svg>
             <span>Sesi berakhir otomatis karena tidak ada aktivitas selama 15 menit. Silakan masuk kembali.</span>
@@ -436,7 +479,7 @@ function LoginForm() {
 
         {reason === 'expired' && (
           <div className="login-notice login-notice--warning">
-            <svg className="w-4 h-4 text-amber-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
             </svg>
             <span>Sesi Anda telah kedaluwarsa. Silakan masuk kembali.</span>
@@ -445,7 +488,7 @@ function LoginForm() {
 
         {reason === 'unauthorized_app' && (
           <div className="login-notice login-notice--error">
-            <svg className="w-4 h-4 text-rose-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
             </svg>
             <span>Akun Anda tidak memiliki hak akses ke aplikasi yang dituju. Silakan masuk menggunakan akun yang sesuai.</span>
@@ -517,7 +560,9 @@ function LoginForm() {
 
           {error && (
             <div className="login-notice login-notice--error" role="alert">
-              <span aria-hidden="true">⚠️</span>
+              <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
+              </svg>
               <span>{error}</span>
             </div>
           )}
@@ -543,10 +588,13 @@ function LoginForm() {
 
 export default function LoginPage() {
   return (
-    <main className="design-page-enter login-page font-sans">
-      <Suspense fallback={<div className="text-xs text-slate-500 font-semibold">Memuat halaman login SSO...</div>}>
-        <LoginForm />
-      </Suspense>
+    <main className="page-hero-shell login-page">
+      <PageBackgroundDecor />
+      <div className="relative z-10 w-full flex justify-center">
+        <Suspense fallback={<div className="empty">Memuat halaman login...</div>}>
+          <LoginForm />
+        </Suspense>
+      </div>
     </main>
   );
 }

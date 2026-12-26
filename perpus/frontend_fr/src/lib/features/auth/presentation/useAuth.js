@@ -6,6 +6,35 @@ import { httpClient } from '@/lib/common/httpClient';
 import { loginUseCase, logoutUseCase } from '../application/loginUseCase';
 import { useRouter, usePathname } from 'next/navigation';
 
+let lastValidatedToken = null;
+let lastValidatedAt = 0;
+const SESSION_CHECK_TTL_MS = 5 * 60 * 1000;
+
+function isSameUser(a, b) {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  return (
+    String(a.id || '') === String(b.id || '') &&
+    String(a.username || '') === String(b.username || '') &&
+    String(a.roleName || a.peran || '') === String(b.roleName || b.peran || '') &&
+    String(a.fullName || a.nama || '') === String(b.fullName || b.nama || '')
+  );
+}
+
+function isPublicPerpusRoute(pathname) {
+  return (
+    pathname === '/login' ||
+    pathname === '/' ||
+    pathname === '/perpus' ||
+    pathname === '/bibliografi' ||
+    pathname.startsWith('/bibliografi/') ||
+    pathname === '/karya-tulis' ||
+    pathname === '/layanan-mandiri' ||
+    pathname === '/kiosk' ||
+    pathname.startsWith('/sso/callback')
+  );
+}
+
 export function useAuth() {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -19,32 +48,48 @@ export function useAuth() {
     const token = tokenStorage.getToken();
 
     if (!storedUser || !token) {
-      setUser(null);
-      setLoading(false);
-      // Jika mencoba mengakses rute terproteksi (bukan login, bukan root /perpus /layanan-mandiri)
-      if (pathname !== '/login' && pathname !== '/' && pathname !== '/perpus' && pathname !== '/layanan-mandiri' && pathname !== '/kiosk') {
+      lastValidatedToken = null;
+      lastValidatedAt = 0;
+      setUser((prev) => (prev === null ? prev : null));
+      setLoading((prev) => (prev ? false : prev));
+      // Jika mencoba mengakses rute terproteksi (bukan rute publik perpustakaan)
+      if (!isPublicPerpusRoute(pathname)) {
         router.replace('/login');
       }
       return;
     }
 
+    const now = Date.now();
+    if (lastValidatedToken === token && now - lastValidatedAt < SESSION_CHECK_TTL_MS) {
+      setUser((prev) => (isSameUser(prev, storedUser) ? prev : storedUser));
+      setLoading((prev) => (prev ? false : prev));
+      if (pathname === '/login') {
+        router.replace('/');
+      }
+      return;
+    }
+
     try {
-      // Tes koneksi langsung ke backend
+      // Tes koneksi langsung ke backend (dibatasi maksimal 1x per 5 menit per token)
       await httpClient.get('/roles', { cache: 'no-store' });
-      setUser(storedUser);
+      lastValidatedToken = token;
+      lastValidatedAt = Date.now();
+      setUser((prev) => (isSameUser(prev, storedUser) ? prev : storedUser));
       if (pathname === '/login') {
         router.replace('/');
       }
     } catch (err) {
       console.warn('[useAuth] Backend tidak merespons atau sesi tidak valid:', err.message);
+      lastValidatedToken = null;
+      lastValidatedAt = 0;
       // Hapus sesi lokal karena backend mati atau token tidak valid
       tokenStorage.clear();
-      setUser(null);
-      if (pathname !== '/login' && pathname !== '/' && pathname !== '/perpus' && pathname !== '/layanan-mandiri' && pathname !== '/kiosk') {
+      setUser((prev) => (prev === null ? prev : null));
+      if (!isPublicPerpusRoute(pathname)) {
         router.replace('/login?error=backend_offline');
       }
     } finally {
-      setLoading(false);
+      setLoading((prev) => (prev ? false : prev));
     }
   }, [pathname, router]);
 

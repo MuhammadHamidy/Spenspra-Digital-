@@ -659,6 +659,9 @@ func TestPublicConfigReturnsDynamicMetadata(t *testing.T) {
 	if payload.Data.DefaultPreferredTime != "10:15" || len(payload.Data.CrisisHotlines) == 0 || len(payload.Data.Categories) == 0 || len(payload.Data.Urgencies) == 0 || len(payload.Data.CrisisSessionStatuses) == 0 {
 		t.Fatalf("incomplete config metadata: %+v", payload.Data)
 	}
+	if strings.Contains(strings.ToLower(payload.Data.AIModelLabel), "gemini") {
+		t.Fatalf("AIModelLabel must not expose vendor name 'gemini', got %q", payload.Data.AIModelLabel)
+	}
 }
 
 func TestTechnicalAdminDeniedPrivateRecordsAndCrisis(t *testing.T) {
@@ -1141,5 +1144,131 @@ func TestPrivacyConsentRecordedOnAISession(t *testing.T) {
 	}
 	if det.Session.ConsentAcceptedAt == nil {
 		t.Fatal("expected ConsentAcceptedAt timestamp to be recorded when PrivacyConsentAccepted=true")
+	}
+}
+
+func TestNewGeminiClientFromEnv_BKOnlyConfig(t *testing.T) {
+	t.Setenv("BK_GEMINI_API_KEY", "")
+	t.Setenv("GEMINI_API_KEY", "")
+	t.Setenv("AI_API_KEY", "")
+	t.Setenv("BK_GEMINI_MODEL", "")
+	t.Setenv("AI_MODEL_BK", "")
+	t.Setenv("GEMINI_MODEL", "")
+
+	cEmpty := NewGeminiClientFromEnv()
+	if cEmpty.Enabled() {
+		t.Fatal("expected Enabled()=false when all Gemini keys are empty")
+	}
+	if cEmpty.Model() != "gemini-3.1-flash-lite" {
+		t.Fatalf("expected default model gemini-3.1-flash-lite, got %q", cEmpty.Model())
+	}
+
+	t.Setenv("BK_GEMINI_API_KEY", "bk-secret-key")
+	t.Setenv("GEMINI_API_KEY", "global-key")
+	t.Setenv("BK_GEMINI_MODEL", "gemini-flash-lite-latest")
+	cBK := NewGeminiClientFromEnv()
+	if !cBK.Enabled() {
+		t.Fatal("expected Enabled()=true when BK_GEMINI_API_KEY is set")
+	}
+	if cBK.apiKey != "bk-secret-key" {
+		t.Fatalf("expected BK_GEMINI_API_KEY to take precedence, got %q", cBK.apiKey)
+	}
+	if cBK.Model() != "gemini-flash-lite-latest" {
+		t.Fatalf("expected BK_GEMINI_MODEL gemini-flash-lite-latest, got %q", cBK.Model())
+	}
+}
+
+func TestGeminiClientParsesUsageMetadata(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{
+			"candidates": [{"content": {"parts": [{"text": "Halo! Ada yang ingin kamu ceritakan hari ini?"}]}}],
+			"usageMetadata": {"promptTokenCount": 42, "candidatesTokenCount": 11, "totalTokenCount": 53}
+		}`))
+	}))
+	defer srv.Close()
+
+	client := &GeminiClient{
+		apiKey:     "test-key",
+		model:      "gemini-3.1-flash-lite",
+		baseURL:    srv.URL,
+		httpClient: srv.Client(),
+	}
+	repo := newFakeRepo()
+	uc := NewUseCase(repo, client)
+
+	detail, err := uc.CreateAISession(context.Background(), CreateAISessionInput{
+		StudentSsoID:           "stu-token",
+		StudentName:            "Budi",
+		ClassName:              "7A",
+		InitialMessage:         "hi",
+		PrivacyConsentAccepted: true,
+	})
+	if err != nil {
+		t.Fatalf("CreateAISession err: %v", err)
+	}
+	if len(detail.Messages) != 2 {
+		t.Fatalf("expected 2 messages, got %d", len(detail.Messages))
+	}
+	reply := detail.Messages[1]
+	if reply.ModelUsed != "gemini-3.1-flash-lite" {
+		t.Fatalf("expected model gemini-3.1-flash-lite, got %q", reply.ModelUsed)
+	}
+	if reply.PromptTokens != 42 || reply.CompletionTokens != 11 || reply.TotalTokens != 53 {
+		t.Fatalf("expected usage (42, 11, 53), got (%d, %d, %d)", reply.PromptTokens, reply.CompletionTokens, reply.TotalTokens)
+	}
+}
+
+func TestSendAIMessage_AutoCreatesAppointmentFromBookingTag(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{
+			"candidates": [{"content": {"parts": [{"text": "Baik, saya langsung buatkan jadwal pertemuanmu dengan Guru BK ya.\n[BOOKING_JSON]{\"topic\":\"Kesulitan belajar matematika\",\"preferred_date\":\"2099-01-12\",\"preferred_time\":\"10:00\",\"urgency\":\"NORMAL\",\"description\":\"Ingin diskusi manajemen belajar.\"}[/BOOKING_JSON]"}]}}],
+			"usageMetadata": {"promptTokenCount": 80, "candidatesTokenCount": 40, "totalTokenCount": 120}
+		}`))
+	}))
+	defer srv.Close()
+
+	repo := newFakeRepo()
+	uc := NewUseCase(repo, &GeminiClient{
+		apiKey:     "test-key",
+		model:      "gemini-3.1-flash-lite",
+		baseURL:    srv.URL,
+		httpClient: srv.Client(),
+	})
+
+	_, err := uc.UpsertPlot(context.Background(), UpsertPlotInput{
+		ClassName:      "8A",
+		CounselorSsoID: "guru-bk-8a",
+		CounselorName:  "Bu Sari BK",
+	})
+	if err != nil {
+		t.Fatalf("UpsertPlot err: %v", err)
+	}
+
+	detail, err := uc.CreateAISession(context.Background(), CreateAISessionInput{
+		StudentSsoID:           "stu-book",
+		StudentName:            "Dina",
+		ClassName:              "8A",
+		InitialMessage:         "Tolong buatkan jadwal ketemu Guru BK",
+		PrivacyConsentAccepted: true,
+	})
+	if err != nil {
+		t.Fatalf("CreateAISession err: %v", err)
+	}
+	if detail.AutoAppointment == nil {
+		t.Fatal("expected AutoAppointment to be created from [BOOKING_JSON]")
+	}
+	if detail.AutoAppointment.CounselorName != "Bu Sari BK" || detail.AutoAppointment.ScheduledDate != "2099-01-12" || detail.AutoAppointment.ScheduledTime != "10:00" {
+		t.Fatalf("unexpected auto appointment: %+v", detail.AutoAppointment)
+	}
+	if strings.Contains(detail.Messages[1].Content, "BOOKING_JSON") {
+		t.Fatalf("raw BOOKING_JSON tag leaked into reply content: %q", detail.Messages[1].Content)
+	}
+	if !strings.Contains(detail.Messages[1].Content, "Bu Sari BK") {
+		t.Fatalf("expected server-verified confirmation note in reply content: %q", detail.Messages[1].Content)
+	}
+	if len(repo.appointments) != 1 {
+		t.Fatalf("expected 1 persisted appointment, got %d", len(repo.appointments))
 	}
 }

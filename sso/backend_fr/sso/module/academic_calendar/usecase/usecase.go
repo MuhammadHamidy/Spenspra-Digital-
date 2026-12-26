@@ -72,19 +72,26 @@ func validateAndNormalizeRequest(req domain.SaveEventRequest) (*domain.CalendarE
 		endTime = et
 	}
 
+	cat := domain.NormalizeCategory(req.Category)
+	isNonEff := domain.DefaultIsNonEffective(cat)
+	if req.IsNonEffective != nil {
+		isNonEff = *req.IsNonEffective
+	}
+
 	return &domain.CalendarEvent{
-		Title:        title,
-		Description:  strings.TrimSpace(req.Description),
-		Category:     domain.NormalizeCategory(req.Category),
-		Audience:     domain.NormalizeAudience(req.Audience),
-		StartDate:    startStr,
-		EndDate:      endStr,
-		StartTime:    startTime,
-		EndTime:      endTime,
-		IsAllDay:     req.IsAllDay,
-		Location:     strings.TrimSpace(req.Location),
-		AcademicYear: strings.TrimSpace(req.AcademicYear),
-		Semester:     strings.ToUpper(strings.TrimSpace(req.Semester)),
+		Title:          title,
+		Description:    strings.TrimSpace(req.Description),
+		Category:       cat,
+		Audience:       domain.NormalizeAudience(req.Audience),
+		StartDate:      startStr,
+		EndDate:        endStr,
+		StartTime:      startTime,
+		EndTime:        endTime,
+		IsAllDay:       req.IsAllDay,
+		IsNonEffective: isNonEff,
+		Location:       strings.TrimSpace(req.Location),
+		AcademicYear:   strings.TrimSpace(req.AcademicYear),
+		Semester:       strings.ToUpper(strings.TrimSpace(req.Semester)),
 	}, nil
 }
 
@@ -134,6 +141,7 @@ func (u *useCase) UpdateEvent(ctx context.Context, id string, req domain.SaveEve
 	existing.StartTime = parsed.StartTime
 	existing.EndTime = parsed.EndTime
 	existing.IsAllDay = parsed.IsAllDay
+	existing.IsNonEffective = parsed.IsNonEffective
 	existing.Location = parsed.Location
 	existing.AcademicYear = parsed.AcademicYear
 	existing.Semester = parsed.Semester

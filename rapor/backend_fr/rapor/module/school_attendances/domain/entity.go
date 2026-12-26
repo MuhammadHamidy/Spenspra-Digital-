@@ -1,6 +1,13 @@
 package domain
 
-import "time"
+import (
+	"database/sql/driver"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+)
 
 // Status Presensi Siswa
 const (
@@ -133,17 +140,113 @@ type ScanResultResponse struct {
 	Message   string `json:"message"`
 }
 
+// GradeJPMap menyimpan alokasi JP per minggu khusus tiap tingkat SMP ("7", "8", "9").
+// Jika tingkat tidak diisi atau <= 0, sistem memakai nilai default Course.SKS.
+type GradeJPMap map[string]int
+
+func (m GradeJPMap) Value() (driver.Value, error) {
+	if len(m) == 0 {
+		return "{}", nil
+	}
+	b, err := json.Marshal(m)
+	if err != nil {
+		return nil, err
+	}
+	return string(b), nil
+}
+
+func (m *GradeJPMap) Scan(src interface{}) error {
+	if src == nil {
+		*m = GradeJPMap{}
+		return nil
+	}
+	var raw []byte
+	switch v := src.(type) {
+	case []byte:
+		raw = v
+	case string:
+		raw = []byte(v)
+	default:
+		return fmt.Errorf("tipe data jp_per_grade tidak didukung: %T", src)
+	}
+	if len(strings.TrimSpace(string(raw))) == 0 {
+		*m = GradeJPMap{}
+		return nil
+	}
+	var out map[string]int
+	if err := json.Unmarshal(raw, &out); err != nil {
+		return err
+	}
+	if out == nil {
+		out = map[string]int{}
+	}
+	*m = GradeJPMap(out)
+	return nil
+}
+
+// NormalizeGradeKey menormalkan label tingkat/rombel menjadi "7", "8", atau "9".
+func NormalizeGradeKey(grade string) string {
+	up := strings.ToUpper(strings.TrimSpace(grade))
+	up = strings.TrimSpace(strings.TrimPrefix(up, "KELAS"))
+	switch {
+	case strings.HasPrefix(up, "IX") || strings.HasPrefix(up, "9"):
+		return "9"
+	case strings.HasPrefix(up, "VIII") || strings.HasPrefix(up, "8"):
+		return "8"
+	case strings.HasPrefix(up, "VII") || strings.HasPrefix(up, "7"):
+		return "7"
+	default:
+		return ""
+	}
+}
+
+// SanitizeGradeJPMap memvalidasi JP per tingkat agar hanya berisi kunci "7"/"8"/"9" dan rentang 1..20.
+func SanitizeGradeJPMap(in GradeJPMap) (GradeJPMap, error) {
+	if len(in) == 0 {
+		return GradeJPMap{}, nil
+	}
+	out := make(GradeJPMap)
+	for rawKey, val := range in {
+		if val <= 0 {
+			continue
+		}
+		key := NormalizeGradeKey(rawKey)
+		if key == "" {
+			return nil, fmt.Errorf("tingkat '%s' pada JP per tingkat tidak valid (gunakan 7, 8, atau 9)", rawKey)
+		}
+		if val > 20 {
+			return nil, errors.New("alokasi JP per tingkat maksimal 20 JP per minggu")
+		}
+		out[key] = val
+	}
+	return out, nil
+}
+
 // Course merepresentasikan data master mata pelajaran (Mapel)
 type Course struct {
-	ID          string `json:"id" gorm:"primaryKey;type:varchar(36)"`
-	Code        string `json:"code" gorm:"type:varchar(30);not null;unique"`
-	Name        string `json:"name" gorm:"type:varchar(150);not null"`
-	SKS         int    `json:"sks" gorm:"default:3"`
-	Description string `json:"description" gorm:"type:text"`
+	ID          string     `json:"id" gorm:"primaryKey;type:varchar(36)"`
+	Code        string     `json:"code" gorm:"type:varchar(30);not null;unique"`
+	Name        string     `json:"name" gorm:"type:varchar(150);not null"`
+	SKS         int        `json:"sks" gorm:"default:3"`
+	JPPerGrade  GradeJPMap `json:"jp_per_grade,omitempty" gorm:"column:jp_per_grade;type:jsonb;default:'{}'"`
+	Description string     `json:"description" gorm:"type:text"`
 }
 
 func (Course) TableName() string {
 	return "courses"
+}
+
+// ResolveJPForGrade mengembalikan JP per minggu untuk tingkat tertentu, atau SKS default bila belum diatur.
+func (c *Course) ResolveJPForGrade(grade string) int {
+	if c == nil {
+		return 0
+	}
+	if key := NormalizeGradeKey(grade); key != "" && len(c.JPPerGrade) > 0 {
+		if v := c.JPPerGrade[key]; v > 0 {
+			return v
+		}
+	}
+	return c.SKS
 }
 
 type Class struct {

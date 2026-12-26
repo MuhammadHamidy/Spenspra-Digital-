@@ -1,17 +1,25 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
-import Link from 'next/link';
-import Image from 'next/image';
-import { useRouter } from 'next/navigation';
+import {
+  Books,
+  ChatCenteredText,
+  CheckCircle,
+  ClockCounterClockwise,
+  Exam,
+  Receipt,
+  WarningCircle,
+} from '@phosphor-icons/react';
 import Navbar from '@/components/perpus/home/Navbar';
 import PerpusFooterMain from '@/components/perpus/home/PerpusFooterMain';
+import { Badge, Button, PageHeader, Panel, StatCard, Tile } from '@/components/ui';
+import { PageBackgroundDecor } from '@/components/MotionPrimitives';
 import { loansApi } from '@/lib/features/library/api/loansApi';
 import { tokenStorage } from '@/lib/common/tokenStorage';
 
 function formatRupiah(amount) {
   const num = Number(amount || 0);
-  return `Rp. ${num.toLocaleString('id-ID')},00`;
+  return `Rp ${num.toLocaleString('id-ID')}`;
 }
 
 function formatDateIndo(dateStr) {
@@ -29,14 +37,31 @@ function formatDateIndo(dateStr) {
   }
 }
 
+function getLoanTimingState(isSelesai, dueDate) {
+  if (isSelesai) {
+    return { statusTone: 'success', statusLabel: 'Selesai Dipinjam', isOverdue: false };
+  }
+  if (dueDate) {
+    const parsedDue = new Date(dueDate);
+    if (!isNaN(parsedDue.getTime())) {
+      const diffMs = parsedDue.getTime() - Date.now();
+      if (diffMs < 0) {
+        return { statusTone: 'danger', statusLabel: 'Terlambat', isOverdue: true };
+      }
+      if (diffMs <= 2 * 24 * 60 * 60 * 1000) {
+        return { statusTone: 'warning', statusLabel: 'Segera Kembali', isOverdue: false };
+      }
+    }
+  }
+  return { statusTone: 'info', statusLabel: 'Sedang Dipinjam', isOverdue: false };
+}
+
 export default function PeminjamanPage() {
-  const router = useRouter();
   const [loans, setLoans] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [user, setUser] = useState(null);
 
-  // Sync user profile for Navbar
   useEffect(() => {
     const local = tokenStorage.getUser();
     if (local) {
@@ -44,14 +69,14 @@ export default function PeminjamanPage() {
         id: local.id || 'siswa-1',
         nama: local.nama || local.fullName || local.full_name || local.username || 'Siswa Spenspra',
         peran: local.peran || local.roleName || 'SISWA',
-        kelas_atau_jabatan: local.kelas_atau_jabatan || local.className || local.kelas || 'Peserta Didik',
+        kelas_atau_jabatan:
+          local.kelas_atau_jabatan || local.className || local.kelas || 'Peserta Didik',
         foto: local.photoUrl || local.foto || null,
         identityNumber: local.nimNip || local.nisn || '',
       });
     }
   }, []);
 
-  // Fetch loans from backend
   const fetchLoans = useCallback(async () => {
     setLoading(true);
     setError(null);
@@ -59,13 +84,13 @@ export default function PeminjamanPage() {
       const res = await loansApi.getLoans();
       let list = Array.isArray(res) ? res : [];
 
-      // Filter untuk siswa login jika data ada
       const currentUser = tokenStorage.getUser();
       if (currentUser && currentUser.id && list.length > 0) {
         const studentLoans = list.filter(
           (l) =>
             String(l.member_id) === String(currentUser.id) ||
-            String(l.member_code).toLowerCase() === String(currentUser.nimNip || currentUser.nisn || '').toLowerCase()
+            String(l.member_code).toLowerCase() ===
+              String(currentUser.nimNip || currentUser.nisn || '').toLowerCase()
         );
         if (studentLoans.length > 0) {
           list = studentLoans;
@@ -85,96 +110,178 @@ export default function PeminjamanPage() {
     fetchLoans();
   }, [fetchLoans]);
 
+  const returnedCount = loans.filter((loan) => {
+    const s = (loan.status || '').toUpperCase();
+    return s === 'RETURNED' || s === 'SELESAI' || s === 'SELESAI DI PINJAM';
+  }).length;
+  const activeCount = loans.length - returnedCount;
+  const overdueCount = loans.filter((loan) => {
+    const s = (loan.status || '').toUpperCase();
+    const isSelesai = s === 'RETURNED' || s === 'SELESAI' || s === 'SELESAI DI PINJAM';
+    const due = loan.return_date || loan.due_date;
+    return getLoanTimingState(isSelesai, due).isOverdue;
+  }).length;
+  const totalFine = loans.reduce((sum, loan) => sum + Number(loan.fine_amount || 0), 0);
+
   return (
-    <div className="min-h-screen bg-white flex flex-col justify-between font-sans selection:bg-[#1E2538] selection:text-white">
-      <div>
-        <Navbar user={user} />
+    <div className="page-hero-shell flex flex-col justify-between">
+      <PageBackgroundDecor />
+      <Navbar user={user} />
 
-        <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
-          {/* Header Peminjaman Buku */}
-          <div className="mb-8">
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight font-sans">
-              Peminjaman Buku
-            </h1>
-            <p className="text-sm text-slate-600 mt-1.5 font-medium">
-              Riwayat buku yang sedang atau telah Anda pinjam.
-            </p>
-          </div>
+      <main className="page flex-1">
+        <PageHeader
+          category="siswa"
+          badge="Sirkulasi Siswa"
+          title="Peminjaman Buku"
+          keyword="Peminjaman"
+          subtitle="Riwayat buku yang sedang atau telah Anda pinjam."
+          metaBadges={
+            overdueCount > 0
+              ? [{ label: `${overdueCount} Terlambat`, tone: 'danger' }]
+              : []
+          }
+          actions={
+            <Button
+              variant="primary"
+              href="/bibliografi"
+              startIcon={<Books size={16} weight="duotone" aria-hidden="true" />}
+            >
+              Cari Buku
+            </Button>
+          }
+        />
 
-          {/* 3 State Data: Error, Loading, Empty, atau Tabel */}
-          {error ? (
-            <div className="p-12 text-center text-sm text-slate-600 bg-white rounded-3xl border border-red-100 shadow-xs my-8">
-              <p className="text-red-600 font-semibold mb-3">{error}</p>
-              <button
-                type="button"
-                onClick={fetchLoans}
-                className="px-5 py-2 rounded-xl bg-[#1E2538] hover:bg-[#141B2B] text-white text-xs font-semibold transition-colors cursor-pointer"
-              >
+        <section className="stats-grid" aria-label="Ringkasan peminjaman siswa">
+          <StatCard
+            label="Total Riwayat"
+            value={loans.length}
+            loading={loading}
+            tone="info"
+            hint="Semua transaksi peminjaman"
+            icon={<Books size={24} weight="duotone" aria-hidden="true" />}
+          />
+          <StatCard
+            label="Sedang Dipinjam"
+            value={activeCount}
+            loading={loading}
+            tone={overdueCount > 0 ? 'danger' : 'warning'}
+            hint={overdueCount > 0 ? `${overdueCount} melewati tenggat` : 'Perlu dikembalikan tepat waktu'}
+            icon={<ClockCounterClockwise size={24} weight="duotone" aria-hidden="true" />}
+          />
+          <StatCard
+            label="Selesai Dipinjam"
+            value={returnedCount}
+            loading={loading}
+            tone="success"
+            hint="Siap diisi feedback & quiz"
+            icon={<CheckCircle size={24} weight="duotone" aria-hidden="true" />}
+          />
+          <StatCard
+            label="Total Denda (Rp)"
+            value={totalFine}
+            loading={loading}
+            tone={totalFine > 0 ? 'danger' : 'info'}
+            hint={totalFine > 0 ? 'Segera selesaikan di perpus' : 'Tidak ada denda'}
+            icon={<Receipt size={24} weight="duotone" aria-hidden="true" />}
+          />
+        </section>
+
+        {error ? (
+          <Panel
+            title="Gagal Memuat Peminjaman"
+            icon={<WarningCircle size={20} weight="duotone" aria-hidden="true" />}
+          >
+            <div className="alert alert-danger" role="alert">
+              <WarningCircle size={20} weight="duotone" className="shrink-0" aria-hidden="true" />
+              <span>{error}</span>
+            </div>
+            <div className="actions">
+              <Button variant="primary" onClick={fetchLoans}>
                 Coba Lagi
-              </button>
+              </Button>
             </div>
-          ) : loading ? (
-            <div className="w-full bg-white rounded-xl border border-slate-200 overflow-hidden shadow-xs animate-pulse">
-              <div className="h-12 bg-[#1E2538]" />
-              <div className="p-6 space-y-4">
-                {[...Array(3)].map((_, i) => (
-                  <div key={i} className="h-16 bg-slate-100 rounded-lg" />
-                ))}
-              </div>
+          </Panel>
+        ) : loading ? (
+          <Panel
+            title="Daftar Peminjaman Buku"
+            subtitle="Memuat riwayat peminjaman..."
+            icon={<Books size={20} weight="duotone" aria-hidden="true" />}
+          >
+            <div className="space-y-3">
+              {Array.from({ length: 4 }, (_, i) => (
+                <div key={i} className="skeleton h-16 w-full" />
+              ))}
             </div>
-          ) : loans.length === 0 ? (
-            /* Empty State Sesuai Panduan */
-            <div className="py-20 text-center bg-slate-50/70 rounded-3xl border border-slate-200/80 p-8 my-6">
-              <div className="w-14 h-14 rounded-full bg-slate-200/80 text-slate-500 flex items-center justify-center mx-auto mb-3.5 shadow-2xs">
-                <svg className="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M8 7v8a2 2 0 002 2h6M8 7V5a2 2 0 012-2h4.586a1 1 0 01.707.293l4.414 4.414a1 1 0 01.293.707V15a2 2 0 01-2 2h-2M8 7H6a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2v-2" />
-                </svg>
+          </Panel>
+        ) : loans.length === 0 ? (
+          <Panel>
+            <Tile category="siswa" className="flex flex-col items-center text-center py-10 space-y-3">
+              <span className="tile__icon" aria-hidden="true">
+                <Books size={24} weight="duotone" />
+              </span>
+              <div className="space-y-1 max-w-md">
+                <h2 className="card-title m-0">Belum Ada Riwayat Peminjaman</h2>
+                <p className="card-subtitle m-0">
+                  Anda belum memiliki riwayat peminjaman buku aktif maupun arsip pengembalian di
+                  perpustakaan.
+                </p>
               </div>
-              <h3 className="text-base font-bold text-slate-800">Belum Ada Riwayat Peminjaman</h3>
-              <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto leading-relaxed">
-                Anda belum memiliki riwayat peminjaman buku aktif maupun arsip pengembalian di perpustakaan.
-              </p>
-              <Link
+              <Button
+                variant="primary"
                 href="/bibliografi"
-                className="inline-block mt-6 px-6 py-2.5 bg-[#1E2538] hover:bg-[#141B2B] text-white text-xs font-semibold rounded-full shadow-xs transition-colors cursor-pointer"
+                startIcon={<Books size={16} weight="duotone" aria-hidden="true" />}
               >
                 Cari Buku untuk Dipinjam
-              </Link>
-            </div>
-          ) : (
-            /* Tabel Peminjaman Sesuai Peminjaman Buku.png & Peminjaman Buku-1.png */
-            <div className="w-full overflow-x-auto rounded-xl border border-slate-200/80 shadow-xs">
-              <table className="w-full text-left border-collapse text-xs sm:text-sm">
+              </Button>
+            </Tile>
+          </Panel>
+        ) : (
+          <Panel
+            title="Daftar Peminjaman Buku"
+            subtitle="Pantau jadwal pengembalian dan lengkapi feedback serta quiz setelah buku dikembalikan."
+            icon={<Books size={20} weight="duotone" aria-hidden="true" />}
+            badges={<Badge tone="info">{loans.length} Transaksi</Badge>}
+          >
+            <div className="overflow-x-auto rounded-[var(--radius-card)] border border-[var(--border)]">
+              <table className="table">
                 <thead>
-                  <tr className="bg-[#1E2538] text-white text-[11px] font-bold tracking-wider uppercase">
-                    <th className="py-4 px-4 sm:px-6 w-28">COVER BUKU</th>
-                    <th className="py-4 px-4">JUDUL</th>
-                    <th className="py-4 px-4">KODE EKSEMPLAR</th>
-                    <th className="py-4 px-4">PENULIS</th>
-                    <th className="py-4 px-4">DENDA</th>
-                    <th className="py-4 px-4 text-center">STATUS</th>
-                    <th className="py-4 px-4 text-center">PENGAMBILAN & PENGEMBALIAN</th>
-                    <th className="py-4 px-4 text-center">AKSI</th>
+                  <tr>
+                    <th className="w-24">Cover</th>
+                    <th>Judul</th>
+                    <th>Kode Eksemplar</th>
+                    <th>Penulis</th>
+                    <th className="text-right">Denda</th>
+                    <th>Status</th>
+                    <th>Pengambilan &amp; Pengembalian</th>
+                    <th className="text-right">Aksi</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 bg-white">
+                <tbody>
                   {loans.map((loan) => {
                     const statusUpper = (loan.status || '').toUpperCase();
-                    const isSelesai = statusUpper === 'RETURNED' || statusUpper === 'SELESAI' || statusUpper === 'SELESAI DI PINJAM';
+                    const isSelesai =
+                      statusUpper === 'RETURNED' ||
+                      statusUpper === 'SELESAI' ||
+                      statusUpper === 'SELESAI DI PINJAM';
 
                     const coverUrl = loan.cover_url || loan.book_cover_url || '';
                     const title = loan.book_title || loan.title || 'Buku Perpustakaan';
-                    const callNumber = loan.call_number || loan.barcode || loan.item_barcode || loan.loan_code || '0196-PB-24';
+                    const callNumber =
+                      loan.call_number ||
+                      loan.barcode ||
+                      loan.item_barcode ||
+                      loan.loan_code ||
+                      '0196-PB-24';
                     const author = loan.book_author || loan.author || 'Penulis Spenspra';
                     const fine = loan.fine_amount !== undefined ? loan.fine_amount : 0;
                     const borrowDate = loan.borrow_date || loan.loan_date || loan.created_at;
                     const dueDate = loan.return_date || loan.due_date;
+                    const timing = getLoanTimingState(isSelesai, dueDate);
 
                     return (
-                      <tr key={loan.id} className="hover:bg-slate-50/60 transition-colors">
-                        {/* 1. Cover Buku */}
-                        <td className="py-4 px-4 sm:px-6 align-middle">
-                          <div className="w-16 h-20 relative rounded-md overflow-hidden bg-slate-100 border border-slate-200 shadow-2xs">
+                      <tr key={loan.id}>
+                        <td>
+                          <div className="w-14 h-20 rounded-[var(--radius-sm)] overflow-hidden bg-[var(--bg)] border border-[var(--border)] flex items-center justify-center shrink-0">
                             {coverUrl ? (
                               // eslint-disable-next-line @next/next/no-img-element
                               <img
@@ -183,105 +290,92 @@ export default function PeminjamanPage() {
                                 className="w-full h-full object-cover"
                               />
                             ) : (
-                              <div className="w-full h-full flex items-center justify-center text-slate-300 text-[10px] p-1 text-center font-bold">
+                              <span className="text-xs font-semibold text-[var(--text-muted)]">
                                 COVER
-                              </div>
+                              </span>
                             )}
                           </div>
                         </td>
 
-                        {/* 2. Judul */}
-                        <td className="py-4 px-4 font-bold text-slate-900 align-middle">
-                          {title}
+                        <td>
+                          <span className="list-title">{title}</span>
                         </td>
 
-                        {/* 3. Kode Eksemplar */}
-                        <td className="py-4 px-4 text-slate-600 align-middle font-mono text-xs">
-                          {callNumber}
+                        <td>
+                          <span className="tabular-nums font-medium text-[var(--text-muted)] whitespace-nowrap">
+                            {callNumber}
+                          </span>
                         </td>
 
-                        {/* 4. Penulis (Italic) */}
-                        <td className="py-4 px-4 text-slate-600 italic align-middle">
-                          {author}
+                        <td>
+                          <span className="italic text-[var(--text-muted)]">{author}</span>
                         </td>
 
-                        {/* 5. Denda (Selalu Tampil terformat Rupiah) */}
-                        <td className="py-4 px-4 text-slate-700 font-medium align-middle whitespace-nowrap">
+                        <td className="text-right whitespace-nowrap font-semibold tabular-nums">
                           {formatRupiah(fine)}
                         </td>
 
-                        {/* 6. Status: Sedang Dipinjam (Merah) vs Selesai Dipinjam (Hijau) */}
-                        <td className="py-4 px-4 align-middle text-center whitespace-nowrap">
-                          {isSelesai ? (
-                            <span className="text-emerald-700 font-bold text-xs tracking-wide">
-                              SELESAI<br />DI PINJAM
-                            </span>
-                          ) : (
-                            <span className="text-rose-600 font-bold text-xs tracking-wide">
-                              SEDANG<br />DI PINJAM
-                            </span>
-                          )}
+                        <td className="whitespace-nowrap">
+                          <Badge tone={timing.statusTone}>{timing.statusLabel}</Badge>
                         </td>
 
-                        {/* 7. Pengambilan & Pengembalian (Badge) */}
-                        <td className="py-4 px-4 align-middle text-center whitespace-nowrap">
-                          <div className="flex flex-col gap-1.5 items-center justify-center">
-                            {/* Tanggal Pengambilan: Hijau (sedang pinjam) / Abu-abu (selesai) */}
-                            <span
-                              className={`px-3 py-1 rounded-md text-[11px] font-semibold text-white ${
-                                isSelesai ? 'bg-slate-400' : 'bg-[#1E7E55]'
-                              }`}
+                        <td className="whitespace-nowrap">
+                          <div className="flex flex-col items-start gap-1.5">
+                            <Badge tone={isSelesai ? 'info' : 'success'}>
+                              Pinjam: {formatDateIndo(borrowDate)}
+                            </Badge>
+                            <Badge
+                              tone={
+                                isSelesai ? 'info' : timing.isOverdue ? 'danger' : 'warning'
+                              }
                             >
-                              {formatDateIndo(borrowDate)}
-                            </span>
-
-                            {/* Tanggal Pengembalian: Merah (sedang pinjam) / Abu-abu (selesai) */}
-                            <span
-                              className={`px-3 py-1 rounded-md text-[11px] font-semibold text-white ${
-                                isSelesai ? 'bg-slate-400' : 'bg-[#C53030]'
-                              }`}
-                            >
-                              {formatDateIndo(dueDate)}
-                            </span>
+                              Kembali: {formatDateIndo(dueDate)}
+                            </Badge>
                           </div>
                         </td>
 
-                        {/* 8. Aksi (Feedback & Quiz) */}
-                        <td className="py-4 px-4 align-middle text-center whitespace-nowrap">
-                          <div className="flex flex-col gap-1.5 items-center justify-center">
+                        <td className="text-right whitespace-nowrap">
+                          <div className="flex flex-col items-end gap-1.5">
                             {isSelesai ? (
                               <>
-                                <Link
+                                <Button
+                                  variant="tone"
+                                  tone="info"
+                                  size="sm"
                                   href={`/peminjaman/${loan.id}/feedback`}
-                                  className="w-24 py-1.5 text-center text-xs font-semibold rounded-md bg-[#1E2538] hover:bg-[#141B2B] text-white transition-colors cursor-pointer shadow-2xs"
+                                  startIcon={
+                                    <ChatCenteredText size={14} weight="duotone" aria-hidden="true" />
+                                  }
                                 >
                                   Feedback
-                                </Link>
-                                <Link
+                                </Button>
+                                <Button
+                                  variant="primary"
+                                  size="sm"
                                   href={`/peminjaman/${loan.id}/quiz`}
-                                  className="w-24 py-1.5 text-center text-xs font-semibold rounded-md bg-[#1E2538] hover:bg-[#141B2B] text-white transition-colors cursor-pointer shadow-2xs"
+                                  startIcon={<Exam size={14} weight="duotone" aria-hidden="true" />}
                                 >
                                   Quiz
-                                </Link>
+                                </Button>
                               </>
                             ) : (
                               <>
-                                <button
-                                  type="button"
+                                <Button
+                                  variant="secondary"
+                                  size="sm"
                                   disabled
-                                  className="w-24 py-1.5 text-center text-xs font-semibold rounded-md bg-[#8C95A6] text-white opacity-80 cursor-not-allowed"
                                   title="Feedback dapat diisi setelah buku selesai dikembalikan"
                                 >
                                   Feedback
-                                </button>
-                                <button
-                                  type="button"
+                                </Button>
+                                <Button
+                                  variant="secondary"
+                                  size="sm"
                                   disabled
-                                  className="w-24 py-1.5 text-center text-xs font-semibold rounded-md bg-[#8C95A6] text-white opacity-80 cursor-not-allowed"
                                   title="Quiz dapat diisi setelah buku selesai dikembalikan"
                                 >
                                   Quiz
-                                </button>
+                                </Button>
                               </>
                             )}
                           </div>
@@ -292,9 +386,9 @@ export default function PeminjamanPage() {
                 </tbody>
               </table>
             </div>
-          )}
-        </main>
-      </div>
+          </Panel>
+        )}
+      </main>
 
       <PerpusFooterMain />
     </div>

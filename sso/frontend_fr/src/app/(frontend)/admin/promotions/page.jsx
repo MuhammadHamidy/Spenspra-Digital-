@@ -1,25 +1,77 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState, Suspense } from 'react';
+import Link from 'next/link';
+import {
+  ArrowRight,
+  ArrowsClockwise,
+  CheckCircle,
+  ClockCounterClockwise,
+  DownloadSimple,
+  GraduationCap,
+  PauseCircle,
+  SignOut,
+  TrendUp,
+  UploadSimple,
+  UsersThree,
+} from '@phosphor-icons/react';
 import { accountApiAdapter } from '@/lib/features/auth/infrastructure/accountApiAdapter';
 import { classApiAdapter } from '@/lib/features/classes/infrastructure/classApiAdapter';
 import { promotionApi } from '@/lib/features/promotions/promotionApi';
+import { getNextAcademicYear, getSchoolAcademicPeriod } from '@/lib/rapor/academicPeriod';
 import ConfirmModal from '@/components/ConfirmModal';
-import Button from '@/components/Button';
+import { Badge, Button, PageHeader, Panel, StatCard, Tile } from '@/components/ui';
 
 const ACTION_OPTIONS = [
-  { value: 'PROMOTED', label: 'Naik Kelas (PROMOTED)' },
-  { value: 'RETAINED', label: 'Tinggal Kelas (RETAINED)' },
-  { value: 'GRADUATED', label: 'Lulus / Alumni (GRADUATED)' },
-  { value: 'TRANSFERRED_OUT', label: 'Mutasi Keluar (TRANSFERRED_OUT)' },
+  { value: 'PROMOTED', label: 'Naik Kelas' },
+  { value: 'RETAINED', label: 'Tinggal Kelas' },
+  { value: 'GRADUATED', label: 'Lulus / Alumni' },
+  { value: 'TRANSFERRED_OUT', label: 'Mutasi Keluar' },
 ];
 
-const ACTION_BADGE = {
-  PROMOTED: 'bg-primary-100 text-primary-800 border-primary-300',
-  RETAINED: 'bg-accent-100 text-accent-1000 border-accent-300',
-  GRADUATED: 'bg-success-50 text-success-800 border-success-300',
-  TRANSFERRED_OUT: 'bg-danger-50 text-danger-500 border-danger-300',
+const ACTION_LABEL = {
+  PROMOTED: 'Naik Kelas',
+  RETAINED: 'Tinggal Kelas',
+  GRADUATED: 'Lulus / Alumni',
+  TRANSFERRED_OUT: 'Mutasi Keluar',
 };
+
+const ACTION_TONE = {
+  PROMOTED: 'primary',
+  RETAINED: 'warning',
+  GRADUATED: 'success',
+  TRANSFERRED_OUT: 'danger',
+};
+
+function computeNextClassCodeClient(currentClass) {
+  const cleaned = String(currentClass || '')
+    .trim()
+    .replace(/^(kelas|rombel)\s+/i, '')
+    .trim();
+  if (!cleaned) return '';
+
+  const roman = cleaned.match(/^(IX|VIII|VII)([\s\-_]*)(.*)$/i);
+  if (roman) {
+    const level = roman[1].toUpperCase();
+    const sep = roman[2] || '-';
+    const suffix = (roman[3] || '').trim();
+    if (level === 'VII') return `VIII${sep}${suffix}`;
+    if (level === 'VIII') return `IX${sep}${suffix}`;
+    if (level === 'IX') return '';
+  }
+
+  const arab = cleaned.match(/^(7|8|9)([\s\-_]*)(.*)$/);
+  if (arab) {
+    const digit = arab[1];
+    const sep = arab[2] || '';
+    const suffix = (arab[3] || '').trim();
+    if (digit === '7') return `8${sep}${suffix}`;
+    if (digit === '8') return `9${sep}${suffix}`;
+    if (digit === '9') return '';
+  }
+
+  return cleaned;
+}
 
 function computeNextAcademicYear(fromYear) {
   const parts = String(fromYear || '').split('/');
@@ -36,8 +88,9 @@ function computeNextAcademicYear(fromYear) {
 
 function ClassPromotionsContent() {
   const [activeTab, setActiveTab] = useState('mapping'); // 'mapping' | 'history'
-  const [fromAcademicYear, setFromAcademicYear] = useState('2025/2026');
-  const [toAcademicYear, setToAcademicYear] = useState('2026/2027');
+  const initialPeriod = getSchoolAcademicPeriod();
+  const [fromAcademicYear, setFromAcademicYear] = useState(initialPeriod.year);
+  const [toAcademicYear, setToAcademicYear] = useState(() => getNextAcademicYear(initialPeriod.year));
   const [notes, setNotes] = useState('');
 
   const [classes, setClasses] = useState([]);
@@ -65,9 +118,9 @@ function ClassPromotionsContent() {
     onConfirm: null,
   });
 
-  const showNotice = (text, tone = 'success') => {
-    setNotice({ text, tone });
-    setTimeout(() => setNotice(null), 5000);
+  const showNotice = (text, tone = 'success', extra = {}) => {
+    setNotice({ text, tone, ...extra });
+    setTimeout(() => setNotice(null), extra.showStudentLink ? 9000 : 5000);
   };
 
   useEffect(() => {
@@ -144,6 +197,19 @@ function ClassPromotionsContent() {
     });
   }, [items, sourceClassFilter, search]);
 
+  const liveSummary = useMemo(() => {
+    return items.reduce(
+      (acc, row) => {
+        if (row.action === 'PROMOTED') acc.promoted += 1;
+        else if (row.action === 'RETAINED') acc.retained += 1;
+        else if (row.action === 'GRADUATED') acc.graduated += 1;
+        else if (row.action === 'TRANSFERRED_OUT') acc.mutated += 1;
+        return acc;
+      },
+      { promoted: 0, retained: 0, graduated: 0, mutated: 0 }
+    );
+  }, [items]);
+
   const updateItemRow = (studentId, patch) => {
     setDryRunResult(null);
     setItems((prev) =>
@@ -152,8 +218,12 @@ function ClassPromotionsContent() {
         const next = { ...row, ...patch };
         if (patch.action === 'GRADUATED' || patch.action === 'TRANSFERRED_OUT') {
           next.to_class_name = '';
-        } else if (patch.action === 'RETAINED' && !next.to_class_name) {
-          next.to_class_name = row.from_class_name;
+        } else if (patch.action === 'RETAINED') {
+          next.to_class_name = row.from_class_name || '';
+        } else if (patch.action === 'PROMOTED') {
+          if (!next.to_class_name || next.to_class_name === row.from_class_name) {
+            next.to_class_name = computeNextClassCodeClient(row.from_class_name);
+          }
         }
         return next;
       })
@@ -228,15 +298,40 @@ function ClassPromotionsContent() {
     }
   };
 
-  const handleConfirmExecute = () => {
-    if (!dryRunResult?.can_execute) {
-      showNotice('Jalankan Pratinjau (Dry-Run) dan pastikan bebas error terlebih dahulu.', 'error');
+  const handleConfirmExecute = async () => {
+    if (items.length === 0) {
+      showNotice('Muat daftar pemetaan siswa terlebih dahulu.', 'error');
       return;
     }
+
+    let preview = dryRunResult;
+    if (!preview) {
+      setLoadingDryRun(true);
+      try {
+        preview = await promotionApi.dryRun({
+          from_academic_year: fromAcademicYear,
+          to_academic_year: toAcademicYear,
+          notes,
+          items,
+        });
+        setDryRunResult(preview);
+      } catch (err) {
+        showNotice(err?.message || 'Gagal memvalidasi pemetaan kenaikan kelas.', 'error');
+        return;
+      } finally {
+        setLoadingDryRun(false);
+      }
+    }
+
+    if (!preview?.can_execute) {
+      showNotice('Terdapat kesalahan pemetaan pada pratinjau. Periksa daftar error sebelum menerapkan.', 'error');
+      return;
+    }
+
     setConfirmState({
       isOpen: true,
       title: 'Terapkan Kenaikan Kelas & Kode Kelas Baru?',
-      message: `Proses ini memetakan ${dryRunResult.total_promoted} siswa naik kelas, ${dryRunResult.total_retained} tinggal kelas, ${dryRunResult.total_graduated} lulus alumni, dan ${dryRunResult.total_mutated} mutasi dari T.A ${fromAcademicYear} ke ${toAcademicYear}. QR Barcode & NISN tetap sama.`,
+      message: `Proses ini memetakan ${preview.total_promoted} siswa naik kelas, ${preview.total_retained} tinggal kelas, ${preview.total_graduated} lulus alumni, dan ${preview.total_mutated} mutasi dari T.A ${fromAcademicYear} ke ${toAcademicYear}, serta langsung memperbarui Data Siswa & Akun SSO. QR Barcode & NISN tetap sama.`,
       confirmText: 'Ya, Terapkan Sekarang',
       isDanger: false,
       onConfirm: async () => {
@@ -250,7 +345,11 @@ function ClassPromotionsContent() {
             items,
           });
           setDryRunResult(null);
-          showNotice('Kenaikan kelas & penyesuaian kode kelas berhasil diterapkan ke seluruh ekosistem!');
+          showNotice(
+            'Kenaikan kelas & kode kelas baru berhasil diterapkan dan disinkronkan ke Data Siswa.',
+            'success',
+            { showStudentLink: true }
+          );
           await Promise.all([loadAutoMap(), loadBatches()]);
           setActiveTab('history');
         } catch (err) {
@@ -282,7 +381,11 @@ function ClassPromotionsContent() {
         setConfirmState((prev) => ({ ...prev, isOpen: false }));
         try {
           await promotionApi.rollback(batch.id);
-          showNotice('Batch kenaikan kelas berhasil di-rollback ke kondisi semula.');
+          showNotice(
+            'Batch kenaikan kelas berhasil di-rollback dan Data Siswa dikembalikan ke kelas semula.',
+            'success',
+            { showStudentLink: true }
+          );
           await Promise.all([loadBatches(), loadAutoMap()]);
         } catch (err) {
           showNotice(err?.message || 'Gagal melakukan rollback batch.', 'error');
@@ -292,112 +395,147 @@ function ClassPromotionsContent() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="page space-y-6">
       {/* Header */}
-      <div className="rounded-lg border border-neutral-300 bg-white p-6 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-primary-100 text-primary-800 border border-primary-300">
-              Identitas &amp; SSO · FR-12
-            </span>
-            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-success-50 text-success-800 border border-success-300">
-              QR Barcode &amp; Arsip Nilai Tetap Utuh
-            </span>
+      <PageHeader
+        badge="Identitas & SSO · FR-12"
+        category="sso"
+        metaBadges={[
+          { label: 'QR Barcode & Arsip Nilai Tetap Utuh', category: 'aktif' },
+        ]}
+        title="Manajemen Kenaikan Kelas & Penyesuaian Kode Kelas"
+        keyword="Kenaikan Kelas"
+        subtitle="Kelola perpindahan tingkat (Auto-Map), perombakan rombel acak via UI/Excel, tinggal kelas, kelulusan alumni, pratinjau dry-run, dan rollback batch."
+        actions={
+          <div className="tabs shrink-0">
+            <button
+              type="button"
+              onClick={() => setActiveTab('mapping')}
+              className={`tab ${activeTab === 'mapping' ? 'is-active' : ''}`}
+            >
+              Pemetaan Kenaikan
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab('history');
+                loadBatches();
+              }}
+              className={`tab ${activeTab === 'history' ? 'is-active' : ''}`}
+            >
+              Riwayat Batch ({batches.length})
+            </button>
           </div>
-          <h1 className="text-xl sm:text-2xl font-bold text-neutral-1000">
-            Manajemen Kenaikan Kelas &amp; Penyesuaian Kode Kelas
-          </h1>
-          <p className="text-xs sm:text-sm text-neutral-700">
-            Kelola perpindahan tingkat (Auto-Map), perombakan rombel acak via UI/Excel, tinggal kelas, kelulusan alumni, pratinjau dry-run, dan rollback batch.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={() => setActiveTab('mapping')}
-            className={`px-3.5 py-2 rounded-md text-xs font-bold cursor-pointer transition ${
-              activeTab === 'mapping'
-                ? 'bg-primary-500 text-white'
-                : 'bg-neutral-100 text-neutral-700 border border-neutral-300'
-            }`}
-          >
-            Pemetaan Kenaikan
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setActiveTab('history');
-              loadBatches();
-            }}
-            className={`px-3.5 py-2 rounded-md text-xs font-bold cursor-pointer transition ${
-              activeTab === 'history'
-                ? 'bg-primary-500 text-white'
-                : 'bg-neutral-100 text-neutral-700 border border-neutral-300'
-            }`}
-          >
-            Riwayat Batch ({batches.length})
-          </button>
-        </div>
-      </div>
+        }
+      />
 
       {notice && (
         <div
-          className={`rounded-[10px] border p-3.5 text-xs font-semibold ${
-            notice.tone === 'error'
-              ? 'border-danger-300 bg-danger-50 text-danger-500'
-              : 'border-success-300 bg-success-50 text-success-800'
+          className={`alert justify-between flex-wrap gap-3 ${
+            notice.tone === 'error' ? 'alert-danger' : 'alert-success'
           }`}
         >
-          {notice.text}
+          <span>{notice.text}</span>
+          {notice.showStudentLink && (
+            <Link
+              href="/admin/master-data?tab=siswa"
+              className="btn btn-secondary btn-sm shrink-0"
+            >
+              <span>Lihat di Data Siswa</span>
+              <ArrowRight size={14} weight="bold" aria-hidden="true" />
+            </Link>
+          )}
         </div>
       )}
 
       {/* TAB 1: PEMETAAN & DRY-RUN */}
       {activeTab === 'mapping' && (
         <>
+          <div className="stats-grid">
+            <StatCard
+              label="Naik Kelas"
+              value={dryRunResult ? dryRunResult.total_promoted : liveSummary.promoted}
+              category="akademik"
+              icon={<TrendUp size={24} weight="duotone" />}
+            />
+            <StatCard
+              label="Tinggal Kelas"
+              value={dryRunResult ? dryRunResult.total_retained : liveSummary.retained}
+              category="perhatian"
+              icon={<PauseCircle size={24} weight="duotone" />}
+            />
+            <StatCard
+              label="Lulus / Alumni"
+              value={dryRunResult ? dryRunResult.total_graduated : liveSummary.graduated}
+              category="aktif"
+              icon={<GraduationCap size={24} weight="duotone" />}
+            />
+            <StatCard
+              label="Mutasi Keluar"
+              value={dryRunResult ? dryRunResult.total_mutated : liveSummary.mutated}
+              tone="danger"
+              icon={<SignOut size={24} weight="duotone" />}
+            />
+          </div>
+
           {/* Konfigurasi Periode & Aksi Massal */}
-          <div className="rounded-lg border border-neutral-300 bg-white p-5 shadow-xs space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div>
-                <label className="block text-xs font-bold text-neutral-1000 mb-1">Tahun Ajaran Asal</label>
+          <Panel
+            title="Konfigurasi Periode & Aksi Kenaikan"
+            subtitle="Tentukan tahun ajaran, atur pemetaan di tabel bawah, lalu pratinjau atau langsung terapkan."
+            icon={<GraduationCap size={20} weight="duotone" />}
+          >
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="field">
+                <label className="label">Tahun Ajaran Asal</label>
                 <input
                   type="text"
                   value={fromAcademicYear}
                   onChange={(e) => setFromAcademicYear(e.target.value)}
-                  className="w-full rounded-md border border-neutral-300 px-3 py-2 text-xs text-neutral-1000 font-semibold"
+                  className="input"
                   placeholder="2025/2026"
                 />
               </div>
-              <div>
-                <label className="block text-xs font-bold text-neutral-1000 mb-1">Tahun Ajaran Tujuan</label>
+              <div className="field">
+                <label className="label">Tahun Ajaran Tujuan</label>
                 <input
                   type="text"
                   value={toAcademicYear}
                   onChange={(e) => setToAcademicYear(e.target.value)}
-                  className="w-full rounded-md border border-neutral-300 px-3 py-2 text-xs text-neutral-1000 font-semibold"
+                  className="input"
                   placeholder="2026/2027"
                 />
               </div>
-              <div>
-                <label className="block text-xs font-bold text-neutral-1000 mb-1">Catatan Batch (Opsional)</label>
+              <div className="field">
+                <label className="label">Catatan Batch (Opsional)</label>
                 <input
                   type="text"
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
-                  className="w-full rounded-md border border-neutral-300 px-3 py-2 text-xs text-neutral-1000"
-                  placeholder="Misal: Kenaikan & Rombak Rombel T.A 2026/2027"
+                  className="input"
+                  placeholder="Misal: Kenaikan Rombel T.A Baru"
                 />
               </div>
             </div>
 
-            <div className="pt-3 border-t border-neutral-300 flex flex-wrap items-center justify-between gap-3">
+            <div className="bg-[var(--bg)] border border-[var(--border)] rounded-[var(--radius-md)] p-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2">
-                <Button variant="primary" size="sm" onClick={loadAutoMap} disabled={loadingMap}>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={loadAutoMap}
+                  disabled={loadingMap}
+                  loading={loadingMap}
+                  startIcon={<ArrowsClockwise size={14} weight="bold" aria-hidden="true" />}
+                >
                   {loadingMap ? 'Memuat...' : 'Auto-Map Massal'}
                 </Button>
-                <Button variant="outline" size="sm" onClick={handleDownloadTemplate}>
-                  Unduh Template Excel
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={handleDownloadTemplate}
+                  startIcon={<DownloadSimple size={14} weight="bold" aria-hidden="true" />}
+                >
+                  Template Excel
                 </Button>
                 <input
                   ref={fileInputRef}
@@ -407,112 +545,114 @@ function ClassPromotionsContent() {
                   className="hidden"
                 />
                 <Button
-                  variant="outline"
+                  variant="secondary"
                   size="sm"
                   onClick={() => fileInputRef.current?.click()}
                   disabled={loadingMap}
+                  startIcon={<UploadSimple size={14} weight="bold" aria-hidden="true" />}
                 >
-                  Upload Excel Rombak Rombel
+                  Import Excel
                 </Button>
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                <Button variant="secondary" size="sm" onClick={handleDryRun} disabled={loadingDryRun || items.length === 0}>
-                  {loadingDryRun ? 'Memeriksa...' : '1. Pratinjau (Dry-Run)'}
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={handleDryRun}
+                  disabled={loadingDryRun || items.length === 0}
+                  loading={loadingDryRun}
+                >
+                  {loadingDryRun ? 'Memeriksa...' : 'Pratinjau (Dry-Run)'}
                 </Button>
                 <Button
                   variant="primary"
                   size="sm"
                   onClick={handleConfirmExecute}
-                  disabled={executing || !dryRunResult?.can_execute}
+                  disabled={executing || loadingDryRun || items.length === 0}
+                  loading={executing}
+                  startIcon={<CheckCircle size={15} weight="bold" aria-hidden="true" />}
                 >
-                  {executing ? 'Menerapkan...' : '2. Terapkan Kenaikan Kelas'}
+                  {executing ? 'Menerapkan...' : 'Terapkan Kenaikan Kelas'}
                 </Button>
               </div>
             </div>
-          </div>
+
+            <p className="hint m-0">
+              Perubahan status &amp; kode kelas di tabel di bawah baru tersimpan ke <strong>Data Siswa</strong> dan <strong>Akun SSO</strong> setelah Anda menekan tombol <strong>Terapkan Kenaikan Kelas</strong>.
+            </p>
+          </Panel>
 
           {/* Panel Pratinjau Dry-Run */}
           {dryRunResult && (
-            <div className="rounded-lg border border-primary-300 bg-primary-50 p-5 space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-base font-bold text-neutral-1000">
-                  Hasil Pratinjau (Dry-Run) — {dryRunResult.from_academic_year} → {dryRunResult.to_academic_year}
-                </h2>
-                <span
-                  className={`px-3 py-1 rounded-full text-xs font-bold border ${
-                    dryRunResult.can_execute
-                      ? 'bg-success-50 text-success-800 border-success-300'
-                      : 'bg-danger-50 text-danger-500 border-danger-300'
-                  }`}
-                >
-                  {dryRunResult.can_execute ? 'Siap Diterapkan' : `${dryRunResult.errors?.length || 0} Error Ditemukan`}
-                </span>
-              </div>
-
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <div className="rounded-md border border-neutral-300 bg-white p-3">
-                  <p className="text-[11px] text-neutral-700">Naik Kelas</p>
-                  <p className="text-xl font-bold text-primary-500">{dryRunResult.total_promoted}</p>
-                </div>
-                <div className="rounded-md border border-neutral-300 bg-white p-3">
-                  <p className="text-[11px] text-neutral-700">Tinggal Kelas</p>
-                  <p className="text-xl font-bold text-accent-1000">{dryRunResult.total_retained}</p>
-                </div>
-                <div className="rounded-md border border-neutral-300 bg-white p-3">
-                  <p className="text-[11px] text-neutral-700">Lulus / Alumni</p>
-                  <p className="text-xl font-bold text-success-500">{dryRunResult.total_graduated}</p>
-                </div>
-                <div className="rounded-md border border-neutral-300 bg-white p-3">
-                  <p className="text-[11px] text-neutral-700">Mutasi Keluar</p>
-                  <p className="text-xl font-bold text-danger-500">{dryRunResult.total_mutated}</p>
-                </div>
-              </div>
-
+            <Panel
+              title={`Hasil Pratinjau (Dry-Run) — ${dryRunResult.from_academic_year} → ${dryRunResult.to_academic_year}`}
+              icon={<CheckCircle size={20} weight="duotone" />}
+              badges={
+                <Badge tone={dryRunResult.can_execute ? 'success' : 'danger'}>
+                  {dryRunResult.can_execute
+                    ? 'Siap Diterapkan'
+                    : `${dryRunResult.errors?.length || 0} Error Ditemukan`}
+                </Badge>
+              }
+            >
               {Object.keys(dryRunResult.target_class_counts || {}).length > 0 && (
-                <div className="space-y-1.5">
-                  <p className="text-xs font-bold text-neutral-1000">Distribusi Siswa per Kode Kelas Tujuan:</p>
+                <Tile category="data" className="space-y-1.5">
+                  <p className="list-title">Distribusi Siswa per Kode Kelas Tujuan:</p>
                   <div className="flex flex-wrap gap-1.5">
                     {Object.entries(dryRunResult.target_class_counts)
                       .sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true }))
                       .map(([cls, cnt]) => (
-                        <span
-                          key={cls}
-                          className="px-2.5 py-1 rounded-sm text-xs font-semibold bg-white border border-neutral-300 text-neutral-1000"
-                        >
+                        <Badge key={cls} category="data">
                           {cls}: <strong>{cnt}</strong>
-                        </span>
+                        </Badge>
                       ))}
                   </div>
-                </div>
+                </Tile>
               )}
 
               {Array.isArray(dryRunResult.warnings) && dryRunResult.warnings.length > 0 && (
-                <div className="rounded-md border border-accent-300 bg-accent-100 p-3 text-xs text-accent-1000 space-y-1">
+                <div className="alert alert-warning flex-col items-start gap-1">
                   {dryRunResult.warnings.map((w, i) => (
-                    <p key={i}>• {w}</p>
+                    <p key={i} className="m-0">• {w}</p>
                   ))}
                 </div>
               )}
 
               {Array.isArray(dryRunResult.errors) && dryRunResult.errors.length > 0 && (
-                <div className="rounded-md border border-danger-300 bg-danger-50 p-3 text-xs text-danger-500 space-y-1">
+                <div className="alert alert-danger flex-col items-start gap-1">
                   {dryRunResult.errors.slice(0, 10).map((err, i) => (
-                    <p key={i}>• {err}</p>
+                    <p key={i} className="m-0">• {err}</p>
                   ))}
                 </div>
               )}
-            </div>
+            </Panel>
           )}
 
           {/* Filter & Tabel Pemetaan */}
-          <div className="rounded-lg border border-neutral-300 bg-white shadow-xs overflow-hidden">
-            <div className="p-4 border-b border-neutral-300 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-neutral-100">
-              <div className="flex flex-wrap items-center gap-2">
+          <Panel
+            title="Daftar Pemetaan Siswa"
+            subtitle="Ubah status pemetaan atau kode kelas tujuan per siswa."
+            icon={<UsersThree size={20} weight="duotone" />}
+            badges={
+              <Badge category="siswa">
+                {filteredItems.length} / {items.length} Siswa
+              </Badge>
+            }
+          >
+            <div className="toolbar justify-between">
+              <div className="toolbar">
+                <input
+                  type="search"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Cari nama, NISN, atau kelas..."
+                  className="input"
+                />
                 <select
                   value={sourceClassFilter}
                   onChange={(e) => setSourceClassFilter(e.target.value)}
-                  className="rounded-md border border-neutral-300 bg-white px-3 py-2 text-xs font-semibold text-neutral-1000"
+                  className="select"
                 >
                   {sourceClassOptions.map((c) => (
                     <option key={c} value={c}>
@@ -520,74 +660,75 @@ function ClassPromotionsContent() {
                     </option>
                   ))}
                 </select>
-                <span className="text-xs text-neutral-700">
-                  Menampilkan <strong>{filteredItems.length}</strong> siswa
-                </span>
               </div>
-              <input
-                type="search"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Cari nama, NISN, atau kelas..."
-                className="w-full sm:w-64 rounded-md border border-neutral-300 bg-white px-3 py-2 text-xs text-neutral-1000"
-              />
+              <span className="list-meta">
+                Menampilkan <strong>{filteredItems.length}</strong> siswa
+              </span>
             </div>
 
-            <div className="overflow-x-auto max-h-135">
-              <table className="w-full text-left border-collapse text-xs">
-                <thead className="bg-neutral-100 text-neutral-700 border-b border-neutral-300 sticky top-0 z-10">
+            <div className="table-wrap shadow-none border border-[var(--border)] max-h-[540px]">
+              <table className="table">
+                <thead>
                   <tr>
-                    <th className="px-4 py-3 font-bold">NISN</th>
-                    <th className="px-4 py-3 font-bold">Nama Siswa</th>
-                    <th className="px-3 py-3 font-bold">Kelas Asal</th>
-                    <th className="px-3 py-3 font-bold">Status Pemetaan</th>
-                    <th className="px-4 py-3 font-bold">Kode Kelas Baru</th>
+                    <th>NISN</th>
+                    <th>Nama Siswa</th>
+                    <th>Kelas Asal</th>
+                    <th>Status Pemetaan</th>
+                    <th>Kode Kelas Baru</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-neutral-300">
+                <tbody>
                   {filteredItems.length === 0 ? (
                     <tr>
-                      <td colSpan={5} className="px-4 py-10 text-center text-neutral-700">
-                        Tidak ada siswa aktif yang cocok dengan filter saat ini.
+                      <td colSpan={5} className="text-center py-8">
+                        <span className="list-meta">
+                          Tidak ada siswa aktif yang cocok dengan filter saat ini.
+                        </span>
                       </td>
                     </tr>
                   ) : (
                     filteredItems.map((row) => (
-                      <tr key={row.student_sso_id} className="hover:bg-primary-50">
-                        <td className="px-4 py-2.5 font-mono text-neutral-700">{row.student_nisn || '-'}</td>
-                        <td className="px-4 py-2.5 font-semibold text-neutral-1000">{row.student_name}</td>
-                        <td className="px-3 py-2.5">
-                          <span className="px-2 py-0.5 rounded-sm bg-neutral-100 border border-neutral-300 font-semibold">
-                            {row.from_class_name || '-'}
-                          </span>
+                      <tr key={row.student_sso_id}>
+                        <td>
+                          <span className="list-meta">{row.student_nisn || '-'}</span>
                         </td>
-                        <td className="px-3 py-2.5">
-                          <select
-                            value={row.action}
-                            onChange={(e) => updateItemRow(row.student_sso_id, { action: e.target.value })}
-                            className="rounded-sm border border-neutral-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-neutral-1000"
-                          >
-                            {ACTION_OPTIONS.map((opt) => (
-                              <option key={opt.value} value={opt.value}>
-                                {opt.label}
-                              </option>
-                            ))}
-                          </select>
+                        <td>
+                          <span className="list-title">{row.student_name}</span>
                         </td>
-                        <td className="px-4 py-2.5">
+                        <td>
+                          <Badge category="data">{row.from_class_name || '-'}</Badge>
+                        </td>
+                        <td>
+                          <div className="min-w-[170px]">
+                            <select
+                              value={row.action}
+                              onChange={(e) => updateItemRow(row.student_sso_id, { action: e.target.value })}
+                              className="select"
+                            >
+                              {ACTION_OPTIONS.map((opt) => (
+                                <option key={opt.value} value={opt.value}>
+                                  {opt.label}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        </td>
+                        <td>
                           {row.action === 'GRADUATED' || row.action === 'TRANSFERRED_OUT' ? (
-                            <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold border ${ACTION_BADGE[row.action]}`}>
+                            <Badge tone={ACTION_TONE[row.action]}>
                               {row.action === 'GRADUATED' ? 'Alumni (Non-Rombel)' : 'Mutasi Keluar'}
-                            </span>
+                            </Badge>
                           ) : (
-                            <input
-                              type="text"
-                              list="known-classes-list"
-                              value={row.to_class_name}
-                              onChange={(e) => updateItemRow(row.student_sso_id, { to_class_name: e.target.value })}
-                              placeholder="Contoh: VIII-C"
-                              className="w-36 rounded-sm border border-neutral-300 px-2.5 py-1.5 text-xs font-bold text-neutral-1000"
-                            />
+                            <div className="w-36">
+                              <input
+                                type="text"
+                                list="known-classes-list"
+                                value={row.to_class_name}
+                                onChange={(e) => updateItemRow(row.student_sso_id, { to_class_name: e.target.value })}
+                                placeholder="Contoh: VIII-C"
+                                className="input"
+                              />
+                            </div>
                           )}
                         </td>
                       </tr>
@@ -601,68 +742,86 @@ function ClassPromotionsContent() {
                 ))}
               </datalist>
             </div>
-          </div>
+          </Panel>
         </>
       )}
 
       {/* TAB 2: RIWAYAT BATCH & ROLLBACK */}
       {activeTab === 'history' && (
-        <div className="rounded-lg border border-neutral-300 bg-white shadow-xs overflow-hidden">
-          <div className="p-4 border-b border-neutral-300 flex items-center justify-between bg-neutral-100">
-            <h2 className="text-sm font-bold text-neutral-1000">Riwayat Batch Kenaikan Kelas</h2>
-            <Button variant="outline" size="xs" onClick={loadBatches} disabled={loadingBatches}>
+        <Panel
+          title="Riwayat Batch Kenaikan Kelas"
+          icon={<ClockCounterClockwise size={20} weight="duotone" />}
+          action={
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={loadBatches}
+              disabled={loadingBatches}
+              loading={loadingBatches}
+            >
               {loadingBatches ? 'Memuat...' : 'Segarkan'}
             </Button>
-          </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs">
-              <thead className="bg-neutral-100 text-neutral-700 border-b border-neutral-300">
+          }
+        >
+          <div className="table-wrap">
+            <table className="table">
+              <thead>
                 <tr>
-                  <th className="px-4 py-3 font-bold">Periode Tahun Ajaran</th>
-                  <th className="px-4 py-3 font-bold">Ringkasan Siswa</th>
-                  <th className="px-4 py-3 font-bold">Pelaksana</th>
-                  <th className="px-4 py-3 font-bold">Status</th>
-                  <th className="px-4 py-3 font-bold text-right">Aksi</th>
+                  <th>Periode Tahun Ajaran</th>
+                  <th>Ringkasan Siswa</th>
+                  <th>Pelaksana</th>
+                  <th>Status</th>
+                  <th className="text-right">Aksi</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-neutral-300">
+              <tbody>
                 {batches.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="px-4 py-10 text-center text-neutral-700">
-                      Belum ada riwayat batch kenaikan kelas yang pernah diterapkan.
+                    <td colSpan={5} className="text-center py-8">
+                      <span className="list-meta">
+                        Belum ada riwayat batch kenaikan kelas yang pernah diterapkan.
+                      </span>
                     </td>
                   </tr>
                 ) : (
                   batches.map((b) => (
-                    <tr key={b.id} className="hover:bg-primary-50">
-                      <td className="px-4 py-3 font-bold text-neutral-1000">
-                        {b.from_academic_year} → {b.to_academic_year}
-                        {b.notes && <p className="text-[11px] font-normal text-neutral-700">{b.notes}</p>}
+                    <tr key={b.id}>
+                      <td>
+                        <div className="list-title">
+                          {b.from_academic_year} → {b.to_academic_year}
+                        </div>
+                        {b.notes && <p className="list-meta m-0">{b.notes}</p>}
                       </td>
-                      <td className="px-4 py-3 text-neutral-1000">
+                      <td>
                         Naik: <strong>{b.total_promoted}</strong> · Tinggal: <strong>{b.total_retained}</strong> · Lulus: <strong>{b.total_graduated}</strong> · Mutasi: <strong>{b.total_mutated}</strong>
                       </td>
-                      <td className="px-4 py-3 text-neutral-700">{b.executed_by_name || b.executed_by_sso_id}</td>
-                      <td className="px-4 py-3">
-                        <span
-                          className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${
-                            b.status === 'APPLIED'
-                              ? 'bg-success-50 text-success-800 border-success-300'
-                              : 'bg-neutral-100 text-neutral-700 border-neutral-300'
-                          }`}
-                        >
-                          {b.status}
-                        </span>
+                      <td>
+                        <span className="list-meta">{b.executed_by_name || b.executed_by_sso_id}</span>
                       </td>
-                      <td className="px-4 py-3 text-right space-x-2">
-                        <Button variant="outline" size="xs" onClick={() => handleOpenBatchDetail(b.id)}>
-                          Detail
-                        </Button>
-                        {b.status === 'APPLIED' && (
-                          <Button variant="danger" size="xs" onClick={() => handleRollbackBatch(b)}>
-                            Rollback
+                      <td>
+                        <Badge tone={b.status === 'APPLIED' ? 'success' : 'warning'}>
+                          {b.status === 'APPLIED' ? 'Diterapkan' : b.status === 'ROLLED_BACK' ? 'Di-rollback' : b.status}
+                        </Badge>
+                      </td>
+                      <td className="text-right">
+                        <div className="actions justify-end">
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => handleOpenBatchDetail(b.id)}
+                          >
+                            Detail
                           </Button>
-                        )}
+                          {b.status === 'APPLIED' && (
+                            <Button
+                              variant="danger"
+                              size="sm"
+                              onClick={() => handleRollbackBatch(b)}
+                            >
+                              Rollback
+                            </Button>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   ))
@@ -670,59 +829,71 @@ function ClassPromotionsContent() {
               </tbody>
             </table>
           </div>
-        </div>
+        </Panel>
       )}
 
       {/* Modal Detail Batch */}
       {selectedBatchDetail && (
         <div
-          className="fixed inset-0 z-50 bg-neutral-1000/60 flex items-center justify-center p-4"
+          className="modal-overlay"
           onClick={() => setSelectedBatchDetail(null)}
         >
           <div
-            className="bg-white rounded-xl border border-neutral-300 max-w-3xl w-full max-h-[82vh] flex flex-col overflow-hidden shadow-lg"
+            className="modal modal-lg"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="p-5 border-b border-neutral-300 flex items-center justify-between">
+            <div className="modal-head">
               <div>
-                <h3 className="text-base font-bold text-neutral-1000">
+                <h3 className="card-title">
                   Detail Siswa Batch {selectedBatchDetail.batch?.from_academic_year} → {selectedBatchDetail.batch?.to_academic_year}
                 </h3>
-                <p className="text-xs text-neutral-700">
+                <p className="modal-subtitle">
                   Total catatan: {selectedBatchDetail.history?.length || 0} siswa
                 </p>
               </div>
-              <Button variant="outline" size="xs" onClick={() => setSelectedBatchDetail(null)}>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setSelectedBatchDetail(null)}
+              >
                 Tutup
               </Button>
             </div>
-            <div className="overflow-y-auto flex-1">
-              <table className="w-full text-left border-collapse text-xs">
-                <thead className="bg-neutral-100 text-neutral-700 border-b border-neutral-300">
-                  <tr>
-                    <th className="px-4 py-2.5 font-bold">NISN</th>
-                    <th className="px-4 py-2.5 font-bold">Nama</th>
-                    <th className="px-3 py-2.5 font-bold">Kelas Asal</th>
-                    <th className="px-3 py-2.5 font-bold">Kelas Tujuan</th>
-                    <th className="px-3 py-2.5 font-bold">Aksi</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-neutral-300">
-                  {(selectedBatchDetail.history || []).map((h) => (
-                    <tr key={h.id}>
-                      <td className="px-4 py-2 font-mono text-neutral-700">{h.student_nisn}</td>
-                      <td className="px-4 py-2 font-semibold text-neutral-1000">{h.student_name}</td>
-                      <td className="px-3 py-2">{h.from_class_name || '-'}</td>
-                      <td className="px-3 py-2 font-bold text-primary-500">{h.to_class_name || '-'}</td>
-                      <td className="px-3 py-2">
-                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${ACTION_BADGE[h.action] || ''}`}>
-                          {h.action}
-                        </span>
-                      </td>
+            <div className="modal-body p-0">
+              <div className="table-wrap">
+                <table className="table">
+                  <thead>
+                    <tr>
+                      <th>NISN</th>
+                      <th>Nama</th>
+                      <th>Kelas Asal</th>
+                      <th>Kelas Tujuan</th>
+                      <th>Aksi</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {(selectedBatchDetail.history || []).map((h) => (
+                      <tr key={h.id}>
+                        <td>
+                          <span className="list-meta">{h.student_nisn}</span>
+                        </td>
+                        <td>
+                          <span className="list-title">{h.student_name}</span>
+                        </td>
+                        <td>{h.from_class_name || '-'}</td>
+                        <td>
+                          <span className="list-title">{h.to_class_name || '-'}</span>
+                        </td>
+                        <td>
+                          <Badge tone={ACTION_TONE[h.action] || 'primary'}>
+                            {ACTION_LABEL[h.action] || h.action}
+                          </Badge>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
           </div>
         </div>
@@ -738,7 +909,13 @@ function ClassPromotionsContent() {
 
 export default function ClassPromotionsPage() {
   return (
-    <Suspense fallback={<div className="p-6 text-xs text-neutral-700">Memuat manajemen kenaikan kelas...</div>}>
+    <Suspense
+      fallback={
+        <div className="page">
+          <div className="empty">Memuat manajemen kenaikan kelas...</div>
+        </div>
+      }
+    >
       <ClassPromotionsContent />
     </Suspense>
   );

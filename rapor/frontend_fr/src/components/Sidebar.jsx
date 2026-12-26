@@ -4,6 +4,23 @@ import React, { useState, useEffect, Suspense } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname, useSearchParams } from 'next/navigation';
+import {
+  CaretDown,
+  CaretLeft,
+  ChartBar,
+  CheckCircle,
+  ClipboardText,
+  FileText,
+  GearSix,
+  House,
+  Lock,
+  NotePencil,
+  Printer,
+  ShieldCheck,
+  SquaresFour,
+  X,
+} from '@phosphor-icons/react';
+import { SidebarSubItem } from '@/components/ui';
 import { tokenStorage } from '@/lib/common/tokenStorage';
 function SidebarContent({
   mobileOpen = false,
@@ -70,11 +87,7 @@ function SidebarContent({
           label: 'Portal Guru',
           href: portalHref,
           external: true,
-          icon: (
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1-1h-3m-6 0v-4a1 1 0 011-1h2a1 1 0 011 1v4" />
-            </svg>
-          ),
+          icon: <House size={20} weight="duotone" aria-hidden="true" />,
         },
       ],
     },
@@ -84,11 +97,42 @@ function SidebarContent({
         {
           label: 'Dashboard',
           href: '/',
-          icon: (
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
-            </svg>
-          ),
+          icon: <SquaresFour size={20} weight="duotone" aria-hidden="true" />,
+        },
+      ],
+    },
+    {
+      section: 'Penilaian e-Rapor',
+      items: [
+        {
+          label: 'Input Nilai PTS',
+          href: '/penilaian/pts',
+          icon: <NotePencil size={20} weight="duotone" aria-hidden="true" />,
+        },
+        {
+          label: 'Input Nilai UAS',
+          href: '/penilaian/uas',
+          icon: <FileText size={20} weight="duotone" aria-hidden="true" />,
+        },
+        {
+          label: 'Nilai Komponen',
+          href: '/penilaian/komponen',
+          icon: <ChartBar size={20} weight="duotone" aria-hidden="true" />,
+        },
+        {
+          label: 'Hasil TKA',
+          href: '/penilaian/tka',
+          icon: <CheckCircle size={20} weight="duotone" aria-hidden="true" />,
+        },
+      ],
+    },
+    {
+      section: 'Perwalian',
+      items: [
+        {
+          label: 'Wali Kelas',
+          href: '/wali-kelas',
+          icon: <ClipboardText size={20} weight="duotone" aria-hidden="true" />,
         },
       ],
     },
@@ -102,11 +146,7 @@ function SidebarContent({
         {
           label: 'Dashboard',
           href: '/',
-          icon: (
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
-            </svg>
-          ),
+          icon: <SquaresFour size={20} weight="duotone" aria-hidden="true" />,
         },
       ],
     },
@@ -117,21 +157,12 @@ function SidebarContent({
           label: 'Panel Admin SSO',
           href: `${portalHref.replace(/\/(guru|siswa|admin.*)?$/, '')}/admin/erapor/subjects`,
           external: true,
-          icon: (
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-            </svg>
-          ),
+          icon: <GearSix size={20} weight="duotone" aria-hidden="true" />,
         },
         {
           label: 'Rekapitulasi Nilai Walas',
           href: '/wali-kelas',
-          icon: (
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
-            </svg>
-          ),
+          icon: <ClipboardText size={20} weight="duotone" aria-hidden="true" />,
         },
       ],
     },
@@ -140,16 +171,23 @@ function SidebarContent({
   // Menu untuk KEPALA SEKOLAH
   const kepalaSekolahMenuSections = [
     {
+      section: 'Portal',
+      items: [
+        {
+          label: 'Dashboard Kepsek',
+          href: portalHref,
+          external: true,
+          icon: <House size={20} weight="duotone" aria-hidden="true" />,
+        },
+      ],
+    },
+    {
       section: 'Utama',
       items: [
         {
           label: 'Dashboard',
           href: '/',
-          icon: (
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
-            </svg>
-          ),
+          icon: <SquaresFour size={20} weight="duotone" aria-hidden="true" />,
         },
       ],
     },
@@ -160,11 +198,7 @@ function SidebarContent({
           key: 'supervisi',
           label: 'Monitoring & Pengesahan',
           href: '/admin/monitoring',
-          icon: (
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-            </svg>
-          ),
+          icon: <ShieldCheck size={20} weight="duotone" aria-hidden="true" />,
           subItems: [
             {
               label: 'Progres Nilai & Tenggat Guru',
@@ -186,11 +220,7 @@ function SidebarContent({
         {
           label: 'Rekap & Cetak Rapor',
           href: '/admin/rekap',
-          icon: (
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
-            </svg>
-          ),
+          icon: <Printer size={20} weight="duotone" aria-hidden="true" />,
         },
       ],
     },
@@ -207,24 +237,20 @@ function SidebarContent({
     <>
       {/* Mobile Backdrop Overlay */}
       {mobileOpen && (
-        <div
-          onClick={onCloseMobile}
-          className="fixed inset-0 bg-black/40 backdrop-blur-xs z-40 md:hidden animate-in fade-in"
-        />
+        <div onClick={onCloseMobile} className="sidebar-backdrop md:hidden" />
       )}
 
-      {/* Sidebar Container (Responsive: Drawer on mobile, fixed-width on desktop) */}
+      {/* Sidebar Container */}
       <aside
         data-collapsed={isCollapsed ? 'true' : 'false'}
-        className={`app-sidebar fixed md:sticky md:top-4 top-0 inset-y-0 left-0 z-50 md:z-30 w-72 md:w-[var(--sidebar-w)] bg-white text-slate-800 flex flex-col justify-between min-h-screen md:h-[calc(100vh-2rem)] md:min-h-0 shrink-0 select-none border-r border-slate-200 shadow-xl md:shadow-sm transition-transform duration-300 ease-in-out ${
+        className={`app-sidebar sidebar-panel fixed md:sticky md:top-4 top-0 inset-y-0 left-0 z-50 md:z-30 w-72 md:w-[var(--sidebar-w)] flex flex-col justify-between min-h-screen md:h-[calc(100vh-2rem)] md:min-h-0 shrink-0 select-none transition-transform duration-300 ease-in-out ${
           mobileOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'
         }`}
       >
-        {/* Top Header Branding dengan Logo Resmi */}
         <div className="overflow-y-auto flex-1">
-          <div className="px-4 py-3.5 border-b border-slate-100 flex items-center justify-between bg-gradient-to-r from-blue-50/50 to-white">
+          <div className="sidebar-brand">
             <div className="flex items-center gap-3 min-w-0">
-              <div className="w-10 h-10 rounded-lg bg-white p-1 shadow-sm border border-slate-200 flex items-center justify-center shrink-0">
+              <div className="sidebar-logo">
                 <Image
                   src="/image/new_logo_prambon.png"
                   alt="Logo SMP Negeri 1 Prambon"
@@ -235,26 +261,18 @@ function SidebarContent({
                 />
               </div>
               <div className={isCollapsed ? 'hidden' : 'min-w-0'}>
-                <h1 className="text-primary-500 font-bold text-sm tracking-tight leading-tight truncate">
-                  SMPN 1 PRAMBON
-                </h1>
-                <div className="flex items-center gap-1.5 mt-0.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-accent-500"></span>
-                  <p className="text-[11px] font-semibold text-slate-600 truncate">
-                    e-Rapor Spenspra
-                  </p>
-                </div>
+                <h1 className="sidebar-title truncate">SMPN 1 PRAMBON</h1>
+                <p className="sidebar-subtitle truncate">e-Rapor Spenspra</p>
               </div>
             </div>
 
-            {/* Tombol Tutup pada Layar Mobile */}
             <button
               type="button"
               onClick={onCloseMobile}
               aria-label="Tutup menu"
-              className="md:hidden p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+              className="sidebar-toggle md:hidden"
             >
-              ✕
+              <X size={20} weight="duotone" aria-hidden="true" />
             </button>
             <button
               type="button"
@@ -262,29 +280,22 @@ function SidebarContent({
               aria-label={isCollapsed ? 'Perbesar menu' : 'Perkecil menu'}
               aria-expanded={!isCollapsed}
               title={isCollapsed ? 'Perbesar menu' : 'Perkecil menu'}
-              className="hidden md:flex min-h-11 min-w-11 items-center justify-center rounded-full text-white/80 hover:bg-white/10 hover:text-white cursor-pointer"
+              className="sidebar-toggle hidden md:inline-flex"
             >
-              <svg
-                className={`h-4 w-4 transition-transform duration-200 ${isCollapsed ? 'rotate-180' : ''}`}
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
+              <CaretLeft
+                size={20}
+                weight="duotone"
                 aria-hidden="true"
-              >
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 19l-7-7 7-7" />
-              </svg>
+                className={`transition-transform duration-200 ${isCollapsed ? 'rotate-180' : ''}`}
+              />
             </button>
           </div>
 
           {/* Navigation Sections */}
-          <nav className="p-3 space-y-4">
+          <nav className="sidebar-nav">
             {menuSections.map((sec, idx) => (
               <div key={idx}>
-                {!isCollapsed && (
-                  <p className="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
-                    {sec.section}
-                  </p>
-                )}
+                {!isCollapsed && <p className="sidebar-section-label">{sec.section}</p>}
                 <div className="space-y-1">
                   {sec.items.map((item) => {
                     const hasSub = Array.isArray(item.subItems) && item.subItems.length > 0;
@@ -299,9 +310,11 @@ function SidebarContent({
                           onClick={onCloseMobile}
                           aria-label={isCollapsed ? item.label : undefined}
                           title={isCollapsed ? item.label : undefined}
-                          className="flex min-h-11 items-center gap-2.5 rounded-full px-3 py-2 text-xs font-medium text-slate-600 transition-all hover:bg-primary-50 hover:text-primary-700"
+                          className="sidebar-link"
                         >
-                          {item.icon}
+                          <span className="sidebar-link__icon" aria-hidden="true">
+                            {item.icon}
+                          </span>
                           {!isCollapsed && <span className="truncate">{item.label}</span>}
                         </a>
                       );
@@ -309,60 +322,41 @@ function SidebarContent({
 
                     if (hasSub) {
                       return (
-                        <div key={item.key || item.label} className="relative space-y-0.5">
-                          {/* Parent Button with Accordion Chevron */}
+                        <div key={item.key || item.label} className="relative space-y-1">
                           <button
                             type="button"
                             onClick={() => toggleSubMenu(item.key || item.label.toLowerCase())}
                             aria-label={isCollapsed ? item.label : undefined}
+                            aria-expanded={isOpen}
                             title={isCollapsed ? item.label : undefined}
-                            className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition-all group cursor-pointer ${
-                              active
-                                ? 'bg-primary-100 text-primary-700 font-bold'
-                                : 'text-slate-700 hover:text-primary-700 hover:bg-primary-50'
-                            }`}
+                            className={`sidebar-link ${active ? 'is-active' : ''}`}
                           >
-                            <div className="flex items-center gap-2.5 min-w-0">
-                              <span className={`shrink-0 transition-colors ${active ? 'text-primary-500' : 'text-slate-400 group-hover:text-primary-500'}`}>
-                                {item.icon}
-                              </span>
-                              {!isCollapsed && <span className="truncate">{item.label}</span>}
-                            </div>
-
-                            <svg
-                              className={`w-3.5 h-3.5 text-slate-400 transition-transform duration-200 shrink-0 ${
-                                isOpen ? 'rotate-180 text-slate-700' : ''
+                            <span className="sidebar-link__icon" aria-hidden="true">
+                              {item.icon}
+                            </span>
+                            {!isCollapsed && <span className="truncate">{item.label}</span>}
+                            <CaretDown
+                              size={14}
+                              weight="bold"
+                              aria-hidden="true"
+                              className={`sidebar-link__chevron transition-transform duration-200 ${
+                                isOpen ? 'rotate-180' : ''
                               } ${isCollapsed ? 'hidden' : ''}`}
-                              fill="none"
-                              stroke="currentColor"
-                              viewBox="0 0 24 24"
-                            >
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" />
-                            </svg>
+                            />
                           </button>
 
-                          {/* Sub-menu Dropdown List */}
                           {isOpen && (
-                            <div className={`${isCollapsed ? 'absolute left-full top-0 z-50 ml-2 w-56 rounded-2xl border border-white/15 bg-primary-900 p-2 shadow-xl' : 'ml-5 pl-2.5 border-l-2 border-primary-300'} space-y-1 py-1 animate-in fade-in duration-150`}>
+                            <div className={`sidebar-sublist ${isCollapsed ? 'is-flyout' : ''}`}>
                               {item.subItems.map((sub) => {
                                 const subActive = isSubItemActive(sub);
                                 return (
-                                  <Link
+                                  <SidebarSubItem
                                     key={sub.href}
+                                    label={sub.label}
                                     href={sub.href}
+                                    active={subActive}
                                     onClick={onCloseMobile}
-                                    aria-label={sub.label}
-                                    className={`flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs transition-colors ${
-                                      subActive
-                                        ? 'bg-primary-500 text-white font-bold shadow-2xs'
-                                        : 'text-slate-600 hover:text-primary-700 hover:bg-primary-50 font-medium'
-                                    }`}
-                                  >
-                                    <span className="truncate">{sub.label}</span>
-                                    {subActive && (
-                                      <span className="w-1.5 h-1.5 rounded-full bg-white shrink-0 ml-1.5" />
-                                    )}
-                                  </Link>
+                                  />
                                 );
                               })}
                             </div>
@@ -378,28 +372,16 @@ function SidebarContent({
                         onClick={onCloseMobile}
                         aria-label={isCollapsed ? item.label : undefined}
                         title={isCollapsed ? item.label : undefined}
-                        className={`flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition-all group ${
-                          active
-                            ? 'bg-primary-500 text-white font-semibold shadow-xs'
-                            : 'text-slate-600 hover:text-primary-700 hover:bg-primary-50'
-                        }`}
+                        className={`sidebar-link ${active ? 'is-active' : ''}`}
                       >
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <span
-                            className={`shrink-0 transition-colors ${
-                              active ? 'text-white' : 'text-slate-400 group-hover:text-primary-500'
-                            }`}
-                          >
-                            {item.icon}
-                          </span>
-                          {!isCollapsed && <span className="truncate">{item.label}</span>}
-                        </div>
+                        <span className="sidebar-link__icon" aria-hidden="true">
+                          {item.icon}
+                        </span>
+                        {!isCollapsed && <span className="truncate">{item.label}</span>}
                         {item.isWalasOnly && !isWalas && (
-                          <span className="shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 border border-slate-200/80 flex items-center gap-1">
-                            <svg className="w-2.5 h-2.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-                            </svg>
-                            Terkunci
+                          <span className="sidebar-lock ml-auto">
+                            <Lock size={12} weight="duotone" aria-hidden="true" />
+                            <span>Terkunci</span>
                           </span>
                         )}
                       </Link>

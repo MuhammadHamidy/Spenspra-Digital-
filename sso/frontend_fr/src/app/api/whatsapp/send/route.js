@@ -6,11 +6,7 @@ const WA_API_KEY = process.env.WA_API_KEY;
 
 export async function POST(request) {
   const authCheck = await verifyServerApiAuth(request, [
-    'SUPER_ADMIN',
     'ADMIN',
-    'ADMIN_RAPOR',
-    'ADMIN_PROKTOR',
-    'ADMIN_PERPUS',
     'PROKTOR',
     'GURU_PROKTOR',
     'KOORDINATOR_UAS',

@@ -18,6 +18,7 @@ import (
 	qrcode "github.com/skip2/go-qrcode"
 	"github.com/sso/sso-be/libraries/middleware"
 	"github.com/sso/sso-be/libraries/responses"
+	authdomain "github.com/sso/sso-be/sso/module/auth/domain"
 	"github.com/sso/sso-be/sso/module/school_people/domain"
 	"github.com/xuri/excelize/v2"
 )
@@ -41,14 +42,19 @@ func (h *Handler) invalidateListCache() {
 	h.cacheMu.Unlock()
 }
 
+// InvalidateListCache clears the in-memory people list cache after external mutations such as class promotion.
+func (h *Handler) InvalidateListCache() {
+	h.invalidateListCache()
+}
+
 func requirePeopleAdmin(c *fiber.Ctx) error {
 	role, _ := c.Locals("user_role").(string)
-	switch strings.ToUpper(strings.TrimSpace(role)) {
-	case "SUPER_ADMIN", "ADMIN", "ADMIN_RAPOR", "ADMIN_PERPUS", "ADMIN_PROKTOR", "ADMIN_ABSENSI":
+	username, _ := c.Locals("username").(string)
+	if strings.EqualFold(strings.TrimSpace(role), "ADMIN") &&
+		strings.EqualFold(strings.TrimSpace(username), authdomain.CentralAdminUsername) {
 		return c.Next()
-	default:
-		return c.Status(http.StatusForbidden).JSON(responses.Fail("FORBIDDEN", "akses ditolak: hanya administrator yang dapat mengubah data master civitas"))
 	}
+	return c.Status(http.StatusForbidden).JSON(responses.Fail("FORBIDDEN", "akses ditolak: hanya Admin Sekolah yang dapat mengubah data master civitas"))
 }
 
 func (h *Handler) RegisterRoutes(app *fiber.App, authMw *middleware.AuthorizationMiddleware) {
@@ -74,8 +80,37 @@ func (h *Handler) RegisterRoutes(app *fiber.App, authMw *middleware.Authorizatio
 		api.Post("/:id/revoke-barcode", h.Revoke)
 		api.Get("/:id/barcode", h.Barcode)
 	}
-	// Endpoint scanner QR perpustakaan kiosk tetap terbuka
+	// Endpoint scanner QR perpustakaan kiosk dan direktori nama guru publik (non-PII) tetap terbuka
 	app.Post("/api/barcode/resolve", h.Resolve)
+	app.Get("/api/public/teachers", h.ListPublicTeachers)
+}
+
+func (h *Handler) ListPublicTeachers(c *fiber.Ctx) error {
+	all, err := h.people.FindAll(c.Context(), "")
+	if err != nil {
+		return c.Status(http.StatusInternalServerError).JSON(responses.Fail("SYSTEM_ERROR", err.Error()))
+	}
+	type publicTeacher struct {
+		ID       string `json:"id"`
+		FullName string `json:"full_name"`
+	}
+	out := make([]publicTeacher, 0)
+	for _, p := range all {
+		if !p.IsActive || strings.TrimSpace(p.FullName) == "" {
+			continue
+		}
+		pt := strings.ToUpper(strings.TrimSpace(p.PersonType))
+		if pt == "GURU" || pt == "WALI_KELAS" || pt == "PENDIDIK" {
+			out = append(out, publicTeacher{
+				ID:       strings.TrimSpace(p.ID),
+				FullName: strings.TrimSpace(p.FullName),
+			})
+		}
+	}
+	sort.Slice(out, func(i, j int) bool {
+		return strings.ToLower(out[i].FullName) < strings.ToLower(out[j].FullName)
+	})
+	return c.Status(http.StatusOK).JSON(responses.Success(out, "Daftar direktori guru publik berhasil dimuat"))
 }
 
 func (h *Handler) List(c *fiber.Ctx) error {
@@ -86,6 +121,7 @@ func (h *Handler) List(c *fiber.Ctx) error {
 		if entry, ok := h.cache[key]; ok && now.Before(entry.expiresAt) && len(entry.payload) > 0 {
 			h.cacheMu.RUnlock()
 			c.Set(fiber.HeaderContentType, fiber.MIMEApplicationJSONCharsetUTF8)
+			c.Set("Cache-Control", "no-store")
 			return c.Status(http.StatusOK).Send(entry.payload)
 		}
 	}
@@ -96,6 +132,7 @@ func (h *Handler) List(c *fiber.Ctx) error {
 		return c.Status(500).JSON(responses.Fail("SYSTEM_ERROR", err.Error()))
 	}
 	respObj := responses.Success(result, "Data master berhasil dimuat")
+	c.Set("Cache-Control", "no-store")
 	if rawBytes, mErr := json.Marshal(respObj); mErr == nil {
 		h.cacheMu.Lock()
 		if h.cache == nil {

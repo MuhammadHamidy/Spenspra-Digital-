@@ -289,6 +289,7 @@ type Repository interface {
 	GetSummary(ctx context.Context, kkm float64) (*AcademicSummary, error)
 	GetDeadlines(ctx context.Context) ([]*GradeDeadline, error)
 	SaveDeadline(ctx context.Context, dl *GradeDeadline) error
+	DeleteDeadline(ctx context.Context, id string) error
 
 	// Kunci Nilai & Log
 	GetLock(ctx context.Context, className, subjectCode, assessmentType, academicYear, semester string) (*GradeLock, error)
@@ -320,6 +321,7 @@ type UseCase interface {
 	GetSummary(ctx context.Context, kkm ...float64) (*AcademicSummary, error)
 	GetDeadlines(ctx context.Context) ([]*GradeDeadline, error)
 	SaveDeadline(ctx context.Context, dl *GradeDeadline) error
+	DeleteDeadline(ctx context.Context, id string) error
 
 	// Kunci Nilai & Log
 	GetLock(ctx context.Context, className, subjectCode, assessmentType, academicYear, semester string) (*GradeLock, error)

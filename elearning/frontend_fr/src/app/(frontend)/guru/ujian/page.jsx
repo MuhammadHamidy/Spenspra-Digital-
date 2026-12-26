@@ -2,15 +2,50 @@
 
 import React, { useState, useEffect, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import Card from '@/components/Card';
-import Button from '@/components/Button';
+import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
+  ArrowsClockwise,
+  ArrowsLeftRight,
+  BookOpen,
+  Books,
+  CalendarBlank,
+  CaretDown,
+  CaretUp,
+  Check,
+  CheckCircle,
+  CheckSquare,
+  ClipboardText,
+  Clock,
+  Eye,
+  FileText,
+  GraduationCap,
+  Image as ImageIcon,
+  Info,
+  Lightbulb,
+  LinkSimple,
+  LockKey,
+  MagnifyingGlass,
+  Medal,
+  PencilSimple,
+  Play,
+  Plus,
+  RadioButton,
+  Sparkle,
+  Trash,
+  UploadSimple,
+  Warning,
+  X,
+  XCircle,
+} from '@phosphor-icons/react';
+import { Badge, Button, PageHeader, Panel, StatCard, Tile } from '@/components/ui';
 import Input from '@/components/Input';
 import Modal from '@/components/Modal';
-import StatusBadge from '@/components/StatusBadge';
 import ConfirmModal from '@/components/ConfirmModal';
-import AppIcon from '@/components/AppIcon';
 import MathText from '@/components/MathText';
-import { elearningApi, generateRandomPin } from '@/lib/elearningApi';
+import { elearningApi, generateRandomPin, normalizeClassCode } from '@/lib/elearningApi';
 import { tokenStorage } from '@/lib/common/tokenStorage';
 import {
   categoryToChannel,
@@ -23,7 +58,6 @@ import mammoth from 'mammoth';
 import JSZip from 'jszip';
 import {
   StudentPreviewModal,
-  StudentQuestionView,
   getQuestionIssues,
   getTypeMeta,
 } from '@/components/exam/StudentQuestionPreview';
@@ -51,18 +85,20 @@ const MATH_SYMBOLS = [
 
 function MathSymbolToolbar({ onInsert, label = 'Simbol matematika', compact = false }) {
   return (
-    <div className={`flex flex-wrap items-center gap-1 ${compact ? 'pl-11 pt-1' : 'rounded-lg border border-slate-200 bg-slate-50 p-2'}`}>
-      {!compact && <span className="mr-1 text-[10px] font-bold text-slate-500">{label}:</span>}
+    <div className={compact ? 'flex flex-wrap items-center gap-1 pl-11 pt-1' : 'kv-panel !flex-row flex-wrap items-center gap-1 !p-2.5'}>
+      {!compact && <span className="hint mr-1">{label}:</span>}
       {MATH_SYMBOLS.map((symbol) => (
-        <button
+        <Button
           key={symbol}
           type="button"
+          variant="secondary"
+          size="sm"
           onClick={() => onInsert(symbol)}
-          className="min-w-7 rounded border border-slate-200 bg-white px-1.5 py-1 text-xs font-semibold text-slate-700 hover:border-primary-300 hover:bg-primary-50"
+          className="min-w-7 px-2"
           title={`Tambahkan ${symbol}`}
         >
           {symbol}
-        </button>
+        </Button>
       ))}
     </div>
   );
@@ -77,7 +113,7 @@ function isAnswerColor(hexOrName) {
     const r = parseInt(s.slice(0, 2), 16);
     const g = parseInt(s.slice(2, 4), 16);
     const b = parseInt(s.slice(4, 6), 16);
-    // Warna merah dominan (termasuk merah tua/maroon #800000, #990000, #C00000, #EE0000, #FF0000, #ED1C24)
+    // Warna merah dominan (termasuk merah tua/maroon)
     if (r >= 140 && g < 120 && b < 120) return true;
     if (r >= 100 && r > g * 1.45 && r > b * 1.45) return true;
     // Warna hijau dominan
@@ -112,7 +148,7 @@ async function compressImageBase64(base64Uri, maxWidth = 960, quality = 0.78) {
         const ctx = canvas.getContext('2d');
         if (!ctx) return resolve(base64Uri);
         // Latar putih agar diagram PNG transparan dari Word tidak menjadi hitam pekat saat disimpan sebagai JPEG
-        ctx.fillStyle = '#FFFFFF';
+        ctx.fillStyle = 'white';
         ctx.fillRect(0, 0, width, height);
         ctx.drawImage(img, 0, 0, width, height);
         const compressed = canvas.toDataURL('image/jpeg', quality);
@@ -1950,10 +1986,10 @@ function TeacherExamsManagementContent() {
       return cName === target || cCode === target || cName.includes(target);
     });
     if (matched.length === 0) return classes;
-    const classCodes = new Set(matched.map((m) => String(m.class_code || '').replace(/^Kelas\s*/i, '').trim().toUpperCase()));
+    const classCodes = new Set(matched.map((m) => normalizeClassCode(m.class_code || '')));
     const filtered = classes.filter((c) => {
-      const clean = String(c.name || '').replace(/^Kelas\s*/i, '').trim().toUpperCase();
-      return classCodes.has(clean);
+      const clean = normalizeClassCode(c.name || '');
+      return clean && classCodes.has(clean);
     });
     return filtered.length > 0 ? filtered : classes;
   };
@@ -3043,172 +3079,198 @@ function TeacherExamsManagementContent() {
   if (activeQuestionEditorExam) {
     const mcqCount = examQuestions.filter((q) => q.type !== 'ESSAY').length;
     const essayCount = examQuestions.filter((q) => q.type === 'ESSAY').length;
+    const totalPoints = examQuestions.reduce((sum, q) => sum + (Number(q.points) || 10), 0);
 
     return (
-      <div className="space-y-6 max-w-7xl mx-auto pb-12 animate-in fade-in duration-200">
-        {/* Top Sticky Header */}
-        <div className="bg-white p-4 sm:p-5 rounded-2xl border border-neutral-200 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="flex items-start sm:items-center gap-3">
-            <button
+      <div className="page">
+        {/* Top Page Header */}
+        <PageHeader
+          backAction={
+            <Button
               type="button"
+              variant="secondary"
+              size="sm"
               onClick={handleCloseQuestionEditor}
-              className="p-2.5 rounded-xl border border-neutral-200 bg-neutral-50 hover:bg-neutral-100 text-neutral-700 font-bold text-xs flex items-center gap-1.5 transition-all hover:-translate-x-0.5 cursor-pointer shrink-0"
+              startIcon={<ArrowLeft size={16} weight="duotone" aria-hidden="true" />}
               title="Kembali ke Daftar Ujian (Esc)"
             >
-              <AppIcon name="arrow-left" color="grey" size={14} />
-              <span className="hidden sm:inline">Daftar Ujian</span>
-            </button>
-            <div className="space-y-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-base sm:text-xl font-bold text-neutral-900 tracking-tight">
-                  Kelola Butir Soal: {activeQuestionEditorExam.title}
-                </h1>
-                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-primary-50 text-primary-700 border border-primary-200">
-                  {activeQuestionEditorExam.subject || activeQuestionEditorExam.course_name || 'Mata Pelajaran'}
-                </span>
-              </div>
-              <div className="flex flex-wrap items-center gap-2 text-[11px] text-neutral-500 font-medium">
-                <span className="bg-neutral-100 px-2 py-0.5 rounded font-semibold text-neutral-700">
-                  Kelas {activeQuestionEditorExam.className || activeQuestionEditorExam.class_code || 'Semua'}
-                </span>
-                <span className="bg-amber-50 border border-amber-200 px-2 py-0.5 rounded font-mono font-bold text-amber-800">
-                  Token: {activeQuestionEditorExam.token}
-                </span>
-                <span className="inline-flex items-center gap-1 text-neutral-500">
-                  <AppIcon name="timer" color="grey" size={13} />
-                  {activeQuestionEditorExam.durationMinutes || activeQuestionEditorExam.duration_minutes || 60} Menit
-                </span>
-                <span>•</span>
-                <span className="text-neutral-700 font-semibold">{examQuestions.length} Butir Soal ({mcqCount} Objektif, {essayCount} Esai)</span>
-              </div>
-            </div>
-          </div>
+              Daftar Ujian
+            </Button>
+          }
+          badge={activeQuestionEditorExam.subject || activeQuestionEditorExam.course_name || 'Mata Pelajaran'}
+          category="ujian"
+          metaBadges={[
+            {
+              label: `Kelas ${activeQuestionEditorExam.className || activeQuestionEditorExam.class_code || 'Semua'}`,
+              tone: 'info',
+            },
+            {
+              label: `Token: ${activeQuestionEditorExam.token}`,
+              tone: 'warning',
+            },
+            {
+              label: `${activeQuestionEditorExam.durationMinutes || activeQuestionEditorExam.duration_minutes || 60} Menit`,
+              tone: 'primary',
+            },
+          ]}
+          title={`Kelola Butir Soal: ${activeQuestionEditorExam.title}`}
+          keyword={activeQuestionEditorExam.title}
+          subtitle={`${examQuestions.length} Butir Soal (${mcqCount} Objektif, ${essayCount} Esai) • Total ${totalPoints} Poin`}
+          actions={
+            <>
+              {examQuestions.length > 0 && (
+                <>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() =>
+                      setStudentPreview({
+                        isOpen: true,
+                        questions: examQuestions,
+                        index: 0,
+                        subtitle: `${activeQuestionEditorExam.title} • Total ${examQuestions.length} Butir Soal`,
+                      })
+                    }
+                    startIcon={<Eye size={16} weight="duotone" aria-hidden="true" />}
+                    title="Buka simulasi layar ujian siswa"
+                  >
+                    Preview Siswa
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={handleSaveAllQuestions}
+                    loading={isSavingQuestion}
+                    startIcon={<ArrowsClockwise size={16} weight="duotone" aria-hidden="true" />}
+                  >
+                    Simpan ke Server ({examQuestions.length} Soal)
+                  </Button>
+                </>
+              )}
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  setDocxImported(null);
+                  setDocxFileName('');
+                  setIsImportOpen(true);
+                }}
+                startIcon={<UploadSimple size={16} weight="duotone" aria-hidden="true" />}
+              >
+                Impor Soal Word/Teks
+              </Button>
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={handleCloseQuestionEditor}
+                startIcon={<Check size={16} weight="duotone" aria-hidden="true" />}
+              >
+                Selesai &amp; Kembali
+              </Button>
+            </>
+          }
+        />
 
-          <div className="flex items-center gap-2 self-end md:self-center">
-            {examQuestions.length > 0 && (
-              <>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() =>
-                    setStudentPreview({
-                      isOpen: true,
-                      questions: examQuestions,
-                      index: 0,
-                      subtitle: `${activeQuestionEditorExam.title} • Total ${examQuestions.length} Butir Soal`,
-                    })
-                  }
-                  className="cursor-pointer font-bold border-primary-300 bg-primary-50 text-primary-700 hover:bg-primary-100 flex items-center gap-1.5"
-                  title="Buka simulasi layar ujian siswa"
-                >
-                  <AppIcon name="survey" color="purple" size={14} />
-                  <span>Preview Siswa</span>
-                </Button>
-                <Button
-                  variant="primary"
-                  size="sm"
-                  onClick={handleSaveAllQuestions}
-                  loading={isSavingQuestion}
-                  className="cursor-pointer font-bold shadow-xs bg-emerald-600 hover:bg-emerald-700 text-white flex items-center gap-1.5"
-                >
-                  <AppIcon name="sync" color="white" size={14} />
-                  <span>Simpan ke Server ({examQuestions.length} Soal)</span>
-                </Button>
-              </>
-            )}
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                setDocxImported(null);
-                setDocxFileName('');
-                setIsImportOpen(true);
-              }}
-              className="cursor-pointer font-bold flex items-center gap-1.5"
-            >
-              <AppIcon name="upload" color="blue" size={14} />
-              <span>Impor Soal Word/Teks</span>
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleCloseQuestionEditor}
-              className="cursor-pointer font-bold flex items-center gap-1.5"
-            >
-              <AppIcon name="tick" color="grey" size={14} />
-              <span>Selesai & Kembali</span>
-            </Button>
-          </div>
-        </div>
+        {/* Ringkasan Statistik Butir Soal */}
+        <section className="stats-grid" aria-label="Ringkasan butir soal">
+          <StatCard
+            label="Total Butir Soal"
+            value={examQuestions.length}
+            hint="Seluruh soal tersimpan"
+            tone="primary"
+            icon={<ClipboardText size={24} weight="duotone" aria-hidden="true" />}
+          />
+          <StatCard
+            label="Soal Objektif"
+            value={mcqCount}
+            hint="PG, PGK, B/S & Menjodohkan"
+            tone="info"
+            icon={<CheckSquare size={24} weight="duotone" aria-hidden="true" />}
+          />
+          <StatCard
+            label="Soal Esai / Uraian"
+            value={essayCount}
+            hint="Dikoreksi dengan rubrik"
+            tone="warning"
+            icon={<PencilSimple size={24} weight="duotone" aria-hidden="true" />}
+          />
+          <StatCard
+            label="Total Bobot Poin"
+            value={totalPoints}
+            hint="Akumulasi skor maksimal"
+            tone="success"
+            icon={<Medal size={24} weight="duotone" aria-hidden="true" />}
+          />
+        </section>
 
         {/* Studio: form dan daftar soal menggunakan lebar penuh agar mudah diedit */}
         <div className="space-y-6">
           {/* LEFT COLUMN: Input Form */}
           <div className="space-y-5">
-            <Card className="border border-neutral-200 bg-white shadow-xs p-5 sm:p-6 space-y-5">
-              <div className="flex items-center justify-between pb-3 border-b border-neutral-100">
-                <div className="flex items-center gap-2">
-                  <span className={`w-7 h-7 rounded-lg flex items-center justify-center font-bold text-xs ${
-                    editingQuestionId ? 'bg-amber-600 text-white' : 'bg-primary-600 text-white'
-                  }`}>
-                    {editingQuestionId ? <AppIcon name="edit" color="white" size={14} /> : `#${examQuestions.length + 1}`}
-                  </span>
-                  <div>
-                    <h2 className="text-sm sm:text-base font-bold text-neutral-900">
-                      {editingQuestionId ? 'Edit Butir Soal' : 'Form Input Butir Soal Baru'}
-                    </h2>
-                    <p className="text-[11px] text-neutral-500">
-                      {editingQuestionId ? 'Ubah konten soal, opsi jawaban, atau bobot nilai di bawah ini.' : 'Tentukan tipe soal (Pilihan Ganda atau Esai), lalu lengkapi pertanyaan di bawah.'}
-                    </p>
-                  </div>
-                </div>
-
-                {saveSuccessMsg && (
-                  <span className="text-xs font-bold text-success-700 bg-success-50 border border-success-200 px-2.5 py-1 rounded-lg animate-in fade-in flex items-center gap-1">
-                    <AppIcon name="circle-tick" color="green" size={14} />
-                    {saveSuccessMsg}
-                  </span>
-                )}
-              </div>
-
+            <Panel
+              icon={
+                editingQuestionId ? (
+                  <PencilSimple size={20} weight="duotone" aria-hidden="true" />
+                ) : (
+                  <Plus size={20} weight="duotone" aria-hidden="true" />
+                )
+              }
+              title={editingQuestionId ? 'Edit Butir Soal' : 'Form Input Butir Soal Baru'}
+              subtitle={
+                editingQuestionId
+                  ? 'Ubah konten soal, opsi jawaban, atau bobot nilai di bawah ini.'
+                  : 'Tentukan tipe soal (Pilihan Ganda atau Esai), lalu lengkapi pertanyaan di bawah.'
+              }
+              badges={
+                <>
+                  <Badge tone={editingQuestionId ? 'warning' : 'primary'}>
+                    {editingQuestionId ? 'Mode Edit' : `#${examQuestions.length + 1}`}
+                  </Badge>
+                  {saveSuccessMsg && (
+                    <Badge tone="success">
+                      <CheckCircle size={14} weight="duotone" aria-hidden="true" />
+                      {saveSuccessMsg}
+                    </Badge>
+                  )}
+                </>
+              }
+              className="space-y-5"
+            >
               <form onSubmit={handleAddQuestion} className="space-y-4">
                 {/* 1. Tipe Soal (Segmented Toggle 5 Variasi Soal) */}
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-neutral-800">Pilih Variasi Tipe Soal:</label>
+                <div className="field">
+                  <label className="label">Pilih Variasi Tipe Soal:</label>
                   <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
                     {[
-                      { key: 'MCQ', iconName: 'radio-button-active', badge: 'PG', title: 'Pilihan Ganda', desc: '1 Kunci Benar' },
-                      { key: 'COMPLEX_MCQ', iconName: 'checkbox', badge: 'PGK', title: 'PG Kompleks', desc: 'Banyak Kunci Benar' },
-                      { key: 'TRUE_FALSE', iconName: 'survey', badge: 'B/S', title: 'Benar / Salah', desc: 'Pernyataan Logis' },
-                      { key: 'MATCHING', iconName: 'link', badge: 'Jodoh', title: 'Pencocokan', desc: 'Menjodohkan' },
-                      { key: 'ESSAY', iconName: 'edit', badge: 'Esai', title: 'Soal Uraian', desc: 'Jawaban Bebas' },
+                      { key: 'MCQ', tone: 'primary', badge: 'PG', title: 'Pilihan Ganda', desc: '1 Kunci Benar', Icon: RadioButton },
+                      { key: 'COMPLEX_MCQ', tone: 'info', badge: 'PGK', title: 'PG Kompleks', desc: 'Banyak Kunci Benar', Icon: CheckSquare },
+                      { key: 'TRUE_FALSE', tone: 'success', badge: 'B/S', title: 'Benar / Salah', desc: 'Pernyataan Logis', Icon: ClipboardText },
+                      { key: 'MATCHING', tone: 'primary', badge: 'Jodoh', title: 'Pencocokan', desc: 'Menjodohkan', Icon: LinkSimple },
+                      { key: 'ESSAY', tone: 'warning', badge: 'Esai', title: 'Soal Uraian', desc: 'Jawaban Bebas', Icon: PencilSimple },
                     ].map((t) => {
                       const isSel = newQuestionType === t.key;
+                      const TypeIcon = t.Icon;
                       return (
-                        <button
+                        <Tile
                           key={t.key}
-                          type="button"
+                          tone={t.tone}
                           onClick={() => setNewQuestionType(t.key)}
-                          className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between ${
-                            isSel
-                              ? 'border-primary-500 bg-primary-50/80 ring-2 ring-primary-500/20 text-primary-950 font-medium shadow-xs'
-                              : 'border-neutral-200 bg-white hover:bg-neutral-50 text-neutral-600'
-                          }`}
+                          className={`flex flex-col justify-between gap-2 !p-3.5 ${isSel ? 'ring-2 ring-[var(--primary)]' : ''}`}
                         >
-                          <div className="flex items-center justify-between w-full mb-1">
-                            <AppIcon name={t.iconName} color={isSel ? 'blue' : 'grey'} size={18} />
-                            <span className={`text-[10px] font-bold px-1.5 py-0.2 rounded ${
-                              isSel ? 'bg-primary-600 text-white' : 'bg-neutral-100 text-neutral-600'
-                            }`}>
-                              {t.badge}
+                          <div className="flex items-center justify-between w-full">
+                            <span className="tile__icon !w-8 !h-8">
+                              <TypeIcon size={18} weight="duotone" aria-hidden="true" />
                             </span>
+                            <Badge tone={t.tone}>
+                              {isSel ? `${t.badge} · Aktif` : t.badge}
+                            </Badge>
                           </div>
                           <div>
-                            <p className="font-bold text-xs text-neutral-900 leading-tight">{t.title}</p>
-                            <p className="text-[10px] text-neutral-500 mt-0.5">{t.desc}</p>
+                            <p className="list-title m-0">{t.title}</p>
+                            <p className="list-meta mt-0.5 m-0">{t.desc}</p>
                           </div>
-                        </button>
+                        </Tile>
                       );
                     })}
                   </div>
@@ -3216,102 +3278,97 @@ function TeacherExamsManagementContent() {
 
                 {/* 2. Optional Toolbar Buttons (Wacana Stimulus & Gambar) */}
                 <div className="pt-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-[11px] font-bold text-neutral-500 mr-1">Elemen Tambahan:</span>
-                    <button
+                  <div className="toolbar">
+                    <span className="label mr-1">Elemen Tambahan:</span>
+                    <Button
                       type="button"
+                      variant={isStimulusOpen || stimulusText ? 'secondary' : 'ghost'}
+                      size="sm"
                       onClick={() => setIsStimulusOpen((prev) => !prev)}
-                      className={`text-xs font-semibold px-3 py-1.5 rounded-lg border transition-all flex items-center gap-1.5 cursor-pointer ${
-                        isStimulusOpen || stimulusText
-                          ? 'bg-amber-50 text-amber-900 border-amber-300 font-bold shadow-2xs'
-                          : 'bg-white text-neutral-600 border-neutral-300 hover:bg-neutral-50'
-                      }`}
+                      startIcon={<FileText size={16} weight="duotone" aria-hidden="true" />}
                     >
-                      <AppIcon name="file" color={isStimulusOpen || stimulusText ? 'yellow' : 'grey'} size={14} />
-                      <span>{isStimulusOpen || stimulusText ? 'Wacana / Teks Kasus (Aktif)' : '+ Tambah Wacana / Teks Kasus'}</span>
-                    </button>
+                      {isStimulusOpen || stimulusText ? 'Wacana / Teks Kasus (Aktif)' : '+ Tambah Wacana / Teks Kasus'}
+                    </Button>
 
-                    <button
+                    <Button
                       type="button"
+                      variant={isImageOpen || imageUrl ? 'secondary' : 'ghost'}
+                      size="sm"
                       onClick={() => setIsImageOpen((prev) => !prev)}
-                      className={`text-xs font-semibold px-3 py-1.5 rounded-lg border transition-all flex items-center gap-1.5 cursor-pointer ${
-                        isImageOpen || imageUrl
-                          ? 'bg-sky-50 text-sky-900 border-sky-300 font-bold shadow-2xs'
-                          : 'bg-white text-neutral-600 border-neutral-300 hover:bg-neutral-50'
-                      }`}
+                      startIcon={<ImageIcon size={16} weight="duotone" aria-hidden="true" />}
                     >
-                      <AppIcon name="camera" color={isImageOpen || imageUrl ? 'blue' : 'grey'} size={14} />
-                      <span>{isImageOpen || imageUrl ? 'Gambar Soal (Aktif)' : '+ Tambah Gambar / Diagram'}</span>
-                    </button>
+                      {isImageOpen || imageUrl ? 'Gambar Soal (Aktif)' : '+ Tambah Gambar / Diagram'}
+                    </Button>
                   </div>
                 </div>
 
                 {/* Optional Box 1: Wacana / Teks Kasus / Stimulus */}
                 {(isStimulusOpen || stimulusText) && (
-                  <div className="p-3.5 rounded-xl bg-amber-50/60 border border-amber-200/90 space-y-2 animate-in fade-in duration-150">
-                    <div className="flex items-center justify-between">
-                      <label className="text-xs font-bold text-amber-900 flex items-center gap-1.5">
-                        <AppIcon name="file" color="yellow" size={14} />
+                  <Tile tone="warning" className="space-y-2 !p-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <label className="label flex items-center gap-1.5">
+                        <FileText size={16} weight="duotone" aria-hidden="true" />
                         <span>Wacana / Stimulus Kasus / Cuplikan Kode / Bacaan</span>
                       </label>
-                      <button
+                      <Button
                         type="button"
+                        variant="ghost"
+                        size="sm"
                         onClick={() => {
                           setStimulusText('');
                           setIsStimulusOpen(false);
                         }}
-                        className="text-[11px] text-danger-600 hover:text-danger-700 font-bold hover:underline cursor-pointer flex items-center gap-1"
+                        startIcon={<XCircle size={14} weight="duotone" aria-hidden="true" />}
                       >
-                        <AppIcon name="close-cancel" color="red" size={12} />
-                        <span>Hapus Wacana</span>
-                      </button>
+                        Hapus Wacana
+                      </Button>
                     </div>
                     <textarea
                       rows={4}
                       placeholder="Tuliskan teks wacana, studi kasus, atau cuplikan kode di sini...&#10;Contoh: Denda Keterlambatan Buku Perpustakaan&#10;Perpustakaan SMPN 1 Prambon menerapkan aturan denda Rp 500 per hari..."
                       value={stimulusText}
                       onChange={(e) => setStimulusText(e.target.value)}
-                      className="w-full text-xs p-3 rounded-lg border border-amber-300 bg-white font-mono leading-relaxed focus:outline-hidden focus:ring-2 focus:ring-amber-400"
+                      className="textarea"
                     />
-                    <p className="text-[10px] text-amber-700">
+                    <p className="hint m-0">
                       Wacana ini akan tampil di bagian atas pertanyaan sebagai bahan acuan siswa.
                     </p>
-                  </div>
+                  </Tile>
                 )}
 
                 {/* Optional Box 2: Gambar / Diagram / Grafik */}
                 {(isImageOpen || imageUrl) && (
-                  <div className="p-3.5 rounded-xl bg-sky-50/60 border border-sky-200/90 space-y-2 animate-in fade-in duration-150">
-                    <div className="flex items-center justify-between">
-                      <label className="text-xs font-bold text-sky-900 flex items-center gap-1.5">
-                        <AppIcon name="camera" color="blue" size={14} />
+                  <Tile tone="info" className="space-y-2 !p-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <label className="label flex items-center gap-1.5">
+                        <ImageIcon size={16} weight="duotone" aria-hidden="true" />
                         <span>Gambar / Diagram / Flowchart Pendukung Soal</span>
                       </label>
-                      <button
+                      <Button
                         type="button"
+                        variant="ghost"
+                        size="sm"
                         onClick={() => {
                           setImageUrl('');
                           setIsImageOpen(false);
                         }}
-                        className="text-[11px] text-danger-600 hover:text-danger-700 font-bold hover:underline cursor-pointer flex items-center gap-1"
+                        startIcon={<XCircle size={14} weight="duotone" aria-hidden="true" />}
                       >
-                        <AppIcon name="close-cancel" color="red" size={12} />
-                        <span>Hapus Gambar</span>
-                      </button>
+                        Hapus Gambar
+                      </Button>
                     </div>
                     <div className="flex flex-col sm:flex-row gap-2">
                       <input
                         type="file"
                         accept="image/*"
                         onChange={handleImageUpload}
-                        className="text-xs text-neutral-500 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-sky-100 file:text-sky-800 hover:file:bg-sky-200 cursor-pointer"
+                        className="input cursor-pointer"
                       />
                       <Input
                         type="text"
                         placeholder="Atau tempel URL gambar langsung (https://...)"
                         value={imageUrl}
                         onChange={(e) => setImageUrl(e.target.value)}
-                        className="text-xs bg-white"
                       />
                     </div>
                     {imageUrl && (
@@ -3319,20 +3376,20 @@ function TeacherExamsManagementContent() {
                         <img
                           src={imageUrl}
                           alt="Preview Gambar Soal"
-                          className="max-h-48 rounded-lg border border-sky-200 object-contain bg-white p-1.5 shadow-2xs"
+                          className="max-h-48 object-contain"
                         />
                       </div>
                     )}
-                  </div>
+                  </Tile>
                 )}
 
                 {/* 3. Teks Pertanyaan Utama */}
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <label className="text-xs font-bold text-neutral-800">
-                      Teks Pertanyaan Soal <span className="text-danger-600">*</span>
+                <div className="field">
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="label required">
+                      Teks Pertanyaan Soal
                     </label>
-                    <span className="text-[11px] text-neutral-400">
+                    <span className="hint">
                       {newQuestionType === 'ESSAY' ? 'Mendukung sub-soal poin a, b, c' : 'Pertanyaan utama'}
                     </span>
                   </div>
@@ -3351,23 +3408,23 @@ function TeacherExamsManagementContent() {
                     }
                     value={newQuestionText}
                     onChange={(e) => setNewQuestionText(e.target.value)}
-                    className="w-full text-xs sm:text-sm p-3.5 rounded-xl border border-neutral-300 bg-white font-sans leading-relaxed focus:outline-hidden focus:border-primary-500 focus:ring-2 focus:ring-primary-500/20"
+                    className="textarea"
                     required
                   />
                   <MathSymbolToolbar
                     onInsert={(symbol) => setNewQuestionText((current) => `${current}${symbol}`)}
                   />
-                  <p className="text-[10px] text-slate-400">Simbol lain dapat langsung ditempel dari Word atau ditulis sebagai teks LaTeX/Unicode.</p>
+                  <p className="hint">Simbol lain dapat langsung ditempel dari Word atau ditulis sebagai teks LaTeX/Unicode.</p>
                 </div>
 
                 {/* 4A. Form Khusus Pilihan Ganda Tunggal: Opsi A, B, C, D & 1 Kunci */}
                 {newQuestionType === 'MCQ' && (
-                  <div className="p-4 rounded-xl bg-neutral-50/80 border border-neutral-200 space-y-3">
+                  <div className="kv-panel space-y-3">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
-                      <label className="text-xs font-bold text-neutral-800">
-                        Opsi Pilihan Jawaban & Tentukan Kunci Jawaban Benar:
+                      <label className="label">
+                        Opsi Pilihan Jawaban &amp; Tentukan Kunci Jawaban Benar:
                       </label>
-                      <span className="text-[11px] text-neutral-500 font-medium">
+                      <span className="hint">
                         Klik tombol huruf untuk memilih 1 kunci benar
                       </span>
                     </div>
@@ -3382,35 +3439,40 @@ function TeacherExamsManagementContent() {
                       ].map((opt) => {
                         const isCorrect = correctOption === opt.key;
                         return (
-                          <div
+                          <Tile
                             key={opt.key}
-                            className={`flex flex-wrap items-center gap-2 p-2 rounded-xl border transition-all ${
-                              isCorrect
-                                ? 'bg-success-50/70 border-success-400 ring-1 ring-success-400'
-                                : 'bg-white border-neutral-300'
-                            }`}
+                            tone={isCorrect ? 'success' : 'primary'}
+                            className="space-y-2 !p-3.5"
                           >
-                            <button
-                              type="button"
-                              onClick={() => setCorrectOption(opt.key)}
-                              className={`w-9 h-9 rounded-lg font-bold text-xs flex items-center justify-center shrink-0 transition-all cursor-pointer ${
-                                isCorrect
-                                  ? 'bg-success-600 text-white shadow-2xs'
-                                  : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
-                              }`}
-                              title={`Pilih ${opt.key} sebagai Kunci Jawaban Benar`}
-                            >
-                              {opt.key}
-                            </button>
+                            <div className="flex flex-wrap items-center gap-2 w-full">
+                              <Button
+                                type="button"
+                                variant={isCorrect ? 'primary' : 'secondary'}
+                                size="sm"
+                                onClick={() => setCorrectOption(opt.key)}
+                                className="btn-icon shrink-0"
+                                title={`Pilih ${opt.key} sebagai Kunci Jawaban Benar`}
+                              >
+                                {opt.key}
+                              </Button>
 
-                            <input
-                              type="text"
-                              placeholder={`Teks Jawaban Opsi ${opt.key}${opt.optional ? ' (Opsional)...' : '...'}`}
-                              value={opt.value}
-                              onChange={(e) => opt.setter(e.target.value)}
-                              className="min-w-45 flex-1 text-xs bg-transparent border-0 focus:outline-hidden p-1 font-medium text-neutral-800"
-                              required={!opt.optional && !opt.image}
-                            />
+                              <input
+                                type="text"
+                                placeholder={`Teks Jawaban Opsi ${opt.key}${opt.optional ? ' (Opsional)...' : '...'}`}
+                                value={opt.value}
+                                onChange={(e) => opt.setter(e.target.value)}
+                                className="input min-w-45 flex-1"
+                                required={!opt.optional && !opt.image}
+                              />
+
+                              {isCorrect && (
+                                <Badge tone="success" className="shrink-0">
+                                  <Check size={12} weight="duotone" aria-hidden="true" />
+                                  <span>KUNCI BENAR</span>
+                                </Badge>
+                              )}
+                            </div>
+
                             <MathSymbolToolbar
                               compact
                               onInsert={(symbol) => opt.setter((current) => `${current || ''}${symbol}`)}
@@ -3421,64 +3483,70 @@ function TeacherExamsManagementContent() {
                                 value={opt.image || ''}
                                 onChange={(e) => opt.imageSetter(e.target.value)}
                                 placeholder={`URL gambar opsi ${opt.key} (opsional)`}
-                                className="min-w-0 flex-1 rounded-md border border-sky-200 bg-sky-50 px-2 py-1.5 text-[10px] text-sky-900 outline-none focus:border-sky-500"
+                                className="input min-w-0 flex-1"
                               />
-                              <label className="cursor-pointer rounded-md border border-sky-200 bg-white px-2 py-1.5 text-[10px] font-semibold text-sky-700 hover:bg-sky-50">
+                              <Button
+                                type="button"
+                                variant="secondary"
+                                size="sm"
+                                onClick={() => document.getElementById(`opt-img-mcq-${opt.key}`)?.click()}
+                                startIcon={<UploadSimple size={14} weight="duotone" aria-hidden="true" />}
+                                className="shrink-0"
+                              >
                                 Unggah
-                                <input type="file" accept="image/*" className="hidden" onChange={opt.imageUpload} />
-                              </label>
+                              </Button>
+                              <input
+                                id={`opt-img-mcq-${opt.key}`}
+                                type="file"
+                                accept="image/*"
+                                className="hidden"
+                                onChange={opt.imageUpload}
+                              />
                             </div>
                             {opt.image && (
-                              <img src={opt.image} alt={`Gambar opsi ${opt.key}`} className="ml-11 max-h-16 max-w-24 rounded border border-sky-200 object-contain" />
+                              <img src={opt.image} alt={`Gambar opsi ${opt.key}`} className="ml-11 max-h-16 max-w-24 object-contain" />
                             )}
-
-                            {isCorrect && (
-                              <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-success-600 text-white shrink-0 mr-1 inline-flex items-center gap-1">
-                                <AppIcon name="tick" color="white" size={10} />
-                                <span>KUNCI BENAR</span>
-                              </span>
-                            )}
-                          </div>
+                          </Tile>
                         );
                       })}
                     </div>
 
                     {/* Bobot Skor */}
-                    <div className="flex items-center justify-between p-3 rounded-xl bg-primary-50/70 border border-primary-200">
+                    <Tile tone="info" className="flex items-center justify-between gap-3 flex-wrap !p-3.5">
                       <div>
-                        <label className="text-xs font-bold text-neutral-800">
+                        <label className="label">
                           Bobot Skor / Nilai Butir Soal Ini:
                         </label>
-                        <p className="text-[11px] text-neutral-500">
+                        <p className="hint m-0">
                           Poin otomatis yang didapat siswa jika menjawab benar
                         </p>
                       </div>
-                      <div className="flex items-center gap-1.5 shrink-0">
+                      <div className="flex items-center gap-2 shrink-0">
                         <input
                           type="number"
                           min="1"
                           max="100"
                           value={mcqPoints}
                           onChange={(e) => setMcqPoints(e.target.value)}
-                          className="w-20 text-xs font-bold p-2 text-center rounded-lg border border-primary-300 bg-white"
+                          className="input w-20 text-center"
                         />
-                        <span className="text-xs font-semibold text-neutral-600">Poin</span>
+                        <span className="hint">Poin</span>
                       </div>
-                    </div>
+                    </Tile>
                   </div>
                 )}
 
                 {/* 4B. Form Khusus Pilihan Ganda Kompleks (Multi-Select Checkbox) */}
                 {newQuestionType === 'COMPLEX_MCQ' && (
-                  <div className="p-4 rounded-xl bg-primary-50/40 border border-primary-200 space-y-3">
+                  <div className="kv-panel space-y-3">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
-                      <label className="text-xs font-bold text-neutral-800 flex items-center gap-1.5">
-                        <AppIcon name="checkbox" color="blue" size={14} />
-                        <span>Opsi Jawaban & Centang Semua Kunci yang Benar (Bisa Lebih Dari 1):</span>
+                      <label className="label flex items-center gap-1.5">
+                        <CheckSquare size={16} weight="duotone" aria-hidden="true" />
+                        <span>Opsi Jawaban &amp; Centang Semua Kunci yang Benar (Bisa Lebih Dari 1):</span>
                       </label>
-                      <span className="text-[11px] text-primary-700 font-semibold">
+                      <Badge tone="info">
                         {correctOptions.length} Opsi Terpilih Sebagai Kunci
-                      </span>
+                      </Badge>
                     </div>
 
                     <div className="space-y-2.5">
@@ -3491,38 +3559,44 @@ function TeacherExamsManagementContent() {
                       ].map((opt) => {
                         const isChecked = correctOptions.includes(opt.key);
                         return (
-                          <div
+                          <Tile
                             key={opt.key}
-                            className={`flex flex-wrap items-center gap-2 p-2 rounded-xl border transition-all ${
-                              isChecked
-                                ? 'bg-primary-50 border-primary-400 ring-1 ring-primary-400'
-                                : 'bg-white border-neutral-300'
-                            }`}
+                            tone={isChecked ? 'success' : 'info'}
+                            className="space-y-2 !p-3.5"
                           >
-                            <label className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-neutral-100 hover:bg-neutral-200 cursor-pointer shrink-0">
-                              <input
-                                type="checkbox"
-                                checked={isChecked}
-                                onChange={() => {
-                                  setCorrectOptions((prev) =>
-                                    prev.includes(opt.key)
-                                      ? (prev.length > 1 ? prev.filter((k) => k !== opt.key) : prev)
-                                      : [...prev, opt.key]
-                                  );
-                                }}
-                                className="w-4 h-4 rounded text-primary-600 focus:ring-primary-500 cursor-pointer"
-                              />
-                              <span className="font-bold text-xs text-neutral-800">{opt.key}</span>
-                            </label>
+                            <div className="flex flex-wrap items-center gap-2 w-full">
+                              <label className="check shrink-0">
+                                <input
+                                  type="checkbox"
+                                  checked={isChecked}
+                                  onChange={() => {
+                                    setCorrectOptions((prev) =>
+                                      prev.includes(opt.key)
+                                        ? (prev.length > 1 ? prev.filter((k) => k !== opt.key) : prev)
+                                        : [...prev, opt.key]
+                                    );
+                                  }}
+                                />
+                                <span>{opt.key}</span>
+                              </label>
 
-                            <input
-                              type="text"
-                              placeholder={`Teks Pernyataan / Opsi ${opt.key}${opt.optional ? ' (Opsional)...' : '...'}`}
-                              value={opt.value}
-                              onChange={(e) => opt.setter(e.target.value)}
-                              className="min-w-45 flex-1 text-xs bg-transparent border-0 focus:outline-hidden p-1 font-medium text-neutral-800"
-                              required={!opt.optional && !opt.image}
-                            />
+                              <input
+                                type="text"
+                                placeholder={`Teks Pernyataan / Opsi ${opt.key}${opt.optional ? ' (Opsional)...' : '...'}`}
+                                value={opt.value}
+                                onChange={(e) => opt.setter(e.target.value)}
+                                className="input min-w-45 flex-1"
+                                required={!opt.optional && !opt.image}
+                              />
+
+                              {isChecked && (
+                                <Badge tone="success" className="shrink-0">
+                                  <Check size={12} weight="duotone" aria-hidden="true" />
+                                  <span>KUNCI BENAR</span>
+                                </Badge>
+                              )}
+                            </div>
+
                             <MathSymbolToolbar
                               compact
                               onInsert={(symbol) => opt.setter((current) => `${current || ''}${symbol}`)}
@@ -3533,139 +3607,144 @@ function TeacherExamsManagementContent() {
                                 value={opt.image || ''}
                                 onChange={(e) => opt.imageSetter(e.target.value)}
                                 placeholder={`URL gambar opsi ${opt.key} (opsional)`}
-                                className="min-w-0 flex-1 rounded-md border border-sky-200 bg-sky-50 px-2 py-1.5 text-[10px] text-sky-900 outline-none focus:border-sky-500"
+                                className="input min-w-0 flex-1"
                               />
-                              <label className="cursor-pointer rounded-md border border-sky-200 bg-white px-2 py-1.5 text-[10px] font-semibold text-sky-700 hover:bg-sky-50">
+                              <Button
+                                type="button"
+                                variant="secondary"
+                                size="sm"
+                                onClick={() => document.getElementById(`opt-img-cmcq-${opt.key}`)?.click()}
+                                startIcon={<UploadSimple size={14} weight="duotone" aria-hidden="true" />}
+                                className="shrink-0"
+                              >
                                 Unggah
-                                <input type="file" accept="image/*" className="hidden" onChange={opt.imageUpload} />
-                              </label>
+                              </Button>
+                              <input
+                                id={`opt-img-cmcq-${opt.key}`}
+                                type="file"
+                                accept="image/*"
+                                className="hidden"
+                                onChange={opt.imageUpload}
+                              />
                             </div>
                             {opt.image && (
-                              <img src={opt.image} alt={`Gambar opsi ${opt.key}`} className="ml-11 max-h-16 max-w-24 rounded border border-sky-200 object-contain" />
+                              <img src={opt.image} alt={`Gambar opsi ${opt.key}`} className="ml-11 max-h-16 max-w-24 object-contain" />
                             )}
-
-                            {isChecked && (
-                              <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-primary-600 text-white shrink-0 mr-1 inline-flex items-center gap-1">
-                                <AppIcon name="tick" color="white" size={10} />
-                                <span>KUNCI BENAR</span>
-                              </span>
-                            )}
-                          </div>
+                          </Tile>
                         );
                       })}
                     </div>
 
                     {/* Bobot Skor */}
-                    <div className="flex items-center justify-between p-3 rounded-xl bg-white border border-primary-200">
+                    <Tile tone="info" className="flex items-center justify-between gap-3 flex-wrap !p-3.5">
                       <div>
-                        <label className="text-xs font-bold text-neutral-800">
+                        <label className="label">
                           Bobot Skor Butir Soal PG Kompleks:
                         </label>
-                        <p className="text-[11px] text-neutral-500">
+                        <p className="hint m-0">
                           Siswa memperoleh poin jika mencentang seluruh kombinasi opsi yang benar
                         </p>
                       </div>
-                      <div className="flex items-center gap-1.5 shrink-0">
+                      <div className="flex items-center gap-2 shrink-0">
                         <input
                           type="number"
                           min="1"
                           max="100"
                           value={mcqPoints}
                           onChange={(e) => setMcqPoints(e.target.value)}
-                          className="w-20 text-xs font-bold p-2 text-center rounded-lg border border-primary-300 bg-white"
+                          className="input w-20 text-center"
                         />
-                        <span className="text-xs font-semibold text-neutral-600">Poin</span>
+                        <span className="hint">Poin</span>
                       </div>
-                    </div>
+                    </Tile>
                   </div>
                 )}
 
                 {/* 4C. Form Khusus Benar / Salah (True / False) */}
                 {newQuestionType === 'TRUE_FALSE' && (
-                  <div className="p-4 rounded-xl bg-emerald-50/50 border border-emerald-200 space-y-3">
+                  <div className="kv-panel space-y-3">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
-                      <label className="text-xs font-bold text-emerald-950 flex items-center gap-1.5">
-                        <AppIcon name="survey" color="green" size={14} />
+                      <label className="label flex items-center gap-1.5">
+                        <ClipboardText size={16} weight="duotone" aria-hidden="true" />
                         <span>Tentukan Kunci Kebenaran dari Pernyataan Soal:</span>
                       </label>
-                      <span className="text-[11px] text-emerald-800 font-semibold">
+                      <Badge tone={trueFalseAnswer ? 'success' : 'danger'}>
                         Kunci: {trueFalseAnswer ? 'BENAR (TRUE)' : 'SALAH (FALSE)'}
-                      </span>
+                      </Badge>
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                      <button
-                        type="button"
+                      <Tile
+                        tone={trueFalseAnswer ? 'success' : 'primary'}
                         onClick={() => setTrueFalseAnswer(true)}
-                        className={`p-4 rounded-xl border-2 text-center transition-all cursor-pointer flex items-center justify-center gap-2 ${
-                          trueFalseAnswer
-                            ? 'bg-emerald-600 border-emerald-700 text-white shadow-sm ring-2 ring-emerald-500/30'
-                            : 'bg-white border-neutral-300 hover:border-emerald-300 text-neutral-700'
-                        }`}
+                        className={`flex items-center justify-center !p-4 ${trueFalseAnswer ? 'ring-2 ring-[var(--success)]' : ''}`}
                       >
-                        <AppIcon name="tick" color={trueFalseAnswer ? 'white' : 'green'} size={16} />
-                        <div className="text-left">
-                          <p className="font-bold text-xs sm:text-sm leading-tight">BENAR (TRUE)</p>
-                          <p className={`text-[10px] ${trueFalseAnswer ? 'text-emerald-100' : 'text-neutral-500'}`}>Pernyataan di atas bernilai benar</p>
+                        <div className="flex items-center gap-2.5">
+                          <span className="tile__icon !w-9 !h-9">
+                            <CheckCircle size={20} weight="duotone" aria-hidden="true" />
+                          </span>
+                          <div>
+                            <p className="list-title m-0">BENAR (TRUE)</p>
+                            <p className="list-meta m-0">Pernyataan di atas bernilai benar</p>
+                          </div>
                         </div>
-                      </button>
+                      </Tile>
 
-                      <button
-                        type="button"
+                      <Tile
+                        tone={!trueFalseAnswer ? 'danger' : 'primary'}
                         onClick={() => setTrueFalseAnswer(false)}
-                        className={`p-4 rounded-xl border-2 text-center transition-all cursor-pointer flex items-center justify-center gap-2 ${
-                          !trueFalseAnswer
-                            ? 'bg-rose-600 border-rose-700 text-white shadow-sm ring-2 ring-rose-500/30'
-                            : 'bg-white border-neutral-300 hover:border-rose-300 text-neutral-700'
-                        }`}
+                        className={`flex items-center justify-center !p-4 ${!trueFalseAnswer ? 'ring-2 ring-[var(--danger)]' : ''}`}
                       >
-                        <AppIcon name="close-cancel" color={!trueFalseAnswer ? 'white' : 'red'} size={16} />
-                        <div className="text-left">
-                          <p className="font-bold text-xs sm:text-sm leading-tight">SALAH (FALSE)</p>
-                          <p className={`text-[10px] ${!trueFalseAnswer ? 'text-rose-100' : 'text-neutral-500'}`}>Pernyataan di atas bernilai salah</p>
+                        <div className="flex items-center gap-2.5">
+                          <span className="tile__icon !w-9 !h-9">
+                            <XCircle size={20} weight="duotone" aria-hidden="true" />
+                          </span>
+                          <div>
+                            <p className="list-title m-0">SALAH (FALSE)</p>
+                            <p className="list-meta m-0">Pernyataan di atas bernilai salah</p>
+                          </div>
                         </div>
-                      </button>
+                      </Tile>
                     </div>
 
                     {/* Bobot Skor */}
-                    <div className="flex items-center justify-between p-3 rounded-xl bg-white border border-emerald-200">
+                    <Tile tone="info" className="flex items-center justify-between gap-3 flex-wrap !p-3.5">
                       <div>
-                        <label className="text-xs font-bold text-neutral-800">
+                        <label className="label">
                           Bobot Skor Butir Soal Benar/Salah:
                         </label>
-                        <p className="text-[11px] text-neutral-500">
+                        <p className="hint m-0">
                           Poin otomatis yang didapat jika siswa memilih nilai kebenaran yang tepat
                         </p>
                       </div>
-                      <div className="flex items-center gap-1.5 shrink-0">
+                      <div className="flex items-center gap-2 shrink-0">
                         <input
                           type="number"
                           min="1"
                           max="100"
                           value={mcqPoints}
                           onChange={(e) => setMcqPoints(e.target.value)}
-                          className="w-20 text-xs font-bold p-2 text-center rounded-lg border border-emerald-300 bg-white"
+                          className="input w-20 text-center"
                         />
-                        <span className="text-xs font-semibold text-neutral-600">Poin</span>
+                        <span className="hint">Poin</span>
                       </div>
-                    </div>
+                    </Tile>
                   </div>
                 )}
 
                 {/* 4D. Form Khusus Menjodohkan / Pencocokan (Mendukung 1-ke-1 maupun Multi-Pilih + Pengecoh Kolom B) */}
                 {newQuestionType === 'MATCHING' && (
-                  <div className="p-4 rounded-xl bg-violet-50/50 border border-violet-200 space-y-4">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-violet-200/80">
-                      <label className="text-xs font-bold text-violet-950 flex items-center gap-1.5">
-                        <AppIcon name="link" color="blue" size={14} />
+                  <div className="kv-panel space-y-4">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2">
+                      <label className="label flex items-center gap-1.5">
+                        <LinkSimple size={16} weight="duotone" aria-hidden="true" />
                         <span>Konfigurasi Soal Menjodohkan (Kolom A ↔ Kolom B):</span>
                       </label>
-                      <label className="inline-flex items-center gap-2 text-[11px] font-bold text-violet-900 bg-white px-2.5 py-1.5 rounded-lg border border-violet-200 cursor-pointer select-none">
+                      <label className="check">
                         <input
                           type="checkbox"
                           checked={matchingMultiSelect}
                           onChange={(e) => setMatchingMultiSelect(e.target.checked)}
-                          className="w-3.5 h-3.5 rounded text-violet-600 focus:ring-violet-500 cursor-pointer"
                         />
                         <span>Multi-Pilih per Baris &amp; Pengecoh Kolom B</span>
                       </label>
@@ -3674,25 +3753,23 @@ function TeacherExamsManagementContent() {
                     {matchingMultiSelect ? (
                       <div className="space-y-4">
                         {/* Bagian 1: Daftar Pilihan Kolom B (Jawaban & Pengecoh) */}
-                        <div className="p-3.5 rounded-xl bg-white border border-violet-200 space-y-2.5">
-                          <div className="flex items-center justify-between gap-2">
-                            <div>
-                              <p className="text-xs font-bold text-violet-950">
-                                1. Daftar Pilihan Kolom B (Jawaban Benar &amp; Pengecoh)
-                              </p>
-                              <p className="text-[11px] text-neutral-500">
-                                Isi semua pilihan yang akan muncul di Kolom B (boleh lebih banyak dari Kolom A sebagai pengecoh).
-                              </p>
-                            </div>
+                        <Tile tone="primary" className="space-y-3 !p-4">
+                          <div>
+                            <p className="list-title m-0">
+                              1. Daftar Pilihan Kolom B (Jawaban Benar &amp; Pengecoh)
+                            </p>
+                            <p className="hint m-0">
+                              Isi semua pilihan yang akan muncul di Kolom B (boleh lebih banyak dari Kolom A sebagai pengecoh).
+                            </p>
                           </div>
                           <div className="space-y-2">
                             {matchingRightOptions.map((optText, oIdx) => {
                               const letter = String.fromCharCode(65 + oIdx);
                               return (
                                 <div key={oIdx} className="flex items-center gap-2">
-                                  <span className="w-6 h-6 rounded-md bg-violet-600 text-white font-bold text-xs flex items-center justify-center shrink-0">
+                                  <Badge tone="primary" className="shrink-0">
                                     {letter}
-                                  </span>
+                                  </Badge>
                                   <input
                                     type="text"
                                     placeholder={`Pilihan Kolom B (${letter})...`}
@@ -3713,11 +3790,13 @@ function TeacherExamsManagementContent() {
                                         );
                                       }
                                     }}
-                                    className="flex-1 text-xs p-2 rounded-lg border border-neutral-300 focus:outline-hidden focus:border-violet-500 font-medium"
+                                    className="input flex-1"
                                   />
                                   {matchingRightOptions.length > 2 && (
-                                    <button
+                                    <Button
                                       type="button"
+                                      variant="ghost"
+                                      size="sm"
                                       onClick={() => {
                                         const removed = matchingRightOptions[oIdx];
                                         setMatchingRightOptions((prev) => prev.filter((_, i) => i !== oIdx));
@@ -3730,33 +3809,37 @@ function TeacherExamsManagementContent() {
                                           );
                                         }
                                       }}
-                                      className="text-danger-600 hover:bg-danger-50 p-1.5 rounded cursor-pointer"
+                                      className="btn-icon shrink-0"
+                                      aria-label="Hapus pilihan ini"
                                       title="Hapus pilihan ini"
                                     >
-                                      <AppIcon name="close-cancel" color="red" size={12} />
-                                    </button>
+                                      <XCircle size={14} weight="duotone" aria-hidden="true" />
+                                    </Button>
                                   )}
                                 </div>
                               );
                             })}
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => setMatchingRightOptions((prev) => [...prev, ''])}
-                            className="text-xs font-bold text-violet-700 hover:text-violet-900 bg-violet-50 hover:bg-violet-100 border border-violet-200 px-3 py-1.5 rounded-lg transition-colors cursor-pointer inline-flex items-center gap-1.5"
-                          >
-                            <AppIcon name="circle-add" color="blue" size={13} />
-                            <span>Tambah Pilihan Kolom B</span>
-                          </button>
-                        </div>
+                          <div>
+                            <Button
+                              type="button"
+                              variant="secondary"
+                              size="sm"
+                              onClick={() => setMatchingRightOptions((prev) => [...prev, ''])}
+                              startIcon={<Plus size={14} weight="duotone" aria-hidden="true" />}
+                            >
+                              Tambah Pilihan Kolom B
+                            </Button>
+                          </div>
+                        </Tile>
 
                         {/* Bagian 2: Daftar Premis Kolom A & Centang Kunci Jawaban Benar */}
                         <div className="space-y-2.5">
                           <div>
-                            <p className="text-xs font-bold text-violet-950">
+                            <p className="list-title m-0">
                               2. Daftar Premis Kolom A &amp; Tentukan Kunci Jawaban Benar (Bisa &gt; 1 Opsi)
                             </p>
-                            <p className="text-[11px] text-neutral-500">
+                            <p className="hint m-0">
                               Untuk setiap baris Kolom A, centang 1 atau lebih pilihan Kolom B yang merupakan jawaban benarnya.
                             </p>
                           </div>
@@ -3767,11 +3850,11 @@ function TeacherExamsManagementContent() {
                             return matchingPairs.map((pair, idx) => {
                               const selectedRights = Array.isArray(pair.rights) ? pair.rights : (pair.right ? [pair.right] : []);
                               return (
-                                <div key={pair.id || idx} className="p-3 rounded-xl bg-white border border-violet-200 space-y-2.5">
+                                <Tile key={pair.id || idx} tone="primary" className="space-y-2.5 !p-4">
                                   <div className="flex items-center gap-2">
-                                    <span className="w-6 h-6 rounded-md bg-violet-100 text-violet-700 font-bold text-xs flex items-center justify-center shrink-0">
+                                    <Badge tone="primary" className="shrink-0">
                                       {idx + 1}
-                                    </span>
+                                    </Badge>
                                     <input
                                       type="text"
                                       placeholder={`Premis / Kasus Kolom A No. ${idx + 1}...`}
@@ -3782,26 +3865,29 @@ function TeacherExamsManagementContent() {
                                           prev.map((p, i) => (i === idx ? { ...p, left: val } : p))
                                         );
                                       }}
-                                      className="flex-1 text-xs p-2 rounded-lg border border-neutral-300 focus:outline-hidden focus:border-violet-500 font-medium"
+                                      className="input flex-1"
                                     />
                                     {matchingPairs.length > 1 && (
-                                      <button
+                                      <Button
                                         type="button"
+                                        variant="ghost"
+                                        size="sm"
                                         onClick={() => setMatchingPairs((prev) => prev.filter((_, i) => i !== idx))}
-                                        className="text-danger-600 hover:bg-danger-50 p-1.5 rounded cursor-pointer shrink-0"
+                                        className="btn-icon shrink-0"
+                                        aria-label="Hapus baris premis ini"
                                         title="Hapus baris premis ini"
                                       >
-                                        <AppIcon name="close-cancel" color="red" size={12} />
-                                      </button>
+                                        <XCircle size={14} weight="duotone" aria-hidden="true" />
+                                      </Button>
                                     )}
                                   </div>
 
                                   <div className="pl-8 space-y-1.5">
-                                    <p className="text-[11px] font-bold text-violet-800">
+                                    <p className="label m-0">
                                       Kunci Jawaban Benar ({selectedRights.length} dipilih):
                                     </p>
                                     {filledRightOpts.length === 0 ? (
-                                      <p className="text-[11px] text-amber-700 italic">
+                                      <p className="hint m-0">
                                         Isi pilihan Kolom B di bagian atas terlebih dahulu agar bisa dicentang sebagai kunci.
                                       </p>
                                     ) : (
@@ -3809,9 +3895,11 @@ function TeacherExamsManagementContent() {
                                         {filledRightOpts.map((opt) => {
                                           const checked = selectedRights.includes(opt.text);
                                           return (
-                                            <button
+                                            <Button
                                               key={opt.letter + opt.text}
                                               type="button"
+                                              variant={checked ? 'primary' : 'secondary'}
+                                              size="sm"
                                               onClick={() => {
                                                 setMatchingPairs((prev) =>
                                                   prev.map((p, i) => {
@@ -3824,55 +3912,61 @@ function TeacherExamsManagementContent() {
                                                   })
                                                 );
                                               }}
-                                              className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition-all cursor-pointer flex items-center gap-1.5 text-left ${
-                                                checked
-                                                  ? 'bg-violet-600 text-white border-violet-700 shadow-2xs'
-                                                  : 'bg-neutral-50 text-neutral-700 border-neutral-300 hover:border-violet-400'
-                                              }`}
+                                              startIcon={
+                                                checked ? (
+                                                  <Check size={13} weight="duotone" aria-hidden="true" />
+                                                ) : (
+                                                  <Plus size={13} weight="duotone" aria-hidden="true" />
+                                                )
+                                              }
                                             >
-                                              <span className={`font-black ${checked ? 'text-white' : 'text-violet-700'}`}>
-                                                {checked ? '✓' : '+'} {opt.letter}.
+                                              <span className="inline-flex items-center gap-1 max-w-65 truncate">
+                                                <span>{opt.letter}.</span>
+                                                <span className="truncate">{opt.text}</span>
                                               </span>
-                                              <span className="max-w-65 truncate">{opt.text}</span>
-                                            </button>
+                                            </Button>
                                           );
                                         })}
                                       </div>
                                     )}
                                   </div>
-                                </div>
+                                </Tile>
                               );
                             });
                           })()}
 
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setMatchingPairs((prev) => [
-                                ...prev,
-                                { id: Date.now(), left: '', right: '', rights: [] },
-                              ]);
-                            }}
-                            className="text-xs font-bold text-violet-700 hover:text-violet-900 bg-white hover:bg-violet-100 border border-violet-300 px-3 py-1.5 rounded-lg transition-colors cursor-pointer inline-flex items-center gap-1.5"
-                          >
-                            <AppIcon name="circle-add" color="blue" size={14} />
-                            <span>Tambah Baris Premis Kolom A</span>
-                          </button>
+                          <div>
+                            <Button
+                              type="button"
+                              variant="secondary"
+                              size="sm"
+                              onClick={() => {
+                                setMatchingPairs((prev) => [
+                                  ...prev,
+                                  { id: Date.now(), left: '', right: '', rights: [] },
+                                ]);
+                              }}
+                              startIcon={<Plus size={14} weight="duotone" aria-hidden="true" />}
+                            >
+                              Tambah Baris Premis Kolom A
+                            </Button>
+                          </div>
                         </div>
                       </div>
                     ) : (
                       <>
                         <div className="space-y-2.5">
                           {matchingPairs.map((pair, idx) => (
-                            <div
+                            <Tile
                               key={pair.id || idx}
-                              className="p-2.5 rounded-xl bg-white border border-violet-200 flex flex-col sm:flex-row sm:items-center gap-2"
+                              tone="primary"
+                              className="flex items-center justify-between gap-3 flex-wrap !p-3.5"
                             >
-                              <span className="w-6 h-6 rounded-md bg-violet-100 text-violet-700 font-bold text-xs flex items-center justify-center shrink-0">
+                              <Badge tone="primary" className="shrink-0">
                                 {idx + 1}
-                              </span>
+                              </Badge>
 
-                              <div className="flex-1">
+                              <div className="flex-1 min-w-40">
                                 <input
                                   type="text"
                                   placeholder={`Premis / Soal Kiri ${idx + 1}...`}
@@ -3883,14 +3977,14 @@ function TeacherExamsManagementContent() {
                                       prev.map((p, i) => (i === idx ? { ...p, left: val } : p))
                                     );
                                   }}
-                                  className="w-full text-xs p-2 rounded-lg border border-neutral-300 focus:outline-hidden focus:border-violet-500 font-medium"
+                                  className="input"
                                   required
                                 />
                               </div>
 
-                              <span className="text-violet-500 font-black text-sm text-center shrink-0 hidden sm:inline">↔</span>
+                              <ArrowsLeftRight size={16} weight="duotone" className="shrink-0 hidden sm:inline" aria-hidden="true" />
 
-                              <div className="flex-1">
+                              <div className="flex-1 min-w-40">
                                 <input
                                   type="text"
                                   placeholder={`Jawaban Cocok Kanan ${idx + 1}...`}
@@ -3901,78 +3995,84 @@ function TeacherExamsManagementContent() {
                                       prev.map((p, i) => (i === idx ? { ...p, right: val, rights: val ? [val] : [] } : p))
                                     );
                                   }}
-                                  className="w-full text-xs p-2 rounded-lg border border-neutral-300 focus:outline-hidden focus:border-violet-500 font-medium"
+                                  className="input"
                                   required
                                 />
                               </div>
 
                               {matchingPairs.length > 2 && (
-                                <button
+                                <Button
                                   type="button"
+                                  variant="ghost"
+                                  size="sm"
                                   onClick={() => {
                                     setMatchingPairs((prev) => prev.filter((_, i) => i !== idx));
                                   }}
-                                  className="text-danger-600 hover:text-danger-800 p-1.5 rounded hover:bg-danger-50 font-bold text-xs shrink-0 cursor-pointer flex items-center justify-center"
+                                  className="btn-icon shrink-0"
+                                  aria-label="Hapus Pasangan Ini"
                                   title="Hapus Pasangan Ini"
                                 >
-                                  <AppIcon name="close-cancel" color="red" size={12} />
-                                </button>
+                                  <XCircle size={14} weight="duotone" aria-hidden="true" />
+                                </Button>
                               )}
-                            </div>
+                            </Tile>
                           ))}
                         </div>
 
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setMatchingPairs((prev) => [
-                              ...prev,
-                              { id: Date.now(), left: '', right: '', rights: [] },
-                            ]);
-                          }}
-                          className="text-xs font-bold text-violet-700 hover:text-violet-900 bg-white hover:bg-violet-100 border border-violet-300 px-3 py-1.5 rounded-lg transition-colors cursor-pointer flex items-center gap-1.5"
-                        >
-                          <AppIcon name="circle-add" color="blue" size={14} />
-                          <span>Tambah Pasangan Menjodohkan</span>
-                        </button>
+                        <div>
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => {
+                              setMatchingPairs((prev) => [
+                                ...prev,
+                                { id: Date.now(), left: '', right: '', rights: [] },
+                              ]);
+                            }}
+                            startIcon={<Plus size={14} weight="duotone" aria-hidden="true" />}
+                          >
+                            Tambah Pasangan Menjodohkan
+                          </Button>
+                        </div>
                       </>
                     )}
 
                     {/* Bobot Skor */}
-                    <div className="flex items-center justify-between p-3 rounded-xl bg-white border border-violet-200">
+                    <Tile tone="info" className="flex items-center justify-between gap-3 flex-wrap !p-3.5">
                       <div>
-                        <label className="text-xs font-bold text-neutral-800">
+                        <label className="label">
                           Total Bobot Skor Soal Menjodohkan:
                         </label>
-                        <p className="text-[11px] text-neutral-500">
+                        <p className="hint m-0">
                           Poin dihitung secara proporsional berdasarkan jumlah pasangan yang dicocokkan dengan tepat
                         </p>
                       </div>
-                      <div className="flex items-center gap-1.5 shrink-0">
+                      <div className="flex items-center gap-2 shrink-0">
                         <input
                           type="number"
                           min="1"
                           max="100"
                           value={mcqPoints}
                           onChange={(e) => setMcqPoints(e.target.value)}
-                          className="w-20 text-xs font-bold p-2 text-center rounded-lg border border-violet-300 bg-white"
+                          className="input w-20 text-center"
                         />
-                        <span className="text-xs font-semibold text-neutral-600">Poin</span>
+                        <span className="hint">Poin</span>
                       </div>
-                    </div>
+                    </Tile>
                   </div>
                 )}
 
                 {/* 4E. Form Khusus Esai / Uraian */}
                 {newQuestionType === 'ESSAY' && (
-                  <div className="p-4 rounded-xl bg-primary-50/60 border border-primary-200 space-y-3.5">
-                    <div className="flex items-center gap-2 text-primary-900 font-bold text-xs">
-                      <AppIcon name="caution" color="blue" size={14} />
+                  <div className="kv-panel space-y-3">
+                    <div className="flex items-center gap-2 label">
+                      <Info size={16} weight="duotone" aria-hidden="true" />
                       <span>Konfigurasi Jawaban Uraian / Esai</span>
                     </div>
 
-                    <div className="space-y-1">
-                      <label className="text-xs font-bold text-neutral-800">
+                    <div className="field">
+                      <label className="label">
                         Bobot Poin / Nilai Soal Ini
                       </label>
                       <div className="flex items-center gap-2">
@@ -3982,117 +4082,101 @@ function TeacherExamsManagementContent() {
                           max="100"
                           value={essayPoints}
                           onChange={(e) => setEssayPoints(e.target.value)}
-                          className="w-24 text-xs font-bold p-2.5 rounded-lg border border-primary-300 bg-white"
+                          className="input w-24"
                         />
-                        <span className="text-xs text-neutral-500 font-medium">Poin (standar 10-25 poin)</span>
+                        <span className="hint">Poin (standar 10-25 poin)</span>
                       </div>
                     </div>
 
-                    <div className="space-y-1">
-                      <div className="flex items-center justify-between">
-                        <label className="text-xs font-bold text-neutral-800">
+                    <div className="field">
+                      <div className="flex items-center justify-between gap-2">
+                        <label className="label">
                           Pedoman Penilaian / Kunci Jawaban Acuan Guru (Opsional)
                         </label>
-                        <span className="text-[10px] text-neutral-400">Tidak terlihat oleh siswa</span>
+                        <span className="hint">Tidak terlihat oleh siswa</span>
                       </div>
                       <textarea
                         rows={3}
                         placeholder="Tuliskan poin-poin jawaban yang diharapkan dari siswa sebagai acuan koreksi..."
                         value={essayRubric}
                         onChange={(e) => setEssayRubric(e.target.value)}
-                        className="w-full text-xs p-3 rounded-lg border border-primary-300 bg-white font-sans leading-relaxed focus:outline-hidden"
+                        className="textarea"
                       />
                     </div>
                   </div>
                 )}
 
                 {/* 5. Tombol Submit Form */}
-                <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-end gap-2 pt-3 border-t border-neutral-100">
+                <div className="actions justify-end pt-3">
                   {editingQuestionId ? (
                     <Button
                       type="button"
-                      variant="outline"
+                      variant="secondary"
                       size="md"
                       onClick={resetQuestionForm}
-                      className="cursor-pointer font-bold text-neutral-600"
                     >
                       Batal Edit
                     </Button>
                   ) : (
                     <Button
                       type="button"
-                      variant="outline"
+                      variant="secondary"
                       size="md"
                       onClick={resetQuestionForm}
-                      className="cursor-pointer"
                     >
                       Reset Form
                     </Button>
                   )}
                   <Button
                     type="submit"
-                    variant={editingQuestionId ? 'secondary' : 'primary'}
+                    variant="primary"
                     size="md"
-                    className="font-bold min-h-10.5 cursor-pointer flex items-center gap-1.5"
                     loading={isSavingQuestion}
+                    startIcon={
+                      editingQuestionId ? (
+                        <Check size={16} weight="duotone" aria-hidden="true" />
+                      ) : (
+                        <Plus size={16} weight="duotone" aria-hidden="true" />
+                      )
+                    }
                   >
-                    {editingQuestionId ? (
-                      <>
-                        <AppIcon name="tick" color="white" size={14} />
-                        <span>Simpan Perubahan Soal</span>
-                      </>
-                    ) : (
-                      <>
-                        <AppIcon name="circle-add" color="white" size={14} />
-                        <span>Simpan Butir Soal #{examQuestions.length + 1}</span>
-                      </>
-                    )}
+                    {editingQuestionId
+                      ? 'Simpan Perubahan Soal'
+                      : `Simpan Butir Soal #${examQuestions.length + 1}`}
                   </Button>
                 </div>
               </form>
-            </Card>
+            </Panel>
           </div>
 
           {/* RIGHT COLUMN: Daftar Soal Tersimpan */}
           <div className="space-y-4">
-            <Card className="border border-neutral-200 bg-white shadow-xs p-4 sm:p-5 space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-neutral-100">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h3 className="text-xs sm:text-sm font-bold text-neutral-900 uppercase tracking-wider">
-                      Daftar Soal Tersimpan
-                    </h3>
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-neutral-100 text-neutral-700 border border-neutral-200">
-                      {examQuestions.length} Butir
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-neutral-400 mt-0.5">
-                    Total {examQuestions.length} Butir ({mcqCount} Objektif, {essayCount} Esai) • Total {examQuestions.reduce((sum, q) => sum + (Number(q.points) || 10), 0)} Poin
-                  </p>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() =>
-                      setStudentPreview({
-                        isOpen: true,
-                        questions: examQuestions,
-                        index: 0,
-                        subtitle: `${activeQuestionEditorExam.title} (${examQuestions.length} Soal)`,
-                      })
-                    }
-                    disabled={examQuestions.length === 0}
-                    className="cursor-pointer font-bold border-primary-300 bg-primary-50 text-primary-700 hover:bg-primary-100 flex items-center gap-1.5 shadow-2xs"
-                  >
-                    <AppIcon name="survey" color="purple" size={14} />
-                    <span>Preview Tampilan Siswa</span>
-                  </Button>
-                </div>
-              </div>
-
+            <Panel
+              icon={<ClipboardText size={20} weight="duotone" aria-hidden="true" />}
+              title="Daftar Soal Tersimpan"
+              subtitle={`Total ${examQuestions.length} Butir (${mcqCount} Objektif, ${essayCount} Esai) • Total ${totalPoints} Poin`}
+              badges={<Badge tone="primary">{examQuestions.length} Butir</Badge>}
+              action={
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() =>
+                    setStudentPreview({
+                      isOpen: true,
+                      questions: examQuestions,
+                      index: 0,
+                      subtitle: `${activeQuestionEditorExam.title} (${examQuestions.length} Soal)`,
+                    })
+                  }
+                  disabled={examQuestions.length === 0}
+                  startIcon={<Eye size={16} weight="duotone" aria-hidden="true" />}
+                >
+                  Preview Tampilan Siswa
+                </Button>
+              }
+              className="space-y-4"
+            >
               {examQuestions.length > 0 && (
                 <div className="space-y-3">
                   {/* Search and Type Filter */}
@@ -4103,21 +4187,29 @@ function TeacherExamsManagementContent() {
                         value={questionSearch}
                         onChange={(e) => setQuestionSearch(e.target.value)}
                         placeholder="Cari teks pertanyaan, opsi, atau wacana..."
-                        className="w-full text-xs rounded-xl border border-neutral-200 bg-neutral-50/60 px-3 py-2 pl-8 outline-none focus:border-primary-500 focus:bg-white transition"
+                        className="input pl-9 pr-9"
                       />
-                      <span className="absolute left-2.5 top-2.5 text-neutral-400 text-xs">🔍</span>
+                      <MagnifyingGlass
+                        size={16}
+                        weight="duotone"
+                        className="absolute left-3 top-3 text-[var(--text-muted)] pointer-events-none"
+                        aria-hidden="true"
+                      />
                       {questionSearch && (
-                        <button
+                        <Button
                           type="button"
+                          variant="ghost"
+                          size="sm"
                           onClick={() => setQuestionSearch('')}
-                          className="absolute right-2.5 top-2 text-xs text-neutral-400 hover:text-neutral-700"
+                          className="btn-icon absolute right-1 top-1"
+                          aria-label="Hapus pencarian"
                         >
-                          ✕
-                        </button>
+                          <X size={14} weight="duotone" aria-hidden="true" />
+                        </Button>
                       )}
                     </div>
 
-                    <div className="flex items-center gap-1 overflow-x-auto pb-1 sm:pb-0">
+                    <div className="tabs overflow-x-auto">
                       {[
                         { key: 'ALL', label: `Semua (${examQuestions.length})` },
                         { key: 'MCQ', label: 'PG' },
@@ -4130,11 +4222,7 @@ function TeacherExamsManagementContent() {
                           key={chip.key}
                           type="button"
                           onClick={() => setQuestionTypeFilter(chip.key)}
-                          className={`px-2.5 py-1.5 rounded-lg text-[10px] font-bold whitespace-nowrap transition cursor-pointer ${
-                            questionTypeFilter === chip.key
-                              ? 'bg-primary-600 text-white shadow-2xs'
-                              : 'bg-neutral-100 text-neutral-600 hover:bg-neutral-200'
-                          }`}
+                          className={`tab ${questionTypeFilter === chip.key ? 'is-active' : ''}`}
                         >
                           {chip.label}
                         </button>
@@ -4143,64 +4231,65 @@ function TeacherExamsManagementContent() {
                   </div>
 
                   {/* Bulk points & quick edit tools */}
-                  <div className="flex flex-col gap-2 rounded-xl border border-neutral-200 bg-neutral-50 p-2.5 sm:flex-row sm:items-center sm:justify-between">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <label className="text-[10px] font-bold text-neutral-500 flex items-center gap-1.5">
+                  <Tile tone="info" className="flex items-center justify-between gap-3 flex-wrap !p-3.5">
+                    <div className="toolbar">
+                      <label className="label flex items-center gap-1.5">
                         <span>Poin:</span>
                         <input
                           type="number"
                           min="1"
                           value={bulkPoints}
                           onChange={(event) => setBulkPoints(event.target.value)}
-                          className="w-16 rounded-md border border-neutral-300 bg-white px-2 py-1 text-xs font-bold outline-none focus:border-primary-500"
+                          className="input w-20"
                         />
                       </label>
-                      <Button type="button" variant="outline" size="sm" onClick={handleApplyPointsToAll} className="cursor-pointer text-[10px] py-1 px-2.5 font-bold">
+                      <Button type="button" variant="secondary" size="sm" onClick={handleApplyPointsToAll}>
                         Terapkan ke Semua
                       </Button>
-                      <button
+                      <Button
                         type="button"
+                        variant={isQuickEditMode ? 'primary' : 'secondary'}
+                        size="sm"
                         onClick={() => setIsQuickEditMode((current) => !current)}
-                        className={`rounded-lg border px-2.5 py-1.5 text-[10px] font-bold transition cursor-pointer ${
-                          isQuickEditMode
-                            ? 'border-amber-300 bg-amber-50 text-amber-800'
-                            : 'border-primary-200 bg-primary-50 text-primary-700 hover:bg-primary-100'
-                        }`}
                       >
                         {isQuickEditMode ? 'Tutup Edit Cepat' : 'Edit Cepat Semua'}
-                      </button>
+                      </Button>
                     </div>
-                    <button
+                    <Button
                       type="button"
+                      variant="danger"
+                      size="sm"
                       onClick={handleDeleteAllQuestions}
-                      className="rounded-lg border border-danger-200 bg-danger-50 px-2.5 py-1.5 text-[10px] font-bold text-danger-700 transition hover:bg-danger-100 cursor-pointer self-start sm:self-auto"
+                      startIcon={<Trash size={14} weight="duotone" aria-hidden="true" />}
+                      className="self-start sm:self-auto"
                     >
                       Hapus Semua Soal
-                    </button>
-                  </div>
+                    </Button>
+                  </Tile>
                 </div>
               )}
 
               {/* Scrollable Questions List */}
               <div className="space-y-3 max-h-[calc(100vh-280px)] overflow-y-auto pr-1">
                 {examQuestions.length === 0 ? (
-                  <div className="p-8 rounded-2xl bg-neutral-50 border-2 border-dashed border-neutral-200 text-center space-y-3">
+                  <Tile tone="primary" className="text-center py-8 space-y-3">
                     <div className="flex justify-center">
-                      <div className="w-12 h-12 rounded-2xl bg-white border border-neutral-200 flex items-center justify-center shadow-2xs">
-                        <AppIcon name="document-book" color="grey" size={24} />
-                      </div>
+                      <span className="tile__icon">
+                        <BookOpen size={24} weight="duotone" aria-hidden="true" />
+                      </span>
                     </div>
                     <div className="space-y-1">
-                      <p className="text-sm font-bold text-neutral-700">Belum Ada Butir Soal Tersimpan</p>
-                      <p className="text-xs text-neutral-400 max-w-sm mx-auto leading-relaxed">
+                      <p className="list-title m-0">Belum Ada Butir Soal Tersimpan</p>
+                      <p className="hint max-w-sm mx-auto m-0">
                         Susun soal baru melalui formulir di sebelah kiri atau klik tombol <strong>Impor Soal Word/Teks</strong> di kanan atas untuk mengunggah naskah ujian.
                       </p>
                     </div>
-                  </div>
+                  </Tile>
                 ) : isQuickEditMode ? (
                   <div className="space-y-3">
-                    <div className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-[11px] leading-relaxed text-blue-900">
-                      Ubah soal, opsi, kunci, dan poin langsung di tabel ini. Klik <strong>Simpan Semua Perubahan</strong> setelah selesai.
+                    <div className="alert alert-info">
+                      <Info size={18} weight="duotone" className="shrink-0 mt-0.5" aria-hidden="true" />
+                      <span>Ubah soal, opsi, kunci, dan poin langsung di daftar ini. Klik <strong>Simpan Semua Perubahan</strong> setelah selesai.</span>
                     </div>
                     {examQuestions.map((q, idx) => {
                       const optionMap = (q.options || []).reduce((result, option) => {
@@ -4209,56 +4298,63 @@ function TeacherExamsManagementContent() {
                       }, {});
                       const isChoiceQuestion = q.type === 'MCQ' || q.type === 'COMPLEX_MCQ';
                       return (
-                        <div key={q.id || idx} className="rounded-xl border border-neutral-200 bg-white p-3 shadow-2xs">
-                          <div className="mb-2 flex items-center justify-between gap-2">
-                            <span className="rounded bg-neutral-800 px-2 py-0.5 text-[10px] font-bold text-white">#{idx + 1}</span>
-                            <span className="text-[10px] font-semibold text-neutral-500">
-                              {q.type === 'MCQ' ? 'Pilihan Ganda' : q.type === 'COMPLEX_MCQ' ? 'PG Kompleks' : q.type}
-                            </span>
-                            <button
+                        <Tile key={q.id || idx} tone="primary" className="space-y-3 !p-4">
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-2">
+                              <Badge tone="primary">#{idx + 1}</Badge>
+                              <span className="list-meta">
+                                {q.type === 'MCQ' ? 'Pilihan Ganda' : q.type === 'COMPLEX_MCQ' ? 'PG Kompleks' : q.type}
+                              </span>
+                            </div>
+                            <Button
                               type="button"
+                              variant="danger"
+                              size="sm"
                               onClick={() => handleDeleteQuestion(q.id)}
-                              className="ml-auto rounded p-1 text-danger-600 hover:bg-danger-50"
+                              className="btn-icon"
+                              aria-label="Hapus soal"
                               title="Hapus soal"
                             >
-                              <AppIcon name="close-cancel" color="red" size={13} />
-                            </button>
+                              <Trash size={14} weight="duotone" aria-hidden="true" />
+                            </Button>
                           </div>
                           <textarea
                             value={q.questionText || ''}
                             onChange={(event) => updateQuestionInline(q.id, { questionText: event.target.value })}
                             rows={2}
-                            className="mb-2 w-full rounded-lg border border-neutral-300 p-2 text-xs text-neutral-800 outline-none focus:border-primary-500 focus:ring-1 focus:ring-primary-200"
+                            className="textarea"
                             placeholder="Teks pertanyaan"
                           />
                           {isChoiceQuestion && (
-                            <div className="grid gap-1.5 sm:grid-cols-2">
+                            <div className="grid gap-2 sm:grid-cols-2">
                               {['A', 'B', 'C', 'D', 'E'].map((key) => (
-                                <div key={key} className="flex flex-wrap items-center gap-1.5">
-                                  <span className="w-5 shrink-0 text-center text-[10px] font-bold text-neutral-500">{key}</span>
-                                  <input
-                                    value={optionMap[key]?.text || ''}
-                                    onChange={(event) => updateQuestionOptionInline(q.id, key, event.target.value)}
-                                    className="min-w-0 flex-1 rounded-md border border-neutral-200 px-2 py-1.5 text-[11px] outline-none focus:border-primary-500"
-                                    placeholder={`Opsi ${key}`}
-                                  />
+                                <div key={key} className="kv-panel space-y-1.5 !p-3">
+                                  <div className="flex items-center gap-1.5">
+                                    <Badge tone="primary" className="shrink-0">{key}</Badge>
+                                    <input
+                                      value={optionMap[key]?.text || ''}
+                                      onChange={(event) => updateQuestionOptionInline(q.id, key, event.target.value)}
+                                      className="input min-w-0 flex-1"
+                                      placeholder={`Opsi ${key}`}
+                                    />
+                                  </div>
                                   <input
                                     type="url"
                                     value={optionMap[key]?.imageUrl || ''}
                                     onChange={(event) => updateQuestionOptionImageInline(q.id, key, event.target.value)}
-                                    className="w-full rounded-md border border-sky-200 bg-sky-50 px-2 py-1.5 text-[10px] outline-none focus:border-sky-500"
+                                    className="input"
                                     placeholder={`URL gambar opsi ${key} (opsional)`}
                                   />
                                   {optionMap[key]?.imageUrl && (
-                                    <img src={optionMap[key].imageUrl} alt={`Gambar opsi ${key}`} className="ml-6 max-h-12 max-w-20 rounded border border-sky-200 object-contain" />
+                                    <img src={optionMap[key].imageUrl} alt={`Gambar opsi ${key}`} className="ml-6 max-h-12 max-w-20 object-contain" />
                                   )}
                                 </div>
                               ))}
                             </div>
                           )}
-                          <div className="mt-2 grid grid-cols-2 gap-2">
-                            <label className="text-[10px] font-bold text-neutral-500">
-                              Kunci
+                          <div className="grid grid-cols-2 gap-2">
+                            <label className="field">
+                              <span className="label">Kunci</span>
                               <input
                                 value={Array.isArray(q.correctOptions) ? q.correctOptions.join(', ') : q.correctOption || ''}
                                 onChange={(event) => {
@@ -4270,22 +4366,22 @@ function TeacherExamsManagementContent() {
                                       : undefined,
                                   });
                                 }}
-                                className="mt-1 w-full rounded-md border border-emerald-200 bg-emerald-50 px-2 py-1.5 text-xs font-bold text-emerald-800 outline-none focus:border-emerald-500"
+                                className="input"
                                 placeholder="A"
                               />
                             </label>
-                            <label className="text-[10px] font-bold text-neutral-500">
-                              Poin
+                            <label className="field">
+                              <span className="label">Poin</span>
                               <input
                                 type="number"
                                 min="1"
                                 value={q.points || 10}
                                 onChange={(event) => updateQuestionInline(q.id, { points: Number(event.target.value) || 1 })}
-                                className="mt-1 w-full rounded-md border border-primary-200 bg-primary-50 px-2 py-1.5 text-xs font-bold text-primary-800 outline-none focus:border-primary-500"
+                                className="input"
                               />
                             </label>
                           </div>
-                        </div>
+                        </Tile>
                       );
                     })}
                     <Button
@@ -4294,7 +4390,7 @@ function TeacherExamsManagementContent() {
                       size="sm"
                       onClick={handleSaveAllQuestions}
                       loading={isSavingQuestion}
-                      className="w-full cursor-pointer font-bold"
+                      className="w-full"
                     >
                       Simpan Semua Perubahan
                     </Button>
@@ -4315,15 +4411,24 @@ function TeacherExamsManagementContent() {
 
                     if (filteredList.length === 0) {
                       return (
-                        <div className="p-6 rounded-xl bg-neutral-50 border border-neutral-200 text-center space-y-1">
-                          <p className="text-xs font-bold text-neutral-600">Tidak Ada Soal yang Sesuai Filter</p>
-                          <p className="text-[11px] text-neutral-400">Coba ubah kata kunci pencarian atau ganti filter tipe soal.</p>
-                        </div>
+                        <Tile tone="warning" className="text-center py-6 space-y-1">
+                          <p className="list-title m-0">Tidak Ada Soal yang Sesuai Filter</p>
+                          <p className="hint m-0">Coba ubah kata kunci pencarian atau ganti filter tipe soal.</p>
+                        </Tile>
                       );
                     }
 
+                    const typeToneMap = {
+                      MCQ: 'primary',
+                      COMPLEX_MCQ: 'info',
+                      TRUE_FALSE: 'success',
+                      MATCHING: 'primary',
+                      ESSAY: 'warning',
+                    };
+
                     return filteredList.map((q) => {
                       const meta = getTypeMeta(q.type);
+                      const typeTone = typeToneMap[q.type] || 'primary';
                       const issues = getQuestionIssues(q);
                       const isEditing = editingQuestionId === q.id;
                       const isExpanded = Boolean(expandedStimulus[q.id]);
@@ -4332,98 +4437,115 @@ function TeacherExamsManagementContent() {
                         : [String(q.correctOption || 'A').toUpperCase()];
 
                       return (
-                        <div
+                        <Tile
                           key={q.id || q.originalIndex}
-                          className={`p-4 rounded-2xl border transition-all duration-150 space-y-3 ${
-                            isEditing
-                              ? 'border-amber-400 bg-amber-50/70 ring-2 ring-amber-400/30 shadow-xs'
-                              : 'border-neutral-200 bg-white hover:border-neutral-300 hover:shadow-xs'
-                          }`}
+                          tone={isEditing ? 'warning' : 'primary'}
+                          className={`space-y-3 !p-4 ${isEditing ? 'ring-2 ring-[var(--warning)]' : ''}`}
                         >
                           {/* Card Top: Number, Type badge, indicators, points, actions */}
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="font-bold px-2 py-0.5 rounded-md bg-neutral-800 text-white text-[11px]">
+                              <Badge tone="primary">
                                 #{q.originalIndex + 1}
-                              </span>
-                              <span className={`px-2 py-0.5 rounded-md border text-[10px] font-bold ${meta.badge}`}>
+                              </Badge>
+                              {isEditing && (
+                                <Badge tone="warning">Sedang Diedit</Badge>
+                              )}
+                              <Badge tone={typeTone}>
                                 {meta.label}
-                              </span>
+                              </Badge>
                               {q.stimulusText && (
-                                <button
+                                <Button
                                   type="button"
+                                  variant="secondary"
+                                  size="sm"
                                   onClick={() => setExpandedStimulus((prev) => ({ ...prev, [q.id]: !isExpanded }))}
-                                  className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-100 text-amber-900 hover:bg-amber-200 transition cursor-pointer flex items-center gap-1"
+                                  startIcon={<BookOpen size={14} weight="duotone" aria-hidden="true" />}
+                                  endIcon={
+                                    isExpanded ? (
+                                      <CaretUp size={12} weight="duotone" aria-hidden="true" />
+                                    ) : (
+                                      <CaretDown size={12} weight="duotone" aria-hidden="true" />
+                                    )
+                                  }
                                   title="Klik untuk membuka/menutup wacana"
                                 >
-                                  <span>📖 Wacana</span>
-                                  <span className="text-[9px]">{isExpanded ? '▲' : '▼'}</span>
-                                </button>
+                                  Wacana
+                                </Button>
                               )}
                               {q.imageUrl && (
-                                <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-sky-100 text-sky-800">
-                                  🖼️ Gambar
-                                </span>
+                                <Badge tone="info">
+                                  <ImageIcon size={13} weight="duotone" aria-hidden="true" />
+                                  <span>Gambar</span>
+                                </Badge>
                               )}
                               {q.type === 'MCQ' && (
-                                <span className="font-bold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200 text-[10px] flex items-center gap-1">
+                                <Badge tone="success">
                                   <span>Kunci:</span>
                                   <strong>{q.correctOption || 'A'}</strong>
                                   {q.keySource === 'WARNA_MERAH' && (
-                                    <span className="text-[9px] font-semibold text-rose-700 bg-rose-50 px-1 py-0.2 rounded border border-rose-200" title="Kunci terdeteksi dari teks merah Word">
-                                      Teks Merah
+                                    <span title="Kunci terdeteksi dari teks merah Word">
+                                      (Teks Merah)
                                     </span>
                                   )}
-                                </span>
+                                </Badge>
                               )}
                               {q.type === 'COMPLEX_MCQ' && (
-                                <span className="font-bold text-blue-800 bg-blue-50 px-2 py-0.5 rounded-md border border-blue-200 text-[10px]">
+                                <Badge tone="info">
                                   Kunci: {correctKeys.join(', ') || 'A'}
-                                </span>
+                                </Badge>
                               )}
                               {q.type === 'TRUE_FALSE' && (
-                                <span className={`font-bold px-2 py-0.5 rounded-md border text-[10px] ${
-                                  q.trueFalseAnswer || q.correctOption === 'TRUE' || q.correctOption === 'BENAR'
-                                    ? 'text-emerald-800 bg-emerald-50 border-emerald-200'
-                                    : 'text-rose-800 bg-rose-50 border-rose-200'
-                                }`}>
+                                <Badge
+                                  tone={
+                                    q.trueFalseAnswer || q.correctOption === 'TRUE' || q.correctOption === 'BENAR'
+                                      ? 'success'
+                                      : 'danger'
+                                  }
+                                >
                                   Kunci: {q.trueFalseAnswer || q.correctOption === 'TRUE' || q.correctOption === 'BENAR' ? 'BENAR' : 'SALAH'}
-                                </span>
+                                </Badge>
                               )}
                               {q.type === 'MATCHING' && (
-                                <span className="font-bold text-violet-800 bg-violet-50 px-2 py-0.5 rounded-md border border-violet-200 text-[10px]">
+                                <Badge tone="primary">
                                   {Array.isArray(q.matchingPairs) ? q.matchingPairs.length : 0} Pasang
-                                </span>
+                                </Badge>
                               )}
-                              <span className="font-bold text-neutral-600 bg-neutral-100 px-2 py-0.5 rounded-md border border-neutral-200 text-[10px]">
+                              <Badge tone="info">
                                 {q.points || 10} Poin
-                              </span>
+                              </Badge>
                             </div>
 
                             {/* Action Buttons: Urutan Naik/Turun, Preview Siswa, Edit, Delete */}
-                            <div className="flex items-center gap-1.5 shrink-0">
-                              <div className="inline-flex items-center rounded-lg border border-neutral-200 bg-neutral-50 overflow-hidden">
-                                <button
-                                  type="button"
-                                  disabled={q.originalIndex === 0 || isSavingQuestion}
-                                  onClick={() => handleMoveQuestion(q.originalIndex, -1)}
-                                  className="px-1.5 py-1 text-[11px] font-bold text-neutral-600 hover:bg-neutral-200 hover:text-neutral-900 disabled:opacity-30 disabled:cursor-not-allowed transition cursor-pointer"
-                                  title="Pindahkan soal ke atas (nomor sebelumnya)"
-                                >
-                                  ↑
-                                </button>
-                                <button
-                                  type="button"
-                                  disabled={q.originalIndex >= examQuestions.length - 1 || isSavingQuestion}
-                                  onClick={() => handleMoveQuestion(q.originalIndex, 1)}
-                                  className="px-1.5 py-1 text-[11px] font-bold text-neutral-600 hover:bg-neutral-200 hover:text-neutral-900 border-l border-neutral-200 disabled:opacity-30 disabled:cursor-not-allowed transition cursor-pointer"
-                                  title="Pindahkan soal ke bawah (nomor berikutnya)"
-                                >
-                                  ↓
-                                </button>
-                              </div>
-                              <button
+                            <div className="actions shrink-0">
+                              <Button
                                 type="button"
+                                variant="secondary"
+                                size="sm"
+                                disabled={q.originalIndex === 0 || isSavingQuestion}
+                                onClick={() => handleMoveQuestion(q.originalIndex, -1)}
+                                className="btn-icon"
+                                aria-label="Pindahkan soal ke atas"
+                                title="Pindahkan soal ke atas (nomor sebelumnya)"
+                              >
+                                <ArrowUp size={14} weight="duotone" aria-hidden="true" />
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="secondary"
+                                size="sm"
+                                disabled={q.originalIndex >= examQuestions.length - 1 || isSavingQuestion}
+                                onClick={() => handleMoveQuestion(q.originalIndex, 1)}
+                                className="btn-icon"
+                                aria-label="Pindahkan soal ke bawah"
+                                title="Pindahkan soal ke bawah (nomor berikutnya)"
+                              >
+                                <ArrowDown size={14} weight="duotone" aria-hidden="true" />
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="secondary"
+                                size="sm"
                                 onClick={() =>
                                   setStudentPreview({
                                     isOpen: true,
@@ -4432,54 +4554,58 @@ function TeacherExamsManagementContent() {
                                     subtitle: `${activeQuestionEditorExam.title} • Soal #${q.originalIndex + 1}`,
                                   })
                                 }
-                                className="px-2 py-1 rounded-lg border border-primary-200 bg-primary-50 hover:bg-primary-100 text-primary-700 font-bold text-[11px] flex items-center gap-1 transition cursor-pointer"
+                                startIcon={<Eye size={14} weight="duotone" aria-hidden="true" />}
                                 title="Lihat persis seperti yang dilihat siswa di ujian"
                               >
-                                <AppIcon name="survey" color="purple" size={12} />
-                                <span>Preview Siswa</span>
-                              </button>
-                              <button
+                                Preview Siswa
+                              </Button>
+                              <Button
                                 type="button"
+                                variant="secondary"
+                                size="sm"
                                 onClick={() => handleEditQuestion(q)}
-                                className="px-2 py-1 rounded-lg border border-neutral-200 bg-neutral-50 hover:bg-neutral-100 text-neutral-700 font-bold text-[11px] flex items-center gap-1 transition cursor-pointer"
+                                startIcon={<PencilSimple size={14} weight="duotone" aria-hidden="true" />}
                                 title="Edit Soal Ini di Formulir Kiri"
                               >
-                                <AppIcon name="edit" color="blue" size={12} />
-                                <span>Edit</span>
-                              </button>
-                              <button
+                                Edit
+                              </Button>
+                              <Button
                                 type="button"
+                                variant="danger"
+                                size="sm"
                                 onClick={() => handleDeleteQuestion(q.id)}
-                                className="p-1 rounded-lg border border-neutral-200 hover:border-danger-300 bg-neutral-50 hover:bg-danger-50 text-danger-600 transition cursor-pointer"
+                                className="btn-icon"
+                                aria-label="Hapus Soal"
                                 title="Hapus Soal"
                               >
-                                <AppIcon name="close-cancel" color="red" size={13} />
-                              </button>
+                                <Trash size={14} weight="duotone" aria-hidden="true" />
+                              </Button>
                             </div>
                           </div>
 
                           {/* Warning issue banner if detected */}
                           {issues.length > 0 && (
-                            <div className="rounded-xl border border-amber-300 bg-amber-50/80 px-3 py-1.5 text-[11px] text-amber-900 flex items-center gap-1.5">
-                              <span>⚠️</span>
+                            <div className="alert alert-warning">
+                              <Warning size={18} weight="duotone" className="shrink-0 mt-0.5" aria-hidden="true" />
                               <span><strong>Perlu dicek:</strong> {issues.join('; ')}</span>
                             </div>
                           )}
 
                           {/* Collapsible Wacana / Stimulus */}
                           {q.stimulusText && (
-                            <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-3 space-y-1 text-xs">
-                              <div className="flex items-center justify-between text-amber-900 font-bold text-[11px] uppercase tracking-wider">
-                                <span>Wacana / Teks Bacaan:</span>
-                                <button
+                            <div className="kv-panel space-y-1 !p-3">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="doc-section-title">Wacana / Teks Bacaan:</span>
+                                <Button
                                   type="button"
+                                  variant="ghost"
+                                  size="sm"
                                   onClick={() => setExpandedStimulus((prev) => ({ ...prev, [q.id]: !isExpanded }))}
-                                  className="text-amber-800 underline text-[10px] cursor-pointer"
                                 >
                                   {isExpanded ? 'Sembunyikan' : 'Baca Lengkap'}
-                                </button>
+                                </Button>
                               </div>
-                              <p className={`text-neutral-800 leading-relaxed font-sans ${isExpanded ? 'whitespace-pre-wrap' : 'line-clamp-2'}`}>
+                              <p className={`m-0 ${isExpanded ? 'whitespace-pre-wrap' : 'line-clamp-2'}`}>
                                 {q.stimulusText}
                               </p>
                             </div>
@@ -4491,13 +4617,13 @@ function TeacherExamsManagementContent() {
                               <img
                                 src={q.imageUrl}
                                 alt="Preview Soal"
-                                className="max-h-36 rounded-xl border border-neutral-200 object-contain bg-neutral-50 p-1"
+                                className="max-h-36 object-contain"
                               />
                             </div>
                           )}
 
                           {/* Question Text */}
-                          <div className="text-neutral-900 font-medium text-xs sm:text-sm leading-relaxed whitespace-pre-wrap">
+                          <div className="whitespace-pre-wrap">
                             <MathText text={q.questionText} />
                           </div>
 
@@ -4509,30 +4635,25 @@ function TeacherExamsManagementContent() {
                                 return (
                                   <div
                                     key={opt.key}
-                                    className={`flex items-start gap-2.5 p-2.5 rounded-xl border text-xs transition ${
-                                      isKey
-                                        ? 'bg-emerald-50/90 border-emerald-300 text-emerald-950 font-semibold ring-1 ring-emerald-400/20'
-                                        : 'bg-white border-neutral-200 text-neutral-700'
-                                    }`}
+                                    className={`kv-panel !p-3 ${isKey ? '!bg-[var(--success-soft)] !border-[var(--success)]' : ''}`}
                                   >
-                                    <span
-                                      className={`w-6 h-6 rounded-lg flex items-center justify-center font-bold text-xs shrink-0 ${
-                                        isKey ? 'bg-emerald-600 text-white shadow-2xs' : 'bg-neutral-100 text-neutral-600'
-                                      }`}
-                                    >
-                                      {opt.key}
-                                    </span>
-                                    <div className="flex-1 min-w-0 pt-0.5">
-                                      <p className="leading-snug break-words"><MathText text={opt.text} /></p>
-                                      {opt.imageUrl && (
-                                        <img src={opt.imageUrl} alt={`Opsi ${opt.key}`} className="mt-1 max-h-16 rounded object-contain" />
+                                    <div className="flex items-start gap-2.5 w-full">
+                                      <Badge tone={isKey ? 'success' : 'primary'} className="shrink-0">
+                                        {opt.key}
+                                      </Badge>
+                                      <div className="flex-1 min-w-0">
+                                        <p className="break-words m-0"><MathText text={opt.text} /></p>
+                                        {opt.imageUrl && (
+                                          <img src={opt.imageUrl} alt={`Opsi ${opt.key}`} className="mt-1 max-h-16 object-contain" />
+                                        )}
+                                      </div>
+                                      {isKey && (
+                                        <Badge tone="success" className="shrink-0">
+                                          <Check size={12} weight="duotone" aria-hidden="true" />
+                                          <span>Kunci</span>
+                                        </Badge>
                                       )}
                                     </div>
-                                    {isKey && (
-                                      <span className="text-[10px] font-bold text-emerald-700 shrink-0 self-center">
-                                        ✓ Kunci
-                                      </span>
-                                    )}
                                   </div>
                                 );
                               })}
@@ -4541,22 +4662,18 @@ function TeacherExamsManagementContent() {
 
                           {/* True / False Preview */}
                           {q.type === 'TRUE_FALSE' && (
-                            <div className="flex items-center gap-2 pt-1 text-xs">
+                            <div className="flex items-center gap-2 pt-1">
                               {['TRUE', 'FALSE'].map((tfVal) => {
                                 const isCorrect = (tfVal === 'TRUE') === (q.trueFalseAnswer || q.correctOption === 'TRUE' || q.correctOption === 'BENAR');
                                 return (
-                                  <span
+                                  <Badge
                                     key={tfVal}
-                                    className={`px-3 py-1.5 rounded-xl border font-bold text-xs flex items-center gap-1.5 ${
-                                      isCorrect
-                                        ? 'bg-emerald-50 border-emerald-300 text-emerald-800'
-                                        : 'bg-neutral-50 border-neutral-200 text-neutral-400'
-                                    }`}
+                                    tone={isCorrect ? 'success' : 'primary'}
                                   >
-                                    {isCorrect && <span>✓</span>}
+                                    {isCorrect && <Check size={12} weight="duotone" aria-hidden="true" />}
                                     <span>{tfVal === 'TRUE' ? 'BENAR' : 'SALAH'}</span>
-                                    {isCorrect && <span className="text-[9px] font-normal">(Kunci)</span>}
-                                  </span>
+                                    {isCorrect && <span>(Kunci)</span>}
+                                  </Badge>
                                 );
                               })}
                             </div>
@@ -4566,12 +4683,12 @@ function TeacherExamsManagementContent() {
                           {q.type === 'MATCHING' && Array.isArray(q.matchingPairs) && (
                             <div className="space-y-1.5 pt-1">
                               {q.matchingPairs.map((p, pIdx) => (
-                                <div key={p.id || pIdx} className="text-xs flex items-center justify-between gap-2 bg-neutral-50 border border-neutral-200 p-2 rounded-xl">
-                                  <span className="font-semibold text-neutral-800 flex-1">{p.left}</span>
-                                  <span className="text-violet-500 font-bold px-1.5">↔</span>
-                                  <span className="font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 flex-1 text-right">
+                                <div key={p.id || pIdx} className="kv-panel !flex-row items-center justify-between gap-2 !p-2.5">
+                                  <span className="list-title flex-1">{p.left}</span>
+                                  <ArrowsLeftRight size={14} weight="duotone" className="shrink-0" aria-hidden="true" />
+                                  <Badge tone="success">
                                     {p.right}
-                                  </span>
+                                  </Badge>
                                 </div>
                               ))}
                             </div>
@@ -4579,12 +4696,12 @@ function TeacherExamsManagementContent() {
 
                           {/* Essay Preview */}
                           {q.type === 'ESSAY' && q.essayRubric && (
-                            <div className="rounded-xl border border-neutral-200 bg-neutral-50 p-2.5 text-xs text-neutral-700 space-y-1">
-                              <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-500">Rubrik Jawaban:</span>
-                              <p className="whitespace-pre-wrap">{q.essayRubric}</p>
+                            <div className="kv-panel space-y-1 !p-3">
+                              <span className="section-heading">Rubrik Jawaban:</span>
+                              <p className="whitespace-pre-wrap m-0">{q.essayRubric}</p>
                             </div>
                           )}
-                        </div>
+                        </Tile>
                       );
                     });
                   })()
@@ -4592,10 +4709,10 @@ function TeacherExamsManagementContent() {
               </div>
 
               {/* Bottom Sticky Action Bar */}
-              <div className="pt-3 border-t border-neutral-200 flex flex-col sm:flex-row items-center justify-between gap-2.5">
+              <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-3">
                 <Button
                   type="button"
-                  variant="outline"
+                  variant="secondary"
                   size="sm"
                   onClick={() =>
                     setStudentPreview({
@@ -4606,321 +4723,312 @@ function TeacherExamsManagementContent() {
                     })
                   }
                   disabled={examQuestions.length === 0}
-                  className="w-full sm:w-auto font-bold cursor-pointer flex items-center justify-center gap-1.5 border-primary-300 text-primary-700 bg-primary-50 hover:bg-primary-100"
+                  startIcon={<Eye size={16} weight="duotone" aria-hidden="true" />}
+                  className="w-full sm:w-auto"
                 >
-                  <AppIcon name="survey" color="purple" size={14} />
-                  <span>Preview Tampilan Siswa ({examQuestions.length} Soal)</span>
+                  Preview Tampilan Siswa ({examQuestions.length} Soal)
                 </Button>
 
-                <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
+                <div className="actions w-full sm:w-auto justify-end">
                   {examQuestions.length > 0 && (
                     <Button
                       type="button"
-                      variant="primary"
+                      variant="secondary"
                       size="sm"
                       onClick={handleSaveAllQuestions}
                       loading={isSavingQuestion}
-                      className="cursor-pointer font-bold shadow-xs bg-emerald-600 hover:bg-emerald-700 text-white flex items-center gap-1.5"
+                      startIcon={<ArrowsClockwise size={16} weight="duotone" aria-hidden="true" />}
                     >
-                      <AppIcon name="sync" color="white" size={14} />
-                      <span>Simpan Semua</span>
+                      Simpan Semua
                     </Button>
                   )}
                   <Button
                     type="button"
-                    variant="outline"
+                    variant="primary"
                     size="sm"
-                    className="font-bold cursor-pointer flex items-center justify-center gap-1.5"
                     onClick={handleCloseQuestionEditor}
+                    startIcon={<Check size={16} weight="duotone" aria-hidden="true" />}
                   >
-                    <AppIcon name="tick" color="grey" size={14} />
-                    <span>Selesai & Keluar</span>
+                    Selesai &amp; Keluar
                   </Button>
                 </div>
               </div>
-            </Card>
+            </Panel>
           </div>
         </div>
 
         {/* Modal Impor Soal */}
-        {isImportOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
-            <div className="w-full max-w-3xl rounded-2xl bg-white shadow-2xl border border-neutral-200 overflow-hidden max-h-[92vh] flex flex-col">
-              <div className="flex items-center justify-between px-5 py-4 border-b border-neutral-200">
-                <div>
-                  <h2 className="font-bold text-neutral-900">Impor Soal dari Word / Teks (Semua Tipe)</h2>
-                  <p className="text-[11px] text-neutral-500">
-                    Mendukung Pilihan Ganda, PG Kompleks, Benar/Salah, Menjodohkan, dan Esai dari berkas Word (.docx) atau tempel teks.
-                  </p>
-                </div>
-                <button
+        <Modal
+          isOpen={isImportOpen}
+          onClose={() => {
+            setIsImportOpen(false);
+            setDocxImported(null);
+            setDocxFileName('');
+          }}
+          title="Impor Soal dari Word / Teks (Semua Tipe)"
+          subtitle="Mendukung Pilihan Ganda, PG Kompleks, Benar/Salah, Menjodohkan, dan Esai dari berkas Word (.docx) atau tempel teks."
+          size="lg"
+          footerActions={(
+            <div className="flex items-center justify-between gap-3 w-full flex-wrap">
+              <span className="hint">
+                {docxImported?.length
+                  ? `${docxImported.length} butir soal siap ditambahkan ke ujian.`
+                  : 'Pilih file Word atau isi teks di atas.'}
+              </span>
+              <div className="actions">
+                <Button
                   type="button"
+                  variant="secondary"
+                  size="sm"
                   onClick={() => {
                     setIsImportOpen(false);
                     setDocxImported(null);
                     setDocxFileName('');
                   }}
-                  className="text-neutral-500 hover:text-neutral-900 text-xl font-bold cursor-pointer"
                 >
-                  ×
-                </button>
+                  Batal
+                </Button>
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="sm"
+                  onClick={handleImportQuestions}
+                  loading={isImporting}
+                  disabled={isImporting || (!docxImported?.length && !importText.trim())}
+                >
+                  {docxImported?.length ? `Simpan ${docxImported.length} Soal ke Ujian` : 'Impor & Simpan Soal'}
+                </Button>
               </div>
-
-              <div className="p-5 space-y-4 overflow-y-auto">
-                {/* Status Box jika file Word berhasil dibaca */}
-                {docxImported && docxImported.length > 0 ? (
-                  <div className="rounded-2xl border border-emerald-300 bg-emerald-50/80 p-4 space-y-3">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="space-y-1">
-                        <p className="font-bold text-sm text-emerald-950 flex items-center gap-1.5">
-                          <AppIcon name="tick" color="green" size={16} />
-                          <span>File Word Terbaca: {docxFileName}</span>
-                        </p>
-                        <p className="text-xs text-emerald-800">
-                          Berhasil mendeteksi <strong>{docxImported.length} butir soal</strong> dari file Word Anda.
-                        </p>
-                        <div className="flex flex-wrap gap-1.5 pt-0.5">
-                          {[
-                            ['MCQ', 'Pilihan Ganda', 'bg-blue-100 text-blue-800 border-blue-200'],
-                            ['COMPLEX_MCQ', 'PG Kompleks', 'bg-indigo-100 text-indigo-800 border-indigo-200'],
-                            ['TRUE_FALSE', 'Benar/Salah', 'bg-teal-100 text-teal-800 border-teal-200'],
-                            ['MATCHING', 'Menjodohkan', 'bg-amber-100 text-amber-800 border-amber-200'],
-                            ['ESSAY', 'Esai', 'bg-purple-100 text-purple-800 border-purple-200'],
-                          ].map(([typeKey, label, cls]) => {
-                            const cnt = docxImported.filter((q) => (q.type || 'MCQ') === typeKey).length;
-                            if (!cnt) return null;
-                            return (
-                              <span key={typeKey} className={`px-2 py-0.5 rounded-md text-[10px] font-bold border ${cls}`}>
-                                {cnt} {label}
-                              </span>
-                            );
-                          })}
-                        </div>
-                        {docxImported.some((q) => q.keySource === 'WARNA_MERAH') && (
-                          <p className="text-xs font-semibold text-emerald-950 bg-white/80 p-2 rounded-lg border border-emerald-300 flex items-center gap-1.5">
-                            <span>✨</span>
-                            <span>
-                              Kunci jawaban otomatis terdeteksi dari <strong>teks/opsi berwarna merah</strong> pada naskah Word!
-                            </span>
-                          </p>
-                        )}
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setDocxImported(null);
-                          setDocxFileName('');
-                        }}
-                        className="text-xs text-rose-700 hover:text-rose-900 font-bold underline cursor-pointer"
-                      >
-                        Ganti File
-                      </button>
+            </div>
+          )}
+        >
+          <div className="space-y-4">
+            {/* Status Box jika file Word berhasil dibaca */}
+            {docxImported && docxImported.length > 0 ? (
+              <Tile tone="success" className="space-y-3">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="space-y-2">
+                    <p className="list-title flex items-center gap-1.5 m-0">
+                      <CheckCircle size={18} weight="duotone" aria-hidden="true" />
+                      <span>File Word Terbaca: {docxFileName}</span>
+                    </p>
+                    <p className="list-meta m-0">
+                      Berhasil mendeteksi <strong>{docxImported.length} butir soal</strong> dari file Word Anda.
+                    </p>
+                    <div className="flex flex-wrap gap-1.5 pt-0.5">
+                      {[
+                        ['MCQ', 'Pilihan Ganda', 'primary'],
+                        ['COMPLEX_MCQ', 'PG Kompleks', 'info'],
+                        ['TRUE_FALSE', 'Benar/Salah', 'success'],
+                        ['MATCHING', 'Menjodohkan', 'warning'],
+                        ['ESSAY', 'Esai', 'primary'],
+                      ].map(([typeKey, label, badgeTone]) => {
+                        const cnt = docxImported.filter((q) => (q.type || 'MCQ') === typeKey).length;
+                        if (!cnt) return null;
+                        return (
+                          <Badge key={typeKey} tone={badgeTone}>
+                            {cnt} {label}
+                          </Badge>
+                        );
+                      })}
                     </div>
+                    {docxImported.some((q) => q.keySource === 'WARNA_MERAH') && (
+                      <div className="alert alert-success">
+                        <Sparkle size={18} weight="duotone" className="shrink-0 mt-0.5" aria-hidden="true" />
+                        <span>
+                          Kunci jawaban otomatis terdeteksi dari <strong>teks/opsi berwarna merah</strong> pada naskah Word!
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      setDocxImported(null);
+                      setDocxFileName('');
+                    }}
+                    className="shrink-0"
+                  >
+                    Ganti File
+                  </Button>
+                </div>
 
-                    <div className="pt-1 flex flex-wrap items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setStudentPreview({
-                            isOpen: true,
-                            questions: docxImported,
-                            index: 0,
-                            subtitle: `Preview Hasil Baca File Word: ${docxFileName} (${docxImported.length} Soal)`,
-                          })
-                        }
-                        className="px-3.5 py-2 rounded-xl bg-primary-600 hover:bg-primary-700 text-white font-bold text-xs flex items-center gap-1.5 shadow-xs transition cursor-pointer"
-                      >
-                        <AppIcon name="survey" color="white" size={14} />
-                        <span>Preview Tampilan Siswa ({docxImported.length} Soal)</span>
-                      </button>
+                <div className="actions pt-1">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() =>
+                      setStudentPreview({
+                        isOpen: true,
+                        questions: docxImported,
+                        index: 0,
+                        subtitle: `Preview Hasil Baca File Word: ${docxFileName} (${docxImported.length} Soal)`,
+                      })
+                    }
+                    startIcon={<Eye size={16} weight="duotone" aria-hidden="true" />}
+                  >
+                    Preview Tampilan Siswa ({docxImported.length} Soal)
+                  </Button>
+                  {importRawPreview && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setShowRawImportDebug((v) => !v)}
+                    >
+                      {showRawImportDebug ? 'Sembunyikan Teks Mentah' : 'Lihat Teks Mentah Word'}
+                    </Button>
+                  )}
+                </div>
+                <p className="hint m-0">
+                  Klik tombol di atas untuk memastikan butir soal dan kunci sudah sesuai sebelum disimpan ke database.
+                </p>
+
+                {showRawImportDebug && importRawPreview && importDiagnostics.length === 0 && (
+                  <pre className="kv-panel mt-2 max-h-48 overflow-auto whitespace-pre-wrap text-xs">
+                    {importRawPreview}
+                  </pre>
+                )}
+
+                {/* Panel Laporan Kesalahan / Peringatan Impor Word */}
+                {importDiagnostics.length > 0 && (
+                  <div className="alert alert-warning flex-col space-y-2">
+                    <div className="flex items-center justify-between gap-2 flex-wrap w-full">
+                      <p className="list-title flex items-center gap-1.5 m-0">
+                        <Warning size={18} weight="duotone" className="shrink-0" aria-hidden="true" />
+                        <span>
+                          Catatan &amp; Kesalahan Impor ({importDiagnostics.length} temuan — periksa jika jumlah soal kurang dari aslinya)
+                        </span>
+                      </p>
                       {importRawPreview && (
-                        <button
+                        <Button
                           type="button"
+                          variant="ghost"
+                          size="sm"
                           onClick={() => setShowRawImportDebug((v) => !v)}
-                          className="px-3 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs transition cursor-pointer"
                         >
                           {showRawImportDebug ? 'Sembunyikan Teks Mentah' : 'Lihat Teks Mentah Word'}
-                        </button>
+                        </Button>
                       )}
-                      <span className="text-[11px] text-neutral-500">
-                        Klik tombol di atas untuk memastikan butir soal dan kunci sudah sesuai sebelum disimpan ke database.
-                      </span>
                     </div>
-
-                    {showRawImportDebug && importRawPreview && importDiagnostics.length === 0 && (
-                      <pre className="mt-2 max-h-48 overflow-auto rounded-lg bg-slate-900 text-slate-100 p-2.5 text-[10px] font-mono whitespace-pre-wrap">
+                    <ul className="list max-h-48 overflow-y-auto w-full">
+                      {importDiagnostics.map((d, idx) => (
+                        <li
+                          key={idx}
+                          className={`alert ${d.level === 'error' ? 'alert-danger' : ''} flex-col`}
+                        >
+                          <div>
+                            <strong>
+                              {d.questionNumber ? `Soal No. ${d.questionNumber}: ` : d.level === 'error' ? 'Terlewat / Gagal: ' : 'Peringatan: '}
+                            </strong>
+                            <span>{d.reason}</span>
+                          </div>
+                          {d.snippet && (
+                            <span className="hint truncate w-full">
+                              Cuplikan: &ldquo;{d.snippet}&rdquo;
+                            </span>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                    {showRawImportDebug && importRawPreview && (
+                      <pre className="kv-panel mt-2 max-h-44 overflow-auto whitespace-pre-wrap w-full text-xs">
                         {importRawPreview}
                       </pre>
                     )}
-
-                    {/* Panel Laporan Kesalahan / Peringatan Impor Word */}
-                    {importDiagnostics.length > 0 && (
-                      <div className="rounded-xl border border-amber-300 bg-amber-50 p-3.5 space-y-2">
-                        <div className="flex items-center justify-between gap-2 flex-wrap">
-                          <p className="text-xs font-bold text-amber-950 flex items-center gap-1.5">
-                            <span>⚠️</span>
-                            <span>
-                              Catatan &amp; Kesalahan Impor ({importDiagnostics.length} temuan — periksa jika jumlah soal kurang dari aslinya)
-                            </span>
-                          </p>
-                          {importRawPreview && (
-                            <button
-                              type="button"
-                              onClick={() => setShowRawImportDebug((v) => !v)}
-                              className="text-[11px] font-bold text-amber-800 hover:text-amber-950 underline cursor-pointer"
-                            >
-                              {showRawImportDebug ? 'Sembunyikan Teks Mentah' : 'Lihat Teks Mentah Word'}
-                            </button>
-                          )}
-                        </div>
-                        <ul className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
-                          {importDiagnostics.map((d, idx) => (
-                            <li
-                              key={idx}
-                              className={`text-[11px] leading-relaxed p-2 rounded-lg border ${
-                                d.level === 'error'
-                                  ? 'bg-rose-50 border-rose-200 text-rose-900'
-                                  : 'bg-white border-amber-200 text-amber-950'
-                              }`}
-                            >
-                              <span className="font-bold">
-                                {d.questionNumber ? `Soal No. ${d.questionNumber}: ` : d.level === 'error' ? 'Terlewat / Gagal: ' : 'Peringatan: '}
-                              </span>
-                              <span>{d.reason}</span>
-                              {d.snippet && (
-                                <span className="block mt-0.5 text-[10px] text-neutral-500 font-mono truncate">
-                                  Cuplikan: &ldquo;{d.snippet}&rdquo;
-                                </span>
-                              )}
-                            </li>
-                          ))}
-                        </ul>
-                        {showRawImportDebug && importRawPreview && (
-                          <pre className="mt-2 max-h-44 overflow-auto rounded-lg bg-slate-900 text-slate-100 p-2.5 text-[10px] font-mono whitespace-pre-wrap">
-                            {importRawPreview}
-                          </pre>
-                        )}
-                      </div>
-                    )}
                   </div>
-                ) : (
-                  <>
-                    {importDiagnostics.length > 0 && (
-                      <div className="rounded-xl border border-rose-300 bg-rose-50 p-3.5 space-y-2">
-                        <div className="flex items-center justify-between gap-2 flex-wrap">
-                          <p className="text-xs font-bold text-rose-900 flex items-center gap-1.5">
-                            <span>❌</span>
-                            <span>Gagal Membaca Soal dari {docxFileName || 'File Word'}</span>
-                          </p>
-                          {importRawPreview && (
-                            <button
-                              type="button"
-                              onClick={() => setShowRawImportDebug((v) => !v)}
-                              className="text-[11px] font-bold text-rose-800 hover:text-rose-950 underline cursor-pointer"
-                            >
-                              {showRawImportDebug ? 'Sembunyikan Teks Mentah' : 'Lihat Teks Mentah Word'}
-                            </button>
-                          )}
-                        </div>
-                        <ul className="space-y-1.5 max-h-40 overflow-y-auto">
-                          {importDiagnostics.map((d, idx) => (
-                            <li key={idx} className="text-[11px] text-rose-900 bg-white/80 p-2 rounded-lg border border-rose-200">
-                              <span className="font-bold">{d.questionNumber ? `No. ${d.questionNumber}: ` : ''}</span>
-                              <span>{d.reason}</span>
-                            </li>
-                          ))}
-                        </ul>
-                        {showRawImportDebug && importRawPreview && (
-                          <pre className="mt-2 max-h-44 overflow-auto rounded-lg bg-slate-900 text-slate-100 p-2.5 text-[10px] font-mono whitespace-pre-wrap">
-                            {importRawPreview}
-                          </pre>
-                        )}
-                      </div>
-                    )}
-                    <div className="rounded-xl bg-blue-50 border border-blue-200 p-3 text-[11px] text-blue-900 space-y-1.5">
-                      <p className="font-bold flex items-center gap-1.5 text-blue-950">
-                        <span>💡</span>
-                        <span>Panduan Format Otomatis 5 Tipe Soal (Word & Teks):</span>
-                      </p>
-                      <p className="leading-relaxed">
-                        • <strong>Pilihan Ganda (PG)</strong>: Tulis <code>1. Pertanyaan</code> + opsi <code>A–E</code> + <code>Kunci: B</code> atau warnai opsi benar dengan <strong>tinta merah</strong> di Word.
-                      </p>
-                      <p className="leading-relaxed">
-                        • <strong>PG Kompleks</strong>: Tulis lebih dari satu kunci (<code>Kunci: A, C</code>) atau warnai <strong>2+ opsi merah</strong> di Word (bisa juga tambah <code>[PGK]</code>).
-                      </p>
-                      <p className="leading-relaxed">
-                        • <strong>Benar / Salah</strong>: Tulis <code>2. Pernyataan...</code> lalu <code>Kunci: Benar</code> / <code>Kunci: Salah</code> (atau <code>[B/S]</code>).
-                      </p>
-                      <p className="leading-relaxed">
-                        • <strong>Menjodohkan</strong>: Tulis <code>3. Pasangkan...</code> lalu baris pasangan dengan panah/sama dengan: <code>- Indonesia = Jakarta</code> atau <code>Indonesia -&gt; Jakarta</code>.
-                      </p>
-                      <p className="leading-relaxed">
-                        • <strong>Esai / Uraian</strong>: Tulis <code>4. [ESAI] Jelaskan...</code> (atau pertanyaan uraian tanpa opsi A–E), opsional <code>Rubrik: ...</code> &amp; <code>Poin: 20</code>.
-                      </p>
-                    </div>
-
-                    <label className="flex cursor-pointer flex-col gap-1 rounded-xl border-2 border-dashed border-primary-300 bg-primary-50/50 p-5 text-center hover:bg-primary-50 transition">
-                      <span className="text-xs font-bold text-primary-800">Pilih Berkas Word (.docx, .docm, .dotx)</span>
-                      <span className="text-[10px] text-primary-600">
-                        Otomatis mendeteksi PG, PG Kompleks, Benar/Salah, Menjodohkan, Esai, wacana, kunci tinta merah, dan gambar.
-                      </span>
-                      {docxFileName && <span className="text-[10px] font-semibold text-emerald-700">{docxFileName}</span>}
-                      <input
-                        type="file"
-                        accept=".docx,.docm,.dotx,.dotm,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-word.document.macroEnabled.12,application/vnd.openxmlformats-officedocument.wordprocessingml.template"
-                        onChange={handleImportDocx}
-                        className="hidden"
-                      />
-                    </label>
-
-                    <div className="space-y-1">
-                      <label className="text-xs font-bold text-neutral-700">Atau Tempel Teks Soal Manual di Sini:</label>
-                      <textarea
-                        value={importText}
-                        onChange={(event) => setImportText(event.target.value)}
-                        rows={8}
-                        placeholder={'1. Ibu kota Indonesia adalah ...\nA. Bandung\nB. Jakarta\nKunci: B\n\n2. [PGK] Pilih bilangan prima:\nA. 2\nB. 4\nC. 5\nKunci: A, C\n\n3. [B/S] Air mendidih pada suhu 100°C.\nKunci: Benar\n\n4. Pasangkan negara dan ibukotanya:\n- Indonesia = Jakarta\n- Jepang = Tokyo\n\n5. [ESAI] Jelaskan proses fotosintesis!\nRubrik: Menyebut cahaya matahari, air, CO2, dan klorofil.\nPoin: 20'}
-                        className="w-full rounded-xl border border-neutral-300 p-3 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-primary-500"
-                      />
-                    </div>
-                  </>
                 )}
-
-                <div className="flex items-center justify-between pt-3 border-t border-neutral-200">
-                  <div className="text-[11px] text-neutral-500">
-                    {docxImported?.length
-                      ? `${docxImported.length} butir soal siap ditambahkan ke ujian.`
-                      : 'Pilih file Word atau isi teks di atas.'}
+              </Tile>
+            ) : (
+              <>
+                {importDiagnostics.length > 0 && (
+                  <div className="alert alert-danger flex-col space-y-2">
+                    <div className="flex items-center justify-between gap-2 flex-wrap w-full">
+                      <p className="list-title flex items-center gap-1.5 m-0">
+                        <XCircle size={18} weight="duotone" className="shrink-0" aria-hidden="true" />
+                        <span>Gagal Membaca Soal dari {docxFileName || 'File Word'}</span>
+                      </p>
+                      {importRawPreview && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setShowRawImportDebug((v) => !v)}
+                        >
+                          {showRawImportDebug ? 'Sembunyikan Teks Mentah' : 'Lihat Teks Mentah Word'}
+                        </Button>
+                      )}
+                    </div>
+                    <ul className="list max-h-40 overflow-y-auto w-full">
+                      {importDiagnostics.map((d, idx) => (
+                        <li key={idx} className="kv-panel !p-2.5">
+                          <div>
+                            <strong>{d.questionNumber ? `No. ${d.questionNumber}: ` : ''}</strong>
+                            <span>{d.reason}</span>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                    {showRawImportDebug && importRawPreview && (
+                      <pre className="kv-panel mt-2 max-h-44 overflow-auto whitespace-pre-wrap w-full text-xs">
+                        {importRawPreview}
+                      </pre>
+                    )}
                   </div>
-                  <div className="flex items-center gap-2">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => {
-                        setIsImportOpen(false);
-                        setDocxImported(null);
-                        setDocxFileName('');
-                      }}
-                    >
-                      Batal
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="primary"
-                      size="sm"
-                      onClick={handleImportQuestions}
-                      loading={isImporting}
-                      disabled={isImporting || (!docxImported?.length && !importText.trim())}
-                    >
-                      {docxImported?.length ? `Simpan ${docxImported.length} Soal ke Ujian` : 'Impor & Simpan Soal'}
-                    </Button>
-                  </div>
+                )}
+                <div className="alert alert-info flex-col space-y-1.5">
+                  <p className="list-title flex items-center gap-1.5 m-0">
+                    <Lightbulb size={18} weight="duotone" className="shrink-0" aria-hidden="true" />
+                    <span>Panduan Format Otomatis 5 Tipe Soal (Word &amp; Teks):</span>
+                  </p>
+                  <p className="m-0">
+                    • <strong>Pilihan Ganda (PG)</strong>: Tulis <code>1. Pertanyaan</code> + opsi <code>A–E</code> + <code>Kunci: B</code> atau warnai opsi benar dengan <strong>tinta merah</strong> di Word.
+                  </p>
+                  <p className="m-0">
+                    • <strong>PG Kompleks</strong>: Tulis lebih dari satu kunci (<code>Kunci: A, C</code>) atau warnai <strong>2+ opsi merah</strong> di Word (bisa juga tambah <code>[PGK]</code>).
+                  </p>
+                  <p className="m-0">
+                    • <strong>Benar / Salah</strong>: Tulis <code>2. Pernyataan...</code> lalu <code>Kunci: Benar</code> / <code>Kunci: Salah</code> (atau <code>[B/S]</code>).
+                  </p>
+                  <p className="m-0">
+                    • <strong>Menjodohkan</strong>: Tulis <code>3. Pasangkan...</code> lalu baris pasangan dengan panah/sama dengan: <code>- Indonesia = Jakarta</code> atau <code>Indonesia -&gt; Jakarta</code>.
+                  </p>
+                  <p className="m-0">
+                    • <strong>Esai / Uraian</strong>: Tulis <code>4. [ESAI] Jelaskan...</code> (atau pertanyaan uraian tanpa opsi A–E), opsional <code>Rubrik: ...</code> &amp; <code>Poin: 20</code>.
+                  </p>
                 </div>
-              </div>
-            </div>
+
+                <label className="dropzone">
+                  <span className="list-title">Pilih Berkas Word (.docx, .docm, .dotx)</span>
+                  <span className="hint">
+                    Otomatis mendeteksi PG, PG Kompleks, Benar/Salah, Menjodohkan, Esai, wacana, kunci tinta merah, dan gambar.
+                  </span>
+                  {docxFileName && <Badge tone="success">{docxFileName}</Badge>}
+                  <input
+                    type="file"
+                    accept=".docx,.docm,.dotx,.dotm,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-word.document.macroEnabled.12,application/vnd.openxmlformats-officedocument.wordprocessingml.template"
+                    onChange={handleImportDocx}
+                    className="hidden"
+                  />
+                </label>
+
+                <div className="field">
+                  <label className="label">Atau Tempel Teks Soal Manual di Sini:</label>
+                  <textarea
+                    value={importText}
+                    onChange={(event) => setImportText(event.target.value)}
+                    rows={8}
+                    placeholder={'1. Ibu kota Indonesia adalah ...\nA. Bandung\nB. Jakarta\nKunci: B\n\n2. [PGK] Pilih bilangan prima:\nA. 2\nB. 4\nC. 5\nKunci: A, C\n\n3. [B/S] Air mendidih pada suhu 100°C.\nKunci: Benar\n\n4. Pasangkan negara dan ibukotanya:\n- Indonesia = Jakarta\n- Jepang = Tokyo\n\n5. [ESAI] Jelaskan proses fotosintesis!\nRubrik: Menyebut cahaya matahari, air, CO2, dan klorofil.\nPoin: 20'}
+                    className="textarea"
+                  />
+                </div>
+              </>
+            )}
           </div>
-        )}
+        </Modal>
 
         {/* Modal Simulasi Layar Ujian Siswa */}
         <StudentPreviewModal
@@ -4942,56 +5050,59 @@ function TeacherExamsManagementContent() {
 
   if (isCreateModalOpen || isEditModalOpen) {
     return (
-      <div className="space-y-6 w-full max-w-7xl mx-auto pb-12 animate-in fade-in duration-200">
-        {/* Top Navigation Header */}
-        <div className="bg-white p-4 sm:p-5 rounded-2xl border border-neutral-200 shadow-xs flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <button
+      <div className="page">
+        {/* Top Page Header */}
+        <PageHeader
+          backAction={
+            <Button
               type="button"
+              variant="secondary"
+              size="sm"
               onClick={() => {
                 if (!isSubmitting) {
                   setIsCreateModalOpen(false);
                   setIsEditModalOpen(false);
                 }
               }}
-              className="p-2.5 rounded-xl border border-neutral-200 bg-neutral-50 hover:bg-neutral-100 text-neutral-700 font-bold text-xs flex items-center gap-1.5 transition-all hover:-translate-x-0.5 cursor-pointer shrink-0"
+              startIcon={<ArrowLeft size={16} weight="duotone" aria-hidden="true" />}
               title="Kembali ke Daftar Ujian"
             >
-              <AppIcon name="arrow-left" color="grey" size={14} />
-              <span>Daftar Ujian</span>
-            </button>
-            <div>
-              <h1 className="text-base sm:text-xl font-bold text-neutral-900 tracking-tight">
-                {editingExamId ? 'Edit Jadwal & Sesi e-Ujian' : 'Buat Jadwal & Sesi e-Ujian Baru'}
-              </h1>
-              <p className="text-xs text-neutral-500">
-                Pengaturan jadwal pelaksanaan, token CBT, dan toleransi anti-cheat browser lockdown.
-              </p>
-            </div>
-          </div>
+              Daftar Ujian
+            </Button>
+          }
+          badge={editingExamId ? 'Edit Sesi CBT' : 'Jadwal Baru'}
+          category="ujian"
+          title={editingExamId ? 'Edit Jadwal & Sesi e-Ujian' : 'Buat Jadwal & Sesi e-Ujian Baru'}
+          keyword="e-Ujian"
+          subtitle="Pengaturan jadwal pelaksanaan, token CBT, dan toleransi anti-cheat browser lockdown."
+          actions={
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                if (!isSubmitting) {
+                  setIsCreateModalOpen(false);
+                  setIsEditModalOpen(false);
+                }
+              }}
+              disabled={isSubmitting}
+            >
+              Batal
+            </Button>
+          }
+        />
 
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              if (!isSubmitting) {
-                setIsCreateModalOpen(false);
-                setIsEditModalOpen(false);
-              }
-            }}
-            disabled={isSubmitting}
-          >
-            Batal
-          </Button>
-        </div>
-
-        {/* Full Form Card (Tanpa Popup Modal) */}
-        <Card className="border border-neutral-200 bg-white shadow-xs p-6 sm:p-8">
+        {/* Full Form Panel (Tanpa Popup Modal) */}
+        <Panel
+          icon={<CalendarBlank size={20} weight="duotone" aria-hidden="true" />}
+          title={editingExamId ? 'Konfigurasi Jadwal Ujian' : 'Formulir Jadwal & Sesi CBT'}
+          subtitle="Lengkapi kategori, mapel pengampu, jadwal, token, dan aturan pengawasan."
+        >
           <form onSubmit={handleSaveExam} className="space-y-5">
             {/* Pilihan Kategori Ujian: UAS/ASAS, UTS/ASTS, TKA, dan Ujian Reguler */}
-            <div className="space-y-2 pb-2 border-b border-neutral-100">
-              <label className="text-xs font-bold text-neutral-800">Jenis / Kategori Ujian:</label>
+            <div className="field">
+              <label className="label">Jenis / Kategori Ujian:</label>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {[
                   {
@@ -4999,8 +5110,8 @@ function TeacherExamsManagementContent() {
                     title: 'Ujian UAS / ASAS Semester (Proktor)',
                     desc: '1 Guru PJ/Proktor membuat soal untuk seluruh rombel paralel tingkat (7, 8, atau 9). Menggunakan Guru Proktor & PIN Pengawas.',
                     proctorLabel: 'Menggunakan Guru Proktor + PIN Pengawas',
-                    proctorCls: 'bg-accent-100 text-accent-1000 border-accent-300',
-                    icon: 'medal',
+                    tone: 'warning',
+                    Icon: Medal,
                     tokenPrefix: 'ASAS',
                     isCoord: true,
                   },
@@ -5009,8 +5120,8 @@ function TeacherExamsManagementContent() {
                     title: 'Ujian UTS / ASTS Tengah Semester',
                     desc: 'Asesmen Sumatif Tengah Semester serentak tingkat (7, 8, atau 9). Nilai siap disinkron ke e-Rapor UTS/STS.',
                     proctorLabel: 'Tanpa Proktor Khusus (Guru Mapel / Kelas)',
-                    proctorCls: 'bg-secondary-100 text-secondary-1000 border-secondary-300',
-                    icon: 'schedule',
+                    tone: 'info',
+                    Icon: CalendarBlank,
                     tokenPrefix: 'ASTS',
                     isCoord: true,
                   },
@@ -5019,8 +5130,8 @@ function TeacherExamsManagementContent() {
                     title: 'Ujian TKA (Tes Kemampuan Akademik · Proktor)',
                     desc: 'Tes Kemampuan Akademik serentak tingkat sekolah (7, 8, atau 9) terawasi Guru Proktor + PIN Pengawas.',
                     proctorLabel: 'Menggunakan Guru Proktor + PIN Pengawas',
-                    proctorCls: 'bg-accent-100 text-accent-1000 border-accent-300',
-                    icon: 'survey',
+                    tone: 'success',
+                    Icon: GraduationCap,
                     tokenPrefix: 'TKA',
                     isCoord: true,
                   },
@@ -5029,8 +5140,8 @@ function TeacherExamsManagementContent() {
                     title: 'Spenspra Belajar — Ulangan Harian (UH)',
                     desc: 'Ulangan harian atau kuis mandiri per rombel kelas yang diajar guru mapel bersangkutan.',
                     proctorLabel: 'Tanpa Proktor Khusus (Guru Mapel / Kelas)',
-                    proctorCls: 'bg-neutral-100 text-neutral-600 border-neutral-300',
-                    icon: 'course',
+                    tone: 'primary',
+                    Icon: Books,
                     tokenPrefix: 'UH',
                     isCoord: false,
                   },
@@ -5038,10 +5149,11 @@ function TeacherExamsManagementContent() {
                   .filter((cat) => canManageSchoolExams || !cat.isCoord)
                   .map((cat) => {
                   const active = examCategory === cat.key;
+                  const CatIcon = cat.Icon;
                   return (
-                    <button
+                    <Tile
                       key={cat.key}
-                      type="button"
+                      tone={cat.tone}
                       onClick={() => {
                         setExamCategory(cat.key);
                         if (cat.isCoord) {
@@ -5051,69 +5163,59 @@ function TeacherExamsManagementContent() {
                           setToken(`${cat.tokenPrefix}${Math.random().toString(36).substring(2, 6).toUpperCase()}`);
                         }
                       }}
-                      className={`p-4 rounded-2xl border-2 text-left transition-all duration-150 cursor-pointer flex items-start gap-3.5 ${
-                        active
-                          ? 'border-primary-500 bg-primary-100/40 ring-2 ring-primary-500/20 shadow-xs text-slate-900'
-                          : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50 text-slate-600 shadow-2xs'
-                      }`}
+                      className={`!p-4 ${active ? 'ring-2 ring-[var(--primary)]' : ''}`}
                     >
-                      <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 shadow-2xs ${
-                        active ? 'bg-primary-500 text-white' : 'bg-slate-100 text-slate-500'
-                      }`}>
-                        <AppIcon name={cat.icon} color={active ? 'white' : 'blue'} size={18} />
-                      </div>
-                      <div className="space-y-1 min-w-0 flex-1">
-                        <div className="flex items-center justify-between gap-2">
-                          <p className="font-bold text-xs sm:text-sm text-slate-900">{cat.title}</p>
-                          <span className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${
-                            active ? 'border-primary-500 bg-primary-500' : 'border-slate-300 bg-white'
-                          }`}>
-                            {active && <span className="w-1.5 h-1.5 rounded-full bg-white"></span>}
-                          </span>
-                        </div>
-                        <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold border ${cat.proctorCls}`}>
-                          {cat.proctorLabel}
+                      <div className="flex items-start gap-3 w-full">
+                        <span className="tile__icon shrink-0">
+                          <CatIcon size={20} weight="duotone" aria-hidden="true" />
                         </span>
-                        <p className="text-[11px] text-slate-500 leading-snug">
-                          {cat.desc}
-                        </p>
+                        <div className="space-y-1.5 min-w-0 flex-1">
+                          <div className="flex items-center justify-between gap-2 flex-wrap">
+                            <p className="list-title m-0">{cat.title}</p>
+                            {active && <Badge tone="primary">Dipilih</Badge>}
+                          </div>
+                          <Badge tone={cat.tone}>
+                            {cat.proctorLabel}
+                          </Badge>
+                          <p className="list-meta m-0">
+                            {cat.desc}
+                          </p>
+                        </div>
                       </div>
-                    </button>
+                    </Tile>
                   );
                 })}
               </div>
             </div>
 
-            <div className="space-y-1">
-              <label className="text-xs font-bold text-neutral-800">Nama / Judul Ujian</label>
-              <Input
-                type="text"
-                placeholder={
-                  examCategory === 'SEMESTER_UAS'
-                    ? 'Contoh: Asesmen Sumatif Akhir Semester (ASAS) Ganjil 2026/2027'
-                    : examCategory === 'SEMESTER_UTS'
-                    ? 'Contoh: Asesmen Sumatif Tengah Semester (ASTS) Ganjil 2026/2027'
-                    : examCategory === 'TKA'
-                    ? 'Contoh: TKA Bahasa Indonesia Tingkat 9'
-                    : 'Contoh: Penilaian Harian Bab 1 Algoritma & Pemrograman'
-                }
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                required
-              />
-            </div>
+            <Input
+              label="Nama / Judul Ujian"
+              type="text"
+              placeholder={
+                examCategory === 'SEMESTER_UAS'
+                  ? 'Contoh: Asesmen Sumatif Akhir Semester (ASAS) Ganjil 2026/2027'
+                  : examCategory === 'SEMESTER_UTS'
+                  ? 'Contoh: Asesmen Sumatif Tengah Semester (ASTS) Ganjil 2026/2027'
+                  : examCategory === 'TKA'
+                  ? 'Contoh: TKA Bahasa Indonesia Tingkat 9'
+                  : 'Contoh: Penilaian Harian Bab 1 Algoritma & Pemrograman'
+              }
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              required
+            />
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="space-y-1">
-                <div className="flex items-center justify-between">
-                  <label className="text-xs font-bold text-neutral-800">Mata Pelajaran (Diampu di SSO)</label>
-                  <span className="text-[10px] text-primary-700 font-bold bg-primary-50 px-1.5 py-0.5 rounded">
+              <div className="field">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="label">Mata Pelajaran (Diampu di SSO)</label>
+                  <Badge tone="primary">
                     Sesuai Penugasan SSO
-                  </span>
+                  </Badge>
                 </div>
                 {subjects.length === 0 ? (
-                  <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800 leading-snug flex items-start gap-2">
-                    <AppIcon name="caution" color="red" size={16} className="mt-0.5 shrink-0" />
+                  <div className="alert alert-warning">
+                    <Warning size={18} weight="duotone" className="mt-0.5 shrink-0" aria-hidden="true" />
                     <span>Akun Anda belum memiliki mata pelajaran pengampu yang diatur oleh Administrator di SSO / e-Rapor. Hubungi Administrator untuk mengatur penugasan mapel Anda.</span>
                   </div>
                 ) : (
@@ -5129,7 +5231,7 @@ function TeacherExamsManagementContent() {
                         setClassName(relevantClasses[0].name);
                       }
                     }}
-                    className="w-full text-xs p-2.5 rounded-md border border-neutral-300 bg-white font-medium"
+                    className="select"
                   >
                     {subjects.map((s) => (
                       <option key={s.id || s.code} value={s.name}>
@@ -5141,34 +5243,34 @@ function TeacherExamsManagementContent() {
               </div>
 
               {['SEMESTER_UAS', 'SEMESTER_UTS', 'TKA'].includes(examCategory) ? (
-                <div className="space-y-1">
-                  <div className="flex items-center justify-between">
-                    <label className="text-xs font-bold text-neutral-800">Target Jenjang Tingkat (Paralel)</label>
-                    <span className="text-[10px] text-emerald-700 font-bold bg-emerald-50 px-1.5 py-0.5 rounded">
+                <div className="field">
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="label">Target Jenjang Tingkat (Paralel)</label>
+                    <Badge tone="success">
                       Koordinator Mapel
-                    </span>
+                    </Badge>
                   </div>
                   <select
                     value={targetGradeLevel}
                     onChange={(e) => setTargetGradeLevel(e.target.value)}
-                    className="w-full text-xs p-2.5 rounded-md border border-neutral-300 bg-white font-bold text-primary-700"
+                    className="select"
                   >
                     <option value="7">Tingkat 7 (Semua Kelas 7)</option>
                     <option value="8">Tingkat 8 (Semua Kelas 8)</option>
                     <option value="9">Tingkat 9 (Semua Kelas 9)</option>
                   </select>
-                  <p className="text-[10px] text-neutral-500 leading-relaxed">
+                  <p className="hint m-0">
                     Rombel terdaftar di SSO: <strong>{getParallelClassesForLevel(targetGradeLevel).map((c) => c.name).join(', ') || 'Belum ada rombel di SSO'}</strong>
                   </p>
                 </div>
               ) : (
-                <div className="space-y-1">
-                  <label className="text-xs font-bold text-neutral-800">Target Kelas / Rombel</label>
+                <div className="field">
+                  <label className="label">Target Kelas / Rombel</label>
                   <select
                     value={className}
                     onChange={(e) => setClassName(e.target.value)}
                     disabled={subjects.length === 0}
-                    className="w-full text-xs p-2.5 rounded-md border border-neutral-300 bg-white font-medium disabled:bg-neutral-100 disabled:text-neutral-400"
+                    className="select"
                   >
                     {getClassesForSubject(subject).map((cls) => (
                       <option key={cls.id || cls.name} value={cls.name}>
@@ -5181,85 +5283,75 @@ function TeacherExamsManagementContent() {
             </div>
 
             {/* Jadwal Pelaksanaan */}
-            <div className="p-4 rounded-xl bg-neutral-50 border border-neutral-200 space-y-3">
-              <div className="flex items-center justify-between">
-                <label className="text-xs font-bold text-neutral-800 flex items-center gap-1.5">
-                  <AppIcon name="schedule" color="blue" size={16} />
+            <div className="kv-panel space-y-3">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <label className="label flex items-center gap-1.5">
+                  <CalendarBlank size={16} weight="duotone" aria-hidden="true" />
                   <span>Waktu Pelaksanaan Ujian:</span>
                 </label>
-                <span className="text-[11px] text-neutral-500 font-medium">Ujian dibuka otomatis pada jadwal ini</span>
+                <span className="hint">Ujian dibuka otomatis pada jadwal ini</span>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="space-y-1">
-                  <label className="text-[11px] font-bold text-neutral-700">Tanggal Ujian</label>
-                  <Input
-                    type="date"
-                    value={examDate}
-                    onChange={(e) => setExamDate(e.target.value)}
-                    required
-                  />
-                </div>
+                <Input
+                  label="Tanggal Ujian"
+                  type="date"
+                  value={examDate}
+                  onChange={(e) => setExamDate(e.target.value)}
+                  required
+                />
 
-                <div className="space-y-1">
-                  <label className="text-[11px] font-bold text-neutral-700">Jam Mulai</label>
-                  <Input
-                    type="time"
-                    value={startTime}
-                    onChange={(e) => setStartTime(e.target.value)}
-                    required
-                  />
-                </div>
+                <Input
+                  label="Jam Mulai"
+                  type="time"
+                  value={startTime}
+                  onChange={(e) => setStartTime(e.target.value)}
+                  required
+                />
 
-                <div className="space-y-1">
-                  <label className="text-[11px] font-bold text-neutral-700">Batas Selesai / Deadline</label>
-                  <Input
-                    type="time"
-                    value={endTime}
-                    onChange={(e) => setEndTime(e.target.value)}
-                    required
-                  />
-                </div>
+                <Input
+                  label="Batas Selesai / Deadline"
+                  type="time"
+                  value={endTime}
+                  onChange={(e) => setEndTime(e.target.value)}
+                  required
+                />
               </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div className="space-y-1">
-                <label className="text-xs font-bold text-neutral-800">
-                  {['SEMESTER_UAS', 'SEMESTER_UTS', 'TKA'].includes(examCategory)
-                    ? 'Token Masuk Serentak 1 Sekolah'
-                    : 'Token Ujian'}
-                </label>
-                <Input
-                  type="text"
-                  placeholder="TOKEN"
-                  value={token}
-                  onChange={(e) => setToken(e.target.value.toUpperCase())}
-                  className="font-mono uppercase font-bold"
-                  required
-                />
-              </div>
+              <Input
+                label={['SEMESTER_UAS', 'SEMESTER_UTS', 'TKA'].includes(examCategory)
+                  ? 'Token Masuk Serentak 1 Sekolah'
+                  : 'Token Ujian'}
+                type="text"
+                placeholder="TOKEN"
+                value={token}
+                onChange={(e) => setToken(e.target.value.toUpperCase())}
+                required
+              />
 
-              <div className="space-y-1">
-                <label className="text-xs font-bold text-neutral-800">Durasi Pengerjaan</label>
-                <div className="flex items-center gap-1.5">
-                  <Input
+              <div className="field">
+                <label className="label">Durasi Pengerjaan</label>
+                <div className="flex items-center gap-2">
+                  <input
                     type="number"
                     value={durationMinutes}
                     onChange={(e) => setDurationMinutes(e.target.value)}
                     min="10"
                     max="180"
+                    className="input flex-1"
                     required
                   />
-                  <span className="text-xs text-neutral-500 font-medium">Menit</span>
+                  <span className="hint shrink-0">Menit</span>
                 </div>
               </div>
 
-              <div className="space-y-1">
-                <label className="text-xs font-bold text-neutral-800">Toleransi Anti-Cheat</label>
+              <div className="field">
+                <label className="label">Toleransi Anti-Cheat</label>
                 <select
                   value={maxViolations}
                   onChange={(e) => setMaxViolations(Number(e.target.value))}
-                  className="w-full text-xs p-2.5 rounded-md border border-neutral-300 bg-white font-medium truncate"
+                  className="select"
                 >
                   <option value={1}>1x (Zero Tolerance - Ketat)</option>
                   <option value={2}>2x Pelanggaran</option>
@@ -5269,144 +5361,149 @@ function TeacherExamsManagementContent() {
             </div>
 
             {/* PIN Buka Kunci Pengawas Acak Dinamis Sistem */}
-            <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-950 text-xs space-y-2">
-              <div className="flex items-center justify-between">
-                <p className="font-bold flex items-center gap-1.5 text-emerald-900">
-                  <AppIcon name="lock" color="green" size={16} />
+            <div className="kv-panel space-y-2">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <p className="label flex items-center gap-1.5 m-0">
+                  <LockKey size={16} weight="duotone" aria-hidden="true" />
                   <span>PIN Buka Kunci Pengawas (Acak Dinamis Sistem):</span>
                 </p>
                 {['SEMESTER_UAS', 'SEMESTER_UTS', 'TKA'].includes(examCategory) && (
-                  <button
+                  <Button
                     type="button"
+                    variant="secondary"
+                    size="sm"
                     onClick={() => setSupervisorPin(generateRandomPin(6))}
-                    className="text-xs font-bold text-emerald-800 hover:text-emerald-950 flex items-center gap-1 underline cursor-pointer"
+                    startIcon={<ArrowsClockwise size={14} weight="duotone" aria-hidden="true" />}
                     title="Buat PIN acak baru"
                   >
-                    <AppIcon name="sync" color="green" size={13} />
-                    <span>Acak Ulang PIN</span>
-                  </button>
+                    Acak Ulang PIN
+                  </Button>
                 )}
               </div>
-              <div className="flex items-center gap-3">
+              <div className="flex flex-col sm:flex-row sm:items-center gap-3">
                 <input
                   type="text"
                   value={supervisorPin}
                   onChange={(e) => setSupervisorPin(e.target.value.toUpperCase())}
-                  className="w-36 px-3 py-1.5 rounded-lg border border-emerald-300 bg-white font-mono font-black text-sm tracking-widest text-center text-emerald-900 uppercase"
+                  className="input w-36 text-center shrink-0"
                   required
                 />
-                <p className="text-[11px] text-emerald-800 leading-snug">
+                <p className="hint m-0">
                   PIN ini seragam satu sekolah untuk seluruh ruang ujian pada sesi ini. Pengawas dapat membukanya langsung di HP siswa tanpa perlu kata sandi statis.
                 </p>
               </div>
             </div>
 
             {/* Opsi Pengacakan Soal & Jawaban per Siswa */}
-            <div className="p-4 rounded-xl bg-indigo-50/70 border border-indigo-200 space-y-3">
-              <label className="text-xs font-bold text-indigo-950 flex items-center gap-1.5">
-                <AppIcon name="sync" color="blue" size={16} />
+            <div className="kv-panel space-y-3">
+              <label className="label flex items-center gap-1.5">
+                <ArrowsClockwise size={16} weight="duotone" aria-hidden="true" />
                 <span>Pengacakan Soal &amp; Opsi Jawaban (Anti-Mencontek):</span>
               </label>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <label className="flex items-start gap-3 p-2.5 rounded-lg border border-indigo-200/80 bg-white hover:bg-indigo-50/40 cursor-pointer transition-colors">
-                  <input
-                    type="checkbox"
-                    checked={shuffleQuestions}
-                    onChange={(e) => setShuffleQuestions(e.target.checked)}
-                    className="mt-0.5 w-4 h-4 rounded text-primary-600 focus:ring-primary-500 border-neutral-300 cursor-pointer"
-                  />
-                  <div className="flex-1">
-                    <p className="text-xs font-bold text-neutral-800">Acak Urutan Soal</p>
-                    <p className="text-[11px] text-neutral-500">
-                      Setiap siswa mendapat urutan nomor soal yang berbeda dari temannya (tetap konsisten jika refresh).
-                    </p>
-                  </div>
-                </label>
+                <Tile tone="primary" className="!p-0">
+                  <label className="flex items-start gap-3 w-full p-4 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={shuffleQuestions}
+                      onChange={(e) => setShuffleQuestions(e.target.checked)}
+                      className="mt-1 shrink-0"
+                    />
+                    <div className="flex-1">
+                      <p className="list-title m-0">Acak Urutan Soal</p>
+                      <p className="list-meta m-0">
+                        Setiap siswa mendapat urutan nomor soal yang berbeda dari temannya (tetap konsisten jika refresh).
+                      </p>
+                    </div>
+                  </label>
+                </Tile>
 
-                <label className="flex items-start gap-3 p-2.5 rounded-lg border border-indigo-200/80 bg-white hover:bg-indigo-50/40 cursor-pointer transition-colors">
-                  <input
-                    type="checkbox"
-                    checked={shuffleOptions}
-                    onChange={(e) => setShuffleOptions(e.target.checked)}
-                    className="mt-0.5 w-4 h-4 rounded text-primary-600 focus:ring-primary-500 border-neutral-300 cursor-pointer"
-                  />
-                  <div className="flex-1">
-                    <p className="text-xs font-bold text-neutral-800">Acak Urutan Opsi Jawaban</p>
-                    <p className="text-[11px] text-neutral-500">
-                      Urutan pilihan A–E diacak unik per siswa untuk PG &amp; PG Kompleks tanpa mengubah akurasi kunci.
-                    </p>
-                  </div>
-                </label>
+                <Tile tone="info" className="!p-0">
+                  <label className="flex items-start gap-3 w-full p-4 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={shuffleOptions}
+                      onChange={(e) => setShuffleOptions(e.target.checked)}
+                      className="mt-1 shrink-0"
+                    />
+                    <div className="flex-1">
+                      <p className="list-title m-0">Acak Urutan Opsi Jawaban</p>
+                      <p className="list-meta m-0">
+                        Urutan pilihan A–E diacak unik per siswa untuk PG &amp; PG Kompleks tanpa mengubah akurasi kunci.
+                      </p>
+                    </div>
+                  </label>
+                </Tile>
               </div>
             </div>
 
             {/* Opsi Publikasi Skor & Lembar Jawaban ke Siswa */}
-            <div className="p-4 rounded-xl bg-neutral-50 border border-neutral-200 space-y-3">
-              <label className="text-xs font-bold text-neutral-800 flex items-center gap-1.5">
-                <AppIcon name="survey" color="purple" size={16} />
-                <span>Publikasi Nilai & Pembahasan ke Siswa:</span>
+            <div className="kv-panel space-y-3">
+              <label className="label flex items-center gap-1.5">
+                <ClipboardText size={16} weight="duotone" aria-hidden="true" />
+                <span>Publikasi Nilai &amp; Pembahasan ke Siswa:</span>
               </label>
 
               <div className="space-y-2.5">
-                <label className="flex items-start gap-3 p-2.5 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50/80 cursor-pointer transition-colors">
-                  <input
-                    type="checkbox"
-                    checked={showScoreToStudent}
-                    onChange={(e) => {
-                      const checked = e.target.checked;
-                      setShowScoreToStudent(checked);
-                      if (!checked) setShowAnswersToStudent(false);
-                    }}
-                    className="mt-0.5 w-4 h-4 rounded text-primary-600 focus:ring-primary-500 border-neutral-300 cursor-pointer"
-                  />
-                  <div className="flex-1">
-                    <p className="text-xs font-bold text-neutral-800">Tampilkan Skor / Nilai Akhir ke Siswa</p>
-                    <p className="text-[11px] text-neutral-500">
-                      Jika dicentang, siswa akan langsung melihat jumlah soal benar dan skor akhir setelah menekan tombol Selesai Ujian.
-                    </p>
-                  </div>
-                </label>
+                <Tile tone="success" className="!p-0">
+                  <label className="flex items-start gap-3 w-full p-4 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={showScoreToStudent}
+                      onChange={(e) => {
+                        const checked = e.target.checked;
+                        setShowScoreToStudent(checked);
+                        if (!checked) setShowAnswersToStudent(false);
+                      }}
+                      className="mt-1 shrink-0"
+                    />
+                    <div className="flex-1">
+                      <p className="list-title m-0">Tampilkan Skor / Nilai Akhir ke Siswa</p>
+                      <p className="list-meta m-0">
+                        Jika dicentang, siswa akan langsung melihat jumlah soal benar dan skor akhir setelah menekan tombol Selesai Ujian.
+                      </p>
+                    </div>
+                  </label>
+                </Tile>
 
-                <label className={`flex items-start gap-3 p-2.5 rounded-lg border transition-colors ${
-                  showScoreToStudent
-                    ? 'border-neutral-200 bg-white hover:bg-neutral-50/80 cursor-pointer'
-                    : 'border-neutral-100 bg-neutral-100/60 opacity-60 cursor-not-allowed'
-                }`}>
-                  <input
-                    type="checkbox"
-                    disabled={!showScoreToStudent}
-                    checked={showScoreToStudent && showAnswersToStudent}
-                    onChange={(e) => setShowAnswersToStudent(e.target.checked)}
-                    className="mt-0.5 w-4 h-4 rounded text-primary-600 focus:ring-primary-500 border-neutral-300 cursor-pointer disabled:cursor-not-allowed"
-                  />
-                  <div className="flex-1">
-                    <p className="text-xs font-bold text-neutral-800">Buka Lembar Jawaban & Pembahasan</p>
-                    <p className="text-[11px] text-neutral-500">
-                      Jika dicentang, siswa dapat meninjau butir soal, jawaban yang telah dipilih, serta kunci jawaban yang benar setelah ujian selesai.
-                    </p>
-                  </div>
-                </label>
+                <Tile tone="primary" className={`!p-0 ${showScoreToStudent ? '' : 'opacity-60'}`}>
+                  <label className="flex items-start gap-3 w-full p-4 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      disabled={!showScoreToStudent}
+                      checked={showScoreToStudent && showAnswersToStudent}
+                      onChange={(e) => setShowAnswersToStudent(e.target.checked)}
+                      className="mt-1 shrink-0"
+                    />
+                    <div className="flex-1">
+                      <p className="list-title m-0">Buka Lembar Jawaban &amp; Pembahasan</p>
+                      <p className="list-meta m-0">
+                        Jika dicentang, siswa dapat meninjau butir soal, jawaban yang telah dipilih, serta kunci jawaban yang benar setelah ujian selesai.
+                      </p>
+                    </div>
+                  </label>
+                </Tile>
               </div>
             </div>
 
-            <div className="space-y-1">
-              <label className="text-xs font-bold text-neutral-800">Petunjuk Pengerjaan (Opsional)</label>
+            <div className="field">
+              <label className="label">Petunjuk Pengerjaan (Opsional)</label>
               <textarea
                 rows={3}
                 placeholder="Instruksi tambahan bagi peserta sebelum memulai ujian..."
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                className="w-full text-xs p-3 rounded-md border border-neutral-300 leading-relaxed"
+                className="textarea"
               />
             </div>
 
-            <div className="flex flex-col-reverse sm:flex-row justify-end gap-3 pt-4 border-t border-neutral-200">
+            <div className="actions justify-end pt-4">
               <Button
                 type="button"
-                variant="outline"
+                variant="secondary"
                 size="md"
-                className="w-full sm:w-auto min-h-10.5"
+                className="w-full sm:w-auto"
                 disabled={isSubmitting}
                 onClick={() => {
                   setIsCreateModalOpen(false);
@@ -5419,22 +5516,16 @@ function TeacherExamsManagementContent() {
                 type="submit"
                 variant="primary"
                 size="md"
-                className="w-full sm:w-auto min-h-10.5 font-bold shadow-xs flex items-center justify-center gap-2"
+                className="w-full sm:w-auto"
                 loading={isSubmitting}
                 disabled={isSubmitting || subjects.length === 0}
+                endIcon={!editingExamId ? <ArrowRight size={16} weight="duotone" aria-hidden="true" /> : null}
               >
-                {editingExamId ? (
-                  <span>Simpan Perubahan Jadwal</span>
-                ) : (
-                  <span className="flex items-center gap-1.5">
-                    <span>Simpan & Lanjut Buat Butir Soal</span>
-                    <AppIcon name="arrow-right" color="white" size={14} />
-                  </span>
-                )}
+                {editingExamId ? 'Simpan Perubahan Jadwal' : 'Simpan & Lanjut Buat Butir Soal'}
               </Button>
             </div>
           </form>
-        </Card>
+        </Panel>
       </div>
     );
   }
@@ -5477,581 +5568,578 @@ function TeacherExamsManagementContent() {
     return true;
   });
 
-  const renderCategoryBadge = (ex, compact = false) => {
+  const CHANNEL_TONE_MAP = {
+    BELAJAR: 'primary',
+    UTS: 'info',
+    UAS: 'warning',
+    TKA: 'success',
+  };
+
+  const renderCategoryBadge = (ex) => {
     const chMeta = getChannelMeta(ex);
     const lvl = ex.targetGradeLevel || '';
-    const baseCls = compact
-      ? 'inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold border whitespace-nowrap'
-      : 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold border whitespace-nowrap';
+    const tone = CHANNEL_TONE_MAP[chMeta.key] || 'primary';
     return (
-      <span className={`${baseCls} ${chMeta.badgeStyle}`}>
-        <span>
-          {chMeta.shortLabel}
-          {lvl ? ` TK. ${lvl}` : ''}
-          {chMeta.requiresProctor ? ' · Proktor' : ''}
-        </span>
-      </span>
+      <Badge tone={tone}>
+        {chMeta.shortLabel}
+        {lvl ? ` TK. ${lvl}` : ''}
+        {chMeta.requiresProctor ? ' · Proktor' : ''}
+      </Badge>
     );
   };
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto pb-10">
-      {/* Header & Tabs */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-xl sm:text-2xl font-bold text-neutral-1000 tracking-tight">
-              {currentChannelMeta ? currentChannelMeta.label : 'Bank Soal & 4 Kanal CBT'}
-            </h1>
-            {currentChannelMeta?.requiresProctor && (
-              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-accent-100 text-accent-1000 border border-accent-300">
-                Kanal Proktor + Akses Nilai
-              </span>
-            )}
-          </div>
-          <p className="text-xs sm:text-sm text-neutral-600 mt-0.5">
-            {currentChannelMeta
-              ? currentChannelMeta.description
-              : canManageSchoolExams
-                ? 'Kelola kanal Spenspra Belajar (UH), Ujian UTS, Ujian UAS (Proktor), dan TKA (Proktor) terintegrasi SSO & e-Rapor.'
-                : 'Kelola Ulangan Harian (Spenspra Belajar) untuk rombel yang Anda ampu, serta pantau jadwal UTS, UAS, dan TKA.'}
-          </p>
-        </div>
+    <div className="page">
+      {/* Page Header */}
+      <PageHeader
+        badge={currentChannelMeta ? currentChannelMeta.shortLabel : 'Manajemen CBT'}
+        category="ujian"
+        metaBadges={
+          currentChannelMeta?.requiresProctor
+            ? [{ label: 'Kanal Proktor + Akses Nilai', tone: 'warning' }]
+            : []
+        }
+        title={currentChannelMeta ? currentChannelMeta.label : 'Bank Soal & 4 Kanal CBT'}
+        keyword={currentChannelMeta ? currentChannelMeta.shortLabel : '4 Kanal CBT'}
+        subtitle={
+          currentChannelMeta
+            ? currentChannelMeta.description
+            : canManageSchoolExams
+              ? 'Kelola kanal Spenspra Belajar (UH), Ujian UTS, Ujian UAS (Proktor), dan TKA (Proktor) terintegrasi SSO & e-Rapor.'
+              : 'Kelola Ulangan Harian (Spenspra Belajar) untuk rombel yang Anda ampu, serta pantau jadwal UTS, UAS, dan TKA.'
+        }
+        actions={
+          <Button
+            variant="primary"
+            size="md"
+            onClick={handleOpenCreateModal}
+            startIcon={<Plus size={16} weight="duotone" aria-hidden="true" />}
+            className="w-full sm:w-auto shrink-0"
+          >
+            {currentChannelMeta ? `Buat ${currentChannelMeta.shortLabel}` : 'Buat Jadwal Ujian'}
+          </Button>
+        }
+      />
 
-        <Button
-          variant="primary"
-          size="md"
-          onClick={handleOpenCreateModal}
-          className="w-full sm:w-auto justify-center shadow-xs cursor-pointer flex items-center gap-1.5 font-bold whitespace-nowrap shrink-0"
-        >
-          <AppIcon name="circle-add" color="white" size={16} />
-          <span>{currentChannelMeta ? `Buat ${currentChannelMeta.shortLabel}` : 'Buat Jadwal Ujian'}</span>
-        </Button>
-      </div>
+      {/* Ringkasan Statistik Kanal CBT */}
+      <section className="stats-grid" aria-label="Ringkasan jadwal per kanal CBT">
+        <StatCard
+          label="Spenspra Belajar (UH)"
+          value={regularCount}
+          hint="Ulangan harian guru mapel"
+          tone="primary"
+          loading={loading}
+          icon={<Books size={24} weight="duotone" aria-hidden="true" />}
+        />
+        <StatCard
+          label="UTS / ASTS"
+          value={utsCount}
+          hint="Asesmen tengah semester"
+          tone="info"
+          loading={loading}
+          icon={<CalendarBlank size={24} weight="duotone" aria-hidden="true" />}
+        />
+        <StatCard
+          label="UAS / ASAS · Proktor"
+          value={uasCount}
+          hint="Ujian akhir semester sekolah"
+          tone="warning"
+          loading={loading}
+          icon={<Medal size={24} weight="duotone" aria-hidden="true" />}
+        />
+        <StatCard
+          label="TKA · Proktor"
+          value={tkaCount}
+          hint="Tes kemampuan akademik"
+          tone="success"
+          loading={loading}
+          icon={<GraduationCap size={24} weight="duotone" aria-hidden="true" />}
+        />
+      </section>
 
       {!canManageSchoolExams && (effectiveExamTab === 'SEMESTER_UAS' || effectiveExamTab === 'TKA' || effectiveExamTab === 'SEMESTER_UTS') && (
-        <div className="p-3.5 rounded-lg bg-secondary-100 border border-secondary-300 text-secondary-1000 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <span>
-            <strong>Informasi Kanal Sekolah:</strong> Pembuatan bank soal {currentChannelMeta?.label} dikelola oleh <strong>Guru Proktor / Koordinator</strong>. Anda tetap dapat membuat Ulangan Harian di kanal <strong>Spenspra Belajar (UH)</strong> atau memantau hasil di <strong>Live Monitoring</strong>.
-          </span>
-          <button
+        <div className="alert alert-info flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div className="flex items-start gap-2.5">
+            <Info size={18} weight="duotone" className="shrink-0 mt-0.5" aria-hidden="true" />
+            <span>
+              <strong>Informasi Kanal Sekolah:</strong> Pembuatan bank soal {currentChannelMeta?.label} dikelola oleh <strong>Guru Proktor / Koordinator</strong>. Anda tetap dapat membuat Ulangan Harian di kanal <strong>Spenspra Belajar (UH)</strong> atau memantau hasil di <strong>Live Monitoring</strong>.
+            </span>
+          </div>
+          <Button
             type="button"
+            variant="secondary"
+            size="sm"
             onClick={() => handleSelectExamFilterTab('REGULAR')}
-            className="px-3 py-1.5 rounded-md bg-primary-500 text-white text-[11px] font-bold shrink-0 cursor-pointer"
+            className="shrink-0"
           >
             Buka Spenspra Belajar (UH)
-          </button>
+          </Button>
         </div>
       )}
 
       {/* Filter Tabs Segmented Control & Grade Filter */}
-      <div className="max-w-full overflow-x-auto pb-1">
+      <Panel className="space-y-3">
         {!queryChannel && (
-        <div className="bg-slate-100 p-1.5 rounded-2xl inline-flex items-center gap-1.5 border border-slate-200/90 shadow-2xs min-w-max">
-          <button
-            type="button"
-            onClick={() => handleSelectExamFilterTab('REGULAR')}
-            className={`px-3.5 sm:px-4 py-2 rounded-xl text-xs font-bold transition-all duration-150 cursor-pointer flex items-center gap-2 whitespace-nowrap shrink-0 ${
-              effectiveExamTab === 'REGULAR'
-                ? 'bg-primary-500 text-white shadow-xs'
-                : 'text-slate-600 hover:text-primary-500 hover:bg-white/60'
-            }`}
-          >
-            <AppIcon name="course" color={effectiveExamTab === 'REGULAR' ? 'white' : 'grey'} size={14} />
-            <span>Spenspra Belajar (UH)</span>
-            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-              effectiveExamTab === 'REGULAR' ? 'bg-white/20 text-white' : 'bg-slate-200/80 text-slate-600'
-            }`}>
-              {regularCount}
-            </span>
-          </button>
+          <div className="tabs overflow-x-auto">
+            <button
+              type="button"
+              onClick={() => handleSelectExamFilterTab('REGULAR')}
+              className={`tab ${effectiveExamTab === 'REGULAR' ? 'is-active' : ''}`}
+            >
+              <Books size={16} weight="duotone" aria-hidden="true" />
+              <span>Spenspra Belajar (UH)</span>
+              <Badge tone="primary">{regularCount}</Badge>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => handleSelectExamFilterTab('SEMESTER_UTS')}
-            className={`px-3.5 sm:px-4 py-2 rounded-xl text-xs font-bold transition-all duration-150 cursor-pointer flex items-center gap-2 whitespace-nowrap shrink-0 ${
-              effectiveExamTab === 'SEMESTER_UTS'
-                ? 'bg-secondary-500 text-white shadow-xs'
-                : 'text-slate-600 hover:text-secondary-500 hover:bg-white/60'
-            }`}
-          >
-            <AppIcon name="medal" color={effectiveExamTab === 'SEMESTER_UTS' ? 'white' : 'blue'} size={14} />
-            <span>UTS / ASTS</span>
-            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-              effectiveExamTab === 'SEMESTER_UTS' ? 'bg-white/20 text-white' : 'bg-slate-200/80 text-slate-600'
-            }`}>
-              {utsCount}
-            </span>
-          </button>
+            <button
+              type="button"
+              onClick={() => handleSelectExamFilterTab('SEMESTER_UTS')}
+              className={`tab ${effectiveExamTab === 'SEMESTER_UTS' ? 'is-active' : ''}`}
+            >
+              <CalendarBlank size={16} weight="duotone" aria-hidden="true" />
+              <span>UTS / ASTS</span>
+              <Badge tone="info">{utsCount}</Badge>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => handleSelectExamFilterTab('SEMESTER_UAS')}
-            className={`px-3.5 sm:px-4 py-2 rounded-xl text-xs font-bold transition-all duration-150 cursor-pointer flex items-center gap-2 whitespace-nowrap shrink-0 ${
-              effectiveExamTab === 'SEMESTER_UAS'
-                ? 'bg-primary-500 text-white shadow-xs'
-                : 'text-slate-600 hover:text-primary-500 hover:bg-white/60'
-            }`}
-          >
-            <AppIcon name="medal" color={effectiveExamTab === 'SEMESTER_UAS' ? 'white' : 'blue'} size={14} />
-            <span>UAS / ASAS · Proktor</span>
-            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-              effectiveExamTab === 'SEMESTER_UAS' ? 'bg-white/20 text-white' : 'bg-slate-200/80 text-slate-600'
-            }`}>
-              {uasCount}
-            </span>
-          </button>
+            <button
+              type="button"
+              onClick={() => handleSelectExamFilterTab('SEMESTER_UAS')}
+              className={`tab ${effectiveExamTab === 'SEMESTER_UAS' ? 'is-active' : ''}`}
+            >
+              <Medal size={16} weight="duotone" aria-hidden="true" />
+              <span>UAS / ASAS · Proktor</span>
+              <Badge tone="warning">{uasCount}</Badge>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => handleSelectExamFilterTab('TKA')}
-            className={`px-3.5 sm:px-4 py-2 rounded-xl text-xs font-bold transition-all duration-150 cursor-pointer flex items-center gap-2 whitespace-nowrap shrink-0 ${
-              effectiveExamTab === 'TKA'
-                ? 'bg-success-500 text-white shadow-xs'
-                : 'text-slate-600 hover:text-success-500 hover:bg-white/60'
-            }`}
-          >
-            <AppIcon name="medal" color={effectiveExamTab === 'TKA' ? 'white' : 'purple'} size={14} />
-            <span>TKA · Proktor</span>
-            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-              effectiveExamTab === 'TKA' ? 'bg-white/20 text-white' : 'bg-slate-200/80 text-slate-600'
-            }`}>
-              {tkaCount}
-            </span>
-          </button>
-        </div>
+            <button
+              type="button"
+              onClick={() => handleSelectExamFilterTab('TKA')}
+              className={`tab ${effectiveExamTab === 'TKA' ? 'is-active' : ''}`}
+            >
+              <GraduationCap size={16} weight="duotone" aria-hidden="true" />
+              <span>TKA · Proktor</span>
+              <Badge tone="success">{tkaCount}</Badge>
+            </button>
+          </div>
         )}
 
         {/* Filter Tingkat Kelas (Kelas 7, 8, 9) */}
-        <div className={`${queryChannel ? '' : 'mt-2.5 '}flex items-center justify-between gap-2 flex-wrap`}>
-          <div className="flex items-center gap-1.5 flex-wrap">
-            <span className="text-[11px] font-bold text-slate-500 mr-1">Filter Kelas:</span>
-            {[
-              { key: 'ALL', label: 'Semua Kelas' },
-              { key: '7', label: 'Kelas 7' },
-              { key: '8', label: 'Kelas 8' },
-              { key: '9', label: 'Kelas 9' },
-            ].map((g) => {
-              const active = examGradeFilter === g.key;
-              const cnt = g.key === 'ALL'
-                ? scopedExams.filter((ex) => effectiveExamTab === 'ALL' || resolveExamCat(ex) === effectiveExamTab).length
-                : scopedExams.filter((ex) => (effectiveExamTab === 'ALL' || resolveExamCat(ex) === effectiveExamTab) && resolveExamGrade(ex) === g.key).length;
-              return (
-                <button
-                  key={g.key}
-                  type="button"
-                  onClick={() => setExamGradeFilter(g.key)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 border ${
-                    active
-                      ? 'bg-slate-900 text-white border-slate-900 shadow-2xs'
-                      : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300 hover:bg-slate-50'
-                  }`}
-                >
-                  <span>{g.label}</span>
-                  <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
-                    active ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
-                  }`}>
-                    {cnt}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+        <div className="toolbar">
+          <span className="label mr-1">Filter Kelas:</span>
+          {[
+            { key: 'ALL', label: 'Semua Kelas' },
+            { key: '7', label: 'Kelas 7' },
+            { key: '8', label: 'Kelas 8' },
+            { key: '9', label: 'Kelas 9' },
+          ].map((g) => {
+            const active = examGradeFilter === g.key;
+            const cnt = g.key === 'ALL'
+              ? scopedExams.filter((ex) => effectiveExamTab === 'ALL' || resolveExamCat(ex) === effectiveExamTab).length
+              : scopedExams.filter((ex) => (effectiveExamTab === 'ALL' || resolveExamCat(ex) === effectiveExamTab) && resolveExamGrade(ex) === g.key).length;
+            return (
+              <button
+                key={g.key}
+                type="button"
+                onClick={() => setExamGradeFilter(g.key)}
+                className={`tab ${active ? 'is-active' : ''}`}
+              >
+                <span>{g.label}</span>
+                <Badge tone={active ? 'primary' : 'info'}>{cnt}</Badge>
+              </button>
+            );
+          })}
         </div>
-      </div>
+      </Panel>
 
-      {/* MOBILE & TABLET VIEW (< lg): Clean Responsive Cards without text collisions */}
+      {/* MOBILE & TABLET VIEW (< lg): Clean Responsive Panels without text collisions */}
       <div className="lg:hidden space-y-4">
         {loading ? (
-          <Card className="p-8 text-center text-neutral-400 border border-neutral-200 bg-white rounded-2xl">
-            <div className="flex flex-col items-center justify-center gap-2">
-              <AppIcon name="sync" color="grey" size={24} className="animate-spin" />
-              <p className="text-xs font-medium">Memuat daftar ujian...</p>
-            </div>
-          </Card>
+          <Panel>
+            <Tile tone="primary" className="text-center py-8">
+              <div className="flex flex-col items-center justify-center gap-2">
+                <span className="spinner" aria-hidden="true" />
+                <p className="hint m-0">Memuat daftar ujian...</p>
+              </div>
+            </Tile>
+          </Panel>
         ) : filteredExams.length === 0 ? (
-          <Card className="p-8 text-center text-neutral-400 border border-neutral-200 bg-white rounded-2xl">
-            <div className="flex flex-col items-center justify-center gap-2 max-w-sm mx-auto">
-              <AppIcon name="document-book" color="grey" size={32} />
-              <p className="text-xs font-bold text-neutral-700">Belum Ada Jadwal Ujian CBT</p>
-              <p className="text-[11px] text-neutral-400">
-                Klik tombol &ldquo;Buat Jadwal Ujian&rdquo; di atas untuk membuat sesi ujian baru.
-              </p>
-            </div>
-          </Card>
+          <Panel>
+            <Tile tone="primary" className="text-center py-8 space-y-3">
+              <div className="flex justify-center">
+                <span className="tile__icon">
+                  <BookOpen size={24} weight="duotone" aria-hidden="true" />
+                </span>
+              </div>
+              <div className="space-y-1 max-w-sm mx-auto">
+                <p className="list-title m-0">Belum Ada Jadwal Ujian CBT</p>
+                <p className="hint m-0">
+                  Klik tombol &ldquo;Buat Jadwal Ujian&rdquo; di atas untuk membuat sesi ujian baru.
+                </p>
+              </div>
+            </Tile>
+          </Panel>
         ) : (
           filteredExams.map((ex) => {
             const currentStatus = getExamStatus(ex);
             const isUas = resolveExamCat(ex) !== 'REGULAR' || ex.isCoordinatorExam || Boolean(ex.targetGradeLevel);
             const examDateStr = ex.scheduledDate || (ex.startDateTime ? ex.startDateTime.split('T')[0] : '');
+            const chMeta = getChannelMeta(ex);
+            const channelTone = CHANNEL_TONE_MAP[chMeta.key] || 'primary';
 
             return (
-              <Card
-                key={ex.id}
-                noPadding
-                className="p-4 sm:p-5 border border-neutral-200 bg-white shadow-xs rounded-2xl space-y-4"
-              >
+              <Panel key={ex.id} className="space-y-4">
                 {/* Top bar: Category Badge + Status Pill */}
                 <div className="flex items-center justify-between gap-2 flex-wrap">
-                  {renderCategoryBadge(ex, false)}
+                  {renderCategoryBadge(ex)}
 
                   {currentStatus === 'ACTIVE' ? (
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap">
-                      <span className="relative flex h-2 w-2 shrink-0">
-                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                        <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-                      </span>
-                      <span>Sedang Berlangsung</span>
-                    </span>
+                    <Badge tone="success">Sedang Berlangsung</Badge>
                   ) : currentStatus === 'UPCOMING' ? (
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200 whitespace-nowrap">
-                      <span className="w-2 h-2 rounded-full bg-amber-400 shrink-0"></span>
-                      <span>Akan Datang</span>
-                    </span>
+                    <Badge tone="warning">Akan Datang</Badge>
                   ) : (
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600 border border-slate-200 whitespace-nowrap">
-                      <span className="w-2 h-2 rounded-full bg-slate-400 shrink-0"></span>
-                      <span>Selesai</span>
-                    </span>
+                    <Badge tone="info">Selesai</Badge>
                   )}
                 </div>
 
                 {/* Title & Subject/Class */}
                 <div className="space-y-1">
-                  <h3 className="font-bold text-sm sm:text-base text-neutral-900 leading-snug wrap-break-word">
+                  <h3 className="card-title m-0">
                     {ex.title}
                   </h3>
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-neutral-600 font-medium">
-                    <span className="text-primary-700 font-bold">{ex.subject}</span>
-                    <span className="text-neutral-300">•</span>
+                  <div className="flex flex-wrap items-center gap-2 list-meta">
+                    <Badge tone="primary">{ex.subject}</Badge>
+                    <span>•</span>
                     <span>
                       {isUas ? `Semua Rombel Tk. ${ex.targetGradeLevel}` : `Kelas ${ex.className}`}
                     </span>
                   </div>
                   {ex.description && (
-                    <p className="text-[11px] text-neutral-400 line-clamp-2 pt-0.5">
+                    <p className="hint line-clamp-2 pt-0.5 m-0">
                       {ex.description}
                     </p>
                   )}
                 </div>
 
                 {/* 2-Column Info Box: Jadwal & Token/PIN */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200/80 text-xs">
+                <Tile tone={channelTone} className="grid grid-cols-1 sm:grid-cols-2 gap-3 !p-3.5">
                   <div className="space-y-1.5">
-                    <div className="flex items-center gap-1.5 font-semibold text-neutral-800">
-                      <AppIcon name="schedule" color="grey" size={14} />
+                    <div className="flex items-center gap-1.5 list-title">
+                      <CalendarBlank size={15} weight="duotone" aria-hidden="true" />
                       <span className="whitespace-nowrap">{formatDateDisplay(examDateStr)}</span>
                     </div>
-                    <div className="flex items-center gap-1.5 text-neutral-600 font-mono text-[11px]">
-                      <AppIcon name="timer" color="grey" size={14} />
+                    <div className="flex items-center gap-1.5 list-meta">
+                      <Clock size={15} weight="duotone" aria-hidden="true" />
                       <span className="whitespace-nowrap">{ex.startTime || '08:00'} - {ex.endTime || '09:30'} WIB</span>
-                      <span className="px-1.5 py-0.5 rounded bg-slate-200/80 text-slate-700 font-sans font-bold text-[10px] whitespace-nowrap">
+                      <Badge tone={channelTone}>
                         {ex.durationMinutes || 90} Mnt
-                      </span>
+                      </Badge>
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap sm:flex-col sm:items-end justify-between gap-2 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-200/80">
+                  <div className="flex flex-wrap sm:flex-col sm:items-end justify-between gap-2">
                     <div className="flex items-center gap-1.5">
-                      <span className="text-[10px] uppercase font-bold text-slate-500 tracking-wider">Token</span>
-                      <span className="px-2 py-0.5 rounded-md font-mono font-bold text-xs bg-white text-slate-800 border border-slate-300 tracking-wider select-all">
+                      <span className="hint">Token</span>
+                      <Badge tone="primary" className="select-all">
                         {ex.token}
-                      </span>
+                      </Badge>
                     </div>
                     {ex.supervisorPin && (
                       <div className="flex items-center gap-1.5">
-                        <span className="text-[10px] uppercase font-bold text-emerald-700 tracking-wider">PIN</span>
-                        <span className="px-2 py-0.5 rounded-md font-mono font-bold text-xs bg-emerald-50 text-emerald-800 border border-emerald-300 tracking-wider select-all">
+                        <span className="hint">PIN</span>
+                        <Badge tone="success" className="select-all">
                           {ex.supervisorPin}
-                        </span>
+                        </Badge>
                       </div>
                     )}
                   </div>
-                </div>
+                </Tile>
 
                 {/* Action Buttons Footer */}
-                <div className="pt-1 flex flex-wrap items-center gap-2">
+                <div className="actions pt-1">
                   {currentStatus !== 'ACTIVE' ? (
-                    <button
+                    <Button
                       type="button"
-                      disabled={activatingExamId === ex.id}
+                      variant="secondary"
+                      size="sm"
+                      loading={activatingExamId === ex.id}
                       onClick={() => handleStartExamNow(ex)}
-                      className="flex-1 min-w-27.5 px-3 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 disabled:opacity-50 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-xs border border-emerald-700/40 transition-all cursor-pointer whitespace-nowrap"
+                      startIcon={<Play size={14} weight="duotone" aria-hidden="true" />}
+                      className="flex-1"
                     >
-                      {activatingExamId === ex.id ? (
-                        <>
-                          <AppIcon name="sync" color="white" size={13} className="animate-spin" />
-                          <span>Mengaktifkan...</span>
-                        </>
-                      ) : (
-                        <>
-                          <AppIcon name="play" color="white" size={13} />
-                          <span>Aktifkan</span>
-                        </>
-                      )}
-                    </button>
+                      {activatingExamId === ex.id ? 'Mengaktifkan...' : 'Aktifkan'}
+                    </Button>
                   ) : (
-                    <button
+                    <Button
                       type="button"
+                      variant="danger"
+                      size="sm"
                       onClick={() => handleEndExamNow(ex)}
-                      className="flex-1 min-w-25 px-3 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 active:bg-rose-800 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-xs border border-rose-700/40 transition-all cursor-pointer whitespace-nowrap"
+                      startIcon={<XCircle size={14} weight="duotone" aria-hidden="true" />}
+                      className="flex-1"
                     >
-                      <AppIcon name="close-cancel" color="white" size={13} />
-                      <span>Tutup Sesi</span>
-                    </button>
+                      Tutup Sesi
+                    </Button>
                   )}
 
-                  <button
+                  <Button
                     type="button"
+                    variant="secondary"
+                    size="sm"
                     onClick={() => handleOpenQuestionEditor(ex)}
-                    className="flex-1 min-w-31.25 px-3.5 py-2.5 rounded-xl bg-primary-500 hover:bg-primary-700 active:bg-primary-800 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-xs border border-primary-700/50 transition-all cursor-pointer whitespace-nowrap"
+                    startIcon={<PencilSimple size={14} weight="duotone" aria-hidden="true" />}
+                    className="flex-1"
                   >
-                    <AppIcon name="edit" color="white" size={14} />
-                    <span>Kelola Soal</span>
-                  </button>
+                    Kelola Soal
+                  </Button>
 
-                  <button
+                  <Button
                     type="button"
+                    variant="secondary"
+                    size="sm"
                     onClick={() => router.push('/guru/monitoring')}
-                    className="px-3 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-blue-50 hover:border-blue-400 text-slate-700 hover:text-blue-700 font-bold text-xs flex items-center justify-center gap-1.5 shadow-2xs transition-all cursor-pointer whitespace-nowrap"
+                    startIcon={<ClipboardText size={15} weight="duotone" aria-hidden="true" />}
                   >
-                    <AppIcon name="survey" color="blue" size={15} />
-                    <span>Hasil</span>
-                  </button>
+                    Hasil
+                  </Button>
 
-                  <button
+                  <Button
                     type="button"
+                    variant="secondary"
+                    size="sm"
                     onClick={() => handleOpenEditModal(ex)}
-                    className="p-2.5 rounded-xl border border-slate-200 bg-white hover:bg-amber-50 hover:border-amber-400 text-slate-600 hover:text-amber-700 shadow-2xs transition-all cursor-pointer flex items-center justify-center shrink-0"
+                    className="btn-icon shrink-0"
+                    aria-label="Edit Jadwal & Konfigurasi"
                     title="Edit Jadwal & Konfigurasi"
                   >
-                    <AppIcon name="edit" color="grey" size={15} />
-                  </button>
+                    <PencilSimple size={15} weight="duotone" aria-hidden="true" />
+                  </Button>
 
-                  <button
+                  <Button
                     type="button"
+                    variant="danger"
+                    size="sm"
                     onClick={() => handleDeleteExam(ex.id, ex.title)}
-                    className="p-2.5 rounded-xl border border-slate-200 bg-white hover:bg-rose-50 hover:border-rose-400 text-slate-600 hover:text-rose-700 shadow-2xs transition-all cursor-pointer flex items-center justify-center shrink-0"
+                    className="btn-icon shrink-0"
+                    aria-label="Hapus Ujian"
                     title="Hapus Ujian"
                   >
-                    <AppIcon name="delete" color="red" size={15} />
-                  </button>
+                    <Trash size={15} weight="duotone" aria-hidden="true" />
+                  </Button>
                 </div>
-              </Card>
+              </Panel>
             );
           })
         )}
       </div>
 
       {/* DESKTOP VIEW (>= lg): Balanced 5-Column Exam Table with Zero Text Collisions */}
-      <Card noPadding className="hidden lg:block overflow-hidden border border-neutral-200 bg-white shadow-xs rounded-2xl">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs">
-            <thead>
-              <tr className="bg-neutral-50/90 text-neutral-500 font-bold border-b border-neutral-200 uppercase text-[10px] tracking-wider">
-                <th className="py-3.5 px-4">Sesi Ujian & Sasaran</th>
-                <th className="py-3.5 px-4 whitespace-nowrap">Jadwal & Waktu</th>
-                <th className="py-3.5 px-4 whitespace-nowrap">Akses CBT</th>
-                <th className="py-3.5 px-4 whitespace-nowrap">Status</th>
-                <th className="py-3.5 px-4 text-right whitespace-nowrap">Aksi</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-neutral-100">
-              {loading ? (
-                <tr>
-                  <td colSpan={5} className="py-12 text-center text-neutral-400">
+      <div className="hidden lg:block table-wrap">
+        <table className="table">
+          <thead>
+            <tr>
+              <th>Sesi Ujian &amp; Sasaran</th>
+              <th>Jadwal &amp; Waktu</th>
+              <th>Akses CBT</th>
+              <th>Status</th>
+              <th className="text-right">Aksi</th>
+            </tr>
+          </thead>
+          <tbody>
+            {loading ? (
+              <tr>
+                <td colSpan={5}>
+                  <Tile tone="primary" className="text-center py-8 my-2">
                     <div className="flex flex-col items-center justify-center gap-2">
-                      <AppIcon name="sync" color="grey" size={24} className="animate-spin" />
-                      <p className="text-xs font-medium">Memuat daftar ujian...</p>
+                      <span className="spinner" aria-hidden="true" />
+                      <p className="hint m-0">Memuat daftar ujian...</p>
                     </div>
-                  </td>
-                </tr>
-              ) : filteredExams.length === 0 ? (
-                <tr>
-                  <td colSpan={5} className="py-12 text-center text-neutral-400">
-                    <div className="flex flex-col items-center justify-center gap-2 max-w-sm mx-auto">
-                      <AppIcon name="document-book" color="grey" size={32} />
-                      <p className="text-xs font-bold text-neutral-700">Belum Ada Jadwal Ujian CBT</p>
-                      <p className="text-[11px] text-neutral-400">
+                  </Tile>
+                </td>
+              </tr>
+            ) : filteredExams.length === 0 ? (
+              <tr>
+                <td colSpan={5}>
+                  <Tile tone="primary" className="text-center py-8 my-2 space-y-3">
+                    <div className="flex justify-center">
+                      <span className="tile__icon">
+                        <BookOpen size={24} weight="duotone" aria-hidden="true" />
+                      </span>
+                    </div>
+                    <div className="space-y-1 max-w-sm mx-auto">
+                      <p className="list-title m-0">Belum Ada Jadwal Ujian CBT</p>
+                      <p className="hint m-0">
                         Klik tombol &ldquo;Buat Jadwal Ujian&rdquo; di atas untuk membuat sesi ujian baru.
                       </p>
                     </div>
-                  </td>
-                </tr>
-              ) : (
-                filteredExams.map((ex) => {
-                  const currentStatus = getExamStatus(ex);
-                  const isUas = resolveExamCat(ex) !== 'REGULAR' || ex.isCoordinatorExam || Boolean(ex.targetGradeLevel);
-                  const examDateStr = ex.scheduledDate || (ex.startDateTime ? ex.startDateTime.split('T')[0] : '');
+                  </Tile>
+                </td>
+              </tr>
+            ) : (
+              filteredExams.map((ex) => {
+                const currentStatus = getExamStatus(ex);
+                const isUas = resolveExamCat(ex) !== 'REGULAR' || ex.isCoordinatorExam || Boolean(ex.targetGradeLevel);
+                const examDateStr = ex.scheduledDate || (ex.startDateTime ? ex.startDateTime.split('T')[0] : '');
 
-                  return (
-                    <tr key={ex.id} className="hover:bg-neutral-50/60 transition-colors">
-                      {/* 1. Sesi Ujian & Sasaran */}
-                      <td className="py-3.5 px-4 max-w-75">
-                        <div className="space-y-1">
-                          <div className="flex items-center gap-1.5 flex-wrap">
-                            {renderCategoryBadge(ex, true)}
-                            <span className="text-xs font-bold text-primary-700 whitespace-nowrap">{ex.subject}</span>
-                            <span className="text-neutral-300">•</span>
-                            <span className="text-[11px] text-neutral-600 font-medium whitespace-nowrap">
-                              {isUas ? `Semua Rombel Tk. ${ex.targetGradeLevel}` : `Kelas ${ex.className}`}
-                            </span>
-                          </div>
-
-                          <h3 className="font-bold text-sm text-neutral-900 leading-snug truncate" title={ex.title}>
-                            {ex.title}
-                          </h3>
-
-                          {ex.description && (
-                            <p className="text-[11px] text-neutral-400 truncate max-w-70" title={ex.description}>
-                              {ex.description}
-                            </p>
-                          )}
-                        </div>
-                      </td>
-
-                      {/* 2. Jadwal & Waktu */}
-                      <td className="py-3.5 px-4 whitespace-nowrap">
-                        <div className="space-y-1 text-xs">
-                          <div className="flex items-center gap-1.5 font-semibold text-neutral-800">
-                            <AppIcon name="schedule" color="grey" size={14} />
-                            <span>{formatDateDisplay(examDateStr)}</span>
-                          </div>
-                          <div className="flex items-center gap-1.5 text-neutral-600 font-mono text-[11px]">
-                            <AppIcon name="timer" color="grey" size={14} />
-                            <span>{ex.startTime || '08:00'} - {ex.endTime || '09:30'} WIB</span>
-                            <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-sans font-bold text-[10px] border border-slate-200/80">
-                              {ex.durationMinutes || 90} Mnt
-                            </span>
-                          </div>
-                        </div>
-                      </td>
-
-                      {/* 3. Akses CBT */}
-                      <td className="py-3.5 px-4 whitespace-nowrap">
-                        <div className="space-y-1">
-                          <div className="flex items-center gap-1.5">
-                            <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider w-10">Token</span>
-                            <span className="px-2 py-0.5 rounded-md font-mono font-bold text-xs bg-slate-100 text-slate-800 border border-slate-300 shadow-2xs tracking-wider select-all">
-                              {ex.token}
-                            </span>
-                          </div>
-                          {ex.supervisorPin && (
-                            <div className="flex items-center gap-1.5">
-                              <span className="text-[10px] uppercase font-bold text-emerald-600 tracking-wider w-10">PIN</span>
-                              <span className="px-2 py-0.5 rounded-md font-mono font-bold text-[11px] bg-emerald-50 text-emerald-800 border border-emerald-300 shadow-2xs tracking-wider select-all">
-                                {ex.supervisorPin}
-                              </span>
-                            </div>
-                          )}
-                        </div>
-                      </td>
-
-                      {/* 4. Status Badge (Single Line, Non-Wrapping) */}
-                      <td className="py-3.5 px-4 whitespace-nowrap">
-                        {currentStatus === 'ACTIVE' ? (
-                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 shadow-2xs select-none whitespace-nowrap">
-                            <span className="relative flex h-2 w-2 shrink-0">
-                              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                              <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-                            </span>
-                            <span>Sedang Berlangsung</span>
+                return (
+                  <tr key={ex.id} className="is-hover">
+                    {/* 1. Sesi Ujian & Sasaran */}
+                    <td className="max-w-75">
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          {renderCategoryBadge(ex)}
+                          <Badge tone="primary">{ex.subject}</Badge>
+                          <span className="list-meta">•</span>
+                          <span className="list-meta whitespace-nowrap">
+                            {isUas ? `Semua Rombel Tk. ${ex.targetGradeLevel}` : `Kelas ${ex.className}`}
                           </span>
-                        ) : currentStatus === 'UPCOMING' ? (
-                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200/90 shadow-2xs select-none whitespace-nowrap">
-                            <span className="w-2 h-2 rounded-full bg-amber-400 shrink-0"></span>
-                            <span>Akan Datang</span>
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600 border border-slate-200/90 shadow-2xs select-none whitespace-nowrap">
-                            <span className="w-2 h-2 rounded-full bg-slate-400 shrink-0"></span>
-                            <span>Selesai</span>
-                          </span>
+                        </div>
+
+                        <div className="list-title truncate" title={ex.title}>
+                          {ex.title}
+                        </div>
+
+                        {ex.description && (
+                          <p className="hint truncate max-w-70 m-0" title={ex.description}>
+                            {ex.description}
+                          </p>
                         )}
-                      </td>
+                      </div>
+                    </td>
 
-                      {/* 5. Aksi (Grup Tombol Berafordansi Jelas & Non-Wrapping) */}
-                      <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                        <div className="inline-flex items-center justify-end gap-1.5">
-                          {currentStatus !== 'ACTIVE' ? (
-                            <button
-                              type="button"
-                              disabled={activatingExamId === ex.id}
-                              onClick={() => handleStartExamNow(ex)}
-                              className="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 disabled:opacity-50 text-white font-bold text-xs flex items-center gap-1.5 shadow-sm hover:shadow-md hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98] border border-emerald-700/40 transition-all duration-150 cursor-pointer whitespace-nowrap shrink-0"
-                              title="Aktifkan & buka sesi ujian sekarang untuk siswa"
-                            >
-                              {activatingExamId === ex.id ? (
-                                <>
-                                  <AppIcon name="sync" color="white" size={13} className="animate-spin" />
-                                  <span>Mengaktifkan...</span>
-                                </>
-                              ) : (
-                                <>
-                                  <AppIcon name="play" color="white" size={13} />
-                                  <span>Aktifkan</span>
-                                </>
-                              )}
-                            </button>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => handleEndExamNow(ex)}
-                              className="px-3 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 active:bg-rose-800 text-white font-bold text-xs flex items-center gap-1.5 shadow-sm hover:shadow-md hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98] border border-rose-700/40 transition-all duration-150 cursor-pointer whitespace-nowrap shrink-0"
-                              title="Tutup & selesaikan sesi ujian sekarang"
-                            >
-                              <AppIcon name="close-cancel" color="white" size={13} />
-                              <span>Tutup</span>
-                            </button>
-                          )}
-
-                          <button
-                            type="button"
-                            onClick={() => handleOpenQuestionEditor(ex)}
-                            className="px-3 py-2 rounded-xl bg-primary-500 hover:bg-primary-700 active:bg-primary-800 text-white font-bold text-xs flex items-center gap-1.5 shadow-sm hover:shadow-md hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98] border border-primary-700/50 transition-all duration-150 cursor-pointer whitespace-nowrap shrink-0"
-                            title="Kelola Butir Soal"
-                          >
-                            <AppIcon name="edit" color="white" size={14} />
-                            <span>Kelola Soal</span>
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => router.push('/guru/monitoring')}
-                            className="px-2.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-blue-50 hover:border-blue-400 text-slate-700 hover:text-blue-700 font-bold text-xs flex items-center gap-1.5 shadow-2xs hover:shadow-sm hover:-translate-y-0.5 active:translate-y-0 active:scale-95 transition-all duration-150 cursor-pointer whitespace-nowrap shrink-0"
-                            title="Lihat hasil pengerjaan & lembar jawaban siswa"
-                          >
-                            <AppIcon name="survey" color="blue" size={14} />
-                            <span>Hasil</span>
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => handleOpenEditModal(ex)}
-                            className="p-2 rounded-xl border border-slate-200 bg-white hover:bg-amber-50 hover:border-amber-400 text-slate-600 hover:text-amber-700 shadow-2xs hover:shadow-sm hover:-translate-y-0.5 active:translate-y-0 active:scale-95 transition-all duration-150 cursor-pointer flex items-center justify-center shrink-0"
-                            title="Edit Jadwal & Konfigurasi"
-                          >
-                            <AppIcon name="edit" color="grey" size={14} />
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteExam(ex.id, ex.title)}
-                            className="p-2 rounded-xl border border-slate-200 bg-white hover:bg-rose-50 hover:border-rose-400 text-slate-600 hover:text-rose-700 shadow-2xs hover:shadow-sm hover:-translate-y-0.5 active:translate-y-0 active:scale-95 transition-all duration-150 cursor-pointer flex items-center justify-center shrink-0"
-                            title="Hapus Ujian"
-                          >
-                            <AppIcon name="delete" color="red" size={14} />
-                          </button>
+                    {/* 2. Jadwal & Waktu */}
+                    <td className="whitespace-nowrap">
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-1.5 list-title">
+                          <CalendarBlank size={15} weight="duotone" aria-hidden="true" />
+                          <span>{formatDateDisplay(examDateStr)}</span>
                         </div>
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
-      </Card>
+                        <div className="flex items-center gap-1.5 list-meta">
+                          <Clock size={15} weight="duotone" aria-hidden="true" />
+                          <span>{ex.startTime || '08:00'} - {ex.endTime || '09:30'} WIB</span>
+                          <Badge tone="info">
+                            {ex.durationMinutes || 90} Mnt
+                          </Badge>
+                        </div>
+                      </div>
+                    </td>
+
+                    {/* 3. Akses CBT */}
+                    <td className="whitespace-nowrap">
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-1.5">
+                          <span className="hint w-10">Token</span>
+                          <Badge tone="primary" className="select-all">
+                            {ex.token}
+                          </Badge>
+                        </div>
+                        {ex.supervisorPin && (
+                          <div className="flex items-center gap-1.5">
+                            <span className="hint w-10">PIN</span>
+                            <Badge tone="success" className="select-all">
+                              {ex.supervisorPin}
+                            </Badge>
+                          </div>
+                        )}
+                      </div>
+                    </td>
+
+                    {/* 4. Status Badge (Single Line, Non-Wrapping) */}
+                    <td className="whitespace-nowrap">
+                      {currentStatus === 'ACTIVE' ? (
+                        <Badge tone="success">Sedang Berlangsung</Badge>
+                      ) : currentStatus === 'UPCOMING' ? (
+                        <Badge tone="warning">Akan Datang</Badge>
+                      ) : (
+                        <Badge tone="info">Selesai</Badge>
+                      )}
+                    </td>
+
+                    {/* 5. Aksi */}
+                    <td className="text-right whitespace-nowrap">
+                      <div className="actions justify-end">
+                        {currentStatus !== 'ACTIVE' ? (
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            loading={activatingExamId === ex.id}
+                            onClick={() => handleStartExamNow(ex)}
+                            startIcon={<Play size={14} weight="duotone" aria-hidden="true" />}
+                            className="shrink-0"
+                            title="Aktifkan & buka sesi ujian sekarang untuk siswa"
+                          >
+                            {activatingExamId === ex.id ? 'Mengaktifkan...' : 'Aktifkan'}
+                          </Button>
+                        ) : (
+                          <Button
+                            type="button"
+                            variant="danger"
+                            size="sm"
+                            onClick={() => handleEndExamNow(ex)}
+                            startIcon={<XCircle size={14} weight="duotone" aria-hidden="true" />}
+                            className="shrink-0"
+                            title="Tutup & selesaikan sesi ujian sekarang"
+                          >
+                            Tutup
+                          </Button>
+                        )}
+
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => handleOpenQuestionEditor(ex)}
+                          startIcon={<PencilSimple size={14} weight="duotone" aria-hidden="true" />}
+                          className="shrink-0"
+                          title="Kelola Butir Soal"
+                        >
+                          Kelola Soal
+                        </Button>
+
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => router.push('/guru/monitoring')}
+                          startIcon={<ClipboardText size={14} weight="duotone" aria-hidden="true" />}
+                          className="shrink-0"
+                          title="Lihat hasil pengerjaan & lembar jawaban siswa"
+                        >
+                          Hasil
+                        </Button>
+
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => handleOpenEditModal(ex)}
+                          className="btn-icon shrink-0"
+                          aria-label="Edit Jadwal & Konfigurasi"
+                          title="Edit Jadwal & Konfigurasi"
+                        >
+                          <PencilSimple size={14} weight="duotone" aria-hidden="true" />
+                        </Button>
+
+                        <Button
+                          type="button"
+                          variant="danger"
+                          size="sm"
+                          onClick={() => handleDeleteExam(ex.id, ex.title)}
+                          className="btn-icon shrink-0"
+                          aria-label="Hapus Ujian"
+                          title="Hapus Ujian"
+                        >
+                          <Trash size={14} weight="duotone" aria-hidden="true" />
+                        </Button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })
+            )}
+          </tbody>
+        </table>
+      </div>
       {/* Confirmation Modal */}
       <ConfirmModal
         {...confirmModal}
@@ -6063,7 +6151,17 @@ function TeacherExamsManagementContent() {
 
 export default function TeacherExamsManagementPage() {
   return (
-    <Suspense fallback={<div className="p-6 text-xs text-neutral-600">Memuat manajemen kanal CBT...</div>}>
+    <Suspense
+      fallback={
+        <div className="page">
+          <Panel>
+            <Tile tone="primary" className="text-center py-8">
+              <p className="list-meta m-0">Memuat manajemen kanal CBT...</p>
+            </Tile>
+          </Panel>
+        </div>
+      }
+    >
       <TeacherExamsManagementContent />
     </Suspense>
   );

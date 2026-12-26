@@ -52,3 +52,9 @@ Thumbs.db
 *.pdf
 *.doc
 *.docx
+PRD
+*.xls
+*.xlsx
+template_dokumen/
+docs/design/
+docs/cp/

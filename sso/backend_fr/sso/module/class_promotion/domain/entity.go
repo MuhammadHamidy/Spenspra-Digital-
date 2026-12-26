@@ -107,14 +107,35 @@ type PromotionBatchDetail struct {
 }
 
 var (
-	romanClassRe = regexp.MustCompile(`(?i)^\s*(IX|VIII|VII)([\s\-_]*)(.*)$`)
-	arabClassRe  = regexp.MustCompile(`(?i)^\s*(7|8|9)([\s\-_]*)(.*)$`)
+	classPrefixRe = regexp.MustCompile(`(?i)^\s*(kelas|rombel)\s+`)
+	romanClassRe  = regexp.MustCompile(`(?i)^\s*(IX|VIII|VII)([\s\-_]*)(.*)$`)
+	arabClassRe   = regexp.MustCompile(`(?i)^\s*(7|8|9)([\s\-_]*)(.*)$`)
 )
+
+type ctxKeyAuthHeader struct{}
+
+// WithAuthHeader stores the incoming Authorization header so async downstream sync calls can reuse it.
+func WithAuthHeader(ctx context.Context, authHeader string) context.Context {
+	if strings.TrimSpace(authHeader) == "" {
+		return ctx
+	}
+	return context.WithValue(ctx, ctxKeyAuthHeader{}, strings.TrimSpace(authHeader))
+}
+
+// AuthHeaderFromContext extracts a previously stored Authorization header from ctx.
+func AuthHeaderFromContext(ctx context.Context) string {
+	if ctx == nil {
+		return ""
+	}
+	v, _ := ctx.Value(ctxKeyAuthHeader{}).(string)
+	return strings.TrimSpace(v)
+}
 
 // ComputeNextClassCode memetakan kode kelas saat ini menjadi kelas tujuan dan aksi default.
 // Mendukung format Romawi (VII-A -> VIII-A, VIII-B -> IX-B, IX-C -> GRADUATED) maupun Arab (7A -> 8A).
 func ComputeNextClassCode(currentClass string) (nextClass string, action string) {
 	trimmed := strings.TrimSpace(currentClass)
+	trimmed = strings.TrimSpace(classPrefixRe.ReplaceAllString(trimmed, ""))
 	if trimmed == "" {
 		return "", "PROMOTED"
 	}

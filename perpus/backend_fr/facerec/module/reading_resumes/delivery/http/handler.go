@@ -24,7 +24,7 @@ func requireEducator(c *fiber.Ctx) error {
 	}
 
 	switch strings.ToUpper(role) {
-	case "GURU", "WALI_KELAS", "PUSTAKAWAN", "ADMIN", "ADMIN_PERPUS", "SUPER_ADMIN":
+	case "GURU", "WALI_KELAS", "PUSTAKAWAN", "ADMIN":
 		return c.Next()
 	default:
 		return fiber.NewError(fiber.StatusForbidden, "akses literasi hanya tersedia untuk guru atau petugas perpustakaan")

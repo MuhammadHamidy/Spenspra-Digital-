@@ -16,6 +16,64 @@ function fetchPresensiJson(endpoint, options = {}) {
   });
 }
 
+async function downloadPresensiPdf(endpoint, params = {}, defaultFilename = 'Jurnal_Guru.pdf') {
+  const q = new URLSearchParams();
+  if (params.academicYear) q.set('academic_year', params.academicYear);
+  if (params.semester) q.set('semester', params.semester);
+  if (params.className) q.set('class_name', params.className);
+  if (params.subjectCode) q.set('subject_code', params.subjectCode);
+  if (params.subjectName) q.set('subject_name', params.subjectName);
+  if (params.dateFrom) q.set('date_from', params.dateFrom);
+  if (params.dateTo) q.set('date_to', params.dateTo);
+  if (params.teacherId) q.set('teacher_id', params.teacherId);
+  if (params.kkm) q.set('kkm', String(params.kkm));
+  const qs = q.toString();
+  const token = tokenStorage.getToken();
+  const currentUser = tokenStorage.getUser();
+  const headers = {
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...(currentUser?.id ? { 'X-User-Id': currentUser.id } : {}),
+  };
+
+  for (const base of getKesiswaanApiBases()) {
+    try {
+      const res = await fetch(`${base}${endpoint}${qs ? `?${qs}` : ''}`, {
+        method: 'GET',
+        credentials: 'include',
+        headers,
+      });
+      if (!res.ok) {
+        const text = await res.text();
+        let msg = text || `Gagal mengunduh PDF (${res.status}).`;
+        try {
+          const j = JSON.parse(text);
+          if (j?.error?.message) msg = j.error.message;
+        } catch {}
+        if (res.status === 404) continue;
+        return { success: false, error: { message: msg } };
+      }
+      const blob = await res.blob();
+      const disp = res.headers.get('Content-Disposition') || '';
+      const match = disp.match(/filename="?([^";]+)"?/i);
+      const filename = match?.[1] || defaultFilename;
+      if (typeof window !== 'undefined') {
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => window.URL.revokeObjectURL(url), 1000);
+      }
+      return { success: true, filename };
+    } catch {
+      // Coba URL berikutnya
+    }
+  }
+  return { success: false, error: { message: 'Layanan unduh PDF belum dapat dijangkau.' } };
+}
+
 export const SCHOOL_DAYS = [
   { value: 1, label: 'Senin' },
   { value: 2, label: 'Selasa' },
@@ -26,13 +84,19 @@ export const SCHOOL_DAYS = [
 ];
 
 export const ATTENDANCE_STATUSES = [
-  { code: 'HADIR', label: 'Hadir', badgeClass: 'bg-success-50 text-success-800 border-success-300' },
-  { code: 'SAKIT', label: 'Sakit', badgeClass: 'bg-secondary-100 text-secondary-1000 border-secondary-300' },
-  { code: 'IZIN', label: 'Izin', badgeClass: 'bg-primary-100 text-primary-800 border-primary-300' },
-  { code: 'ALPHA', label: 'Alpha', badgeClass: 'bg-danger-50 text-danger-500 border-[#E6B8B3]' },
-  { code: 'TERLAMBAT', label: 'Terlambat', badgeClass: 'bg-accent-100 text-accent-1000 border-accent-300' },
-  { code: 'BOLOS', label: 'Bolos', badgeClass: 'bg-danger-50 text-danger-500 border-[#E6B8B3]' },
-  { code: 'DISPENSASI', label: 'Dispensasi', badgeClass: 'bg-neutral-100 text-neutral-700 border-neutral-300' },
+  { code: 'HADIR', label: 'Hadir', badgeClass: 'badge-success' },
+  { code: 'SAKIT', label: 'Sakit', badgeClass: 'badge-info' },
+  { code: 'IZIN', label: 'Izin', badgeClass: 'badge-primary' },
+  { code: 'ALPHA', label: 'Alpha', badgeClass: 'badge-danger' },
+  { code: 'TERLAMBAT', label: 'Terlambat', badgeClass: 'badge-warning' },
+  { code: 'BOLOS', label: 'Bolos', badgeClass: 'badge-danger' },
+  { code: 'DISPENSASI', label: 'Dispensasi', badgeClass: '' },
+];
+
+export const DELIVERY_STATUSES = [
+  { code: 'SELESAI', label: 'Selesai', tone: 'success' },
+  { code: 'SEBAGIAN', label: 'Sebagian', tone: 'warning' },
+  { code: 'BELUM', label: 'Belum', tone: 'danger' },
 ];
 
 export function dayNameFromNumber(dayNum) {
@@ -61,6 +125,89 @@ export const lessonPresensiApi = {
     fetchPresensiJson(`/presensi/schedules/${encodeURIComponent(id)}`, {
       method: 'DELETE',
     }),
+
+  downloadLessonJournalPDF: async (params = {}) => downloadPresensiPdf('/presensi/journals/export-pdf', params, 'Jurnal_Pembelajaran.pdf'),
+
+  downloadCombinedJournalPDF: async (params = {}) => downloadPresensiPdf('/presensi/journals/export-combined-pdf', params, 'Buku_Jurnal_Guru_Terpadu.pdf'),
+
+  downloadScheduleTemplate: async () => {
+    const bases = getKesiswaanApiBases();
+    const token = tokenStorage.getToken();
+    for (const base of bases) {
+      try {
+        const res = await fetch(`${base}/presensi/schedules/template`, {
+          credentials: 'include',
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        });
+        if (!res.ok) continue;
+        const blob = await res.blob();
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'template_jadwal_spenspra.csv';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        window.URL.revokeObjectURL(url);
+        return { success: true };
+      } catch {
+        // Coba URL berikutnya
+      }
+    }
+    return { success: false, error: { message: 'Gagal mengunduh template jadwal.' } };
+  },
+
+  importSchedulesFile: async (file, { academicYear = '', semester = '', dryRun = true } = {}) => {
+    const form = new FormData();
+    form.append('file', file);
+    if (academicYear) form.append('academic_year', academicYear);
+    if (semester) form.append('semester', semester);
+    form.append('dry_run', dryRun ? 'true' : 'false');
+
+    const bases = getKesiswaanApiBases();
+    const token = tokenStorage.getToken();
+    const currentUser = tokenStorage.getUser();
+    const headers = {
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(currentUser?.id ? { 'X-User-Id': currentUser.id } : {}),
+    };
+    for (const base of bases) {
+      try {
+        const res = await fetch(`${base}/presensi/schedules/import`, {
+          method: 'POST',
+          credentials: 'include',
+          headers,
+          body: form,
+        });
+        const json = await res.json().catch(() => null);
+        if (res.status !== 404 && json) return json;
+      } catch {
+        // Coba URL berikutnya
+      }
+    }
+    return { success: false, error: { message: 'Gagal mengunggah file jadwal.' } };
+  },
+
+  getCpTpOptions: async ({ subjectCode = '', className = '', academicYear = '', semester = '' } = {}) => {
+    const q = new URLSearchParams();
+    if (subjectCode) q.set('subject_code', subjectCode);
+    if (className) q.set('class_name', className);
+    if (academicYear) q.set('academic_year', academicYear);
+    if (semester) q.set('semester', semester);
+    const qs = q.toString();
+    return fetchPresensiJson(`/presensi/cp-tp-options${qs ? `?${qs}` : ''}`);
+  },
+
+  getSuggestedMeetings: async ({ className = '', subjectCode = '', subjectName = '', academicYear = '', semester = '' } = {}) => {
+    const q = new URLSearchParams();
+    if (className) q.set('class_name', className);
+    if (subjectCode) q.set('subject_code', subjectCode);
+    if (subjectName) q.set('subject_name', subjectName);
+    if (academicYear) q.set('academic_year', academicYear);
+    if (semester) q.set('semester', semester);
+    const qs = q.toString();
+    return fetchPresensiJson(`/presensi/journals/suggested-meetings${qs ? `?${qs}` : ''}`);
+  },
 
   getDutySchedules: async (params = {}) => {
     const q = new URLSearchParams();
