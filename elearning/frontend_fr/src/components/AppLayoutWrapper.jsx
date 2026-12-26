@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useRef, Suspense } from 'react';
 import Link from 'next/link';
-import { usePathname, useSearchParams } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
   ArrowLeft,
   BookOpenText,
@@ -51,6 +51,7 @@ function AppLayoutContent({ children, initialSidebarCollapsed }) {
   useInactivityTimeout();
 
   const pathname = usePathname() || '';
+  const router = useRouter();
   const searchParams = useSearchParams();
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [user, setUser] = useState(null);
@@ -63,6 +64,7 @@ function AppLayoutContent({ children, initialSidebarCollapsed }) {
   const [isLogoutConfirmOpen, setIsLogoutConfirmOpen] = useState(false);
   const [isEmbedded, setIsEmbedded] = useState(false);
   const dropdownRef = useRef(null);
+  const embedRootRef = useRef(null);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -76,6 +78,73 @@ function AppLayoutContent({ children, initialSidebarCollapsed }) {
       }
     }
   }, [pathname, searchParams]);
+
+  useEffect(() => {
+    if (!isEmbedded || typeof window === 'undefined') return undefined;
+    try {
+      window.parent?.postMessage(
+        { type: 'SPENSPRA_EMBED_READY', app: 'elearning', path: pathname },
+        '*'
+      );
+    } catch {}
+
+    const prevHtmlOverflow = document.documentElement.style.overflowY;
+    const prevBodyOverflow = document.body.style.overflowY;
+    document.documentElement.style.overflowY = 'hidden';
+    document.body.style.overflowY = 'hidden';
+
+    let rafId = 0;
+    const postHeight = () => {
+      const el = embedRootRef.current;
+      if (!el) return;
+      const height = Math.ceil(Math.max(el.scrollHeight, el.getBoundingClientRect().height)) + 24;
+      try {
+        window.parent?.postMessage(
+          { type: 'SPENSPRA_EMBED_HEIGHT', app: 'elearning', height },
+          '*'
+        );
+      } catch {}
+    };
+    const schedulePost = () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(postHeight);
+    };
+
+    const resizeObserver = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(schedulePost) : null;
+    if (resizeObserver && embedRootRef.current) {
+      resizeObserver.observe(embedRootRef.current);
+    }
+    const mutationObserver = typeof MutationObserver !== 'undefined' ? new MutationObserver(schedulePost) : null;
+    if (mutationObserver && embedRootRef.current) {
+      mutationObserver.observe(embedRootRef.current, { childList: true, subtree: true, attributes: true });
+    }
+    window.addEventListener('resize', schedulePost);
+    const t1 = setTimeout(schedulePost, 150);
+    const t2 = setTimeout(schedulePost, 500);
+    schedulePost();
+
+    const handleEmbedMessage = (event) => {
+      if (event.source !== window.parent) return;
+      if (event.data?.type !== 'SPENSPRA_EMBED_NAVIGATE') return;
+      const nextPath = String(event.data.path || '');
+      if (nextPath.startsWith('/') && !nextPath.startsWith('//')) {
+        router.push(nextPath);
+      }
+    };
+
+    window.addEventListener('message', handleEmbedMessage);
+    return () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      clearTimeout(t1);
+      clearTimeout(t2);
+      resizeObserver?.disconnect();
+      mutationObserver?.disconnect();
+      window.removeEventListener('resize', schedulePost);
+      window.removeEventListener('message', handleEmbedMessage);
+      document.documentElement.style.overflowY = prevHtmlOverflow;
+      document.body.style.overflowY = prevBodyOverflow;
+    };
+  }, [isEmbedded, pathname, router]);
 
   useEffect(() => {
     setSsoBase(resolveSsoBase());
@@ -192,7 +261,7 @@ function AppLayoutContent({ children, initialSidebarCollapsed }) {
 
   if (isEmbedded) {
     return (
-      <div className="min-h-screen w-full">
+      <div ref={embedRootRef} className="w-full bg-[var(--bg)] overflow-x-clip">
         <main className="w-full p-4 sm:p-6">{children}</main>
       </div>
     );

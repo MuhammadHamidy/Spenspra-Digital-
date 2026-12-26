@@ -297,8 +297,8 @@ export default function AppLayoutWrapper({ children }) {
         />
       </Suspense>
       <div
-        className={`app-print-col flex-1 flex flex-col min-w-0 print:block print:min-h-0 print:h-auto print:overflow-visible ${
-          isEmbeddedModuleRoute ? 'h-dvh overflow-hidden bg-[var(--bg)]' : 'page-hero-shell min-h-screen'
+        className={`app-print-col flex-1 flex flex-col min-w-0 min-h-screen print:block print:min-h-0 print:h-auto print:overflow-visible ${
+          isEmbeddedModuleRoute ? 'bg-[var(--bg)]' : 'page-hero-shell'
         }`}
       >
         {!isEmbeddedModuleRoute && <PageBackgroundDecor />}
@@ -309,8 +309,8 @@ export default function AppLayoutWrapper({ children }) {
         <main
           className={
             isEmbeddedModuleRoute
-              ? 'relative z-10 flex-1 min-h-0 overflow-hidden p-0 print:block print:p-0 print:m-0 print:overflow-visible'
-              : 'app-admin-main design-page-enter relative z-10 flex-1 overflow-y-auto min-w-0 print:block print:p-0 print:m-0 print:overflow-visible'
+              ? 'relative z-10 flex-1 min-w-0 p-0 print:block print:p-0 print:m-0 print:overflow-visible'
+              : 'app-admin-main design-page-enter relative z-10 flex-1 min-w-0 print:block print:p-0 print:m-0 print:overflow-visible'
           }
         >
           {children}

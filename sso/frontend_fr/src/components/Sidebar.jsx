@@ -129,9 +129,9 @@ function SidebarContent({ mobileOpen = false, desktopOpen = true, onCloseMobile 
       )}
 
       <aside
-        className={`app-sidebar sidebar-panel fixed inset-y-0 left-0 z-50 flex min-h-screen w-[260px] shrink-0 select-none flex-col justify-between transition-transform duration-300 ease-in-out ${
+        className={`app-sidebar sidebar-panel fixed inset-y-0 left-0 z-50 flex h-dvh w-[260px] shrink-0 select-none flex-col justify-between transition-transform duration-300 ease-in-out ${
           mobileOpen ? 'translate-x-0' : '-translate-x-full'
-        } ${desktopOpen ? 'md:sticky md:top-0 md:translate-x-0' : 'md:hidden'}`}
+        } ${desktopOpen ? 'md:sticky md:top-0 md:h-dvh md:translate-x-0' : 'md:hidden'}`}
       >
         <div className="flex-1 overflow-y-auto">
           {/* Brand Header */}

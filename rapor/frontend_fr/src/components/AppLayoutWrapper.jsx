@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useEffect, useState, Suspense } from 'react';
-import { usePathname, useSearchParams } from 'next/navigation';
+import React, { useEffect, useRef, useState, Suspense } from 'react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import Navbar from './Navbar';
 import Sidebar from './Sidebar';
 import OnboardingTour from './OnboardingTour';
@@ -42,12 +42,98 @@ export default function AppLayoutWrapper({ children, initialSidebarCollapsed = f
   useInactivityTimeout();
 
   const pathname = usePathname() || '/';
+  const router = useRouter();
 
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(initialSidebarCollapsed);
   const [user, setUser] = useState(null);
   const [userLoaded, setUserLoaded] = useState(false);
   const [ssoBase, setSsoBase] = useState('http://sso.localhost');
+  const [isEmbedded, setIsEmbedded] = useState(false);
+  const embedRootRef = useRef(null);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        if (params.get('embed') === '1') {
+          sessionStorage.setItem('spenspra_embed_mode', '1');
+        }
+        setIsEmbedded(
+          window.self !== window.top || sessionStorage.getItem('spenspra_embed_mode') === '1'
+        );
+      } catch {
+        setIsEmbedded(false);
+      }
+    }
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!isEmbedded || typeof window === 'undefined') return undefined;
+    try {
+      window.parent?.postMessage(
+        { type: 'SPENSPRA_EMBED_READY', app: 'rapor', path: pathname },
+        '*'
+      );
+    } catch {}
+
+    const prevHtmlOverflow = document.documentElement.style.overflowY;
+    const prevBodyOverflow = document.body.style.overflowY;
+    document.documentElement.style.overflowY = 'hidden';
+    document.body.style.overflowY = 'hidden';
+
+    let rafId = 0;
+    const postHeight = () => {
+      const el = embedRootRef.current;
+      if (!el) return;
+      const height = Math.ceil(Math.max(el.scrollHeight, el.getBoundingClientRect().height)) + 24;
+      try {
+        window.parent?.postMessage(
+          { type: 'SPENSPRA_EMBED_HEIGHT', app: 'rapor', height },
+          '*'
+        );
+      } catch {}
+    };
+    const schedulePost = () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(postHeight);
+    };
+
+    const resizeObserver = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(schedulePost) : null;
+    if (resizeObserver && embedRootRef.current) {
+      resizeObserver.observe(embedRootRef.current);
+    }
+    const mutationObserver = typeof MutationObserver !== 'undefined' ? new MutationObserver(schedulePost) : null;
+    if (mutationObserver && embedRootRef.current) {
+      mutationObserver.observe(embedRootRef.current, { childList: true, subtree: true, attributes: true });
+    }
+    window.addEventListener('resize', schedulePost);
+    const t1 = setTimeout(schedulePost, 150);
+    const t2 = setTimeout(schedulePost, 500);
+    schedulePost();
+
+    const handleEmbedMessage = (event) => {
+      if (event.source !== window.parent) return;
+      if (event.data?.type !== 'SPENSPRA_EMBED_NAVIGATE') return;
+      const nextPath = String(event.data.path || '');
+      if (nextPath.startsWith('/') && !nextPath.startsWith('//')) {
+        router.push(nextPath);
+      }
+    };
+
+    window.addEventListener('message', handleEmbedMessage);
+    return () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      clearTimeout(t1);
+      clearTimeout(t2);
+      resizeObserver?.disconnect();
+      mutationObserver?.disconnect();
+      window.removeEventListener('resize', schedulePost);
+      window.removeEventListener('message', handleEmbedMessage);
+      document.documentElement.style.overflowY = prevHtmlOverflow;
+      document.body.style.overflowY = prevBodyOverflow;
+    };
+  }, [isEmbedded, pathname, router]);
 
   useEffect(() => {
     setSsoBase(resolveSsoBase());
@@ -91,8 +177,24 @@ export default function AppLayoutWrapper({ children, initialSidebarCollapsed = f
 
   if (!userLoaded) {
     return (
-      <div className="min-h-screen">
+      <div className={isEmbedded ? 'w-full' : 'min-h-screen'}>
         <main className="page">{children}</main>
+      </div>
+    );
+  }
+
+  if (isEmbedded && !isAuthCallback) {
+    return (
+      <div ref={embedRootRef} className="w-full bg-[var(--bg)] overflow-x-clip">
+        <main className="w-full p-4 sm:p-6">{children}</main>
+        <Suspense fallback={null}>
+          <RaporTourBridge
+            pathname={pathname}
+            user={user}
+            role={roleStr}
+            disabled={isAuthCallback}
+          />
+        </Suspense>
       </div>
     );
   }

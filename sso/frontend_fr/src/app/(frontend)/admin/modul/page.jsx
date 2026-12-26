@@ -36,10 +36,19 @@ function AdminModuleEmbedContent() {
   const desiredPathRef = useRef(path);
   desiredPathRef.current = path;
   const [iframeKey, setIframeKey] = useState(0);
+  const [iframeHeight, setIframeHeight] = useState(760);
   const [bootTarget, setBootTarget] = useState(() => ({ app, path, key: 0 }));
 
   useEffect(() => {
     const handleMessage = (event) => {
+      if (event?.data?.type === 'SPENSPRA_EMBED_HEIGHT') {
+        const rawH = Number(event.data.height);
+        if (Number.isFinite(rawH) && rawH > 0) {
+          const clamped = Math.max(520, Math.min(20000, Math.ceil(rawH)));
+          setIframeHeight((prev) => (Math.abs(prev - clamped) >= 2 ? clamped : prev));
+        }
+        return;
+      }
       if (event?.data?.type === 'SPENSPRA_EMBED_READY' && event.data?.app) {
         const readyApp = String(event.data.app).toLowerCase();
         readyAppRef.current = readyApp;
@@ -68,6 +77,10 @@ function AdminModuleEmbedContent() {
 
   useEffect(() => {
     if (!app) return;
+    setIframeHeight(760);
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0 });
+    }
     if (bootTarget.app !== app || bootTarget.key !== iframeKey) {
       readyAppRef.current = '';
       activePathRef.current = path;
@@ -142,37 +155,41 @@ function AdminModuleEmbedContent() {
   const moduleTone = getCategoryTone(app, 'primary');
 
   return (
-    <div className="h-full w-full min-w-0 flex flex-col min-h-0 px-3 sm:px-5 pb-3 gap-2">
-      <div className="shrink-0 w-full min-w-0 flex flex-wrap items-center justify-between gap-2 px-3 sm:px-4 py-2 bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-md)]">
-        <div className="flex flex-wrap items-center gap-2 min-w-0 flex-1">
-          <Badge tone={moduleTone} className="shrink-0">
+    <div className="w-full min-w-0 flex flex-col px-3 sm:px-5 pb-6 gap-2.5">
+      <div className="shrink-0 w-full min-w-0 flex flex-col md:flex-row md:items-center md:justify-between gap-2.5 px-3 sm:px-4 py-2.5 bg-[var(--surface)] border border-[var(--border)] rounded-[var(--radius-md)]">
+        <div className="flex flex-wrap items-center gap-2 min-w-0 md:flex-1">
+          <Badge tone={moduleTone} className="max-w-full truncate shrink-0">
             {APP_LABEL_MAP[app] || app.toUpperCase()}
           </Badge>
-          <h1 className="text-sm sm:text-base font-semibold truncate m-0">{title}</h1>
+          <h1 className="text-sm sm:text-base font-semibold text-[var(--text)] truncate min-w-0 m-0">
+            {title}
+          </h1>
         </div>
-        <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-          <Button variant="secondary" size="sm" onClick={handleRestartIframeTour}>
+        <div className="flex flex-wrap items-center gap-1.5 w-full md:w-auto md:shrink-0">
+          <Button variant="secondary" size="sm" className="flex-1 md:flex-none justify-center" onClick={handleRestartIframeTour}>
             Panduan
           </Button>
-          <Button variant="secondary" size="sm" onClick={handleReload}>
+          <Button variant="secondary" size="sm" className="flex-1 md:flex-none justify-center" onClick={handleReload}>
             Muat Ulang
           </Button>
           {fullPageUrl && (
-            <Button variant="ghost" size="sm" href={fullPageUrl} external>
+            <Button variant="ghost" size="sm" className="flex-1 md:flex-none justify-center" href={fullPageUrl} external>
               Layar Penuh
             </Button>
           )}
         </div>
       </div>
 
-      <div className="flex-1 min-h-0 overflow-hidden rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--bg)]">
+      <div className="w-full overflow-hidden rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--bg)]">
         <iframe
           ref={iframeRef}
           key={`${bootTarget.app}-${bootTarget.key}`}
           src={iframeUrl}
           title={title}
+          scrolling="no"
           allow="clipboard-write; clipboard-read; camera"
-          className="w-full h-full block border-0"
+          style={{ height: `${iframeHeight}px`, minHeight: 'calc(100dvh - 150px)' }}
+          className="w-full block border-0 overflow-hidden"
         />
       </div>
     </div>

@@ -186,6 +186,7 @@ export default function AppShell({ children, hideBackgroundDecor = false }) {
   const [isLogoutConfirmOpen, setIsLogoutConfirmOpen] = useState(false);
   const [isEmbedded, setIsEmbedded] = useState(false);
   const dropdownRef = useRef(null);
+  const embedRootRef = useRef(null);
 
   useEffect(() => {
     setIsAccountOpen(false);
@@ -212,6 +213,41 @@ export default function AppShell({ children, hideBackgroundDecor = false }) {
       );
     } catch {}
 
+    const prevHtmlOverflow = document.documentElement.style.overflowY;
+    const prevBodyOverflow = document.body.style.overflowY;
+    document.documentElement.style.overflowY = 'hidden';
+    document.body.style.overflowY = 'hidden';
+
+    let rafId = 0;
+    const postHeight = () => {
+      const el = embedRootRef.current;
+      if (!el) return;
+      const height = Math.ceil(Math.max(el.scrollHeight, el.getBoundingClientRect().height)) + 24;
+      try {
+        window.parent?.postMessage(
+          { type: 'SPENSPRA_EMBED_HEIGHT', app: 'kesiswaan', height },
+          '*'
+        );
+      } catch {}
+    };
+    const schedulePost = () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(postHeight);
+    };
+
+    const resizeObserver = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(schedulePost) : null;
+    if (resizeObserver && embedRootRef.current) {
+      resizeObserver.observe(embedRootRef.current);
+    }
+    const mutationObserver = typeof MutationObserver !== 'undefined' ? new MutationObserver(schedulePost) : null;
+    if (mutationObserver && embedRootRef.current) {
+      mutationObserver.observe(embedRootRef.current, { childList: true, subtree: true, attributes: true });
+    }
+    window.addEventListener('resize', schedulePost);
+    const t1 = setTimeout(schedulePost, 150);
+    const t2 = setTimeout(schedulePost, 500);
+    schedulePost();
+
     const handleEmbedMessage = (event) => {
       if (event.source !== window.parent) return;
       if (event.data?.type !== 'SPENSPRA_EMBED_NAVIGATE') return;
@@ -222,7 +258,17 @@ export default function AppShell({ children, hideBackgroundDecor = false }) {
     };
 
     window.addEventListener('message', handleEmbedMessage);
-    return () => window.removeEventListener('message', handleEmbedMessage);
+    return () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      clearTimeout(t1);
+      clearTimeout(t2);
+      resizeObserver?.disconnect();
+      mutationObserver?.disconnect();
+      window.removeEventListener('resize', schedulePost);
+      window.removeEventListener('message', handleEmbedMessage);
+      document.documentElement.style.overflowY = prevHtmlOverflow;
+      document.body.style.overflowY = prevBodyOverflow;
+    };
   }, [isEmbedded, pathname, router]);
 
   useEffect(() => {
@@ -274,7 +320,7 @@ export default function AppShell({ children, hideBackgroundDecor = false }) {
 
   if (isEmbedded) {
     return (
-      <div className="min-h-full bg-[var(--bg)]">
+      <div ref={embedRootRef} className="w-full bg-[var(--bg)] overflow-x-clip">
         <main className="app-main w-full">{children}</main>
         <Suspense fallback={null}>
           <KesiswaanTourBridge

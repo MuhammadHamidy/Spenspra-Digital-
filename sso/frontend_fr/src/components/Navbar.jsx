@@ -56,6 +56,7 @@ export default function Navbar({ onToggleMobileSidebar = () => {}, isSidebarOpen
     if (pathname.startsWith('/konseling')) return { section: 'Bimbingan Konseling', sub: 'Layanan BK & Bot AI' };
     if (pathname === '/') return { section: 'SSO Spenspra', sub: 'Beranda' };
     if (pathname.startsWith('/admin/hub')) return { section: 'Admin Hub', sub: 'Beranda Terpadu' };
+    if (pathname.startsWith('/admin/modul')) return { section: 'Admin Terpadu', sub: 'Modul Sekolah' };
     if (pathname.startsWith('/admin/master-data')) return { section: 'Panel Admin', sub: 'Data Master' };
     if (pathname.startsWith('/admin/jabatan')) return { section: 'Panel Admin', sub: 'Struktur Jabatan Sekolah' };
     if (pathname.startsWith('/admin/kalender')) return { section: 'Panel Admin', sub: 'Kalender Pendidikan' };
@@ -81,11 +82,11 @@ export default function Navbar({ onToggleMobileSidebar = () => {}, isSidebarOpen
   return (
     <header className="navbar-bar">
       {/* Left: Hamburger (mobile) + Breadcrumbs */}
-      <div className="flex items-center gap-3 min-w-0">
+      <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1 overflow-hidden">
         <button
           type="button"
           onClick={onToggleMobileSidebar}
-          className="sidebar-toggle"
+          className="sidebar-toggle shrink-0"
           aria-label={isSidebarOpen ? 'Sembunyikan Sidebar' : 'Tampilkan Sidebar'}
           title={isSidebarOpen ? 'Sembunyikan Sidebar' : 'Tampilkan Sidebar'}
         >
@@ -94,12 +95,12 @@ export default function Navbar({ onToggleMobileSidebar = () => {}, isSidebarOpen
           </svg>
         </button>
 
-        <div className="topbar-title">
-          <Link href="/" className="list-meta">
+        <div className="topbar-title min-w-0 flex-1">
+          <Link href="/" className="list-meta hidden sm:inline whitespace-nowrap shrink-0">
             {breadcrumb.section}
           </Link>
-          <span className="hint">/</span>
-          <span className="list-title truncate max-w-40 sm:max-w-none">{breadcrumb.sub}</span>
+          <span className="hint hidden sm:inline shrink-0">/</span>
+          <span className="list-title truncate min-w-0">{breadcrumb.sub}</span>
         </div>
       </div>
 
