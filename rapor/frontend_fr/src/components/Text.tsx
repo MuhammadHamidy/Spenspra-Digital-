@@ -1,16 +1,15 @@
 // src/components/Text.tsx
 import { CSSProperties, JSX, ReactNode } from 'react';
-import { Fonts } from './style-guide/font';
+import type { Fonts, FontWeightMap } from './style-guide/font';
 
 type HeadingLevel = keyof typeof Fonts.heading;
-type BodyWeight = keyof typeof Fonts.body;
-type BodyLevel = keyof (typeof Fonts.body)['regular'];
-type ButtonLevel = keyof typeof Fonts.button;
+type BodyLevel = keyof typeof Fonts.body;
+type BodyWeight = keyof typeof FontWeightMap;
 
 interface TextProps {
   children: ReactNode;
   variant?: 'heading' | 'body' | 'button';
-  level?: HeadingLevel | BodyLevel | ButtonLevel;
+  level?: HeadingLevel | BodyLevel | string;
   weight?: BodyWeight;
   as?: keyof JSX.IntrinsicElements;
   className?: string;
@@ -24,21 +23,27 @@ export const Text = ({
   weight = 'regular',
   as: Component = 'span',
   className = '',
+  style,
 }: TextProps) => {
-  let mappedClass = '';
+  let dsClass = '';
 
   if (variant === 'heading') {
-    mappedClass = level === 'h1' ? 'page-title' : 'card-title';
+    dsClass = level === 'pageTitle' ? 'page-title' : 'card-title';
   } else if (variant === 'button') {
-    mappedClass = 'label';
-  } else if (weight === 'bold' || weight === 'semibold') {
-    mappedClass = 'list-title';
-  } else if (level === 'text12' || level === 'text10') {
-    mappedClass = 'list-meta';
+    dsClass = 'label uppercase';
+  } else if (variant === 'body') {
+    if (weight === 'bold' || weight === 'semibold') {
+      dsClass = 'list-title';
+    } else if (level === 'caption') {
+      dsClass = 'list-meta';
+    } else if (level === 'label') {
+      dsClass = 'label';
+    }
   }
 
+  const combined = [dsClass, className].filter(Boolean).join(' ');
   return (
-    <Component className={[mappedClass, className].filter(Boolean).join(' ') || undefined}>
+    <Component className={combined || undefined} style={style}>
       {children}
     </Component>
   );
