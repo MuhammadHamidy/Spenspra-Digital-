@@ -1355,7 +1355,7 @@ function MonitoringPerangkatContent() {
                 onClick={() => kurikulumApi.downloadExport(cellPreview.doc.id, 'html', cellPreview.doc.title)}
                 startIcon={<Printer size={16} weight="duotone" aria-hidden="true" />}
               >
-                Pratinjau / Cetak PDF
+                Pratinjau PDF
               </Button>
               <Button
                 variant="primary"

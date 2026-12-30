@@ -238,7 +238,7 @@ export default function DigitalSignatureModal({
             onClick={() => setActiveTab('UPLOAD')}
             className={`tab ${activeTab === 'UPLOAD' ? 'is-active' : ''}`}
           >
-            Unggah Gambar Tanda Tangan / Stempel
+            Unggah Tanda Tangan
           </button>
         </div>
 
@@ -254,7 +254,7 @@ export default function DigitalSignatureModal({
                 onClick={clearCanvas}
                 className="btn btn-secondary btn-sm shrink-0"
               >
-                Hapus / Ulangi
+                Ulangi
               </button>
             </div>
             <div className="card p-0 overflow-hidden relative flex items-center justify-center">

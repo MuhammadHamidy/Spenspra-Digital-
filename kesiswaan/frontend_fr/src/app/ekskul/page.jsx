@@ -752,7 +752,7 @@ function EkskulContent() {
                       onClick={() => setEkskulForm((p) => ({ ...p, coach_type: 'MANUAL', coach_sso_id: '' }))}
                       className={`btn btn-sm ${ekskulForm.coach_type !== 'SSO' ? 'btn-primary' : 'btn-secondary'}`}
                     >
-                      Input Manual / Pelatih Luar
+                      Pelatih Luar
                     </button>
                     <button
                       type="button"
@@ -1552,7 +1552,7 @@ function EkskulContent() {
                   size="sm"
                   onClick={() => openOverrideForRoutine(routineDetailEvent, false)}
                 >
-                  Ubah Jam / Lokasi
+                  Ubah Jadwal
                 </Button>
               </div>
             </div>

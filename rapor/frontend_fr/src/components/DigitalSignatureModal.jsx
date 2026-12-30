@@ -184,7 +184,7 @@ export default function DigitalSignatureModal({
             }}
             className={`tab flex-1 justify-center ${approverRole === 'ADMIN' ? 'is-active' : ''}`}
           >
-            Pengesahan Administrator / TU
+            Administrator
           </button>
         </div>
 
@@ -238,7 +238,7 @@ export default function DigitalSignatureModal({
             onClick={() => setActiveTab('UPLOAD')}
             className={`tab ${activeTab === 'UPLOAD' ? 'is-active' : ''}`}
           >
-            Unggah Gambar Tanda Tangan / Stempel
+            Unggah Tanda Tangan
           </button>
         </div>
 
@@ -248,7 +248,7 @@ export default function DigitalSignatureModal({
             <div className="flex items-center justify-between gap-2">
               <span className="hint">Gunakan mouse, trackpad, stylus, atau sentuhan jari pada kotak di bawah ini:</span>
               <button type="button" onClick={clearCanvas} className="btn btn-ghost btn-sm">
-                Hapus / Ulangi
+                Ulangi
               </button>
             </div>
             <div className="card p-0 overflow-hidden relative flex items-center justify-center">

@@ -842,7 +842,7 @@ function StudentKonselingContent() {
                       size="sm"
                       onClick={() => setSelectedServiceId('')}
                     >
-                      Ganti / Tutup Topik
+                      Tutup Topik
                     </Button>
                   </div>
                 </div>

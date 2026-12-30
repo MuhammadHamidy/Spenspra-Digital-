@@ -3158,7 +3158,7 @@ function TeacherExamsManagementContent() {
                 }}
                 startIcon={<UploadSimple size={16} weight="duotone" aria-hidden="true" />}
               >
-                Impor Soal Word/Teks
+                Impor Soal
               </Button>
               <Button
                 variant="primary"
@@ -3287,7 +3287,7 @@ function TeacherExamsManagementContent() {
                       onClick={() => setIsStimulusOpen((prev) => !prev)}
                       startIcon={<FileText size={16} weight="duotone" aria-hidden="true" />}
                     >
-                      {isStimulusOpen || stimulusText ? 'Wacana / Teks Kasus (Aktif)' : '+ Tambah Wacana / Teks Kasus'}
+                      {isStimulusOpen || stimulusText ? 'Wacana (Aktif)' : '+ Tambah Wacana'}
                     </Button>
 
                     <Button
@@ -3297,7 +3297,7 @@ function TeacherExamsManagementContent() {
                       onClick={() => setIsImageOpen((prev) => !prev)}
                       startIcon={<ImageIcon size={16} weight="duotone" aria-hidden="true" />}
                     >
-                      {isImageOpen || imageUrl ? 'Gambar Soal (Aktif)' : '+ Tambah Gambar / Diagram'}
+                      {isImageOpen || imageUrl ? 'Gambar Soal (Aktif)' : '+ Tambah Gambar'}
                     </Button>
                   </div>
                 </div>

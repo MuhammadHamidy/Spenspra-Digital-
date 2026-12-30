@@ -794,7 +794,7 @@ function PerangkatAjarContent({ onEditorModeChange }) {
                       onClick={() => openUploadModal()}
                       startIcon={<UploadSimple size={16} weight="duotone" aria-hidden="true" />}
                     >
-                      Unggah Perangkat (DOCX/XLSX/PDF)
+                      Unggah Perangkat
                     </Button>
                     {AI_DOC_GENERATOR_ENABLED && (
                       <Button

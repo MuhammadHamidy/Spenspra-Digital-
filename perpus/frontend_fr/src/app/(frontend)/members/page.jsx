@@ -1178,7 +1178,7 @@ export default function MembersAndEnrollmentPage() {
                       }}
                       startIcon={<ArrowsClockwise size={14} weight="duotone" aria-hidden="true" />}
                     >
-                      Ganti / Foto Ulang
+                      Foto Ulang
                     </Button>
                   </div>
                 </div>

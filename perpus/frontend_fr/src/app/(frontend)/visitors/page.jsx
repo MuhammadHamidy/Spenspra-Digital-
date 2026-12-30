@@ -344,7 +344,7 @@ export default function VisitorTrackingPage() {
               onClick={handleExportPDF}
               startIcon={<Printer size={16} weight="duotone" aria-hidden="true" />}
             >
-              Cetak / PDF
+              Cetak PDF
             </Button>
           </>
         }

@@ -429,7 +429,7 @@ export default function BarcodeMultifungsiPage() {
                   }}
                   startIcon={<MagnifyingGlass size={16} weight="duotone" aria-hidden="true" />}
                 >
-                  Uji / Validasi Token Barcode
+                  Validasi Barcode
                 </Button>
               )}
 
@@ -461,7 +461,7 @@ export default function BarcodeMultifungsiPage() {
                     title="Cetak barcode siswa semua rombel atau rombel pilihan ke dalam 1 file PDF / Excel"
                     startIcon={<Printer size={16} weight="duotone" aria-hidden="true" />}
                   >
-                    Cetak / Ekspor Barcode
+                    Cetak Barcode
                   </Button>
                   <Button
                     variant="secondary"
@@ -1114,7 +1114,7 @@ export default function BarcodeMultifungsiPage() {
                   onClick={handleExecutePrint}
                   startIcon={<Printer size={16} weight="duotone" aria-hidden="true" />}
                 >
-                  Cetak Sekarang / Simpan PDF
+                  Cetak Sekarang
                 </Button>
               </div>
             </div>

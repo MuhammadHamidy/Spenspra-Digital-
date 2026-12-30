@@ -42,7 +42,7 @@ export default function WaliKelasHeaderBanner({
                 className="btn btn-secondary btn-sm print:hidden"
                 title="Buka form pembubuhan pengesahan resmi oleh Kepala Sekolah atau Administrator"
               >
-                {isEndorsed ? 'Ubah Pengesahan' : 'Pengesahan Kepsek / Admin'}
+                {isEndorsed ? 'Ubah Pengesahan' : 'Pengesahan Rapor'}
               </button>
             )}
           </div>

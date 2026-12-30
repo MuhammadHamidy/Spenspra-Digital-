@@ -682,7 +682,7 @@ function StudentHabitView({ user, period }) {
                 onClick={() => window.print()}
                 startIcon={<Printer size={16} weight="duotone" />}
               >
-                Cetak / Simpan PDF
+                Cetak PDF
               </Button>
               <Button
                 variant="primary"
@@ -1875,7 +1875,7 @@ function StaffMonitoringView({ user, role, period }) {
                           onClick={() => handlePrintStudent(selectedRow.journal)}
                           startIcon={<Printer size={16} weight="duotone" />}
                         >
-                          Cetak / Simpan PDF
+                          Cetak PDF
                         </Button>
                         <Button
                           type="submit"

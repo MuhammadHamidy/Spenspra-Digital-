@@ -677,7 +677,7 @@ export default function WaliKelasRaporPage() {
               className="print:hidden"
               title="Buka form pembubuhan pengesahan resmi oleh Kepala Sekolah atau Administrator"
             >
-              {isEndorsed ? 'Ubah Pengesahan' : 'Pengesahan Kepsek / Admin'}
+              {isEndorsed ? 'Ubah Pengesahan' : 'Pengesahan Rapor'}
             </Button>
           ) : null
         }

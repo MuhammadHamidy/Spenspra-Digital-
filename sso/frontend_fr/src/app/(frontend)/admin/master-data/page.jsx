@@ -1597,7 +1597,7 @@ const generateUsernameFromName = (name) => {
                 onClick={() => handleOpenAddPerson('GURU')}
                 startIcon={<Plus size={16} weight="bold" aria-hidden="true" />}
               >
-                Tambah Guru / Staf
+                Tambah Guru
               </Button>
             )}
           </>
@@ -2248,7 +2248,7 @@ const generateUsernameFromName = (name) => {
                   onClick={handleOpenEditPeriod}
                   startIcon={<PencilSimple size={16} weight="bold" aria-hidden="true" />}
                 >
-                  {isPeriodClosed ? 'Aktifkan / Ganti Periode' : 'Ganti Semester / Periode Aktif'}
+                  {isPeriodClosed ? 'Aktifkan Periode' : 'Ganti Periode'}
                 </Button>
               </div>
             }
@@ -3282,7 +3282,7 @@ const generateUsernameFromName = (name) => {
                     }}
                     startIcon={<Key size={14} weight="bold" aria-hidden="true" />}
                   >
-                    Ubah / Atur Kata Sandi
+                    Atur Kata Sandi
                   </Button>
                 </div>
               </Tile>

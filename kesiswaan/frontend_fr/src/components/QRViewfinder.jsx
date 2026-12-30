@@ -481,7 +481,7 @@ export default function QRViewfinder({
           onClick={() => setScannerMode('usb')}
           className={`tab ${scannerMode === 'usb' ? 'is-active' : ''}`}
         >
-          Scanner USB / Input Manual
+          Input Manual
         </button>
       </div>
 

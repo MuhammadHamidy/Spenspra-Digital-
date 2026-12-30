@@ -843,7 +843,7 @@ export default function TeacherAssignmentsManagementPage() {
                             className="mt-1"
                             startIcon={<DownloadSimple size={14} weight="duotone" aria-hidden="true" />}
                           >
-                            {sub.fileName || 'Unduh / Lihat Berkas Siswa'}
+                            {sub.fileName || 'Unduh Berkas Siswa'}
                           </Button>
                         )}
                       </td>

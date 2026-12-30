@@ -2875,7 +2875,7 @@ function PresensiJurnalContent() {
                                     {hasSikap
                                       ? isReadOnlyRole
                                         ? `Lihat Catatan Sikap (${studentSikapList.length})`
-                                        : `Lihat / Catat Sikap (${studentSikapList.length})`
+                                        : `Catatan Sikap (${studentSikapList.length})`
                                       : 'Catat Sikap Siswa'}
                                   </Button>
                                 )}
@@ -3942,7 +3942,7 @@ function PresensiJurnalContent() {
               </div>
               <div className="modal-foot">
                 <Button type="button" variant="primary" onClick={closeQrScannerModal}>
-                  Selesai / Tutup
+                  Selesai
                 </Button>
               </div>
             </div>

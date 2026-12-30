@@ -266,7 +266,7 @@ export default function PerpusAttendanceScreen({
                       className={`tab rounded-none! ${scanMode === 'manual' ? 'is-active' : ''}`}
                     >
                       <Keyboard size={16} weight="duotone" aria-hidden="true" />
-                      <span>Input Manual / USB</span>
+                      <span>Input Manual</span>
                     </button>
                   </div>
 

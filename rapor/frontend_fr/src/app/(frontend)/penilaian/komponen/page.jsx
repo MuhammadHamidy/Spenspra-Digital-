@@ -925,7 +925,7 @@ function PenilaianKomponenContent() {
               onClick={() => setIsRppModalOpen(true)}
               startIcon={<BookOpen size={16} weight="duotone" aria-hidden="true" />}
             >
-              Referensi RPP / Perangkat Ajar
+              Referensi Perangkat Ajar
             </Button>
             <Button
               variant="secondary"

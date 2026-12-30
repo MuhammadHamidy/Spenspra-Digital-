@@ -357,7 +357,7 @@ export default function RegisterFacePage() {
               onClick={() => setIsImportModalOpen(true)}
               startIcon={<UploadSimple size={16} weight="duotone" aria-hidden="true" />}
             >
-              Impor CSV / Excel
+              Impor Data
             </Button>
             {(capturedData || studentForm.name || studentForm.nisn) && (
               <Button
@@ -486,7 +486,7 @@ export default function RegisterFacePage() {
                       }}
                       startIcon={<ArrowsClockwise size={16} weight="duotone" aria-hidden="true" />}
                     >
-                      Ganti / Ambil Ulang Foto
+                      Ambil Ulang Foto
                     </Button>
                   </div>
                   <input
