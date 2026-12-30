@@ -1,5 +1,22 @@
 import { NextResponse } from 'next/server';
 
+function resolvePublicOrigin(request, fallbackUrl = '') {
+  const forwardedHost = (request.headers.get('x-forwarded-host') || '').split(',')[0].trim();
+  const host = forwardedHost || (request.headers.get('host') || '').trim();
+  const forwardedProto = (request.headers.get('x-forwarded-proto') || '').split(',')[0].trim();
+  const proto =
+    forwardedProto ||
+    (host.includes('localhost') || host.startsWith('127.0.0.1') ? 'http' : 'https');
+
+  if (host && !host.startsWith('0.0.0.0')) {
+    return `${proto}://${host}`;
+  }
+  if (fallbackUrl) {
+    return fallbackUrl.replace(/\/+$/, '');
+  }
+  return request.nextUrl.origin;
+}
+
 function getSsoLoginUrl(request, reason = '') {
   const host = request.headers.get('host') || '';
   const isSpenspraCom = host.includes('spenspra.com');
@@ -34,6 +51,10 @@ function getSsoLoginUrl(request, reason = '') {
 
 export function middleware(request) {
   const { pathname } = request.nextUrl;
+  const publicOrigin = resolvePublicOrigin(
+    request,
+    process.env.NEXT_PUBLIC_PERPUS_URL || 'https://perpus.spenspra.com'
+  );
 
   const authToken = request.cookies.get('access_token')?.value || request.cookies.get('perpusdig_auth_token')?.value;
   const authUser = request.cookies.get('perpusdig_auth_user')?.value;
@@ -65,9 +86,8 @@ export function middleware(request) {
   // Rute /login kini dialihkan langsung ke SSO terpusat
   if (pathname === '/login') {
     if (isAuthenticated) {
-      const url = request.nextUrl.clone();
-      url.pathname = userRole === 'SISWA' ? '/' : '/pustakawan';
-      return NextResponse.redirect(url);
+      const targetPath = userRole === 'SISWA' ? '/' : '/pustakawan';
+      return NextResponse.redirect(new URL(targetPath, publicOrigin));
     }
     return NextResponse.redirect(getSsoLoginUrl(request));
   }
@@ -80,9 +100,7 @@ export function middleware(request) {
   // Jika sudah login di root ('/') dan role adalah pustakawan/admin -> alihkan ke dashboard pustakawan
   if (isAuthenticated && pathname === '/') {
     if (userRole === 'PUSTAKAWAN' || userRole === 'ADMIN_PERPUS' || userRole === 'SUPER_ADMIN') {
-      const url = request.nextUrl.clone();
-      url.pathname = '/pustakawan';
-      return NextResponse.redirect(url);
+      return NextResponse.redirect(new URL('/pustakawan', publicOrigin));
     }
   }
 
@@ -100,14 +118,14 @@ export function middleware(request) {
 
   // Siswa tidak boleh masuk ke panel admin pustakawan
   if (userRole === 'SISWA' && (isLibrarianAdminPath || isReadingInsights)) {
-    return NextResponse.redirect(new URL('/', request.url));
+    return NextResponse.redirect(new URL('/', publicOrigin));
   }
 
   if (
     isReadingInsights &&
     !['GURU', 'WALI_KELAS', 'PUSTAKAWAN', 'ADMIN', 'ADMIN_PERPUS', 'SUPER_ADMIN'].includes(userRole)
   ) {
-    return NextResponse.redirect(new URL('/', request.url));
+    return NextResponse.redirect(new URL('/', publicOrigin));
   }
 
   // Guru diizinkan mengakses /reading-insights untuk mengoreksi literasi/kuis kelasnya
@@ -119,7 +137,7 @@ export function middleware(request) {
     isLibrarianAdminPath &&
     !isReadingInsights
   ) {
-    return NextResponse.redirect(new URL('/', request.url));
+    return NextResponse.redirect(new URL('/', publicOrigin));
   }
 
   // Enforce audience claim untuk halaman terlindungi

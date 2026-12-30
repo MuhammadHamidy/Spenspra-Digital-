@@ -1,5 +1,22 @@
 import { NextResponse } from 'next/server';
 
+function resolvePublicOrigin(request, fallbackUrl = '') {
+  const forwardedHost = (request.headers.get('x-forwarded-host') || '').split(',')[0].trim();
+  const host = forwardedHost || (request.headers.get('host') || '').trim();
+  const forwardedProto = (request.headers.get('x-forwarded-proto') || '').split(',')[0].trim();
+  const proto =
+    forwardedProto ||
+    (host.includes('localhost') || host.startsWith('127.0.0.1') ? 'http' : 'https');
+
+  if (host && !host.startsWith('0.0.0.0')) {
+    return `${proto}://${host}`;
+  }
+  if (fallbackUrl) {
+    return fallbackUrl.replace(/\/+$/, '');
+  }
+  return request.nextUrl.origin;
+}
+
 function resolveSsoLoginUrl(request) {
   const host = request.headers.get('host') || '';
   if (host.includes('spenspra.com')) return 'https://sso.spenspra.com/login';
@@ -32,13 +49,17 @@ export async function GET(request) {
   const encodedUser = params.get('user');
   const rawRedirect = params.get('redirect') || '/';
   const redirectPath = rawRedirect.startsWith('/') && !rawRedirect.startsWith('//') ? rawRedirect : '/';
+  const publicOrigin = resolvePublicOrigin(
+    request,
+    process.env.NEXT_PUBLIC_ELEARNING_URL || 'https://belajar.spenspra.com'
+  );
 
   if (!accessToken) {
     const existingToken =
       request.cookies.get('perpusdig_auth_token')?.value ||
       request.cookies.get('spenspra_elearning_token')?.value;
     if (existingToken) {
-      return NextResponse.redirect(new URL(redirectPath, request.url));
+      return NextResponse.redirect(new URL(redirectPath, publicOrigin));
     }
     return NextResponse.redirect(new URL(resolveSsoLoginUrl(request)));
   }
@@ -56,7 +77,7 @@ export async function GET(request) {
     ...(domain ? { domain } : {}),
   };
 
-  const response = NextResponse.redirect(new URL(redirectPath, request.url));
+  const response = NextResponse.redirect(new URL(redirectPath, publicOrigin));
   response.cookies.set('perpusdig_auth_token', accessToken, baseCookieOpts);
   response.cookies.set('spenspra_elearning_token', accessToken, baseCookieOpts);
   response.cookies.set('rapor_institution_id', institutionId, baseCookieOpts);

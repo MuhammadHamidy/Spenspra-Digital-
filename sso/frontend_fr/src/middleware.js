@@ -1,5 +1,22 @@
 import { NextResponse } from 'next/server';
 
+function resolvePublicOrigin(request, fallbackUrl = '') {
+  const forwardedHost = (request.headers.get('x-forwarded-host') || '').split(',')[0].trim();
+  const host = forwardedHost || (request.headers.get('host') || '').trim();
+  const forwardedProto = (request.headers.get('x-forwarded-proto') || '').split(',')[0].trim();
+  const proto =
+    forwardedProto ||
+    (host.includes('localhost') || host.startsWith('127.0.0.1') ? 'http' : 'https');
+
+  if (host && !host.startsWith('0.0.0.0')) {
+    return `${proto}://${host}`;
+  }
+  if (fallbackUrl) {
+    return fallbackUrl.replace(/\/+$/, '');
+  }
+  return request.nextUrl.origin;
+}
+
 export function middleware(request) {
   const { pathname } = request.nextUrl;
   // Portal aplikasi dan halaman layanan publik harus dapat dilihat sebelum autentikasi.
@@ -14,13 +31,8 @@ export function middleware(request) {
 
   const token = request.cookies.get('perpusdig_auth_token')?.value;
   if (!token) {
-    const url = request.nextUrl.clone();
-    url.pathname = '/login';
-    const proto = request.headers.get('x-forwarded-proto');
-    if (proto) {
-      url.protocol = `${proto}:`;
-    }
-    return NextResponse.redirect(url);
+    const publicOrigin = resolvePublicOrigin(request, process.env.NEXT_PUBLIC_SSO_URL || '');
+    return NextResponse.redirect(new URL('/login', publicOrigin));
   }
   return NextResponse.next();
 }
