@@ -691,4 +691,109 @@ export const kesiswaanApi = {
     }
     return { success: false, error: { message: 'Layanan unduh PDF Jurnal Nilai Harian belum dapat dijangkau.' } };
   },
+
+  // ---- Posisi Jabatan SSO & Jurnal 7 Kebiasaan Anak Indonesia Hebat ----
+  getMyPositions: async () => fetchKesiswaanJson('/auth/me/positions'),
+
+  getMyHabitJournal: async (weekStart = '') => {
+    const q = weekStart ? `?week_start=${encodeURIComponent(weekStart)}` : '';
+    return fetchKesiswaanJson(`/kebiasaan/me${q}`);
+  },
+
+  listMyHabitHistory: async ({ academicYear = '', semester = '' } = {}) => {
+    const q = new URLSearchParams();
+    if (academicYear) q.set('academic_year', academicYear);
+    if (semester) q.set('semester', semester);
+    const qs = q.toString();
+    return fetchKesiswaanJson(`/kebiasaan/me/history${qs ? `?${qs}` : ''}`);
+  },
+
+  saveMyHabitJournal: async (payload) =>
+    fetchKesiswaanJson('/kebiasaan/me', {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+
+  getHabitMonitoring: async ({ academicYear = '', semester = '', className = '', weekStart = '', status = '', query = '' } = {}) => {
+    const q = new URLSearchParams();
+    if (academicYear) q.set('academic_year', academicYear);
+    if (semester) q.set('semester', semester);
+    if (className) q.set('class_name', className);
+    if (weekStart) q.set('week_start', weekStart);
+    if (status) q.set('status', status);
+    if (query) q.set('q', query);
+    const qs = q.toString();
+    return fetchKesiswaanJson(`/kebiasaan/monitoring${qs ? `?${qs}` : ''}`);
+  },
+
+  getHabitJournalById: async (id) =>
+    fetchKesiswaanJson(`/kebiasaan/${encodeURIComponent(id)}`),
+
+  validateHabitJournal: async (id, payload) =>
+    fetchKesiswaanJson(`/kebiasaan/${encodeURIComponent(id)}/validate`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
 };
+
+export const SEVEN_HABITS = [
+  {
+    key: 'bangun_pagi',
+    number: 1,
+    title: 'Bangun Pagi',
+    subtitle: 'Bangun tepat waktu sebelum subuh / pagi hari untuk memulai aktivitas dengan segar.',
+    placeholderNote: 'Contoh: Jam 05.00',
+  },
+  {
+    key: 'beribadah',
+    number: 2,
+    title: 'Beribadah',
+    subtitle: 'Melaksanakan ibadah wajib & berdoa sesuai keyakinan dengan tertib.',
+    placeholderNote: 'Contoh: Sholat 5 waktu / doa pagi',
+  },
+  {
+    key: 'berolahraga',
+    number: 3,
+    title: 'Berolahraga',
+    subtitle: 'Melakukan aktivitas fisik, peregangan, jalan sehat, atau olahraga rutin.',
+    placeholderNote: 'Contoh: Jogging 20 menit',
+  },
+  {
+    key: 'makan_sehat',
+    number: 4,
+    title: 'Makan Sehat & Bergizi',
+    subtitle: 'Sarapan dan makan makanan bergizi seimbang serta cukup minum air putih.',
+    placeholderNote: 'Contoh: Sayur, lauk, buah, air putih',
+  },
+  {
+    key: 'gemar_belajar',
+    number: 5,
+    title: 'Gemar Belajar',
+    subtitle: 'Mengulang pelajaran, membaca buku, atau mengerjakan tugas dengan tekun.',
+    placeholderNote: 'Contoh: Baca buku 30 menit / PR',
+  },
+  {
+    key: 'bermasyarakat',
+    number: 6,
+    title: 'Bermasyarakat',
+    subtitle: 'Membantu orang tua, peduli sesama, ramah, dan menjaga lingkungan sekitar.',
+    placeholderNote: 'Contoh: Bantu bereskan rumah',
+  },
+  {
+    key: 'tidur_cepat',
+    number: 7,
+    title: 'Tidur Cepat',
+    subtitle: 'Istirahat malam tepat waktu agar tubuh bugar dan siap belajar esok hari.',
+    placeholderNote: 'Contoh: Jam 21.00',
+  },
+];
+
+export const HABIT_DAYS = [
+  { key: 'senin', short: 'Sen', label: 'Senin' },
+  { key: 'selasa', short: 'Sel', label: 'Selasa' },
+  { key: 'rabu', short: 'Rab', label: 'Rabu' },
+  { key: 'kamis', short: 'Kam', label: 'Kamis' },
+  { key: 'jumat', short: 'Jum', label: 'Jumat' },
+  { key: 'sabtu', short: 'Sab', label: 'Sabtu' },
+  { key: 'minggu', short: 'Min', label: 'Minggu' },
+];

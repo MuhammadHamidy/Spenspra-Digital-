@@ -16,6 +16,7 @@ import (
 	"github.com/spenspra/kesiswaan-be/internal/ekskul"
 	"github.com/spenspra/kesiswaan-be/internal/executive"
 	"github.com/spenspra/kesiswaan-be/internal/jurnalnilai"
+	"github.com/spenspra/kesiswaan-be/internal/kebiasaan"
 	"github.com/spenspra/kesiswaan-be/internal/ketertiban"
 	kurikulumAI "github.com/spenspra/kesiswaan-be/internal/kurikulum/ai"
 	kurikulumHTTP "github.com/spenspra/kesiswaan-be/internal/kurikulum/delivery/http"
@@ -240,6 +241,11 @@ func main() {
 	sikapUC := sikap.NewUseCase(sikapRepo)
 	sikapHandler := sikap.NewHandler(sikapUC)
 	sikapHandler.RegisterRoutes(app, authMw)
+
+	kebiasaanRepo := kebiasaan.NewRepository(db)
+	kebiasaanUC := kebiasaan.NewUseCase(kebiasaanRepo, ssoClient)
+	kebiasaanHandler := kebiasaan.NewHandler(kebiasaanUC)
+	kebiasaanHandler.RegisterRoutes(app, authMw)
 
 	jurnalNilaiRepo := jurnalnilai.NewRepository(db)
 	jurnalNilaiUC := jurnalnilai.NewUseCaseWithSync(jurnalNilaiRepo, &jurnalNilaiRaporSyncAdapter{client: ssoClient})

@@ -249,5 +249,16 @@ func (a *AuthMiddleware) RegisterSessionRoutes(app *fiber.App, ssoClient *ssocli
 			}
 			return c.JSON(fiber.Map{"success": true, "data": items})
 		})
+
+		authGroup.Get("/me/positions", a.Authenticate(), func(c *fiber.Ctx) error {
+			items, err := ssoClient.ListMyPositions(c.Context(), c.Get("Authorization"))
+			if err != nil {
+				return c.Status(http.StatusBadGateway).JSON(fiber.Map{
+					"success": false,
+					"error":   fiber.Map{"code": "SSO_UPSTREAM_ERROR", "message": err.Error()},
+				})
+			}
+			return c.JSON(fiber.Map{"success": true, "data": items})
+		})
 	}
 }

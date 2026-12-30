@@ -238,6 +238,7 @@ function TeacherPortalContent() {
   const ketertibanUrl = buildPortalAppUrl('kesiswaan', '/ketertiban', user);
   const pelanggaranUrl = buildPortalAppUrl('kesiswaan', '/pelanggaran', user);
   const sikapUrl = buildPortalAppUrl('kesiswaan', '/sikap', user);
+  const kebiasaanUrl = buildPortalAppUrl('kesiswaan', '/kebiasaan', user);
   const ekskulUrl = buildPortalAppUrl('kesiswaan', '/ekskul', user);
   const prestasiUrl = buildPortalAppUrl('kesiswaan', '/prestasi', user);
 
@@ -439,6 +440,15 @@ function TeacherPortalContent() {
       href: sikapUrl,
     },
     {
+      key: 'kebiasaan',
+      title: 'Jurnal 7 Kebiasaan',
+      description: 'Pantau pengisian 7 Kebiasaan Anak Indonesia Hebat per siswa, beri catatan pembinaan, dan bubuhkan TTD validasi Wali Kelas.',
+      icon: 'clipboard',
+      tone: 'primary',
+      ctaLabel: 'Monitoring 7 Kebiasaan',
+      href: kebiasaanUrl,
+    },
+    {
       key: 'pelanggaran',
       title: 'Catat Poin Pelanggaran',
       description: 'Laporkan pelanggaran tata tertib siswa beserta keterangan & hukuman untuk diproses Tim Ketertiban.',
@@ -525,6 +535,15 @@ function TeacherPortalContent() {
             cta: 'Buka Panel Walas',
             href: waliKelasUrl,
             tone: 'accent',
+          },
+          {
+            key: 'pos_walas_kebiasaan',
+            badge: walasScope ? `Wali Kelas ${walasScope}` : 'Wali Kelas',
+            title: 'Monitoring 7 Kebiasaan',
+            desc: 'Pantau ceklis harian 7 Kebiasaan Anak Indonesia Hebat, lihat TTD wali murid, beri catatan & TTD validasi wali kelas.',
+            cta: 'Monitoring 7 Kebiasaan',
+            href: kebiasaanUrl,
+            tone: 'primary',
           },
         ]
       : []),

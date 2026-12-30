@@ -117,6 +117,9 @@ function getBreadcrumb(pathname) {
   if (pathname.startsWith('/sikap')) {
     return { section: 'Kesiswaan', sub: 'Jurnal Penilaian Sikap' };
   }
+  if (pathname.startsWith('/kebiasaan')) {
+    return { section: 'Kesiswaan', sub: 'Jurnal 7 Kebiasaan' };
+  }
   if (pathname.startsWith('/ekskul')) {
     return { section: 'Kesiswaan', sub: 'Ekstrakurikuler' };
   }

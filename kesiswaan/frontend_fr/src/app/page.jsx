@@ -94,6 +94,17 @@ export default function KesiswaanHomePage() {
 
   const kesiswaanCards = [
     {
+      key: 'kebiasaan',
+      badge: 'Pembiasaan Karakter',
+      title: 'Jurnal 7 Kebiasaan',
+      description: 'Isi dan pantau pembiasaan 7 Kebiasaan Anak Indonesia Hebat lengkap dengan refleksi mingguan, TTD wali murid & validasi wali kelas.',
+      icon: 'clipboard',
+      tone: 'lavender',
+      href: '/kebiasaan',
+      ctaLabel: isSiswa ? 'Isi Jurnal Saya' : 'Monitoring Kelas',
+      guestLabel: 'Masuk untuk Mengakses',
+    },
+    {
       key: 'sikap',
       badge: 'Jurnal Sikap',
       title: 'Jurnal Penilaian Sikap',

@@ -762,6 +762,7 @@ function StudentPortalContent() {
   const uhUrl = buildPortalAppUrl('elearning', '/ujian?channel=BELAJAR', user);
   const utsUrl = buildPortalAppUrl('elearning', '/ujian?channel=UTS', user);
   const uasUrl = buildPortalAppUrl('elearning', '/ujian?channel=UAS', user);
+  const kebiasaanUrl = buildPortalAppUrl('kesiswaan', '/kebiasaan', user);
 
   const todayIsoLocal = getLocalTodayIso();
   const hasEnrolledEkskul = myEkskulEnrollments.some((e) => e.status === 'APPROVED' || e.status === 'PENDING');
@@ -899,6 +900,15 @@ function StudentPortalContent() {
       badge: attitudeRecap?.summary?.total > 0 ? `${attitudeRecap.summary.total} Catatan` : '',
       ctaLabel: 'Lihat Jurnal Sikap',
       onClick: () => handleSelectTab('sikap'),
+    },
+    {
+      key: 'kebiasaan',
+      category: 'belajar',
+      title: 'Jurnal 7 Kebiasaan',
+      description: 'Isi ceklis harian 7 Kebiasaan Anak Indonesia Hebat, refleksi mingguan, serta TTD wali murid & wali kelas.',
+      icon: 'clipboard',
+      ctaLabel: 'Isi Jurnal',
+      href: kebiasaanUrl,
     },
     {
       key: 'pelanggaran',

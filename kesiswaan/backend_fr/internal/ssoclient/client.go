@@ -60,6 +60,14 @@ func (c Course) ResolveJP(grade string) int {
 	return c.SKS
 }
 
+type SchoolPosition struct {
+	ID           string `json:"id"`
+	PositionCode string `json:"position_code"`
+	PositionName string `json:"position_name"`
+	Scope        string `json:"scope"`
+	AcademicYear string `json:"academic_year"`
+}
+
 type SchoolClass struct {
 	ID           string `json:"id"`
 	Code         string `json:"code"`
@@ -419,6 +427,17 @@ func (c *Client) ListCourses(ctx context.Context, authHeader string) ([]Course, 
 	}
 	if len(env.Data) > 0 {
 		c.setCache("courses", env.Data, 60*time.Second)
+	}
+	return env.Data, nil
+}
+
+func (c *Client) ListMyPositions(ctx context.Context, authHeader string) ([]SchoolPosition, error) {
+	var env struct {
+		Success bool             `json:"success"`
+		Data    []SchoolPosition `json:"data"`
+	}
+	if err := c.doJSON(ctx, http.MethodGet, c.ssoBaseURL+"/api/me/positions", authHeader, nil, &env); err != nil {
+		return nil, err
 	}
 	return env.Data, nil
 }

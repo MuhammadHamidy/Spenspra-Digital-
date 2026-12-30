@@ -373,3 +373,72 @@ textarea:focus-visible {
     transform: none !important;
   }
 }
+
+/* ===== PRINT LAYOUT (A4 PORTRAIT) ===== */
+.print-sheet {
+  display: none;
+}
+
+@page {
+  size: A4 portrait;
+  margin: 12mm;
+}
+
+@media print {
+  html,
+  body {
+    background: #ffffff !important;
+    color: #111827 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .no-print,
+  .shell-header,
+  .kesiswaan-toast,
+  .modal-overlay {
+    display: none !important;
+  }
+
+  .app-frame,
+  .app-content,
+  .app-main {
+    background: #ffffff !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    box-shadow: none !important;
+    min-height: 0 !important;
+  }
+
+  .print-sheet {
+    display: block !important;
+    width: 100%;
+    color: #111827;
+    font-family: 'Poppins', Arial, sans-serif;
+    font-size: 11px;
+    line-height: 1.45;
+  }
+
+  .print-sheet table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  .print-sheet th,
+  .print-sheet td {
+    border: 1px solid #374151;
+    padding: 6px 8px;
+    vertical-align: middle;
+  }
+
+  .print-sheet th {
+    background: #EDEAF9 !important;
+    color: #1E1B3A !important;
+    font-weight: 600;
+  }
+
+  .print-avoid-break {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}
