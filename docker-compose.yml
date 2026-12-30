@@ -114,6 +114,7 @@ services:
         NEXT_PUBLIC_PERPUS_URL: ${PERPUS_PUBLIC_URL:-https://perpus.spenspra.com}
         NEXT_PUBLIC_KESISWAAN_URL: ${KESISWAAN_PUBLIC_URL:-https://kesiswaan.spenspra.com}
     container_name: spenspra-sso-frontend
+    restart: unless-stopped
     environment:
       NODE_ENV: production
       NODE_OPTIONS: "--max-old-space-size=384"
@@ -177,6 +178,7 @@ services:
       context: ./rapor/backend_fr
       dockerfile: rapor/Dockerfile
     container_name: spenspra-rapor-api
+    restart: unless-stopped
     environment:
       APP_NAME: rapor
       APP_ENV: production
@@ -222,6 +224,7 @@ services:
         NEXT_PUBLIC_SSO_LOGIN_URL: ${SSO_LOGIN_URL:-https://sso.spenspra.com/login}
         NEXT_PUBLIC_RAPOR_URL: ${RAPOR_PUBLIC_URL:-https://rapor.spenspra.com}
     container_name: spenspra-rapor-frontend
+    restart: unless-stopped
     environment:
       NODE_ENV: production
       NODE_OPTIONS: "--max-old-space-size=512"
@@ -276,6 +279,7 @@ services:
       context: ./perpus/backend_fr
       dockerfile: facerec/Dockerfile
     container_name: spenspra-perpus-api
+    restart: unless-stopped
     environment:
       APP_NAME: perpus
       APP_ENV: production
@@ -319,6 +323,7 @@ services:
         NEXT_PUBLIC_SSO_LOGIN_URL: ${SSO_LOGIN_URL:-https://sso.spenspra.com/login}
         NEXT_PUBLIC_PERPUS_URL: ${PERPUS_PUBLIC_URL:-https://perpus.spenspra.com}
     container_name: spenspra-perpus-frontend
+    restart: unless-stopped
     environment:
       NODE_ENV: production
       NODE_OPTIONS: "--max-old-space-size=512"
@@ -423,6 +428,7 @@ services:
         NEXT_PUBLIC_SSO_LOGIN_URL: ${SSO_LOGIN_URL:-https://sso.spenspra.com/login}
         NEXT_PUBLIC_ELEARNING_URL: ${ELEARNING_PUBLIC_URL:-https://belajar.spenspra.com}
     container_name: spenspra-elearning-frontend
+    restart: unless-stopped
     environment:
       NODE_ENV: production
       NODE_OPTIONS: "--max-old-space-size=512"
@@ -449,6 +455,7 @@ services:
   redis:
     image: redis:7-alpine
     container_name: spenspra-redis
+    restart: unless-stopped
     command:
       - "sh"
       - "-c"
@@ -575,6 +582,7 @@ services:
         NEXT_PUBLIC_KESISWAAN_API_URL: ${KESISWAAN_PUBLIC_API_URL:-https://kesiswaan.spenspra.com/api/kesiswaan}
         NEXT_PUBLIC_KESISWAAN_URL: ${KESISWAAN_PUBLIC_URL:-https://kesiswaan.spenspra.com}
     container_name: spenspra-kesiswaan-frontend
+    restart: unless-stopped
     environment:
       NODE_ENV: production
       NODE_OPTIONS: "--max-old-space-size=384"
