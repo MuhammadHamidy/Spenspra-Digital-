@@ -73,23 +73,26 @@ type LessonJournal struct {
 	Semester              string    `json:"semester" gorm:"column:semester"`
 	SessionDate           string    `json:"session_date" gorm:"column:session_date"`
 	DayOfWeek             int       `json:"day_of_week" gorm:"column:day_of_week"`
-	PeriodNumber          int       `json:"period_number" gorm:"column:period_number"`
-	StartTime             string    `json:"start_time" gorm:"column:start_time"`
-	EndTime               string    `json:"end_time" gorm:"column:end_time"`
-	ClassName             string    `json:"class_name" gorm:"column:class_name"`
-	SubjectCode           string    `json:"subject_code" gorm:"column:subject_code"`
-	SubjectName           string    `json:"subject_name" gorm:"column:subject_name"`
-	ScheduledTeacherID    string    `json:"scheduled_teacher_id" gorm:"column:scheduled_teacher_id"`
-	ScheduledTeacherName  string    `json:"scheduled_teacher_name" gorm:"column:scheduled_teacher_name"`
-	RecordedByTeacherID   string    `json:"recorded_by_teacher_id" gorm:"column:recorded_by_teacher_id"`
-	RecordedByTeacherName string    `json:"recorded_by_teacher_name" gorm:"column:recorded_by_teacher_name"`
-	IsSubstitute          bool      `json:"is_substitute" gorm:"column:is_substitute"`
-	SubstituteReason      string    `json:"substitute_reason" gorm:"column:substitute_reason"`
-	TopicSummary          string    `json:"topic_summary" gorm:"column:topic_summary"`
-	CpTpRef               string    `json:"cp_tp_ref" gorm:"column:cp_tp_ref"`
-	Status                string    `json:"status" gorm:"column:status"`
-	CreatedAt             time.Time `json:"created_at" gorm:"column:created_at"`
-	UpdatedAt             time.Time `json:"updated_at" gorm:"column:updated_at"`
+	PeriodNumber          int        `json:"period_number" gorm:"column:period_number"`
+	EndPeriodNumber       int        `json:"end_period_number" gorm:"column:end_period_number;default:0"`
+	StartTime             string     `json:"start_time" gorm:"column:start_time"`
+	EndTime               string     `json:"end_time" gorm:"column:end_time"`
+	ClassName             string     `json:"class_name" gorm:"column:class_name"`
+	SubjectCode           string     `json:"subject_code" gorm:"column:subject_code"`
+	SubjectName           string     `json:"subject_name" gorm:"column:subject_name"`
+	ScheduledTeacherID    string     `json:"scheduled_teacher_id" gorm:"column:scheduled_teacher_id"`
+	ScheduledTeacherName  string     `json:"scheduled_teacher_name" gorm:"column:scheduled_teacher_name"`
+	RecordedByTeacherID   string     `json:"recorded_by_teacher_id" gorm:"column:recorded_by_teacher_id"`
+	RecordedByTeacherName string     `json:"recorded_by_teacher_name" gorm:"column:recorded_by_teacher_name"`
+	IsSubstitute          bool       `json:"is_substitute" gorm:"column:is_substitute"`
+	SubstituteReason      string     `json:"substitute_reason" gorm:"column:substitute_reason"`
+	TopicSummary          string     `json:"topic_summary" gorm:"column:topic_summary"`
+	CpTpRef               string     `json:"cp_tp_ref" gorm:"column:cp_tp_ref"`
+	TeachingPhotoData     string     `json:"teaching_photo_data" gorm:"column:teaching_photo_data;type:text"`
+	TeachingPhotoTakenAt  *time.Time `json:"teaching_photo_taken_at,omitempty" gorm:"column:teaching_photo_taken_at"`
+	Status                string     `json:"status" gorm:"column:status"`
+	CreatedAt             time.Time  `json:"created_at" gorm:"column:created_at"`
+	UpdatedAt             time.Time  `json:"updated_at" gorm:"column:updated_at"`
 }
 
 func (LessonJournal) TableName() string { return "presensi.lesson_journals" }
@@ -180,6 +183,7 @@ type OpenJournalRequest struct {
 	SessionDate      string  `json:"session_date"`
 	DayOfWeek        int     `json:"day_of_week"`
 	PeriodNumber     int     `json:"period_number"`
+	EndPeriodNumber  int     `json:"end_period_number,omitempty"`
 	StartTime        string  `json:"start_time"`
 	EndTime          string  `json:"end_time"`
 	ClassName        string  `json:"class_name"`
@@ -201,13 +205,25 @@ type JournalAttendanceInput struct {
 }
 
 type UpdateJournalAttendancesRequest struct {
-	TopicSummary   string                   `json:"topic_summary"`
-	CpTpRef        string                   `json:"cp_tp_ref"`
-	TeachingDocID  *string                  `json:"teaching_doc_id,omitempty"`
-	MeetingID      *string                  `json:"meeting_id,omitempty"`
-	MeetingNumber  int                      `json:"meeting_number,omitempty"`
-	DeliveryStatus string                   `json:"delivery_status,omitempty"`
-	Attendances    []JournalAttendanceInput `json:"attendances"`
+	TopicSummary       string                   `json:"topic_summary"`
+	CpTpRef            string                   `json:"cp_tp_ref"`
+	TeachingDocID      *string                  `json:"teaching_doc_id,omitempty"`
+	MeetingID          *string                  `json:"meeting_id,omitempty"`
+	MeetingNumber      int                      `json:"meeting_number,omitempty"`
+	DeliveryStatus     string                   `json:"delivery_status,omitempty"`
+	PeriodNumber       int                      `json:"period_number,omitempty"`
+	EndPeriodNumber    int                      `json:"end_period_number,omitempty"`
+	TeachingPhotoData  string                   `json:"teaching_photo_data,omitempty"`
+	ClearTeachingPhoto bool                     `json:"clear_teaching_photo,omitempty"`
+	Attendances        []JournalAttendanceInput `json:"attendances"`
+}
+
+type JournalExtraUpdate struct {
+	PeriodNumber         int
+	EndPeriodNumber      int
+	TeachingPhotoData    string
+	ClearTeachingPhoto   bool
+	TeachingPhotoTakenAt *time.Time
 }
 
 type TeacherRef struct {
@@ -420,18 +436,21 @@ type StudentLearningLogItem struct {
 	JournalID        string `json:"journal_id"`
 	SessionDate      string `json:"session_date"`
 	DayOfWeek        int    `json:"day_of_week"`
-	PeriodNumber     int    `json:"period_number"`
-	StartTime        string `json:"start_time"`
-	EndTime          string `json:"end_time"`
-	ClassName        string `json:"class_name"`
-	SubjectCode      string `json:"subject_code"`
-	SubjectName      string `json:"subject_name"`
-	TeacherName      string `json:"teacher_name"`
-	CpTpRef          string `json:"cp_tp_ref"`
-	TopicSummary     string `json:"topic_summary"`
-	JournalStatus    string `json:"journal_status"`
-	AttendanceStatus string `json:"attendance_status"`
-	ReasonNote       string `json:"reason_note"`
+	PeriodNumber         int        `json:"period_number"`
+	EndPeriodNumber      int        `json:"end_period_number"`
+	StartTime            string     `json:"start_time"`
+	EndTime              string     `json:"end_time"`
+	ClassName            string     `json:"class_name"`
+	SubjectCode          string     `json:"subject_code"`
+	SubjectName          string     `json:"subject_name"`
+	TeacherName          string     `json:"teacher_name"`
+	CpTpRef              string     `json:"cp_tp_ref"`
+	TopicSummary         string     `json:"topic_summary"`
+	TeachingPhotoData    string     `json:"teaching_photo_data,omitempty"`
+	TeachingPhotoTakenAt *time.Time `json:"teaching_photo_taken_at,omitempty"`
+	JournalStatus        string     `json:"journal_status"`
+	AttendanceStatus     string     `json:"attendance_status"`
+	ReasonNote           string     `json:"reason_note"`
 }
 
 type StudentLearningLogResponse struct {
@@ -517,6 +536,7 @@ type Repository interface {
 	GetJournalAttendances(ctx context.Context, journalID string) ([]LessonAttendance, error)
 	ListJournals(ctx context.Context, f JournalFilter) ([]LessonJournal, error)
 	UpdateJournalAndAttendances(ctx context.Context, journalID, topicSummary, cpTpRef string, teachingDocID, meetingID *string, meetingNumber int, deliveryStatus string, items []LessonAttendance) error
+	UpdateJournalExtra(ctx context.Context, journalID string, extra JournalExtraUpdate) error
 	CloseJournal(ctx context.Context, journalID, actorID string) error
 
 	ListClassMeetingProgress(ctx context.Context, className, subjectCode string) ([]MeetingProgressRow, error)
@@ -554,6 +574,49 @@ type UseCase interface {
 
 	GetWalasRecap(ctx context.Context, className, academicYear, semester string) (*WalasRecapResponse, error)
 	SyncWalasRecap(ctx context.Context, className, academicYear, semester string) (*WalasRecapResponse, error)
+}
+
+func NormalizePeriodRange(start, end int) (int, int) {
+	if start <= 0 {
+		start = 1
+	}
+	if start > 12 {
+		start = 12
+	}
+	if end < start {
+		end = start
+	}
+	if end > 12 {
+		end = 12
+	}
+	return start, end
+}
+
+func FormatPeriodLabel(start, end int) string {
+	if start <= 0 {
+		return "-"
+	}
+	if end > start {
+		return fmt.Sprintf("JP %d–%d", start, end)
+	}
+	return fmt.Sprintf("JP %d", start)
+}
+
+func ValidateTeachingPhotoDataURL(raw string) (string, error) {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return "", nil
+	}
+	validPrefix := strings.HasPrefix(s, "data:image/jpeg;base64,") ||
+		strings.HasPrefix(s, "data:image/png;base64,") ||
+		strings.HasPrefix(s, "data:image/webp;base64,")
+	if !validPrefix {
+		return "", errors.New("format foto bukti mengajar tidak valid (gunakan JPEG, PNG, atau WebP)")
+	}
+	if len(s) > 950000 {
+		return "", errors.New("ukuran foto bukti mengajar terlalu besar (maksimal ~950KB)")
+	}
+	return s, nil
 }
 
 func NormalizeAttendanceStatus(raw string) (string, error) {

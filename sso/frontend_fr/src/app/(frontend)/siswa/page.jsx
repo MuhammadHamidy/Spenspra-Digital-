@@ -1615,7 +1615,7 @@ function StudentPortalContent() {
                           >
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <span className="list-meta">
-                                {item.session_date} · JP {item.period_number}
+                                {item.session_date} · {Number(item.end_period_number) > Number(item.period_number) ? `JP ${item.period_number}–${item.end_period_number}` : `JP ${item.period_number}`}
                               </span>
                               <Badge tone={badgeTone}>
                                 {st || 'TERJADWAL'}
@@ -1638,6 +1638,16 @@ function StudentPortalContent() {
                               <p className="list-meta">
                                 <strong>Catatan Pembelajaran:</strong> {item.topic_summary}
                               </p>
+                            )}
+                            {item.teaching_photo_data && (
+                              <div className="pt-1">
+                                <p className="hint mb-1">Dokumentasi Mengajar:</p>
+                                <img
+                                  src={item.teaching_photo_data}
+                                  alt={`Dokumentasi mengajar ${item.subject_name || item.subject_code}`}
+                                  className="max-h-40 w-auto rounded-[10px] border border-[var(--border)] object-cover"
+                                />
+                              </div>
                             )}
                             {item.reason_note && (
                               <p className="hint">

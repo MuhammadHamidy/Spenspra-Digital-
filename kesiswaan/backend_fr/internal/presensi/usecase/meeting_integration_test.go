@@ -84,6 +84,27 @@ func (r *statefulMeetingRepo) UpdateJournalAndAttendances(_ context.Context, jou
 	return nil
 }
 
+func (r *statefulMeetingRepo) UpdateJournalExtra(_ context.Context, journalID string, extra domain.JournalExtraUpdate) error {
+	j, ok := r.journals[journalID]
+	if !ok {
+		return nil
+	}
+	if extra.PeriodNumber > 0 {
+		j.PeriodNumber = extra.PeriodNumber
+	}
+	if extra.EndPeriodNumber > 0 {
+		j.EndPeriodNumber = extra.EndPeriodNumber
+	}
+	if extra.ClearTeachingPhoto {
+		j.TeachingPhotoData = ""
+		j.TeachingPhotoTakenAt = nil
+	} else if extra.TeachingPhotoData != "" {
+		j.TeachingPhotoData = extra.TeachingPhotoData
+		j.TeachingPhotoTakenAt = extra.TeachingPhotoTakenAt
+	}
+	return nil
+}
+
 func (r *statefulMeetingRepo) ListClassMeetingProgress(_ context.Context, className, _ string) ([]domain.MeetingProgressRow, error) {
 	return r.progress[className], nil
 }

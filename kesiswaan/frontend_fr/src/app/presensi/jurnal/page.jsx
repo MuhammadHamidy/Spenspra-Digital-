@@ -5,13 +5,16 @@ import Toast from '@/components/Toast';
 import { Badge, Button } from '@/components/ui';
 import {
   ArrowRight,
+  ArrowsClockwise,
   BookOpenText,
   CalendarBlank,
+  Camera,
   ChalkboardTeacher,
   Check,
   CheckCircle,
   Clock,
   DownloadSimple,
+  Eye,
   Info,
   LockSimple,
   NotePencil,
@@ -19,6 +22,7 @@ import {
   QrCode,
   ShieldCheck,
   Trash,
+  UploadSimple,
   UsersThree,
   X,
 } from '@phosphor-icons/react';
@@ -56,6 +60,68 @@ function formatDateDdMmYyyy(isoDate) {
   const parts = raw.split('-');
   if (parts.length !== 3) return isoDate;
   return `${parts[2]}/${parts[1]}/${parts[0]}`;
+}
+
+function formatDateTimeId(val) {
+  if (!val) return '';
+  const d = new Date(val);
+  if (Number.isNaN(d.getTime())) return String(val);
+  const dd = String(d.getDate()).padStart(2, '0');
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const yyyy = d.getFullYear();
+  const hh = String(d.getHours()).padStart(2, '0');
+  const min = String(d.getMinutes()).padStart(2, '0');
+  return `${dd}/${mm}/${yyyy} ${hh}:${min}`;
+}
+
+function formatJpRange(start, end) {
+  const s = Number(start) || 0;
+  const e = Number(end) || 0;
+  if (s <= 0) return '-';
+  if (e > s) return `JP ${s}–${e}`;
+  return `JP ${s}`;
+}
+
+function formatJpWords(start, end) {
+  const s = Number(start) || 0;
+  const e = Number(end) || 0;
+  if (s <= 0) return '-';
+  if (e > s) return `Jam ke-${s} s/d Jam ke-${e}`;
+  return `Jam ke-${s}`;
+}
+
+function compressImageElementToJpegDataUrl(imgOrVideo, maxWidth = 960, quality = 0.72) {
+  const srcW = imgOrVideo.videoWidth || imgOrVideo.naturalWidth || imgOrVideo.width || 640;
+  const srcH = imgOrVideo.videoHeight || imgOrVideo.naturalHeight || imgOrVideo.height || 480;
+  const scale = srcW > maxWidth ? maxWidth / srcW : 1;
+  const targetW = Math.max(1, Math.round(srcW * scale));
+  const targetH = Math.max(1, Math.round(srcH * scale));
+  const canvas = document.createElement('canvas');
+  canvas.width = targetW;
+  canvas.height = targetH;
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(imgOrVideo, 0, 0, targetW, targetH);
+  return canvas.toDataURL('image/jpeg', quality);
+}
+
+function compressFileToJpegDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        try {
+          resolve(compressImageElementToJpegDataUrl(img, 960, 0.72));
+        } catch (err) {
+          reject(err);
+        }
+      };
+      img.onerror = () => reject(new Error('File gambar tidak dapat dibaca.'));
+      img.src = reader.result;
+    };
+    reader.onerror = () => reject(new Error('Gagal membaca file foto.'));
+    reader.readAsDataURL(file);
+  });
 }
 
 function isoDateToDayOfWeek(dateStr) {
@@ -174,9 +240,25 @@ function PresensiJurnalContent() {
   const [isOpenFormVisible, setIsOpenFormVisible] = useState(false);
   const [manualClass, setManualClass] = useState('');
   const [manualSubject, setManualSubject] = useState('');
-  const [manualPeriod, setManualPeriod] = useState(1);
+  const [manualStartPeriod, setManualStartPeriod] = useState(1);
+  const [manualEndPeriod, setManualEndPeriod] = useState(1);
   const [manualSubstitute, setManualSubstitute] = useState(false);
   const [manualSubReason, setManualSubReason] = useState('');
+
+  // Rentang JP & Foto Bukti Mengajar (saat KBM)
+  const [sessionStartPeriod, setSessionStartPeriod] = useState(1);
+  const [sessionEndPeriod, setSessionEndPeriod] = useState(1);
+  const [teachingPhotoData, setTeachingPhotoData] = useState('');
+  const [teachingPhotoTakenAt, setTeachingPhotoTakenAt] = useState(null);
+  const [clearTeachingPhoto, setClearTeachingPhoto] = useState(false);
+  const [isCameraModalOpen, setIsCameraModalOpen] = useState(false);
+  const [cameraError, setCameraError] = useState('');
+  const [cameraFacingMode, setCameraFacingMode] = useState('environment');
+  const [isPhotoLightboxOpen, setIsPhotoLightboxOpen] = useState(false);
+  const videoRef = useRef(null);
+  const streamRef = useRef(null);
+  const fileInputRef = useRef(null);
+  const cameraCaptureInputRef = useRef(null);
 
   // Tab Walas Recap
   const [walasClass, setWalasClass] = useState('');
@@ -682,7 +764,7 @@ function PresensiJurnalContent() {
         academic_year: j.academic_year || academicYear,
         semester: j.semester || semester,
         journal_date: String(j.session_date || sessionDate).slice(0, 10),
-        lesson_time: j.period_number ? `JP ${j.period_number}` : '',
+        lesson_time: formatJpRange(j.period_number, j.end_period_number),
         lesson_journal_id: j.id || '',
         student_sso_id: sikapTarget.student_sso_id || '',
         student_nisn: sikapTarget.student_nisn || '',
@@ -833,16 +915,123 @@ function PresensiJurnalContent() {
     [academicYear, semester]
   );
 
+  const stopCameraStream = useCallback(() => {
+    if (streamRef.current) {
+      try {
+        streamRef.current.getTracks().forEach((t) => t.stop());
+      } catch {}
+      streamRef.current = null;
+    }
+    if (videoRef.current) {
+      videoRef.current.srcObject = null;
+    }
+  }, []);
+
+  useEffect(() => () => stopCameraStream(), [stopCameraStream]);
+
+  const startCameraModal = useCallback(async (facing = 'environment') => {
+    setCameraError('');
+    stopCameraStream();
+    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
+      cameraCaptureInputRef.current?.click();
+      setBanner({
+        type: 'warning',
+        message: 'Kamera langsung tidak tersedia di browser/iframe ini. Gunakan pemilih kamera atau unggah foto.',
+      });
+      return;
+    }
+    setIsCameraModalOpen(true);
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: facing } },
+        audio: false,
+      });
+      streamRef.current = stream;
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        await videoRef.current.play().catch(() => {});
+      }
+    } catch {
+      stopCameraStream();
+      setIsCameraModalOpen(false);
+      cameraCaptureInputRef.current?.click();
+      setBanner({
+        type: 'warning',
+        message: 'Izin kamera tidak aktif di halaman ini. Silakan ambil foto lewat dialog kamera perangkat atau unggah foto.',
+      });
+    }
+  }, [stopCameraStream]);
+
+  const handleCloseCameraModal = useCallback(() => {
+    stopCameraStream();
+    setIsCameraModalOpen(false);
+    setCameraError('');
+  }, [stopCameraStream]);
+
+  const handleCapturePhoto = () => {
+    const video = videoRef.current;
+    if (!video) return;
+    try {
+      const dataUrl = compressImageElementToJpegDataUrl(video, 960, 0.72);
+      setTeachingPhotoData(dataUrl);
+      setTeachingPhotoTakenAt(new Date().toISOString());
+      setClearTeachingPhoto(false);
+      handleCloseCameraModal();
+      setBanner({
+        type: 'success',
+        message: 'Foto saat mengajar berhasil diambil. Klik "Simpan Presensi & Jurnal" untuk menyimpan.',
+      });
+    } catch {
+      setCameraError('Gagal mengambil gambar dari kamera. Silakan coba lagi.');
+    }
+  };
+
+  const handleFlipCamera = () => {
+    const next = cameraFacingMode === 'environment' ? 'user' : 'environment';
+    setCameraFacingMode(next);
+    startCameraModal(next);
+  };
+
+  const handlePhotoFileChange = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      setBanner({ type: 'error', message: 'File harus berupa gambar (JPG, PNG, atau WebP).' });
+      return;
+    }
+    try {
+      const dataUrl = await compressFileToJpegDataUrl(file);
+      setTeachingPhotoData(dataUrl);
+      setTeachingPhotoTakenAt(new Date().toISOString());
+      setClearTeachingPhoto(false);
+      setBanner({
+        type: 'success',
+        message: 'Foto bukti mengajar siap disimpan. Klik "Simpan Presensi & Jurnal".',
+      });
+    } catch (err) {
+      setBanner({ type: 'error', message: err?.message || 'Gagal memproses foto.' });
+    }
+  };
+
   const applyJournalDetail = (detail) => {
     if (!detail?.journal) return;
+    const j = detail.journal;
     setActiveDetail(detail);
     setShowModulDetail(false);
-    setTopicSummary(detail.journal.topic_summary || '');
-    setCpTpRef(detail.journal.cp_tp_ref || '');
-    setSelectedDocId(detail.journal.teaching_doc_id || '');
-    setSelectedMeetingId(detail.journal.meeting_id || '');
-    setSelectedMeetingNumber(Number(detail.journal.meeting_number) || 0);
-    setDeliveryStatus(detail.journal.delivery_status || '');
+    setTopicSummary(j.topic_summary || '');
+    setCpTpRef(j.cp_tp_ref || '');
+    setSelectedDocId(j.teaching_doc_id || '');
+    setSelectedMeetingId(j.meeting_id || '');
+    setSelectedMeetingNumber(Number(j.meeting_number) || 0);
+    setDeliveryStatus(j.delivery_status || '');
+    const startP = Number(j.period_number) || 1;
+    const endP = Number(j.end_period_number) > startP ? Number(j.end_period_number) : startP;
+    setSessionStartPeriod(startP);
+    setSessionEndPeriod(endP);
+    setTeachingPhotoData(j.teaching_photo_data || '');
+    setTeachingPhotoTakenAt(j.teaching_photo_taken_at || null);
+    setClearTeachingPhoto(false);
     setSelectedTps([]);
     setAttendanceRows(Array.isArray(detail.attendances) ? detail.attendances : []);
   };
@@ -854,13 +1043,16 @@ function PresensiJurnalContent() {
     try {
       const isOtherTeacher =
         sched.teacher_sso_id && currentUser?.id && sched.teacher_sso_id !== currentUser.id;
+      const startP = Number(sched.period_number) || 1;
+      const endP = Number(sched.end_period_number) > startP ? Number(sched.end_period_number) : startP;
       const res = await lessonPresensiApi.openJournal({
         schedule_id: sched.id,
         academic_year: academicYear,
         semester,
         session_date: sessionDate,
         day_of_week: sched.day_of_week,
-        period_number: sched.period_number,
+        period_number: startP,
+        end_period_number: endP,
         start_time: sched.start_time,
         end_time: sched.end_time,
         class_name: sched.class_name,
@@ -876,7 +1068,7 @@ function PresensiJurnalContent() {
         await loadDailyBoard();
         setBanner({
           type: 'success',
-          message: `Pertemuan ${sched.subject_name || sched.subject_code} — Kelas ${sched.class_name} siap dicatat.`,
+          message: `Pertemuan ${sched.subject_name || sched.subject_code} (${formatJpRange(startP, endP)}) — Kelas ${sched.class_name} siap dicatat.`,
         });
       } else {
         setBanner({
@@ -896,12 +1088,15 @@ function PresensiJurnalContent() {
     setBanner(null);
     try {
       const subjObj = subjects.find((s) => s.code === manualSubject);
+      const startP = Math.max(1, Number(manualStartPeriod) || 1);
+      const endP = Math.max(startP, Number(manualEndPeriod) || startP);
       const res = await lessonPresensiApi.openJournal({
         academic_year: academicYear,
         semester,
         session_date: sessionDate,
         day_of_week: dayOfWeek <= 6 ? dayOfWeek : 1,
-        period_number: Number(manualPeriod) || 1,
+        period_number: startP,
+        end_period_number: endP,
         class_name: manualClass,
         subject_code: manualSubject,
         subject_name: subjObj?.name || manualSubject,
@@ -916,7 +1111,7 @@ function PresensiJurnalContent() {
         await loadDailyBoard();
         setBanner({
           type: 'success',
-          message: `Pertemuan manual Kelas ${manualClass} (${subjObj?.name || manualSubject}) berhasil dibuka.`,
+          message: `Pertemuan manual Kelas ${manualClass} (${formatJpWords(startP, endP)}) — ${subjObj?.name || manualSubject} berhasil dibuka.`,
         });
       } else {
         setBanner({
@@ -951,10 +1146,16 @@ function PresensiJurnalContent() {
     setIsSavingJournal(true);
     setBanner(null);
     try {
+      const startP = Math.max(1, Number(sessionStartPeriod) || 1);
+      const endP = Math.max(startP, Number(sessionEndPeriod) || startP);
       const res = await lessonPresensiApi.saveJournalAttendances(activeDetail.journal.id, {
         topic_summary: topicSummary,
         cp_tp_ref: cpTpRef,
         delivery_status: deliveryStatus || '',
+        period_number: startP,
+        end_period_number: endP,
+        teaching_photo_data: clearTeachingPhoto ? '' : teachingPhotoData || '',
+        clear_teaching_photo: clearTeachingPhoto,
         attendances: attendanceRows.map((r) => ({
           student_sso_id: r.student_sso_id,
           student_nisn: r.student_nisn,
@@ -1061,39 +1262,97 @@ function PresensiJurnalContent() {
     [journals, scheduleIds]
   );
 
-  // Gabungkan jadwal dan jurnal tanggal ini menjadi satu daftar sesi berurutan.
+  // Gabungkan jadwal berurutan (kelas + mapel + guru sama) dan jurnal tanggal ini menjadi satu daftar sesi.
   const combinedSessions = useMemo(() => {
-    const fromSchedules = schedules.map((sched) => {
-      const existing = journals.find((j) => j.schedule_id === sched.id) || null;
+    const sortedScheds = [...schedules].sort((a, b) => {
+      const ca = String(a.class_name || '').localeCompare(String(b.class_name || ''));
+      if (ca !== 0) return ca;
+      const sa = String(a.subject_code || '').localeCompare(String(b.subject_code || ''));
+      if (sa !== 0) return sa;
+      return (Number(a.period_number) || 0) - (Number(b.period_number) || 0);
+    });
+
+    const groupedSchedules = [];
+    for (const sched of sortedScheds) {
+      const pNum = Number(sched.period_number) || 0;
+      const last = groupedSchedules[groupedSchedules.length - 1];
+      const canMerge =
+        last &&
+        String(last.class_name || '').toLowerCase() === String(sched.class_name || '').toLowerCase() &&
+        String(last.subject_code || '').toLowerCase() === String(sched.subject_code || '').toLowerCase() &&
+        String(last.teacher_sso_id || '') === String(sched.teacher_sso_id || '') &&
+        pNum === last.end_period_number + 1;
+      if (canMerge) {
+        last.end_period_number = pNum;
+        if (sched.end_time) last.end_time = sched.end_time;
+        last.scheduleIds.push(sched.id);
+      } else {
+        groupedSchedules.push({
+          ...sched,
+          period_number: pNum,
+          end_period_number: pNum,
+          scheduleIds: [sched.id],
+        });
+      }
+    }
+
+    const matchedJournalIds = new Set();
+    const fromSchedules = groupedSchedules.map((grp) => {
+      const idSet = new Set(grp.scheduleIds);
+      const existing =
+        journals.find((j) => {
+          if (j.schedule_id && idSet.has(j.schedule_id)) return true;
+          const jStart = Number(j.period_number) || 0;
+          const jEnd = Number(j.end_period_number) > jStart ? Number(j.end_period_number) : jStart;
+          const sameClsSub =
+            String(j.class_name || '').toLowerCase() === String(grp.class_name || '').toLowerCase() &&
+            String(j.subject_code || '').toLowerCase() === String(grp.subject_code || '').toLowerCase();
+          return sameClsSub && jStart <= grp.end_period_number && jEnd >= grp.period_number;
+        }) || null;
+      if (existing) matchedJournalIds.add(existing.id);
+
+      const dispStart = existing ? Number(existing.period_number) || grp.period_number : grp.period_number;
+      const dispEnd = existing
+        ? Math.max(dispStart, Number(existing.end_period_number) || dispStart)
+        : grp.end_period_number;
+
       return {
-        key: `sched-${sched.id}`,
-        period_number: Number(sched.period_number) || 0,
-        timeLabel: sched.start_time && sched.end_time ? `${sched.start_time}–${sched.end_time}` : '',
-        class_name: sched.class_name,
-        subject_name: sched.subject_name || sched.subject_code,
-        teacher_label: sched.teacher_name || sched.teacher_sso_id || '-',
+        key: `sched-${grp.id}`,
+        period_number: dispStart,
+        end_period_number: dispEnd,
+        timeLabel: grp.start_time && grp.end_time ? `${grp.start_time}–${grp.end_time}` : '',
+        class_name: grp.class_name,
+        subject_name: grp.subject_name || grp.subject_code,
+        teacher_label: grp.teacher_name || grp.teacher_sso_id || '-',
         is_substitute: Boolean(existing?.is_substitute),
-        schedule: sched,
+        schedule: grp,
         journal: existing,
         status: existing?.status || 'NOT_OPENED',
       };
     });
 
-    const fromExtra = extraJournals.map((j) => ({
-      key: `jr-${j.id}`,
-      period_number: Number(j.period_number) || 0,
-      timeLabel: j.start_time && j.end_time ? `${j.start_time}–${j.end_time}` : 'Manual',
-      class_name: j.class_name,
-      subject_name: j.subject_name || j.subject_code,
-      teacher_label: j.recorded_by_teacher_name || j.recorded_by_teacher_id || '-',
-      is_substitute: Boolean(j.is_substitute),
-      schedule: null,
-      journal: j,
-      status: j.status || 'OPEN',
-    }));
+    const fromExtra = journals
+      .filter((j) => !matchedJournalIds.has(j.id))
+      .map((j) => {
+        const sP = Number(j.period_number) || 0;
+        const eP = Number(j.end_period_number) > sP ? Number(j.end_period_number) : sP;
+        return {
+          key: `jr-${j.id}`,
+          period_number: sP,
+          end_period_number: eP,
+          timeLabel: j.start_time && j.end_time ? `${j.start_time}–${j.end_time}` : 'Manual',
+          class_name: j.class_name,
+          subject_name: j.subject_name || j.subject_code,
+          teacher_label: j.recorded_by_teacher_name || j.recorded_by_teacher_id || '-',
+          is_substitute: Boolean(j.is_substitute),
+          schedule: null,
+          journal: j,
+          status: j.status || 'OPEN',
+        };
+      });
 
     return [...fromSchedules, ...fromExtra].sort((a, b) => a.period_number - b.period_number);
-  }, [schedules, journals, extraJournals]);
+  }, [schedules, journals]);
 
   const statusSummary = useMemo(() => {
     const counts = {};
@@ -1355,27 +1614,55 @@ function PresensiJurnalContent() {
                       </select>
                     </div>
                     <div className="field">
-                      <label htmlFor="jr-m-jp" className="label required text-xs">Jam Pelajaran Ke-</label>
-                      <input
-                        id="jr-m-jp"
-                        type="number"
-                        min="1"
-                        max="12"
-                        placeholder="Contoh: 1"
-                        value={manualPeriod}
-                        onChange={(e) => setManualPeriod(e.target.value)}
-                        className="input h-10 text-sm"
-                      />
+                      <label htmlFor="jr-m-jp-start" className="label required text-xs">Dari Jam Ke-</label>
+                      <select
+                        id="jr-m-jp-start"
+                        value={manualStartPeriod}
+                        onChange={(e) => {
+                          const val = Number(e.target.value) || 1;
+                          setManualStartPeriod(val);
+                          if (Number(manualEndPeriod) < val) setManualEndPeriod(val);
+                        }}
+                        className="select h-10 text-sm"
+                      >
+                        {Array.from({ length: 12 }, (_, i) => i + 1).map((n) => (
+                          <option key={n} value={n}>Jam ke-{n}</option>
+                        ))}
+                      </select>
                     </div>
-                    <div className="field justify-end">
-                      <label className="check h-10">
-                        <input
-                          type="checkbox"
-                          checked={manualSubstitute || piketMode}
-                          onChange={(e) => setManualSubstitute(e.target.checked)}
-                        />
-                        <span className="text-sm">Sebagai Guru Pengganti / Piket</span>
-                      </label>
+                    <div className="field">
+                      <label htmlFor="jr-m-jp-end" className="label required text-xs">Sampai Jam Ke-</label>
+                      <select
+                        id="jr-m-jp-end"
+                        value={manualEndPeriod}
+                        onChange={(e) => setManualEndPeriod(Number(e.target.value) || manualStartPeriod)}
+                        className="select h-10 text-sm"
+                      >
+                        {Array.from({ length: 12 }, (_, i) => i + 1)
+                          .filter((n) => n >= Number(manualStartPeriod))
+                          .map((n) => (
+                            <option key={n} value={n}>Jam ke-{n}</option>
+                          ))}
+                      </select>
+                    </div>
+                    <div className="field sm:col-span-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#E3E1F0] bg-[#F3F2FC] px-3 py-2 text-xs text-[#5F5B78]">
+                        <span>
+                          Rentang terpilih:{' '}
+                          <strong className="text-[#5B4BA8]">
+                            {formatJpWords(manualStartPeriod, manualEndPeriod)} (
+                            {Math.max(1, Number(manualEndPeriod) - Number(manualStartPeriod) + 1)} JP)
+                          </strong>
+                        </span>
+                        <label className="check m-0">
+                          <input
+                            type="checkbox"
+                            checked={manualSubstitute || piketMode}
+                            onChange={(e) => setManualSubstitute(e.target.checked)}
+                          />
+                          <span className="text-sm">Sebagai Guru Pengganti / Piket</span>
+                        </label>
+                      </div>
                     </div>
 
                     {(manualSubstitute || piketMode) && (
@@ -1481,9 +1768,20 @@ function PresensiJurnalContent() {
                         }`}
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-semibold text-[#5B4BA8] tabular-nums whitespace-nowrap">
-                            JP {item.period_number}
-                            {item.timeLabel ? ` · ${item.timeLabel}` : ''}
+                          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#5B4BA8] tabular-nums whitespace-nowrap">
+                            <span>
+                              {formatJpRange(item.period_number, item.end_period_number)}
+                              {item.timeLabel ? ` · ${item.timeLabel}` : ''}
+                            </span>
+                            {item.journal?.teaching_photo_data && (
+                              <Camera
+                                size={13}
+                                weight="fill"
+                                className="text-[#12714A]"
+                                aria-label="Foto bukti mengajar terlampir"
+                                title="Foto bukti mengajar terlampir"
+                              />
+                            )}
                           </span>
                           <Badge tone={statusTone}>{statusLabel}</Badge>
                         </div>
@@ -1543,7 +1841,7 @@ function PresensiJurnalContent() {
                     <CardHeader
                       icon={<BookOpenText size={18} weight="duotone" />}
                       title={activeDetail.journal.subject_name || activeDetail.journal.subject_code}
-                      subtitle={`Sesi Jam Pelajaran ke-${activeDetail.journal.period_number} · Kelas ${activeDetail.journal.class_name}`}
+                      subtitle={`${formatJpWords(sessionStartPeriod, sessionEndPeriod)} · Kelas ${activeDetail.journal.class_name}`}
                       badges={
                         <>
                           <Badge tone={activeDetail.journal.status === 'CLOSED' ? 'success' : 'warning'}>
@@ -1577,10 +1875,42 @@ function PresensiJurnalContent() {
                         </span>
                       </div>
                       <div className="rounded-lg bg-[#F3F2FC] border border-[#E3E1F0] px-3 py-2 min-w-0">
-                        <span className="block text-xs text-[#5F5B78]">Jam Pelajaran</span>
-                        <span className="block text-sm font-semibold text-[#1E1B3A] tabular-nums">
-                          JP {activeDetail.journal.period_number}
-                        </span>
+                        <span className="block text-xs text-[#5F5B78] mb-0.5">Jam Pelajaran</span>
+                        {isReadOnlyRole ? (
+                          <span className="block text-sm font-semibold text-[#1E1B3A] tabular-nums">
+                            {formatJpRange(sessionStartPeriod, sessionEndPeriod)}
+                          </span>
+                        ) : (
+                          <div className="flex items-center gap-1">
+                            <select
+                              aria-label="Dari jam pelajaran ke"
+                              value={sessionStartPeriod}
+                              onChange={(e) => {
+                                const val = Number(e.target.value) || 1;
+                                setSessionStartPeriod(val);
+                                if (sessionEndPeriod < val) setSessionEndPeriod(val);
+                              }}
+                              className="h-7 rounded-md border border-[#D8D2F2] bg-white px-1.5 text-xs font-semibold text-[#5B4BA8]"
+                            >
+                              {Array.from({ length: 12 }, (_, i) => i + 1).map((n) => (
+                                <option key={n} value={n}>JP {n}</option>
+                              ))}
+                            </select>
+                            <span className="text-xs text-[#5F5B78]">s/d</span>
+                            <select
+                              aria-label="Sampai jam pelajaran ke"
+                              value={sessionEndPeriod}
+                              onChange={(e) => setSessionEndPeriod(Number(e.target.value) || sessionStartPeriod)}
+                              className="h-7 rounded-md border border-[#D8D2F2] bg-white px-1.5 text-xs font-semibold text-[#5B4BA8]"
+                            >
+                              {Array.from({ length: 12 }, (_, i) => i + 1)
+                                .filter((n) => n >= sessionStartPeriod)
+                                .map((n) => (
+                                  <option key={n} value={n}>JP {n}</option>
+                                ))}
+                            </select>
+                          </div>
+                        )}
                       </div>
                       <div className="rounded-lg bg-[#F3F2FC] border border-[#E3E1F0] px-3 py-2 min-w-0">
                         <span className="block text-xs text-[#5F5B78]">Tanggal</span>
@@ -1670,6 +2000,124 @@ function PresensiJurnalContent() {
                         </div>
                       </div>
                     )}
+
+                    {/* FOTO BUKTI MENGAJAR (SAAT KBM) */}
+                    <div className="rounded-[12px] border border-[#E3E1F0] bg-[#F3F2FC] p-4 space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="w-8 h-8 rounded-lg bg-[#EDEAF9] text-[#5B4BA8] inline-flex items-center justify-center shrink-0">
+                            <Camera size={18} weight="duotone" aria-hidden="true" />
+                          </span>
+                          <div className="min-w-0">
+                            <h3 className="text-sm font-bold text-[#1E1B3A] m-0">
+                              Foto Bukti Mengajar (Saat KBM)
+                            </h3>
+                            <p className="text-xs text-[#5F5B78] m-0">
+                              Ambil foto langsung dari kamera kelas atau unggah dokumentasi saat mengajar.
+                            </p>
+                          </div>
+                        </div>
+                        <Badge tone={!clearTeachingPhoto && teachingPhotoData ? 'success' : 'warning'}>
+                          {!clearTeachingPhoto && teachingPhotoData ? 'Foto Terlampir' : 'Belum Ada Foto'}
+                        </Badge>
+                      </div>
+
+                      {!isReadOnlyRole && (
+                        <div className="flex flex-wrap items-center gap-2">
+                          <input
+                            ref={cameraCaptureInputRef}
+                            type="file"
+                            accept="image/*"
+                            capture="environment"
+                            className="hidden"
+                            onChange={handlePhotoFileChange}
+                          />
+                          <input
+                            ref={fileInputRef}
+                            type="file"
+                            accept="image/*"
+                            className="hidden"
+                            onChange={handlePhotoFileChange}
+                          />
+                          <Button
+                            type="button"
+                            variant="primary"
+                            size="sm"
+                            className="h-10"
+                            startIcon={<Camera size={16} weight="duotone" />}
+                            onClick={() => startCameraModal(cameraFacingMode)}
+                          >
+                            Ambil Foto Kamera
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            className="h-10"
+                            startIcon={<UploadSimple size={16} weight="duotone" />}
+                            onClick={() => fileInputRef.current?.click()}
+                          >
+                            Unggah Foto
+                          </Button>
+                        </div>
+                      )}
+
+                      {!clearTeachingPhoto && teachingPhotoData && (
+                        <div className="flex flex-wrap items-start gap-3 rounded-[10px] border border-[#E3E1F0] bg-white p-3">
+                          <button
+                            type="button"
+                            onClick={() => setIsPhotoLightboxOpen(true)}
+                            className="group relative overflow-hidden rounded-[8px] border border-[#E3E1F0] cursor-pointer shrink-0"
+                            aria-label="Perbesar foto bukti mengajar"
+                          >
+                            <img
+                              src={teachingPhotoData}
+                              alt="Foto bukti mengajar di kelas"
+                              className="h-24 w-32 object-cover transition-transform group-hover:scale-105"
+                            />
+                            <span className="absolute inset-0 bg-[#1E1B3A]/0 group-hover:bg-[#1E1B3A]/30 flex items-center justify-center text-white transition-colors">
+                              <Eye size={18} weight="bold" className="opacity-0 group-hover:opacity-100" />
+                            </span>
+                          </button>
+                          <div className="flex-1 min-w-[180px] space-y-2">
+                            <div className="text-xs font-semibold text-[#1E1B3A]">
+                              Dokumentasi KBM Terlampir
+                            </div>
+                            <div className="text-xs text-[#5F5B78]">
+                              {teachingPhotoTakenAt
+                                ? `Diambil: ${formatDateTimeId(teachingPhotoTakenAt)}`
+                                : 'Tersimpan pada jurnal ini'}
+                            </div>
+                            <div className="flex flex-wrap gap-2">
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                startIcon={<Eye size={14} weight="duotone" />}
+                                onClick={() => setIsPhotoLightboxOpen(true)}
+                              >
+                                Lihat Penuh
+                              </Button>
+                              {!isReadOnlyRole && (
+                                <Button
+                                  type="button"
+                                  variant="danger"
+                                  size="sm"
+                                  startIcon={<Trash size={14} weight="duotone" />}
+                                  onClick={() => {
+                                    setTeachingPhotoData('');
+                                    setTeachingPhotoTakenAt(null);
+                                    setClearTeachingPhoto(true);
+                                  }}
+                                >
+                                  Hapus Foto
+                                </Button>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      )}
+                    </div>
                   </section>
 
                   {/* C. PRESENSI SISWA */}
@@ -2685,6 +3133,76 @@ function PresensiJurnalContent() {
                   </Button>
                 </div>
               </form>
+            </div>
+          </div>,
+          document.body
+        )}
+
+      {isCameraModalOpen &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div className="modal-overlay" style={{ zIndex: 1200 }} onMouseDown={(e) => { if (e.target === e.currentTarget) handleCloseCameraModal(); }}>
+            <div role="dialog" aria-modal="true" className="modal modal-lg">
+              <div className="modal-head">
+                <span>Ambil Foto Bukti Mengajar</span>
+                <Button type="button" variant="ghost" size="sm" className="btn-icon" aria-label="Tutup kamera" onClick={handleCloseCameraModal}>
+                  <X size={16} weight="duotone" />
+                </Button>
+              </div>
+              <div className="modal-body space-y-3">
+                {cameraError && (
+                  <div className="alert alert-danger text-sm">{cameraError}</div>
+                )}
+                <div className="overflow-hidden rounded-[12px] border border-[#E3E1F0] bg-[#1E1B3A]">
+                  <video
+                    ref={videoRef}
+                    playsInline
+                    muted
+                    autoPlay
+                    className="block w-full max-h-[60vh] object-contain mx-auto"
+                  />
+                </div>
+              </div>
+              <div className="modal-foot">
+                <Button type="button" variant="secondary" startIcon={<ArrowsClockwise size={16} weight="bold" />} onClick={handleFlipCamera}>
+                  Balik Kamera
+                </Button>
+                <Button type="button" variant="ghost" onClick={handleCloseCameraModal}>
+                  Batal
+                </Button>
+                <Button type="button" variant="primary" startIcon={<Camera size={16} weight="fill" />} onClick={handleCapturePhoto}>
+                  Jepret Foto
+                </Button>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
+
+      {isPhotoLightboxOpen &&
+        teachingPhotoData &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div className="modal-overlay" style={{ zIndex: 1200 }} onMouseDown={(e) => { if (e.target === e.currentTarget) setIsPhotoLightboxOpen(false); }}>
+            <div role="dialog" aria-modal="true" className="modal modal-lg">
+              <div className="modal-head">
+                <span>Foto Bukti Mengajar ({formatJpRange(sessionStartPeriod, sessionEndPeriod)})</span>
+                <Button type="button" variant="ghost" size="sm" className="btn-icon" aria-label="Tutup pratinjau" onClick={() => setIsPhotoLightboxOpen(false)}>
+                  <X size={16} weight="duotone" />
+                </Button>
+              </div>
+              <div className="modal-body space-y-2 text-center">
+                <img
+                  src={teachingPhotoData}
+                  alt="Foto bukti mengajar ukuran penuh"
+                  className="max-h-[70vh] w-auto mx-auto rounded-[10px] border border-[#E3E1F0]"
+                />
+                {teachingPhotoTakenAt && (
+                  <p className="text-xs text-[#5F5B78] m-0">
+                    Diambil: {formatDateTimeId(teachingPhotoTakenAt)}
+                  </p>
+                )}
+              </div>
             </div>
           </div>,
           document.body

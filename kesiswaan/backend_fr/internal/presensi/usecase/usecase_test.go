@@ -137,6 +137,9 @@ func (m *mockPresensiRepo) ListJournals(ctx context.Context, f domain.JournalFil
 func (m *mockPresensiRepo) UpdateJournalAndAttendances(ctx context.Context, journalID, topicSummary, cpTpRef string, teachingDocID, meetingID *string, meetingNumber int, deliveryStatus string, items []domain.LessonAttendance) error {
 	return nil
 }
+func (m *mockPresensiRepo) UpdateJournalExtra(ctx context.Context, journalID string, extra domain.JournalExtraUpdate) error {
+	return nil
+}
 func (m *mockPresensiRepo) CloseJournal(ctx context.Context, journalID, actorID string) error {
 	return nil
 }
@@ -216,5 +219,33 @@ func TestImportSchedules_MatchesTeacherDryRunAndImport(t *testing.T) {
 	}
 	if impRes.ImportedCount != 1 || len(repo.upsertedSchedules) != 1 || repo.upsertedSchedules[0].TeacherSsoID != "guru-1" {
 		t.Fatalf("unexpected import result: %+v", impRes)
+	}
+}
+
+func TestNormalizePeriodRangeAndFormatLabel(t *testing.T) {
+	s1, e1 := domain.NormalizePeriodRange(1, 0)
+	if s1 != 1 || e1 != 1 || domain.FormatPeriodLabel(s1, e1) != "JP 1" {
+		t.Fatalf("expected JP 1 (1,1), got (%d,%d) %s", s1, e1, domain.FormatPeriodLabel(s1, e1))
+	}
+	s2, e2 := domain.NormalizePeriodRange(1, 2)
+	if s2 != 1 || e2 != 2 || domain.FormatPeriodLabel(s2, e2) != "JP 1–2" {
+		t.Fatalf("expected JP 1–2 (1,2), got (%d,%d) %s", s2, e2, domain.FormatPeriodLabel(s2, e2))
+	}
+	s3, e3 := domain.NormalizePeriodRange(3, 1)
+	if s3 != 3 || e3 != 3 || domain.FormatPeriodLabel(s3, e3) != "JP 3" {
+		t.Fatalf("expected JP 3 (3,3), got (%d,%d) %s", s3, e3, domain.FormatPeriodLabel(s3, e3))
+	}
+}
+
+func TestValidateTeachingPhotoDataURL(t *testing.T) {
+	if out, err := domain.ValidateTeachingPhotoDataURL(""); err != nil || out != "" {
+		t.Fatalf("expected empty allowed, got %q %v", out, err)
+	}
+	valid := "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD/"
+	if out, err := domain.ValidateTeachingPhotoDataURL(valid); err != nil || out != valid {
+		t.Fatalf("expected valid jpeg accepted, got %v", err)
+	}
+	if _, err := domain.ValidateTeachingPhotoDataURL("https://example.com/photo.jpg"); err == nil {
+		t.Fatalf("expected non-data URL rejected")
 	}
 }

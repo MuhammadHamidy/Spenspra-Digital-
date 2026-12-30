@@ -408,7 +408,7 @@ func drawLessonSection(b *jpdfBuilder, rows []LessonJournalPDFRow) {
 		j := r.Journal
 		dt := j.SessionDate
 		if j.PeriodNumber > 0 {
-			dt += fmt.Sprintf("\nJP %d", j.PeriodNumber)
+			dt += "\n" + domain.FormatPeriodLabel(j.PeriodNumber, j.EndPeriodNumber)
 		}
 		pres := fmt.Sprintf("H:%d S:%d I:%d A:%d", r.Hadir, r.Sakit, r.Izin, r.Alpha)
 		if r.Lainnya > 0 {
@@ -417,6 +417,9 @@ func drawLessonSection(b *jpdfBuilder, rows []LessonJournalPDFRow) {
 		statusLbl := "Aktif"
 		if strings.EqualFold(j.Status, "CLOSED") {
 			statusLbl = "Selesai"
+		}
+		if strings.TrimSpace(j.TeachingPhotoData) != "" {
+			statusLbl += "\n[Foto KBM]"
 		}
 		teacher := j.RecordedByTeacherName
 		if strings.TrimSpace(teacher) == "" {

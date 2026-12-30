@@ -526,9 +526,7 @@ func (u *useCase) OpenJournal(
 	if className == "" || subjectCode == "" {
 		return nil, errors.New("class_name dan subject_code wajib diisi")
 	}
-	if periodNum <= 0 {
-		periodNum = 1
-	}
+	periodNum, endPeriodNum := domain.NormalizePeriodRange(periodNum, req.EndPeriodNumber)
 
 	isDutyToday, _ := u.repo.IsTeacherOnDuty(ctx, year, sem, dayNum, actorID)
 	resolvedSubstitute, err := domain.ValidateJournalAccess(
@@ -622,6 +620,7 @@ func (u *useCase) OpenJournal(
 		SessionDate:           dateStr,
 		DayOfWeek:             dayNum,
 		PeriodNumber:          periodNum,
+		EndPeriodNumber:       endPeriodNum,
 		StartTime:             startTime,
 		EndTime:               endTime,
 		ClassName:             className,
@@ -746,6 +745,11 @@ func (u *useCase) UpdateJournalAttendances(
 		return nil, err
 	}
 
+	photoData, err := domain.ValidateTeachingPhotoDataURL(req.TeachingPhotoData)
+	if err != nil {
+		return nil, err
+	}
+
 	if err := u.repo.UpdateJournalAndAttendances(
 		ctx,
 		journal.ID,
@@ -758,6 +762,37 @@ func (u *useCase) UpdateJournalAttendances(
 		items,
 	); err != nil {
 		return nil, err
+	}
+
+	if req.PeriodNumber > 0 || req.EndPeriodNumber > 0 || req.ClearTeachingPhoto || photoData != "" {
+		extra := domain.JournalExtraUpdate{
+			ClearTeachingPhoto: req.ClearTeachingPhoto,
+		}
+		if req.PeriodNumber > 0 || req.EndPeriodNumber > 0 {
+			startP := req.PeriodNumber
+			if startP <= 0 {
+				startP = journal.PeriodNumber
+			}
+			endP := req.EndPeriodNumber
+			if endP <= 0 {
+				endP = startP
+			}
+			startP, endP = domain.NormalizePeriodRange(startP, endP)
+			extra.PeriodNumber = startP
+			extra.EndPeriodNumber = endP
+		}
+		if !req.ClearTeachingPhoto && photoData != "" {
+			extra.TeachingPhotoData = photoData
+			if photoData != journal.TeachingPhotoData || journal.TeachingPhotoTakenAt == nil {
+				takenAt := now
+				extra.TeachingPhotoTakenAt = &takenAt
+			} else {
+				extra.TeachingPhotoTakenAt = journal.TeachingPhotoTakenAt
+			}
+		}
+		if err := u.repo.UpdateJournalExtra(ctx, journal.ID, extra); err != nil {
+			return nil, err
+		}
 	}
 
 	return u.GetJournalDetail(ctx, journal.ID)

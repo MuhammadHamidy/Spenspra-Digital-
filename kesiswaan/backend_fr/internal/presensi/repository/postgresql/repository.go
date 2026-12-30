@@ -255,8 +255,8 @@ func (r *repository) FindExistingJournal(
 			variants = []string{className}
 		}
 		err := r.db.WithContext(ctx).
-			Where("session_date = ? AND class_name IN ? AND UPPER(subject_code) = UPPER(?) AND period_number = ?",
-				strings.TrimSpace(sessionDate), variants, strings.TrimSpace(subjectCode), periodNumber).
+			Where("session_date = ? AND class_name IN ? AND UPPER(subject_code) = UPPER(?) AND period_number <= ? AND GREATEST(COALESCE(end_period_number, 0), period_number) >= ?",
+				strings.TrimSpace(sessionDate), variants, strings.TrimSpace(subjectCode), periodNumber, periodNumber).
 			First(&j).Error
 		if err == nil {
 			return &j, nil
@@ -414,6 +414,30 @@ func (r *repository) UpdateJournalAndAttendances(
 		}
 		return nil
 	})
+}
+
+func (r *repository) UpdateJournalExtra(ctx context.Context, journalID string, extra domain.JournalExtraUpdate) error {
+	updates := map[string]interface{}{
+		"updated_at": time.Now(),
+	}
+	if extra.PeriodNumber > 0 {
+		updates["period_number"] = extra.PeriodNumber
+	}
+	if extra.EndPeriodNumber > 0 {
+		updates["end_period_number"] = extra.EndPeriodNumber
+	}
+	if extra.ClearTeachingPhoto {
+		updates["teaching_photo_data"] = ""
+		updates["teaching_photo_taken_at"] = nil
+	} else if strings.TrimSpace(extra.TeachingPhotoData) != "" {
+		updates["teaching_photo_data"] = strings.TrimSpace(extra.TeachingPhotoData)
+		if extra.TeachingPhotoTakenAt != nil {
+			updates["teaching_photo_taken_at"] = *extra.TeachingPhotoTakenAt
+		}
+	}
+	return r.db.WithContext(ctx).Model(&domain.LessonJournal{}).
+		Where("id = ?", journalID).
+		Updates(updates).Error
 }
 
 func (r *repository) CloseJournal(ctx context.Context, journalID, actorID string) error {
@@ -880,21 +904,24 @@ func (r *repository) GetStudentLearningLog(ctx context.Context, studentID, nisn,
 			}
 		}
 		logs = append(logs, domain.StudentLearningLogItem{
-			JournalID:        j.ID,
-			SessionDate:      j.SessionDate,
-			DayOfWeek:        j.DayOfWeek,
-			PeriodNumber:     j.PeriodNumber,
-			StartTime:        j.StartTime,
-			EndTime:          j.EndTime,
-			ClassName:        j.ClassName,
-			SubjectCode:      j.SubjectCode,
-			SubjectName:      j.SubjectName,
-			TeacherName:      teacherName,
-			CpTpRef:          j.CpTpRef,
-			TopicSummary:     j.TopicSummary,
-			JournalStatus:    j.Status,
-			AttendanceStatus: attStatus,
-			ReasonNote:       reasonNote,
+			JournalID:            j.ID,
+			SessionDate:          j.SessionDate,
+			DayOfWeek:            j.DayOfWeek,
+			PeriodNumber:         j.PeriodNumber,
+			EndPeriodNumber:      j.EndPeriodNumber,
+			StartTime:            j.StartTime,
+			EndTime:              j.EndTime,
+			ClassName:            j.ClassName,
+			SubjectCode:          j.SubjectCode,
+			SubjectName:          j.SubjectName,
+			TeacherName:          teacherName,
+			CpTpRef:              j.CpTpRef,
+			TopicSummary:         j.TopicSummary,
+			TeachingPhotoData:    j.TeachingPhotoData,
+			TeachingPhotoTakenAt: j.TeachingPhotoTakenAt,
+			JournalStatus:        j.Status,
+			AttendanceStatus:     attStatus,
+			ReasonNote:           reasonNote,
 		})
 	}
 
