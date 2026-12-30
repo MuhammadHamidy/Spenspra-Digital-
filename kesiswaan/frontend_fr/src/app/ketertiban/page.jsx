@@ -7,6 +7,7 @@ import {
   CheckCircle,
   ClipboardText,
   ListBullets,
+  PencilSimple,
   Plus,
   ShieldWarning,
   SignIn,
@@ -76,6 +77,9 @@ function KetertibanContent() {
   const [banner, setBanner] = useState(null);
   const [deleteRequest, setDeleteRequest] = useState(null);
   const [isFormOpen, setIsFormOpen] = useState(false);
+  const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
+  const [editingCategory, setEditingCategory] = useState(null);
+  const [savingCategory, setSavingCategory] = useState(false);
   const [showManualStudent, setShowManualStudent] = useState(false);
 
   const [violForm, setViolForm] = useState({
@@ -131,12 +135,17 @@ function KetertibanContent() {
 
       if (catRes?.success && Array.isArray(catRes.data)) {
         setCategories(catRes.data);
-        if (catRes.data.length > 0 && !violForm.category_id) {
-          setViolForm((p) => ({
-            ...p,
-            category_id: catRes.data[0].id,
-            points: String(catRes.data[0].default_points),
-          }));
+        const activeCats = catRes.data.filter((c) => c && c.is_active !== false);
+        if (activeCats.length > 0) {
+          setViolForm((p) =>
+            p.category_id
+              ? p
+              : {
+                  ...p,
+                  category_id: activeCats[0].id,
+                  points: String(activeCats[0].default_points),
+                }
+          );
         }
       }
       if (violRes?.success && Array.isArray(violRes.data)) setViolations(violRes.data);
@@ -151,7 +160,7 @@ function KetertibanContent() {
     } finally {
       setLoadingData(false);
     }
-  }, [user, isSiswa, classFilter, violForm.category_id]);
+  }, [user, isSiswa, classFilter]);
 
   useEffect(() => {
     loadData();
@@ -267,21 +276,65 @@ function KetertibanContent() {
     }
   };
 
-  const handleCreateCategory = async (e) => {
+  const openCreateCategoryModal = () => {
+    setEditingCategory(null);
+    setCatForm({ code: '', category_name: '', level: 'RINGAN', default_points: 5, description: '' });
+    setIsCategoryModalOpen(true);
+  };
+
+  const openEditCategoryModal = (cat) => {
+    setEditingCategory(cat);
+    setCatForm({
+      code: cat.code || '',
+      category_name: cat.category_name || '',
+      level: cat.level || 'RINGAN',
+      default_points: cat.default_points ?? 5,
+      description: cat.description || '',
+    });
+    setIsCategoryModalOpen(true);
+  };
+
+  const handleSaveCategory = async (e) => {
     e.preventDefault();
     if (!canManage) return;
+    setSavingCategory(true);
     setBanner(null);
-    const res = await kesiswaanApi.createCategory({
-      ...catForm,
-      default_points: Number(catForm.default_points || 0),
-    });
-    if (res?.success) {
-      setBanner({ type: 'success', message: `Jenis pelanggaran "${catForm.category_name}" ditambahkan ke katalog.` });
-      setCatForm({ code: '', category_name: '', level: 'RINGAN', default_points: 5, description: '' });
-      setIsFormOpen(false);
-      await loadData();
-    } else {
-      setBanner({ type: 'error', message: res?.error?.message || 'Gagal menyimpan kategori.' });
+    try {
+      const payload = {
+        ...catForm,
+        code: String(catForm.code || '').trim(),
+        category_name: String(catForm.category_name || '').trim(),
+        default_points: Number(catForm.default_points || 0),
+        description: String(catForm.description || '').trim(),
+      };
+      const res = editingCategory
+        ? await kesiswaanApi.updateCategory(editingCategory.id, payload)
+        : await kesiswaanApi.createCategory(payload);
+      if (res?.success) {
+        const saved = res.data;
+        if (!editingCategory && saved?.id) {
+          setCategories((prev) => (prev.some((c) => c.id === saved.id) ? prev : [...prev, saved]));
+          setViolForm((p) => ({
+            ...p,
+            category_id: saved.id,
+            points: String(saved.default_points ?? p.points),
+          }));
+        }
+        setBanner({
+          type: 'success',
+          message: editingCategory
+            ? `Jenis pelanggaran "${payload.category_name}" berhasil diperbarui.`
+            : `Jenis pelanggaran "${payload.category_name}" ditambahkan ke katalog dan siap dipilih.`,
+        });
+        setCatForm({ code: '', category_name: '', level: 'RINGAN', default_points: 5, description: '' });
+        setEditingCategory(null);
+        setIsCategoryModalOpen(false);
+        await loadData();
+      } else {
+        setBanner({ type: 'error', message: res?.error?.message || 'Gagal menyimpan jenis pelanggaran.' });
+      }
+    } finally {
+      setSavingCategory(false);
     }
   };
 
@@ -420,8 +473,8 @@ function KetertibanContent() {
 
   const isToleranceReady = Boolean(settings?.is_configured);
   const redLimit = summary?.red_threshold || settings.red_threshold || 100;
-  const showRecordButton = activeTab === 'pelanggaran' || (activeTab === 'katalog' && canManage);
-  const recordDisabled = activeTab === 'pelanggaran' && !isToleranceReady;
+  const recordDisabled = !isToleranceReady;
+  const activeCategories = categories.filter((c) => c && c.is_active !== false);
 
   return (
     <div className="page">
@@ -445,17 +498,28 @@ function KetertibanContent() {
         keyword="Ketertiban"
         subtitle={`T.A ${period.year || period.academicYear} (${period.semester}) · Hak kelola: ${canManage ? 'Penuh (BK/Ketertiban/Kesiswaan/Admin)' : 'Pantau & catat pelanggaran'}`}
         actions={
-          showRecordButton ? (
-            <Button
-              variant="primary"
-              disabled={recordDisabled}
-              onClick={() => setIsFormOpen(true)}
-              title={recordDisabled ? 'Simpan Batas Toleransi terlebih dahulu' : undefined}
-              startIcon={<Plus size={16} weight="duotone" />}
-            >
-              {activeTab === 'pelanggaran' ? 'Catat Pelanggaran' : 'Tambah Kategori'}
-            </Button>
-          ) : null
+          <div className="actions">
+            {canManage && (
+              <Button
+                variant={activeTab === 'katalog' ? 'primary' : 'secondary'}
+                onClick={openCreateCategoryModal}
+                startIcon={<Plus size={16} weight="duotone" />}
+              >
+                Tambah Jenis Pelanggaran
+              </Button>
+            )}
+            {activeTab === 'pelanggaran' && (
+              <Button
+                variant="primary"
+                disabled={recordDisabled}
+                onClick={() => setIsFormOpen(true)}
+                title={recordDisabled ? 'Simpan Batas Toleransi terlebih dahulu' : undefined}
+                startIcon={<Plus size={16} weight="duotone" />}
+              >
+                Catat Pelanggaran
+              </Button>
+            )}
+          </div>
         }
       />
 
@@ -698,8 +762,20 @@ function KetertibanContent() {
 
         {activeTab === 'katalog' && (
           categories.length === 0 ? (
-            <Tile tone="warning" className="text-center py-8">
+            <Tile tone="warning" className="text-center py-8 space-y-3">
               <p className="list-meta m-0">Katalog belum berisi jenis pelanggaran.</p>
+              {canManage && (
+                <div className="flex justify-center">
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    onClick={openCreateCategoryModal}
+                    startIcon={<Plus size={14} weight="duotone" />}
+                  >
+                    Tambah Jenis Pelanggaran
+                  </Button>
+                </div>
+              )}
             </Tile>
           ) : (
             <div className="list">
@@ -720,14 +796,24 @@ function KetertibanContent() {
                   <div className="actions">
                     <Badge tone="danger">+{cat.default_points} pt</Badge>
                     {canManage && (
-                      <Button
-                        variant="danger"
-                        size="sm"
-                        startIcon={<Trash size={14} weight="duotone" />}
-                        onClick={() => setDeleteRequest({ type: 'category', id: cat.id })}
-                      >
-                        Hapus
-                      </Button>
+                      <>
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          startIcon={<PencilSimple size={14} weight="duotone" />}
+                          onClick={() => openEditCategoryModal(cat)}
+                        >
+                          Ubah
+                        </Button>
+                        <Button
+                          variant="danger"
+                          size="sm"
+                          startIcon={<Trash size={14} weight="duotone" />}
+                          onClick={() => setDeleteRequest({ type: 'category', id: cat.id })}
+                        >
+                          Hapus
+                        </Button>
+                      </>
                     )}
                   </div>
                 </Tile>
@@ -846,12 +932,25 @@ function KetertibanContent() {
                   </select>
                 </div>
                 <div className="field">
-                  <label className="label required" htmlFor="kt-jenis">Jenis pelanggaran</label>
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="label required" htmlFor="kt-jenis">Jenis pelanggaran</label>
+                    {canManage && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        startIcon={<Plus size={14} weight="duotone" />}
+                        onClick={openCreateCategoryModal}
+                      >
+                        Tambah Jenis
+                      </Button>
+                    )}
+                  </div>
                   <select
                     id="kt-jenis"
                     value={violForm.category_id}
                     onChange={(e) => {
-                      const found = categories.find((c) => c.id === e.target.value);
+                      const found = activeCategories.find((c) => c.id === e.target.value);
                       setViolForm((p) => ({
                         ...p,
                         category_id: e.target.value,
@@ -860,10 +959,20 @@ function KetertibanContent() {
                     }}
                     className="select"
                   >
-                    {categories.map((c) => (
+                    <option value="">
+                      {activeCategories.length === 0 ? '-- Belum ada jenis pelanggaran --' : '-- Pilih jenis pelanggaran --'}
+                    </option>
+                    {activeCategories.map((c) => (
                       <option key={c.id} value={c.id}>[{c.level}] {c.category_name} ({c.default_points} pt)</option>
                     ))}
                   </select>
+                  {activeCategories.length === 0 && (
+                    <span className="hint">
+                      {canManage
+                        ? 'Belum ada jenis pelanggaran di katalog. Klik "+ Tambah Jenis" untuk menambahkan.'
+                        : 'Belum ada jenis pelanggaran. Hubungi Admin / Tim Ketertiban untuk menambahkan katalog.'}
+                    </span>
+                  )}
                 </div>
                 <div className="field">
                   <label className="label" htmlFor="kt-poin">Bobot poin</label>
@@ -891,17 +1000,30 @@ function KetertibanContent() {
         </div>
       )}
 
-      {isFormOpen && activeTab === 'katalog' && canManage && (
-        <div className="modal-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) setIsFormOpen(false); }}>
-          <form onSubmit={handleCreateCategory} className="modal" role="dialog" aria-modal="true" aria-labelledby="kt-kat-title">
+      {isCategoryModalOpen && canManage && (
+        <div
+          className="modal-overlay"
+          style={{ zIndex: 1100 }}
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) {
+              setIsCategoryModalOpen(false);
+              setEditingCategory(null);
+            }
+          }}
+        >
+          <form onSubmit={handleSaveCategory} className="modal" role="dialog" aria-modal="true" aria-labelledby="kt-kat-title">
             <div className="modal-head" id="kt-kat-title">
-              <span>Tambah Jenis Pelanggaran</span>
+              <span>{editingCategory ? 'Ubah Jenis Pelanggaran' : 'Tambah Jenis Pelanggaran'}</span>
               <Button
+                type="button"
                 variant="ghost"
                 size="sm"
                 className="btn-icon"
                 aria-label="Tutup"
-                onClick={() => setIsFormOpen(false)}
+                onClick={() => {
+                  setIsCategoryModalOpen(false);
+                  setEditingCategory(null);
+                }}
               >
                 <X size={16} weight="duotone" />
               </Button>
@@ -909,8 +1031,8 @@ function KetertibanContent() {
             <div className="modal-body">
               <div className="form">
                 <div className="field">
-                  <label className="label required" htmlFor="kt-kode">Kode</label>
-                  <input id="kt-kode" required placeholder="Contoh: TTB-09" value={catForm.code} onChange={(e) => setCatForm((p) => ({ ...p, code: e.target.value }))} className="input" />
+                  <label className="label" htmlFor="kt-kode">Kode (opsional)</label>
+                  <input id="kt-kode" placeholder="Otomatis jika kosong (mis. TTB-01)" value={catForm.code} onChange={(e) => setCatForm((p) => ({ ...p, code: e.target.value }))} className="input" />
                 </div>
                 <div className="field">
                   <label className="label required" htmlFor="kt-nama">Nama pelanggaran</label>
@@ -926,13 +1048,28 @@ function KetertibanContent() {
                 </div>
                 <div className="field">
                   <label className="label required" htmlFor="kt-bobot">Bobot poin</label>
-                  <input id="kt-bobot" type="number" min="1" required placeholder="Contoh: 10" value={catForm.default_points} onChange={(e) => setCatForm((p) => ({ ...p, default_points: e.target.value }))} className="input" />
+                  <input id="kt-bobot" type="number" min="0" required placeholder="Contoh: 10" value={catForm.default_points} onChange={(e) => setCatForm((p) => ({ ...p, default_points: e.target.value }))} className="input" />
+                </div>
+                <div className="field field-full">
+                  <label className="label" htmlFor="kt-kat-desc">Keterangan / deskripsi (opsional)</label>
+                  <textarea id="kt-kat-desc" placeholder="Rincian atau contoh pelanggaran..." value={catForm.description} onChange={(e) => setCatForm((p) => ({ ...p, description: e.target.value }))} className="textarea" />
                 </div>
               </div>
             </div>
             <div className="modal-foot">
-              <Button variant="secondary" onClick={() => setIsFormOpen(false)}>Batal</Button>
-              <Button type="submit" variant="primary">Simpan</Button>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => {
+                  setIsCategoryModalOpen(false);
+                  setEditingCategory(null);
+                }}
+              >
+                Batal
+              </Button>
+              <Button type="submit" variant="primary" loading={savingCategory} disabled={savingCategory}>
+                {savingCategory ? 'Menyimpan...' : 'Simpan'}
+              </Button>
             </div>
           </form>
         </div>

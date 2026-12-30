@@ -136,7 +136,7 @@ export function isBKRole(role) {
 
 export function canManagePlotting(role) {
   const r = String(role || '').toUpperCase();
-  return isBKRole(r) || ['KESISWAAN', 'WAKA_KESISWAAN', 'SUPER_ADMIN', 'ADMIN'].includes(r);
+  return isBKRole(r) || ['KESISWAAN', 'WAKA_KESISWAAN', 'SUPER_ADMIN', 'ADMIN', 'ADMIN_SEKOLAH'].includes(r);
 }
 
 export function canManageDiscipline(role) {
@@ -155,6 +155,7 @@ export function canManageDiscipline(role) {
     'GURU_KETERTIBAN',
     'SUPER_ADMIN',
     'ADMIN',
+    'ADMIN_SEKOLAH',
   ].includes(r);
 }
 

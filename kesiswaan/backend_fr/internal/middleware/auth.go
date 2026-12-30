@@ -299,7 +299,7 @@ func CanManageDiscipline(role string) bool {
 	switch strings.ToUpper(strings.TrimSpace(role)) {
 	case "GURU_BK", "BK", "KONSELOR", "GURU_TATIB", "TATIB", "TIM_TATIB",
 		"TIM_KETERTIBAN", "KETERTIBAN", "GURU_KETERTIBAN",
-		"KESISWAAN", "WAKA_KESISWAAN", "ADMIN":
+		"KESISWAAN", "WAKA_KESISWAAN", "ADMIN", "ADMIN_SEKOLAH", "SUPER_ADMIN":
 		return true
 	default:
 		return false
@@ -326,7 +326,7 @@ func CanManageBK(role string) bool {
 // IsAdminOrBK governs administrative BK plotting (class counselor assignment), NOT private student clinical notes.
 func IsAdminOrBK(role string) bool {
 	r := strings.ToUpper(strings.TrimSpace(role))
-	return IsCounselorRole(r) || r == "ADMIN" || r == "KESISWAAN" || r == "WAKA_KESISWAAN"
+	return IsCounselorRole(r) || r == "ADMIN" || r == "ADMIN_SEKOLAH" || r == "SUPER_ADMIN" || r == "KESISWAAN" || r == "WAKA_KESISWAAN"
 }
 
 func IsPrincipalRole(role string) bool {

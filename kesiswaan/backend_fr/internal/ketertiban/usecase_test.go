@@ -69,7 +69,7 @@ func TestEvaluatePointThresholdWithConfig_Dynamic(t *testing.T) {
 }
 
 func TestCanManageDisciplineRBAC(t *testing.T) {
-	for _, allowed := range []string{"GURU_BK", "GURU_TATIB", "TIM_TATIB", "TIM_KETERTIBAN", "KESISWAAN", "ADMIN"} {
+	for _, allowed := range []string{"GURU_BK", "GURU_TATIB", "TIM_TATIB", "TIM_KETERTIBAN", "KESISWAAN", "ADMIN", "ADMIN_SEKOLAH", "SUPER_ADMIN"} {
 		if !middleware.CanManageDiscipline(allowed) {
 			t.Fatalf("expected role %s to manage discipline", allowed)
 		}
@@ -270,5 +270,51 @@ func TestToleranceGateAndAchievementCategoryRouting(t *testing.T) {
 	}
 	if sub.CategoryType != "AKADEMIK" || sub.SubjectCode != "IPA" || sub.TargetApproverSsoID != "guru-ipa-1" || sub.CertificateFileName != "piagam-osn.pdf" {
 		t.Fatalf("unexpected academic achievement metadata: %+v", sub)
+	}
+}
+
+func TestCreateCategoryAutoCodeAndValidation(t *testing.T) {
+	ctx := context.Background()
+	repo := &mockKetertibanRepo{}
+	uc := ketertiban.NewUseCase(repo)
+
+	// 1. Nama kosong harus ditolak
+	if _, err := uc.CreateCategory(ctx, "admin-1", "Admin Sekolah", ketertiban.SaveCategoryRequest{
+		Code:          "TTB-01",
+		CategoryName:  "   ",
+		Level:         "RINGAN",
+		DefaultPoints: 5,
+	}); err == nil {
+		t.Fatalf("expected error when category_name is empty")
+	}
+
+	// 2. Kode kosong harus auto-generate kode unik berawalan PLG-
+	autoCat, err := uc.CreateCategory(ctx, "admin-1", "Admin Sekolah", ketertiban.SaveCategoryRequest{
+		CategoryName:  "Terlambat masuk kelas",
+		Level:         "",
+		DefaultPoints: 5,
+	})
+	if err != nil {
+		t.Fatalf("expected CreateCategory with empty code to succeed, got %v", err)
+	}
+	if len(autoCat.Code) <= 4 || autoCat.Code[:4] != "PLG-" {
+		t.Fatalf("expected auto-generated code with prefix PLG-, got %q", autoCat.Code)
+	}
+	if autoCat.Level != ketertiban.LevelRingan {
+		t.Fatalf("expected default level RINGAN, got %q", autoCat.Level)
+	}
+
+	// 3. Kode eksplisit dinormalisasi via NormalizeCategoryCode
+	explicitCat, err := uc.CreateCategory(ctx, "admin-1", "Admin Sekolah", ketertiban.SaveCategoryRequest{
+		Code:          "telat apel pagi",
+		CategoryName:  "Terlambat apel pagi",
+		Level:         "SEDANG",
+		DefaultPoints: 15,
+	})
+	if err != nil {
+		t.Fatalf("expected CreateCategory with explicit code to succeed, got %v", err)
+	}
+	if explicitCat.Code != "TELAT_APEL_PAGI" {
+		t.Fatalf("expected normalized code TELAT_APEL_PAGI, got %q", explicitCat.Code)
 	}
 }

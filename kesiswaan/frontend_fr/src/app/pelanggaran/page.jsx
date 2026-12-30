@@ -11,12 +11,13 @@ import {
   Siren,
   SlidersHorizontal,
   Warning,
+  X,
 } from '@phosphor-icons/react';
 import AppShell, { useKesiswaanAuth } from '@/components/AppShell';
 import LoadingSkeleton from '@/components/LoadingSkeleton';
 import Toast from '@/components/Toast';
 import { Badge, Button, PageHeader, Panel, Tile } from '@/components/ui';
-import { kesiswaanApi } from '@/lib/kesiswaanApi';
+import { VIOLATION_LEVELS, kesiswaanApi } from '@/lib/kesiswaanApi';
 import {
   buildSsoLoginUrl,
   canManageDiscipline,
@@ -55,8 +56,18 @@ function PelanggaranContent() {
   const [viewMode, setViewMode] = useState('mine'); // 'mine' | 'all'
   const [loadingData, setLoadingData] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
+  const [savingCategory, setSavingCategory] = useState(false);
   const [banner, setBanner] = useState(null);
   const [lastAlert, setLastAlert] = useState(null);
+
+  const [catForm, setCatForm] = useState({
+    code: '',
+    category_name: '',
+    level: 'RINGAN',
+    default_points: 5,
+    description: '',
+  });
 
   const [form, setForm] = useState({
     category_id: '',
@@ -92,12 +103,16 @@ function PelanggaranContent() {
       ]);
       if (catRes?.success && Array.isArray(catRes.data)) {
         setCategories(catRes.data);
-        if (catRes.data.length > 0 && !form.category_id) {
-          setForm((p) => ({
-            ...p,
-            category_id: catRes.data[0].id,
-            points: String(catRes.data[0].default_points),
-          }));
+        if (catRes.data.length > 0) {
+          setForm((p) =>
+            p.category_id
+              ? p
+              : {
+                  ...p,
+                  category_id: catRes.data[0].id,
+                  points: String(catRes.data[0].default_points),
+                }
+          );
         }
       }
       if (violRes?.success && Array.isArray(violRes.data)) setViolations(violRes.data);
@@ -105,7 +120,7 @@ function PelanggaranContent() {
     } finally {
       setLoadingData(false);
     }
-  }, [user, isSiswa, form.category_id]);
+  }, [user, isSiswa]);
 
   useEffect(() => {
     loadData();
@@ -132,6 +147,45 @@ function PelanggaranContent() {
         (user.name && String(v.recorded_by_name || '').toLowerCase() === String(user.name).toLowerCase())
     );
   }, [violations, viewMode, user]);
+
+  const handleCreateCategory = async (e) => {
+    e.preventDefault();
+    if (!canManage) return;
+    setSavingCategory(true);
+    setBanner(null);
+    try {
+      const payload = {
+        code: String(catForm.code || '').trim(),
+        category_name: String(catForm.category_name || '').trim(),
+        level: catForm.level || 'RINGAN',
+        default_points: Number(catForm.default_points || 0),
+        description: String(catForm.description || '').trim(),
+      };
+      const res = await kesiswaanApi.createCategory(payload);
+      if (res?.success) {
+        const saved = res.data;
+        if (saved?.id) {
+          setCategories((prev) => (prev.some((c) => c.id === saved.id) ? prev : [...prev, saved]));
+          setForm((p) => ({
+            ...p,
+            category_id: saved.id,
+            points: String(saved.default_points ?? ''),
+          }));
+        }
+        setBanner({
+          type: 'success',
+          message: `Jenis pelanggaran "${payload.category_name}" berhasil ditambahkan dan langsung dipilih.`,
+        });
+        setCatForm({ code: '', category_name: '', level: 'RINGAN', default_points: 5, description: '' });
+        setIsCategoryModalOpen(false);
+        await loadData();
+      } else {
+        setBanner({ type: 'error', message: res?.error?.message || 'Gagal menambahkan jenis pelanggaran.' });
+      }
+    } finally {
+      setSavingCategory(false);
+    }
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -270,13 +324,22 @@ function PelanggaranContent() {
           subtitle="Pilih siswa, guru pelapor, jenis pelanggaran, dan catatan sanksi. Data otomatis masuk ke Portal Siswa dan Menu Ketertiban."
           actions={
             canManage ? (
-              <Button
-                variant="secondary"
-                href="/ketertiban"
-                startIcon={<SlidersHorizontal size={16} weight="duotone" />}
-              >
-                Kelola di Ketertiban
-              </Button>
+              <div className="actions">
+                <Button
+                  variant="primary"
+                  onClick={() => setIsCategoryModalOpen(true)}
+                  startIcon={<Plus size={16} weight="duotone" />}
+                >
+                  Tambah Jenis Pelanggaran
+                </Button>
+                <Button
+                  variant="secondary"
+                  href="/ketertiban"
+                  startIcon={<SlidersHorizontal size={16} weight="duotone" />}
+                >
+                  Kelola di Ketertiban
+                </Button>
+              </div>
             ) : null
           }
         />
@@ -392,7 +455,20 @@ function PelanggaranContent() {
             </div>
 
             <div className="field">
-              <label className="label required" htmlFor="plg-jenis">Jenis pelanggaran</label>
+              <div className="flex items-center justify-between gap-2">
+                <label className="label required" htmlFor="plg-jenis">Jenis pelanggaran</label>
+                {canManage && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    startIcon={<Plus size={14} weight="duotone" />}
+                    onClick={() => setIsCategoryModalOpen(true)}
+                  >
+                    Tambah Jenis
+                  </Button>
+                )}
+              </div>
               <select
                 id="plg-jenis"
                 value={form.category_id}
@@ -406,12 +482,22 @@ function PelanggaranContent() {
                 }}
                 className="select"
               >
+                <option value="">
+                  {categories.length === 0 ? '-- Belum ada jenis pelanggaran --' : '-- Pilih jenis pelanggaran --'}
+                </option>
                 {categories.map((c) => (
                   <option key={c.id} value={c.id}>
                     [{c.level}] {c.category_name} ({c.default_points} pt)
                   </option>
                 ))}
               </select>
+              {categories.length === 0 && (
+                <span className="hint">
+                  {canManage
+                    ? 'Belum ada jenis pelanggaran di katalog. Klik "+ Tambah Jenis" untuk menambahkan.'
+                    : 'Belum ada jenis pelanggaran. Hubungi Admin / Tim Ketertiban untuk menambahkan katalog.'}
+                </span>
+              )}
             </div>
 
             <div className="field">
@@ -540,6 +626,101 @@ function PelanggaranContent() {
             </div>
           )}
         </Panel>
+
+        {isCategoryModalOpen && canManage && (
+          <div
+            className="modal-overlay"
+            style={{ zIndex: 1100 }}
+            onMouseDown={(e) => {
+              if (e.target === e.currentTarget) setIsCategoryModalOpen(false);
+            }}
+          >
+            <form onSubmit={handleCreateCategory} className="modal" role="dialog" aria-modal="true" aria-labelledby="plg-kat-title">
+              <div className="modal-head" id="plg-kat-title">
+                <span>Tambah Jenis Pelanggaran</span>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="btn-icon"
+                  aria-label="Tutup"
+                  onClick={() => setIsCategoryModalOpen(false)}
+                >
+                  <X size={16} weight="duotone" />
+                </Button>
+              </div>
+              <div className="modal-body">
+                <div className="form">
+                  <div className="field">
+                    <label className="label" htmlFor="plg-kode">Kode (opsional)</label>
+                    <input
+                      id="plg-kode"
+                      placeholder="Otomatis jika kosong (mis. TTB-01)"
+                      value={catForm.code}
+                      onChange={(e) => setCatForm((p) => ({ ...p, code: e.target.value }))}
+                      className="input"
+                    />
+                  </div>
+                  <div className="field">
+                    <label className="label required" htmlFor="plg-nama">Nama pelanggaran</label>
+                    <input
+                      id="plg-nama"
+                      required
+                      placeholder="Contoh: Terlambat masuk sekolah"
+                      value={catForm.category_name}
+                      onChange={(e) => setCatForm((p) => ({ ...p, category_name: e.target.value }))}
+                      className="input"
+                    />
+                  </div>
+                  <div className="field">
+                    <label className="label" htmlFor="plg-level">Tingkat</label>
+                    <select
+                      id="plg-level"
+                      value={catForm.level}
+                      onChange={(e) => setCatForm((p) => ({ ...p, level: e.target.value }))}
+                      className="select"
+                    >
+                      {VIOLATION_LEVELS.map((l) => (
+                        <option key={l.code} value={l.code}>{l.label}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="field">
+                    <label className="label required" htmlFor="plg-bobot">Bobot poin</label>
+                    <input
+                      id="plg-bobot"
+                      type="number"
+                      min="0"
+                      required
+                      placeholder="Contoh: 10"
+                      value={catForm.default_points}
+                      onChange={(e) => setCatForm((p) => ({ ...p, default_points: e.target.value }))}
+                      className="input"
+                    />
+                  </div>
+                  <div className="field field-full">
+                    <label className="label" htmlFor="plg-kat-desc">Keterangan / deskripsi (opsional)</label>
+                    <textarea
+                      id="plg-kat-desc"
+                      placeholder="Rincian atau contoh pelanggaran..."
+                      value={catForm.description}
+                      onChange={(e) => setCatForm((p) => ({ ...p, description: e.target.value }))}
+                      className="textarea"
+                    />
+                  </div>
+                </div>
+              </div>
+              <div className="modal-foot">
+                <Button type="button" variant="secondary" onClick={() => setIsCategoryModalOpen(false)}>
+                  Batal
+                </Button>
+                <Button type="submit" variant="primary" loading={savingCategory} disabled={savingCategory}>
+                  {savingCategory ? 'Menyimpan...' : 'Simpan'}
+                </Button>
+              </div>
+            </form>
+          </div>
+        )}
       </div>
     </AppShell>
   );

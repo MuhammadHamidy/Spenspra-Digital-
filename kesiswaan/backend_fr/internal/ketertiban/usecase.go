@@ -63,12 +63,24 @@ func (u *useCase) ListCategories(ctx context.Context, activeOnly bool) ([]Discip
 }
 
 func (u *useCase) CreateCategory(ctx context.Context, actorID, actorName string, req SaveCategoryRequest) (*DisciplineCategory, error) {
-	code := NormalizeCategoryCode(req.Code)
 	name := strings.TrimSpace(req.CategoryName)
-	if code == "" || name == "" {
-		return nil, errors.New("kode dan nama jenis pelanggaran wajib diisi")
+	if name == "" {
+		return nil, errors.New("nama jenis pelanggaran wajib diisi")
 	}
-	level, err := NormalizeViolationLevel(req.Level)
+	code := NormalizeCategoryCode(req.Code)
+	if code == "" {
+		b := make([]byte, 3)
+		if _, err := rand.Read(b); err != nil {
+			code = fmt.Sprintf("PLG-%d", time.Now().UnixNano()%1000000)
+		} else {
+			code = "PLG-" + strings.ToUpper(hex.EncodeToString(b))
+		}
+	}
+	rawLevel := strings.TrimSpace(req.Level)
+	if rawLevel == "" {
+		rawLevel = LevelRingan
+	}
+	level, err := NormalizeViolationLevel(rawLevel)
 	if err != nil {
 		return nil, err
 	}
@@ -95,6 +107,10 @@ func (u *useCase) CreateCategory(ctx context.Context, actorID, actorName string,
 		UpdatedAt:      now,
 	}
 	if err := u.repo.CreateCategory(ctx, cat); err != nil {
+		msg := strings.ToLower(err.Error())
+		if strings.Contains(msg, "duplicate") || strings.Contains(msg, "unique") {
+			return nil, errors.New("kode jenis pelanggaran sudah digunakan, silakan gunakan kode lain")
+		}
 		return nil, err
 	}
 	return cat, nil
