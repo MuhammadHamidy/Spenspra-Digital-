@@ -404,15 +404,19 @@ function KebiasaanPrintSheet({ journal, academicYear, semester }) {
         <table style={{ fontSize: 10 }}>
           <tbody>
             <tr>
-              <td style={{ width: '32%', fontWeight: 600, background: '#F5F3FF' }}>Kebiasaan Paling Konsisten</td>
+              <td style={{ width: '38%', fontWeight: 600, background: '#F5F3FF' }}>1. Kebiasaan paling mudah dilakukan</td>
               <td>{journal.reflection_best || '-'}</td>
             </tr>
             <tr>
-              <td style={{ fontWeight: 600, background: '#F5F3FF' }}>Perlu Ditingkatkan &amp; Rencana</td>
+              <td style={{ fontWeight: 600, background: '#F5F3FF' }}>2. Tantangan &amp; penyebabnya</td>
+              <td>{journal.reflection_challenge || '-'}</td>
+            </tr>
+            <tr>
+              <td style={{ fontWeight: 600, background: '#F5F3FF' }}>3. Rencana perbaikan minggu depan</td>
               <td>{journal.reflection_improve || '-'}</td>
             </tr>
             <tr>
-              <td style={{ fontWeight: 600, background: '#F5F3FF' }}>Perasaan / Catatan Minggu Ini</td>
+              <td style={{ fontWeight: 600, background: '#F5F3FF' }}>4. Satu hal baik yang paling disyukuri</td>
               <td>{journal.reflection_feeling || '-'}</td>
             </tr>
           </tbody>
@@ -502,6 +506,7 @@ function StudentHabitView({ user, period }) {
     parent_name: '',
     habits: emptyHabits(),
     reflection_best: '',
+    reflection_challenge: '',
     reflection_improve: '',
     reflection_feeling: '',
     parent_note: '',
@@ -569,6 +574,7 @@ function StudentHabitView({ user, period }) {
         parent_name: current.parent_name || '',
         habits: current.habits,
         reflection_best: current.reflection_best || '',
+        reflection_challenge: current.reflection_challenge || '',
         reflection_improve: current.reflection_improve || '',
         reflection_feeling: current.reflection_feeling || '',
         parent_note: current.parent_note || '',
@@ -951,39 +957,62 @@ function StudentHabitView({ user, period }) {
           </Panel>
         </div>
 
-        {/* Refleksi Mingguan */}
+        {/* Refleksi Mingguan & Karakter */}
         <div ref={reflectionRef}>
           <Panel
-            title="Refleksi Mingguan Peserta Didik"
+            title="Refleksi Mingguan & Karakter"
+            subtitle="Diisi setiap hari Minggu malam untuk mengevaluasi perkembangan dirimu."
             icon={<BookOpen size={20} weight="duotone" />}
           >
-            <div className="form">
-              <div className="field field-full">
-                <label className="label" htmlFor="kb-ref-best">Kebiasaan paling konsisten minggu ini</label>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="rounded-[12px] border border-[var(--border)] bg-[var(--bg-page)] p-4 field">
+                <label className="label text-[var(--text-strong)]" htmlFor="kb-ref-best">
+                  1. Kebiasaan mana yang paling mudah saya lakukan minggu ini?
+                </label>
                 <textarea
                   id="kb-ref-best"
-                  className="textarea"
-                  placeholder="Ceritakan kebiasaan baik apa yang paling rajin kamu lakukan minggu ini..."
+                  rows={3}
+                  className="textarea bg-white"
+                  placeholder="Tuliskan kebiasaan dan alasannya..."
                   value={journal.reflection_best || ''}
                   onChange={(e) => updateField({ reflection_best: e.target.value })}
                 />
               </div>
-              <div className="field">
-                <label className="label" htmlFor="kb-ref-imp">Kebiasaan yang perlu ditingkatkan &amp; rencana perbaikan</label>
+              <div className="rounded-[12px] border border-[var(--border)] bg-[var(--bg-page)] p-4 field">
+                <label className="label text-[var(--text-strong)]" htmlFor="kb-ref-challenge">
+                  2. Kebiasaan mana yang masih menjadi tantangan dan apa penyebabnya?
+                </label>
+                <textarea
+                  id="kb-ref-challenge"
+                  rows={3}
+                  className="textarea bg-white"
+                  placeholder="Ceritakan tantangan yang kamu hadapi..."
+                  value={journal.reflection_challenge || ''}
+                  onChange={(e) => updateField({ reflection_challenge: e.target.value })}
+                />
+              </div>
+              <div className="rounded-[12px] border border-[var(--border)] bg-[var(--bg-page)] p-4 field">
+                <label className="label text-[var(--text-strong)]" htmlFor="kb-ref-imp">
+                  3. Apa rencana perbaikan saya untuk minggu depan agar lebih baik?
+                </label>
                 <textarea
                   id="kb-ref-imp"
-                  className="textarea"
-                  placeholder="Kebiasaan mana yang masih terlewat dan bagaimana rencana memperbaikinya?"
+                  rows={3}
+                  className="textarea bg-white"
+                  placeholder="Contoh: Menyetel alarm lebih awal, mengurangi main HP malam..."
                   value={journal.reflection_improve || ''}
                   onChange={(e) => updateField({ reflection_improve: e.target.value })}
                 />
               </div>
-              <div className="field">
-                <label className="label" htmlFor="kb-ref-feel">Perasaan / catatan refleksi minggu ini</label>
+              <div className="rounded-[12px] border border-[var(--border)] bg-[var(--bg-page)] p-4 field">
+                <label className="label text-[var(--text-strong)]" htmlFor="kb-ref-feel">
+                  4. Satu hal baik yang paling saya syukuri minggu ini:
+                </label>
                 <textarea
                   id="kb-ref-feel"
-                  className="textarea"
-                  placeholder="Bagaimana perasaanmu setelah menjalankan 7 kebiasaan minggu ini?"
+                  rows={3}
+                  className="textarea bg-white"
+                  placeholder="Tuliskan satu hal yang membuatmu bersyukur..."
                   value={journal.reflection_feeling || ''}
                   onChange={(e) => updateField({ reflection_feeling: e.target.value })}
                 />
@@ -1771,10 +1800,11 @@ function StaffMonitoringView({ user, role, period }) {
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       <Tile tone="primary" className="space-y-2 text-sm">
-                        <div className="list-title">Refleksi Mingguan Siswa</div>
-                        <div><strong>Paling konsisten:</strong> {selectedRow.journal.reflection_best || '-'}</div>
-                        <div><strong>Perlu ditingkatkan:</strong> {selectedRow.journal.reflection_improve || '-'}</div>
-                        <div><strong>Perasaan minggu ini:</strong> {selectedRow.journal.reflection_feeling || '-'}</div>
+                        <div className="list-title">Refleksi Mingguan &amp; Karakter</div>
+                        <div><strong>1. Paling mudah dilakukan:</strong> {selectedRow.journal.reflection_best || '-'}</div>
+                        <div><strong>2. Tantangan &amp; penyebab:</strong> {selectedRow.journal.reflection_challenge || '-'}</div>
+                        <div><strong>3. Rencana perbaikan:</strong> {selectedRow.journal.reflection_improve || '-'}</div>
+                        <div><strong>4. Hal yang disyukuri:</strong> {selectedRow.journal.reflection_feeling || '-'}</div>
                       </Tile>
                       <Tile tone="info" className="space-y-2 text-sm">
                         <div className="flex items-center justify-between gap-2">

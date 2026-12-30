@@ -61,6 +61,7 @@ type StudentHabitJournal struct {
 	TotalPossible        int                   `json:"total_possible" gorm:"column:total_possible;default:49"`
 	CompletionPct        int                   `json:"completion_pct" gorm:"column:completion_pct"`
 	ReflectionBest       string                `json:"reflection_best" gorm:"column:reflection_best;type:text"`
+	ReflectionChallenge  string                `json:"reflection_challenge" gorm:"column:reflection_challenge;type:text"`
 	ReflectionImprove    string                `json:"reflection_improve" gorm:"column:reflection_improve;type:text"`
 	ReflectionFeeling    string                `json:"reflection_feeling" gorm:"column:reflection_feeling;type:text"`
 	ParentNote           string                `json:"parent_note" gorm:"column:parent_note;type:text"`
@@ -92,6 +93,7 @@ type SaveStudentHabitRequest struct {
 	ParentName           string                `json:"parent_name"`
 	Habits               map[string]HabitEntry `json:"habits"`
 	ReflectionBest       string                `json:"reflection_best"`
+	ReflectionChallenge  string                `json:"reflection_challenge"`
 	ReflectionImprove    string                `json:"reflection_improve"`
 	ReflectionFeeling    string                `json:"reflection_feeling"`
 	ParentNote           string                `json:"parent_note"`

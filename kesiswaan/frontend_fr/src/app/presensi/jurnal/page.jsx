@@ -1,6 +1,7 @@
 'use client';
 
 import AppShell from '@/components/AppShell';
+import QRViewfinder from '@/components/QRViewfinder';
 import Toast from '@/components/Toast';
 import { Badge, Button } from '@/components/ui';
 import {
@@ -30,6 +31,7 @@ import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } fr
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { attendanceApi } from '@/lib/attendanceApi';
+import { attendanceAudio } from '@/lib/attendanceAudio';
 import {
   ATTITUDE_ASPECTS,
   ATTITUDE_PREDICATES,
@@ -229,6 +231,12 @@ function PresensiJurnalContent() {
   const [deliveryStatus, setDeliveryStatus] = useState('');
   const [attendanceRows, setAttendanceRows] = useState([]);
   const [qrInput, setQrInput] = useState('');
+  const [isQrScannerOpen, setIsQrScannerOpen] = useState(false);
+  const [qrScanFeedback, setQrScanFeedback] = useState('idle');
+  const [qrScanStatusMsg, setQrScanStatusMsg] = useState('');
+  const [qrScanRecentLogs, setQrScanRecentLogs] = useState([]);
+  const [isScanningQrToken, setIsScanningQrToken] = useState(false);
+  const qrFeedbackTimerRef = useRef(null);
   const [isSavingJournal, setIsSavingJournal] = useState(false);
   const [isOpeningJournal, setIsOpeningJournal] = useState(false);
 
@@ -663,6 +671,10 @@ function PresensiJurnalContent() {
 
   // Quick Jurnal Sikap modal state (terhubung dengan sesi pembelajaran aktif)
   const [sikapTarget, setSikapTarget] = useState(null);
+  const [sessionSikapEntries, setSessionSikapEntries] = useState([]);
+  const [loadingSessionSikap, setLoadingSessionSikap] = useState(false);
+  const [editingSikapId, setEditingSikapId] = useState(null);
+  const [deletingSikapId, setDeletingSikapId] = useState(null);
   const [sikapForm, setSikapForm] = useState({
     aspect: 'SOSIAL',
     attitude_trait: 'Disiplin',
@@ -672,6 +684,88 @@ function PresensiJurnalContent() {
   });
   const [savingSikap, setSavingSikap] = useState(false);
   const [sikapError, setSikapError] = useState('');
+  const [sikapSuccessMsg, setSikapSuccessMsg] = useState('');
+
+  const loadSessionSikap = useCallback(async (journalObj) => {
+    if (!journalObj?.class_name || !journalObj?.session_date) {
+      setSessionSikapEntries([]);
+      return;
+    }
+    const dateStr = String(journalObj.session_date).slice(0, 10);
+    setLoadingSessionSikap(true);
+    try {
+      const res = await kesiswaanApi.listAttitudeJournals({
+        className: journalObj.class_name,
+        dateFrom: dateStr,
+        dateTo: dateStr,
+      });
+      const entries = Array.isArray(res?.data?.entries) ? res.data.entries : [];
+      setSessionSikapEntries(entries);
+    } catch {
+      setSessionSikapEntries([]);
+    } finally {
+      setLoadingSessionSikap(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    const j = activeDetail?.journal;
+    if (!j?.id || !j?.class_name || !j?.session_date) {
+      setSessionSikapEntries([]);
+      return;
+    }
+    loadSessionSikap(j);
+  }, [
+    activeDetail?.journal?.id,
+    activeDetail?.journal?.class_name,
+    activeDetail?.journal?.session_date,
+    loadSessionSikap,
+  ]);
+
+  const getStudentSikapEntries = useCallback(
+    (row) => {
+      if (!row || sessionSikapEntries.length === 0) return [];
+      const rowSsoId = row.student_sso_id ? String(row.student_sso_id) : '';
+      const rowNisn = row.student_nisn ? String(row.student_nisn) : '';
+      const rowName = row.student_name ? String(row.student_name).trim().toLowerCase() : '';
+      const activeJournalId = activeDetail?.journal?.id || '';
+
+      return sessionSikapEntries
+        .filter((entry) => {
+          if (rowSsoId && entry.student_sso_id && String(entry.student_sso_id) === rowSsoId) {
+            return true;
+          }
+          if (rowNisn && entry.student_nisn && String(entry.student_nisn) === rowNisn) {
+            return true;
+          }
+          if (rowName && entry.student_name && String(entry.student_name).trim().toLowerCase() === rowName) {
+            return true;
+          }
+          return false;
+        })
+        .sort((a, b) => {
+          const aMatch = activeJournalId && a.lesson_journal_id === activeJournalId ? 1 : 0;
+          const bMatch = activeJournalId && b.lesson_journal_id === activeJournalId ? 1 : 0;
+          if (aMatch !== bMatch) return bMatch - aMatch;
+          const aTime = new Date(a.updated_at || a.created_at || 0).getTime();
+          const bTime = new Date(b.updated_at || b.created_at || 0).getTime();
+          return bTime - aTime;
+        });
+    },
+    [sessionSikapEntries, activeDetail?.journal?.id]
+  );
+
+  const resetSikapForm = () => {
+    setEditingSikapId(null);
+    setSikapError('');
+    setSikapForm({
+      aspect: 'SOSIAL',
+      attitude_trait: 'Disiplin',
+      predicate: 'SANGAT_BAIK',
+      behavior_note: '',
+      follow_up: '',
+    });
+  };
 
   // Unified Export PDF Jurnal modal (3-in-1 Terpadu / Pembelajaran / Sikap)
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
@@ -734,21 +828,70 @@ function PresensiJurnalContent() {
   };
 
   const openQuickSikapModal = (row) => {
-    setSikapError('');
+    resetSikapForm();
+    setSikapSuccessMsg('');
     setSikapTarget(row);
+    if (activeDetail?.journal) {
+      loadSessionSikap(activeDetail.journal);
+    }
+  };
+
+  const closeQuickSikapModal = () => {
+    if (savingSikap || Boolean(deletingSikapId)) return;
+    setEditingSikapId(null);
+    setSikapError('');
+    setSikapSuccessMsg('');
+    setSikapTarget(null);
+  };
+
+  const handleEditSikapEntry = (entry) => {
+    setEditingSikapId(entry.id);
+    setSikapError('');
+    setSikapSuccessMsg('');
     setSikapForm({
-      aspect: 'SOSIAL',
-      attitude_trait: 'Disiplin',
-      predicate: 'SANGAT_BAIK',
-      behavior_note: '',
-      follow_up: '',
+      aspect: entry.aspect || 'SOSIAL',
+      attitude_trait: entry.attitude_trait || 'Disiplin',
+      predicate: entry.predicate || 'SANGAT_BAIK',
+      behavior_note: entry.behavior_note || '',
+      follow_up: entry.follow_up || '',
     });
+  };
+
+  const handleDeleteSikapEntry = async (entry) => {
+    if (!entry?.id) return;
+    if (typeof window !== 'undefined' && !window.confirm('Hapus catatan sikap ini?')) {
+      return;
+    }
+    setSikapError('');
+    setSikapSuccessMsg('');
+    setDeletingSikapId(entry.id);
+    try {
+      const res = await kesiswaanApi.deleteAttitudeJournal(entry.id);
+      if (res?.success) {
+        if (editingSikapId === entry.id) {
+          resetSikapForm();
+        }
+        setSikapSuccessMsg('Catatan sikap berhasil dihapus.');
+        setBanner({
+          type: 'success',
+          message: 'Catatan sikap berhasil dihapus.',
+        });
+        await loadSessionSikap(activeDetail?.journal);
+      } else {
+        setSikapError(res?.error?.message || 'Gagal menghapus catatan sikap.');
+      }
+    } catch (err) {
+      setSikapError(err?.message || 'Terjadi kesalahan saat menghapus catatan sikap.');
+    } finally {
+      setDeletingSikapId(null);
+    }
   };
 
   const handleSaveQuickSikap = async (e) => {
     e.preventDefault();
     if (!sikapTarget || !activeDetail?.journal) return;
     setSikapError('');
+    setSikapSuccessMsg('');
     if (!sikapForm.attitude_trait.trim()) {
       setSikapError('Butir sikap wajib diisi.');
       return;
@@ -760,11 +903,15 @@ function PresensiJurnalContent() {
     setSavingSikap(true);
     try {
       const j = activeDetail.journal;
-      const res = await kesiswaanApi.createAttitudeJournal({
+      const lessonTimeStr =
+        formatJpRange(sessionStartPeriod, sessionEndPeriod) !== '-'
+          ? formatJpRange(sessionStartPeriod, sessionEndPeriod)
+          : formatJpRange(j.period_number, j.end_period_number);
+      const payload = {
         academic_year: j.academic_year || academicYear,
         semester: j.semester || semester,
         journal_date: String(j.session_date || sessionDate).slice(0, 10),
-        lesson_time: formatJpRange(j.period_number, j.end_period_number),
+        lesson_time: lessonTimeStr,
         lesson_journal_id: j.id || '',
         student_sso_id: sikapTarget.student_sso_id || '',
         student_nisn: sikapTarget.student_nisn || '',
@@ -777,13 +924,22 @@ function PresensiJurnalContent() {
         predicate: sikapForm.predicate,
         behavior_note: sikapForm.behavior_note.trim(),
         follow_up: sikapForm.follow_up.trim(),
-      });
+      };
+      const isEditing = Boolean(editingSikapId);
+      const res = isEditing
+        ? await kesiswaanApi.updateAttitudeJournal(editingSikapId, payload)
+        : await kesiswaanApi.createAttitudeJournal(payload);
       if (res?.success) {
+        const msg = isEditing
+          ? 'Catatan sikap berhasil diperbarui.'
+          : `Catatan sikap untuk ${sikapTarget.student_name} berhasil disimpan dan langsung terlihat di Portal Siswa.`;
+        resetSikapForm();
+        setSikapSuccessMsg(msg);
         setBanner({
           type: 'success',
-          message: `Catatan sikap untuk ${sikapTarget.student_name} berhasil disimpan dan langsung terlihat di Portal Siswa.`,
+          message: msg,
         });
-        setSikapTarget(null);
+        await loadSessionSikap(j);
       } else {
         setSikapError(res?.error?.message || 'Gagal menyimpan catatan sikap.');
       }
@@ -797,6 +953,16 @@ function PresensiJurnalContent() {
   const roleStr = String(currentUser?.role || currentUser?.roleName || '').toUpperCase();
   const isReadOnlyRole = roleStr.includes('KEPALA');
   const isAdminRole = roleStr.includes('ADMIN') || roleStr === 'SUPER_ADMIN';
+  const canModifySikapEntry = (entry) => {
+    if (isReadOnlyRole) return false;
+    return (
+      isAdminRole ||
+      roleStr.includes('BK') ||
+      roleStr.includes('WAKA') ||
+      !entry?.recorded_by_sso_id ||
+      String(entry.recorded_by_sso_id) === String(currentUser?.id || currentUser?.sub || '')
+    );
+  };
   const dayOfWeek = useMemo(() => isoDateToDayOfWeek(sessionDate), [sessionDate]);
 
   useEffect(() => {
@@ -1147,13 +1313,21 @@ function PresensiJurnalContent() {
     setBanner(null);
     try {
       const startP = Math.max(1, Number(sessionStartPeriod) || 1);
-      const endP = Math.max(startP, Number(sessionEndPeriod) || startP);
+      const effectiveEndP = isSingleScheduledJp ? startP : Math.max(startP, Number(sessionEndPeriod) || startP);
+      const startSlot =
+        activeScheduleSlots.find((s) => Number(s.period_number) === startP) || periodTimeMap[startP] || null;
+      const endSlot =
+        activeScheduleSlots.find((s) => Number(s.period_number) === effectiveEndP) ||
+        periodTimeMap[effectiveEndP] ||
+        startSlot;
       const res = await lessonPresensiApi.saveJournalAttendances(activeDetail.journal.id, {
         topic_summary: topicSummary,
         cp_tp_ref: cpTpRef,
         delivery_status: deliveryStatus || '',
         period_number: startP,
-        end_period_number: endP,
+        end_period_number: effectiveEndP,
+        start_time: startSlot?.start_time || activeDetail.journal.start_time || '',
+        end_time: endSlot?.end_time || activeDetail.journal.end_time || '',
         teaching_photo_data: clearTeachingPhoto ? '' : teachingPhotoData || '',
         clear_teaching_photo: clearTeachingPhoto,
         attendances: attendanceRows.map((r) => ({
@@ -1182,17 +1356,137 @@ function PresensiJurnalContent() {
     }
   };
 
+  const openQrScannerModal = () => {
+    if (!activeDetail?.journal?.id || isReadOnlyRole) return;
+    setQrScanFeedback('idle');
+    setQrScanStatusMsg('');
+    setQrScanRecentLogs([]);
+    setIsQrScannerOpen(true);
+  };
+
+  const closeQrScannerModal = () => {
+    if (qrFeedbackTimerRef.current) {
+      clearTimeout(qrFeedbackTimerRef.current);
+      qrFeedbackTimerRef.current = null;
+    }
+    setIsQrScannerOpen(false);
+    setQrScanFeedback('idle');
+    setQrScanStatusMsg('');
+  };
+
+  useEffect(() => {
+    return () => {
+      if (qrFeedbackTimerRef.current) clearTimeout(qrFeedbackTimerRef.current);
+    };
+  }, []);
+
+  const processStudentScanToken = useCallback(
+    async (rawToken, { fromModal = false } = {}) => {
+      const cleanToken = String(rawToken || '').trim();
+      if (!activeDetail?.journal?.id || !cleanToken || isReadOnlyRole) return;
+
+      setIsScanningQrToken(true);
+      try {
+        const res = await lessonPresensiApi.scanStudentQR(activeDetail.journal.id, cleanToken);
+        if (res?.success && res.data) {
+          applyJournalDetail(res.data);
+          const attList = Array.isArray(res.data.attendances) ? res.data.attendances : [];
+          const lowerNeedle = cleanToken.toLowerCase();
+          let matched = attList.find(
+            (a) =>
+              (a.student_nisn && String(a.student_nisn).toLowerCase() === lowerNeedle) ||
+              (a.student_sso_id && String(a.student_sso_id).toLowerCase() === lowerNeedle)
+          );
+          if (!matched) {
+            const qrMarked = attList
+              .filter((a) => String(a.reason_note || '').trim().toLowerCase() === 'scan qr kelas')
+              .sort(
+                (a, b) =>
+                  new Date(b.recorded_at || 0).getTime() - new Date(a.recorded_at || 0).getTime()
+              );
+            if (qrMarked.length > 0) matched = qrMarked[0];
+          }
+
+          const message = matched?.student_name
+            ? `Berhasil ditandai HADIR: ${matched.student_name}${matched.student_nisn ? ` (${matched.student_nisn})` : ''}`
+            : 'Scan QR / NISN siswa berhasil ditandai HADIR.';
+          setQrInput('');
+          setBanner({ type: 'success', message });
+
+          if (fromModal) {
+            attendanceAudio.playSuccessBeep();
+            setQrScanFeedback('success');
+            setQrScanStatusMsg(message);
+            const nowStr = new Date().toLocaleTimeString('id-ID', {
+              hour: '2-digit',
+              minute: '2-digit',
+              second: '2-digit',
+            });
+            setQrScanRecentLogs((prev) =>
+              [
+                {
+                  key: `${matched?.student_sso_id || cleanToken}-${Date.now()}`,
+                  label: matched?.student_name
+                    ? `${matched.student_name}${matched.student_nisn ? ` (${matched.student_nisn})` : ''}`
+                    : cleanToken,
+                  time: nowStr,
+                },
+                ...prev,
+              ].slice(0, 8)
+            );
+            if (qrFeedbackTimerRef.current) clearTimeout(qrFeedbackTimerRef.current);
+            qrFeedbackTimerRef.current = setTimeout(() => {
+              setQrScanFeedback('idle');
+            }, 1200);
+          }
+        } else {
+          const errMsg =
+            res?.error?.message || 'Token Barcode/QR atau NISN siswa tidak ditemukan.';
+          setBanner({ type: 'error', message: errMsg });
+          if (fromModal) {
+            attendanceAudio.playErrorBuzzer();
+            setQrScanFeedback('error');
+            setQrScanStatusMsg(errMsg);
+            if (qrFeedbackTimerRef.current) clearTimeout(qrFeedbackTimerRef.current);
+            qrFeedbackTimerRef.current = setTimeout(() => {
+              setQrScanFeedback('idle');
+            }, 1800);
+          }
+        }
+      } catch (err) {
+        const errMsg = err?.message || 'Terjadi kesalahan saat memproses scan barcode.';
+        setBanner({ type: 'error', message: errMsg });
+        if (fromModal) {
+          attendanceAudio.playErrorBuzzer();
+          setQrScanFeedback('error');
+          setQrScanStatusMsg(errMsg);
+          if (qrFeedbackTimerRef.current) clearTimeout(qrFeedbackTimerRef.current);
+          qrFeedbackTimerRef.current = setTimeout(() => {
+            setQrScanFeedback('idle');
+          }, 1800);
+        }
+      } finally {
+        setIsScanningQrToken(false);
+      }
+    },
+    [activeDetail?.journal?.id, applyJournalDetail, isReadOnlyRole]
+  );
+
+  const handleModalQrScan = useCallback(
+    (token) => {
+      processStudentScanToken(token, { fromModal: true });
+    },
+    [processStudentScanToken]
+  );
+
   const handleScanQR = async (e) => {
     e.preventDefault();
-    if (!activeDetail?.journal?.id || !qrInput.trim() || isReadOnlyRole) return;
-    const res = await lessonPresensiApi.scanStudentQR(activeDetail.journal.id, qrInput.trim());
-    if (res?.success && res.data) {
-      applyJournalDetail(res.data);
-      setQrInput('');
-      setBanner({ type: 'success', message: 'Scan QR / NISN siswa berhasil ditandai HADIR.' });
-    } else {
-      setBanner({ type: 'error', message: res?.error?.message || 'Token QR atau NISN tidak ditemukan.' });
+    if (!activeDetail?.journal?.id || isReadOnlyRole) return;
+    if (!qrInput.trim()) {
+      openQrScannerModal();
+      return;
     }
+    await processStudentScanToken(qrInput.trim(), { fromModal: false });
   };
 
   const handleCloseJournal = async () => {
@@ -1353,6 +1647,59 @@ function PresensiJurnalContent() {
 
     return [...fromSchedules, ...fromExtra].sort((a, b) => a.period_number - b.period_number);
   }, [schedules, journals]);
+
+  const periodTimeMap = useMemo(() => {
+    const map = {};
+    for (const sc of schedules) {
+      const p = Number(sc?.period_number) || 0;
+      if (p > 0 && !map[p] && sc.start_time && sc.end_time) {
+        map[p] = { start_time: sc.start_time, end_time: sc.end_time };
+      }
+    }
+    return map;
+  }, [schedules]);
+
+  const activeScheduleSlots = useMemo(() => {
+    const j = activeDetail?.journal;
+    if (!j) return [];
+    const jCls = normClassKey(j.class_name);
+    const jSub = String(j.subject_code || '').trim().toUpperCase();
+    return schedules
+      .filter(
+        (sc) =>
+          normClassKey(sc?.class_name) === jCls &&
+          String(sc?.subject_code || '').trim().toUpperCase() === jSub
+      )
+      .sort((a, b) => (Number(a.period_number) || 0) - (Number(b.period_number) || 0));
+  }, [activeDetail, schedules]);
+
+  const isScheduledSession = activeScheduleSlots.length > 0;
+  const isSingleScheduledJp = activeScheduleSlots.length === 1;
+
+  useEffect(() => {
+    if (isSingleScheduledJp && activeScheduleSlots[0]) {
+      const onlyP = Number(activeScheduleSlots[0].period_number) || 1;
+      setSessionStartPeriod(onlyP);
+      setSessionEndPeriod(onlyP);
+    }
+  }, [isSingleScheduledJp, activeScheduleSlots]);
+
+  const formatSlotTime = (pNum) => {
+    const slot = activeScheduleSlots.find((s) => Number(s.period_number) === Number(pNum)) || periodTimeMap[pNum];
+    if (slot?.start_time && slot?.end_time) return `${slot.start_time} – ${slot.end_time}`;
+    return '';
+  };
+
+  const resolvedClockSummary = useMemo(() => {
+    const startP = Number(sessionStartPeriod) || 0;
+    const endP = isSingleScheduledJp ? startP : Math.max(startP, Number(sessionEndPeriod) || startP);
+    const sSlot = activeScheduleSlots.find((s) => Number(s.period_number) === startP) || periodTimeMap[startP];
+    const eSlot = activeScheduleSlots.find((s) => Number(s.period_number) === endP) || periodTimeMap[endP];
+    const st = sSlot?.start_time || activeDetail?.journal?.start_time || '';
+    const et = eSlot?.end_time || activeDetail?.journal?.end_time || '';
+    if (st && et) return `${st}–${et}`;
+    return '';
+  }, [sessionStartPeriod, sessionEndPeriod, isSingleScheduledJp, activeScheduleSlots, periodTimeMap, activeDetail]);
 
   const statusSummary = useMemo(() => {
     const counts = {};
@@ -1625,9 +1972,12 @@ function PresensiJurnalContent() {
                         }}
                         className="select h-10 text-sm"
                       >
-                        {Array.from({ length: 12 }, (_, i) => i + 1).map((n) => (
-                          <option key={n} value={n}>Jam ke-{n}</option>
-                        ))}
+                        {Array.from({ length: 12 }, (_, i) => i + 1).map((n) => {
+                          const t = periodTimeMap[n] ? ` (${periodTimeMap[n].start_time} – ${periodTimeMap[n].end_time})` : '';
+                          return (
+                            <option key={n} value={n}>Jam ke-{n}{t}</option>
+                          );
+                        })}
                       </select>
                     </div>
                     <div className="field">
@@ -1638,11 +1988,17 @@ function PresensiJurnalContent() {
                         onChange={(e) => setManualEndPeriod(Number(e.target.value) || manualStartPeriod)}
                         className="select h-10 text-sm"
                       >
+                        <option value={manualStartPeriod}>
+                          Tidak aktif (1 JP saja)
+                        </option>
                         {Array.from({ length: 12 }, (_, i) => i + 1)
-                          .filter((n) => n >= Number(manualStartPeriod))
-                          .map((n) => (
-                            <option key={n} value={n}>Jam ke-{n}</option>
-                          ))}
+                          .filter((n) => n > Number(manualStartPeriod))
+                          .map((n) => {
+                            const t = periodTimeMap[n] ? ` (${periodTimeMap[n].start_time} – ${periodTimeMap[n].end_time})` : '';
+                            return (
+                              <option key={n} value={n}>Jam ke-{n}{t}</option>
+                            );
+                          })}
                       </select>
                     </div>
                     <div className="field sm:col-span-2">
@@ -1867,58 +2223,27 @@ function PresensiJurnalContent() {
                       }
                     />
 
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                      <div className="rounded-lg bg-[#F3F2FC] border border-[#E3E1F0] px-3 py-2 min-w-0">
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                      <div className="rounded-[12px] bg-[#F3F2FC] border border-[#E3E1F0] px-3.5 py-2.5 min-w-0 flex flex-col justify-center">
                         <span className="block text-xs text-[#5F5B78]">Kelas</span>
                         <span className="block text-sm font-semibold text-[#1E1B3A] truncate">
                           Kelas {activeDetail.journal.class_name}
                         </span>
                       </div>
-                      <div className="rounded-lg bg-[#F3F2FC] border border-[#E3E1F0] px-3 py-2 min-w-0">
-                        <span className="block text-xs text-[#5F5B78] mb-0.5">Jam Pelajaran</span>
-                        {isReadOnlyRole ? (
-                          <span className="block text-sm font-semibold text-[#1E1B3A] tabular-nums">
-                            {formatJpRange(sessionStartPeriod, sessionEndPeriod)}
-                          </span>
-                        ) : (
-                          <div className="flex items-center gap-1">
-                            <select
-                              aria-label="Dari jam pelajaran ke"
-                              value={sessionStartPeriod}
-                              onChange={(e) => {
-                                const val = Number(e.target.value) || 1;
-                                setSessionStartPeriod(val);
-                                if (sessionEndPeriod < val) setSessionEndPeriod(val);
-                              }}
-                              className="h-7 rounded-md border border-[#D8D2F2] bg-white px-1.5 text-xs font-semibold text-[#5B4BA8]"
-                            >
-                              {Array.from({ length: 12 }, (_, i) => i + 1).map((n) => (
-                                <option key={n} value={n}>JP {n}</option>
-                              ))}
-                            </select>
-                            <span className="text-xs text-[#5F5B78]">s/d</span>
-                            <select
-                              aria-label="Sampai jam pelajaran ke"
-                              value={sessionEndPeriod}
-                              onChange={(e) => setSessionEndPeriod(Number(e.target.value) || sessionStartPeriod)}
-                              className="h-7 rounded-md border border-[#D8D2F2] bg-white px-1.5 text-xs font-semibold text-[#5B4BA8]"
-                            >
-                              {Array.from({ length: 12 }, (_, i) => i + 1)
-                                .filter((n) => n >= sessionStartPeriod)
-                                .map((n) => (
-                                  <option key={n} value={n}>JP {n}</option>
-                                ))}
-                            </select>
-                          </div>
-                        )}
+                      <div className="rounded-[12px] bg-[#F3F2FC] border border-[#E3E1F0] px-3.5 py-2.5 min-w-0 flex flex-col justify-center">
+                        <span className="block text-xs text-[#5F5B78]">Jam Pelajaran</span>
+                        <span className="block text-sm font-semibold text-[#1E1B3A] tabular-nums truncate">
+                          {formatJpRange(sessionStartPeriod, isSingleScheduledJp ? sessionStartPeriod : sessionEndPeriod)}
+                          {resolvedClockSummary ? ` · ${resolvedClockSummary}` : ''}
+                        </span>
                       </div>
-                      <div className="rounded-lg bg-[#F3F2FC] border border-[#E3E1F0] px-3 py-2 min-w-0">
+                      <div className="rounded-[12px] bg-[#F3F2FC] border border-[#E3E1F0] px-3.5 py-2.5 min-w-0 flex flex-col justify-center">
                         <span className="block text-xs text-[#5F5B78]">Tanggal</span>
                         <span className="block text-sm font-semibold text-[#1E1B3A] tabular-nums">
                           {formatDateDdMmYyyy(activeDetail.journal.session_date)}
                         </span>
                       </div>
-                      <div className="rounded-lg bg-[#F3F2FC] border border-[#E3E1F0] px-3 py-2 min-w-0">
+                      <div className="rounded-[12px] bg-[#F3F2FC] border border-[#E3E1F0] px-3.5 py-2.5 min-w-0 flex flex-col justify-center">
                         <span className="block text-xs text-[#5F5B78]">Pencatat</span>
                         <span
                           className="block text-sm font-semibold text-[#1E1B3A] truncate"
@@ -1931,6 +2256,142 @@ function PresensiJurnalContent() {
                             activeDetail.journal.recorded_by_teacher_id}
                         </span>
                       </div>
+                    </div>
+
+                    {/* PENGATURAN JAM PEMBELAJARAN (OTOMATIS DARI JADWAL ADMIN) */}
+                    <div className="rounded-[12px] border border-[#E3E1F0] bg-[#FFFFFF] p-4 space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs font-bold uppercase tracking-wide text-[#5F5B78]">
+                          Pengaturan Jam Pembelajaran
+                        </span>
+                        {activeScheduleSlots.length >= 2 ? (
+                          <Badge tone="primary">
+                            Otomatis dari Jadwal Admin ({activeScheduleSlots.length} JP)
+                          </Badge>
+                        ) : isSingleScheduledJp ? (
+                          <Badge tone="info">Jadwal Admin 1 JP (Jam ke-2 nonaktif)</Badge>
+                        ) : (
+                          <Badge tone="warning">Pertemuan Manual</Badge>
+                        )}
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div className="field">
+                          <label htmlFor="jr-slot-1" className="text-xs font-semibold text-[#1E1B3A]">
+                            Jam Ke-1 (Mulai)
+                          </label>
+                          <select
+                            id="jr-slot-1"
+                            disabled={isReadOnlyRole || isSingleScheduledJp}
+                            value={sessionStartPeriod}
+                            onChange={(e) => {
+                              const val = Number(e.target.value) || 1;
+                              setSessionStartPeriod(val);
+                              if (sessionEndPeriod < val) setSessionEndPeriod(val);
+                            }}
+                            className={`select h-10 text-sm ${
+                              isReadOnlyRole || isSingleScheduledJp
+                                ? 'bg-[#F3F2FC] text-[#5F5B78] cursor-not-allowed'
+                                : ''
+                            }`}
+                          >
+                            {isScheduledSession
+                              ? activeScheduleSlots.map((slot) => (
+                                  <option key={slot.id} value={Number(slot.period_number)}>
+                                    Jam ke-{slot.period_number}
+                                    {slot.start_time && slot.end_time
+                                      ? ` (${slot.start_time} – ${slot.end_time})`
+                                      : ''}
+                                  </option>
+                                ))
+                              : Array.from({ length: 12 }, (_, i) => i + 1).map((n) => {
+                                  const t = formatSlotTime(n);
+                                  return (
+                                    <option key={n} value={n}>
+                                      Jam ke-{n}
+                                      {t ? ` (${t})` : ''}
+                                    </option>
+                                  );
+                                })}
+                          </select>
+                        </div>
+
+                        <div className="field">
+                          <label htmlFor="jr-slot-2" className="text-xs font-semibold text-[#1E1B3A]">
+                            Jam Ke-2 (Sampai)
+                          </label>
+                          <select
+                            id="jr-slot-2"
+                            disabled={isReadOnlyRole || isSingleScheduledJp}
+                            value={isSingleScheduledJp ? '' : sessionEndPeriod}
+                            onChange={(e) => {
+                              const val = Number(e.target.value) || sessionStartPeriod;
+                              setSessionEndPeriod(val);
+                            }}
+                            className={`select h-10 text-sm ${
+                              isReadOnlyRole || isSingleScheduledJp
+                                ? 'bg-[#F3F2FC] text-[#77748E] cursor-not-allowed'
+                                : ''
+                            }`}
+                          >
+                            {isSingleScheduledJp ? (
+                              <option value="">Tidak aktif (Jadwal hanya 1 JP)</option>
+                            ) : isScheduledSession ? (
+                              activeScheduleSlots
+                                .filter((slot) => Number(slot.period_number) >= sessionStartPeriod)
+                                .map((slot) => (
+                                  <option key={slot.id} value={Number(slot.period_number)}>
+                                    {Number(slot.period_number) === sessionStartPeriod
+                                      ? `Tidak aktif (hanya Jam ke-${slot.period_number})`
+                                      : `Jam ke-${slot.period_number}${
+                                          slot.start_time && slot.end_time
+                                            ? ` (${slot.start_time} – ${slot.end_time})`
+                                            : ''
+                                        }`}
+                                  </option>
+                                ))
+                            ) : (
+                              <>
+                                <option value={sessionStartPeriod}>Tidak aktif (1 JP saja)</option>
+                                {Array.from({ length: 12 }, (_, i) => i + 1)
+                                  .filter((n) => n > sessionStartPeriod)
+                                  .map((n) => {
+                                    const t = formatSlotTime(n);
+                                    return (
+                                      <option key={n} value={n}>
+                                        Jam ke-{n}
+                                        {t ? ` (${t})` : ''}
+                                      </option>
+                                    );
+                                  })}
+                              </>
+                            )}
+                          </select>
+                        </div>
+                      </div>
+
+                      {!isSingleScheduledJp && sessionEndPeriod >= sessionStartPeriod && (
+                        <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                          {Array.from(
+                            { length: Math.min(12, sessionEndPeriod - sessionStartPeriod + 1) },
+                            (_, idx) => sessionStartPeriod + idx
+                          ).map((pNum) => {
+                            const t = formatSlotTime(pNum);
+                            return (
+                              <span
+                                key={pNum}
+                                className="inline-flex items-center gap-1.5 rounded-full border border-[#D8D2F2] bg-[#EDEAF9] px-3 py-1 text-xs font-semibold text-[#5B4BA8] tabular-nums"
+                              >
+                                <Clock size={12} weight="bold" aria-hidden="true" />
+                                <span>
+                                  Jam ke-{pNum}
+                                  {t ? `: ${t}` : ''}
+                                </span>
+                              </span>
+                            );
+                          })}
+                        </div>
+                      )}
                     </div>
                   </section>
 
@@ -2140,7 +2601,7 @@ function PresensiJurnalContent() {
                             type="text"
                             value={qrInput}
                             onChange={(e) => setQrInput(e.target.value)}
-                            placeholder="Scan QR Token atau ketik NISN siswa..."
+                            placeholder="Scan/ketik Token Barcode atau NISN, atau klik Scan Hadir untuk buka kamera..."
                             className="input h-10 text-sm flex-1 min-w-0"
                             aria-label="Scan QR Token atau ketik NISN siswa"
                           />
@@ -2148,6 +2609,7 @@ function PresensiJurnalContent() {
                             type="submit"
                             variant="tone"
                             tone="success"
+                            loading={isScanningQrToken && !isQrScannerOpen}
                             className="h-10 w-full sm:w-auto shrink-0"
                             startIcon={<QrCode size={16} weight="duotone" />}
                           >
@@ -2179,6 +2641,20 @@ function PresensiJurnalContent() {
                           </span>
                         );
                       })}
+                      {sessionSikapEntries.length > 0 && (
+                        <>
+                          <span className="inline-flex items-center gap-1.5 h-8 px-3 rounded-full border border-[#C7BEF2] bg-[#EDEAF9] text-[#4A3C8F] text-xs font-semibold tabular-nums">
+                            <span>Catatan Sikap: {sessionSikapEntries.length}</span>
+                          </span>
+                          <Link
+                            href="/sikap"
+                            className="inline-flex items-center gap-1 h-8 px-2.5 text-xs font-semibold text-[#5B4BA8] hover:text-[#4A3C8F] hover:underline"
+                          >
+                            Buka Jurnal Sikap
+                            <ArrowRight size={12} weight="bold" aria-hidden="true" />
+                          </Link>
+                        </>
+                      )}
                     </div>
 
                     {/* Tabel Siswa Desktop (>= 768px) dengan sticky header */}
@@ -2190,19 +2666,29 @@ function PresensiJurnalContent() {
                             <th className="py-3 px-4">Nama &amp; NISN</th>
                             <th className="py-3 px-4 w-48">Status</th>
                             <th className="py-3 px-4">Catatan</th>
-                            {!isReadOnlyRole && <th className="py-3 px-4 w-32 text-right">Sikap</th>}
+                            <th className="py-3 px-4 w-44 text-right">Sikap</th>
                           </tr>
                         </thead>
                         <tbody>
                           {attendanceRows.length === 0 ? (
                             <tr>
-                              <td colSpan={isReadOnlyRole ? 4 : 5} className="py-8 px-4 text-center text-sm text-[#5F5B78]">
+                              <td colSpan={5} className="py-8 px-4 text-center text-sm text-[#5F5B78]">
                                 Belum ada daftar siswa aktif untuk kelas ini.
                               </td>
                             </tr>
                           ) : (
                             attendanceRows.map((row, idx) => {
                               const stStyle = getStatusStyle(row.status);
+                              const studentSikapList = getStudentSikapEntries(row);
+                              const hasSikap = studentSikapList.length > 0;
+                              const sikapPreviewTitle = hasSikap
+                                ? studentSikapList
+                                    .map(
+                                      (item) =>
+                                        `${item.attitude_trait}: ${item.behavior_note || ''}`
+                                    )
+                                    .join('\n')
+                                : 'Belum ada catatan sikap pada tanggal ini';
                               return (
                                 <tr
                                   key={row.student_sso_id}
@@ -2256,19 +2742,37 @@ function PresensiJurnalContent() {
                                       className="input h-10 text-sm"
                                     />
                                   </td>
-                                  {!isReadOnlyRole && (
-                                    <td className="py-2.5 px-4 text-right whitespace-nowrap">
+                                  <td className="py-2.5 px-4 text-right whitespace-nowrap">
+                                    {!isReadOnlyRole || hasSikap ? (
                                       <Button
                                         type="button"
                                         variant="secondary"
                                         size="sm"
+                                        title={sikapPreviewTitle}
                                         onClick={() => openQuickSikapModal(row)}
-                                        startIcon={<NotePencil size={14} weight="duotone" aria-hidden="true" />}
+                                        className={
+                                          hasSikap
+                                            ? '!bg-[#EDEAF9] !text-[#4A3C8F] !border-[#C7BEF2] hover:!bg-[#E2DCFA]'
+                                            : ''
+                                        }
+                                        startIcon={
+                                          isReadOnlyRole ? (
+                                            <Eye size={14} weight="duotone" aria-hidden="true" />
+                                          ) : (
+                                            <NotePencil size={14} weight="duotone" aria-hidden="true" />
+                                          )
+                                        }
                                       >
-                                        Catat Sikap
+                                        {hasSikap
+                                          ? isReadOnlyRole
+                                            ? `Lihat (${studentSikapList.length})`
+                                            : `Sikap (${studentSikapList.length})`
+                                          : 'Catat Sikap'}
                                       </Button>
-                                    </td>
-                                  )}
+                                    ) : (
+                                      <span className="text-xs text-[#5F5B78]">-</span>
+                                    )}
+                                  </td>
                                 </tr>
                               );
                             })
@@ -2288,6 +2792,8 @@ function PresensiJurnalContent() {
                           const stStyle = getStatusStyle(row.status);
                           const stLabel =
                             ATTENDANCE_STATUSES.find((s) => s.code === row.status)?.label || row.status;
+                          const studentSikapList = getStudentSikapEntries(row);
+                          const hasSikap = studentSikapList.length > 0;
                           return (
                             <div
                               key={row.student_sso_id}
@@ -2347,16 +2853,30 @@ function PresensiJurnalContent() {
                                     className="input h-10 text-sm"
                                   />
                                 </div>
-                                {!isReadOnlyRole && (
+                                {(!isReadOnlyRole || hasSikap) && (
                                   <Button
                                     type="button"
                                     variant="secondary"
                                     size="sm"
-                                    className="w-full"
+                                    className={`w-full ${
+                                      hasSikap
+                                        ? '!bg-[#EDEAF9] !text-[#4A3C8F] !border-[#C7BEF2] hover:!bg-[#E2DCFA]'
+                                        : ''
+                                    }`}
                                     onClick={() => openQuickSikapModal(row)}
-                                    startIcon={<NotePencil size={14} weight="duotone" aria-hidden="true" />}
+                                    startIcon={
+                                      isReadOnlyRole ? (
+                                        <Eye size={14} weight="duotone" aria-hidden="true" />
+                                      ) : (
+                                        <NotePencil size={14} weight="duotone" aria-hidden="true" />
+                                      )
+                                    }
                                   >
-                                    Catat Sikap Siswa
+                                    {hasSikap
+                                      ? isReadOnlyRole
+                                        ? `Lihat Catatan Sikap (${studentSikapList.length})`
+                                        : `Lihat / Catat Sikap (${studentSikapList.length})`
+                                      : 'Catat Sikap Siswa'}
                                   </Button>
                                 )}
                               </div>
@@ -2738,151 +3258,297 @@ function PresensiJurnalContent() {
       {sikapTarget &&
         typeof document !== 'undefined' &&
         activeDetail?.journal &&
-        createPortal(
-          <div
-            className="modal-overlay"
-            onMouseDown={(e) => {
-              if (e.target === e.currentTarget && !savingSikap) setSikapTarget(null);
-            }}
-          >
+        (() => {
+          const targetSikapEntries = getStudentSikapEntries(sikapTarget);
+          const jpLabel =
+            formatJpRange(sessionStartPeriod, sessionEndPeriod) !== '-'
+              ? formatJpRange(sessionStartPeriod, sessionEndPeriod)
+              : formatJpRange(activeDetail.journal.period_number, activeDetail.journal.end_period_number);
+          return createPortal(
             <div
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="quick-sikap-title"
-              className="modal modal-lg"
+              className="modal-overlay"
+              onMouseDown={(e) => {
+                if (e.target === e.currentTarget && !savingSikap && !deletingSikapId) {
+                  closeQuickSikapModal();
+                }
+              }}
             >
-              <div className="modal-head">
-                <div className="min-w-0">
-                  <div id="quick-sikap-title">Catat Sikap — {sikapTarget.student_name}</div>
-                  <p className="modal-subtitle truncate">
-                    Kelas {activeDetail.journal.class_name} · {activeDetail.journal.subject_name || activeDetail.journal.subject_code} · JP {activeDetail.journal.period_number} ({formatDateDdMmYyyy(activeDetail.journal.session_date)})
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => !savingSikap && setSikapTarget(null)}
-                  className="btn btn-ghost btn-sm btn-icon shrink-0"
-                  aria-label="Tutup modal"
-                >
-                  <X size={18} weight="bold" aria-hidden="true" />
-                </button>
-              </div>
-              <form onSubmit={handleSaveQuickSikap} className="flex flex-col flex-1 min-h-0">
-                <div className="modal-body space-y-4">
-                  {sikapError && (
-                    <div className="alert alert-danger">
-                      <span>{sikapError}</span>
-                    </div>
-                  )}
-                  <div className="field">
-                    <label className="label required">Kategori Perilaku</label>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      {ATTITUDE_PREDICATES.map((p) => {
-                        const active = sikapForm.predicate === p.code;
-                        return (
-                          <button
-                            key={p.code}
-                            type="button"
-                            onClick={() => setSikapForm((prev) => ({ ...prev, predicate: p.code }))}
-                            className={`btn ${
-                              active
-                                ? p.code === 'SANGAT_BAIK'
-                                  ? 'btn-primary'
-                                  : 'btn-danger'
-                                : 'btn-secondary'
-                            }`}
-                          >
-                            {p.label}
-                          </button>
-                        );
-                      })}
-                    </div>
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="quick-sikap-title"
+                className="modal modal-lg"
+              >
+                <div className="modal-head">
+                  <div className="min-w-0">
+                    <div id="quick-sikap-title">Catat Sikap — {sikapTarget.student_name}</div>
+                    <p className="modal-subtitle truncate">
+                      Kelas {activeDetail.journal.class_name} · {activeDetail.journal.subject_name || activeDetail.journal.subject_code} · {jpLabel} ({formatDateDdMmYyyy(activeDetail.journal.session_date)})
+                    </p>
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div className="field">
-                      <label className="label required">Aspek Sikap</label>
-                      <select
-                        className="select"
-                        value={sikapForm.aspect}
-                        onChange={(e) => {
-                          const nextAspect = e.target.value;
-                          const defaults = ATTITUDE_TRAITS_BY_ASPECT[nextAspect] || [];
-                          setSikapForm((prev) => ({
-                            ...prev,
-                            aspect: nextAspect,
-                            attitude_trait: defaults[0] || '',
-                          }));
-                        }}
-                      >
-                        {ATTITUDE_ASPECTS.map((a) => (
-                          <option key={a.code} value={a.code}>{a.label}</option>
-                        ))}
-                      </select>
-                    </div>
-                    <div className="field">
-                      <label className="label required">Butir Sikap</label>
-                      <input
-                        type="text"
-                        required
-                        className="input"
-                        value={sikapForm.attitude_trait}
-                        onChange={(e) => setSikapForm((prev) => ({ ...prev, attitude_trait: e.target.value }))}
-                        placeholder="Disiplin, Jujur, Santun..."
-                      />
-                    </div>
-                  </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {(ATTITUDE_TRAITS_BY_ASPECT[sikapForm.aspect] || []).map((trait) => (
-                      <button
-                        key={trait}
-                        type="button"
-                        onClick={() => setSikapForm((prev) => ({ ...prev, attitude_trait: trait }))}
-                        className={`btn btn-sm ${sikapForm.attitude_trait === trait ? 'btn-primary' : 'btn-secondary'}`}
-                      >
-                        {trait}
-                      </button>
-                    ))}
-                  </div>
-                  <div className="field">
-                    <label className="label required">Catatan Perilaku</label>
-                    <textarea
-                      rows={3}
-                      required
-                      className="textarea"
-                      value={sikapForm.behavior_note}
-                      onChange={(e) => setSikapForm((prev) => ({ ...prev, behavior_note: e.target.value }))}
-                      placeholder="Tuliskan perilaku siswa yang diamati pada sesi pembelajaran ini..."
-                    />
-                  </div>
-                  <div className="field">
-                    <label className="label">Tindak Lanjut / Apresiasi (Opsional)</label>
-                    <input
-                      type="text"
-                      className="input"
-                      value={sikapForm.follow_up}
-                      onChange={(e) => setSikapForm((prev) => ({ ...prev, follow_up: e.target.value }))}
-                      placeholder="Contoh: Apresiasi lisan / Pembinaan"
-                    />
-                  </div>
-                </div>
-                <div className="modal-foot">
-                  <Button
+                  <button
                     type="button"
-                    variant="secondary"
-                    disabled={savingSikap}
-                    onClick={() => setSikapTarget(null)}
+                    onClick={closeQuickSikapModal}
+                    disabled={savingSikap || Boolean(deletingSikapId)}
+                    className="btn btn-ghost btn-sm btn-icon shrink-0"
+                    aria-label="Tutup modal"
                   >
-                    Batal
-                  </Button>
-                  <Button type="submit" variant="primary" loading={savingSikap}>
-                    Simpan Catatan Sikap
-                  </Button>
+                    <X size={18} weight="bold" aria-hidden="true" />
+                  </button>
                 </div>
-              </form>
-            </div>
-          </div>,
-          document.body
-        )}
+                <form onSubmit={handleSaveQuickSikap} className="flex flex-col flex-1 min-h-0">
+                  <div className="modal-body space-y-4">
+                    {sikapError && (
+                      <div className="alert alert-danger">
+                        <span>{sikapError}</span>
+                      </div>
+                    )}
+                    {sikapSuccessMsg && (
+                      <div className="alert alert-success">
+                        <span>{sikapSuccessMsg}</span>
+                      </div>
+                    )}
+
+                    {/* Daftar Catatan Sikap Tercatat */}
+                    <div className="space-y-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm font-bold text-[#1E1B3A]">
+                            Catatan Sikap Tercatat (Tanggal Ini)
+                          </span>
+                          <Badge tone={targetSikapEntries.length > 0 ? 'primary' : 'neutral'}>
+                            {targetSikapEntries.length} catatan
+                          </Badge>
+                        </div>
+                        <Link
+                          href="/sikap"
+                          className="text-xs font-semibold text-[#5B4BA8] hover:underline inline-flex items-center gap-1"
+                        >
+                          Riwayat Lengkap
+                          <ArrowRight size={12} weight="bold" aria-hidden="true" />
+                        </Link>
+                      </div>
+
+                      {loadingSessionSikap ? (
+                        <div className="rounded-[10px] border border-[#E3E1F0] bg-[#F3F2FC] p-3 text-sm text-[#5F5B78]">
+                          Memuat catatan sikap siswa...
+                        </div>
+                      ) : targetSikapEntries.length === 0 ? (
+                        <div className="rounded-[10px] border border-dashed border-[#C9C5E0] bg-[#F3F2FC] p-3 text-sm text-[#5F5B78]">
+                          Belum ada catatan sikap untuk siswa ini pada tanggal ini.
+                        </div>
+                      ) : (
+                        <div className="max-h-56 overflow-y-auto space-y-2 pr-1">
+                          {targetSikapEntries.map((entry) => {
+                            const isPositive = entry.predicate === 'SANGAT_BAIK';
+                            const isEditingThis = editingSikapId === entry.id;
+                            const isDeletingThis = deletingSikapId === entry.id;
+                            const aspectLabel =
+                              ATTITUDE_ASPECTS.find((a) => a.code === entry.aspect)?.label ||
+                              (entry.aspect === 'SPIRITUAL' ? 'Sikap Spiritual' : 'Sikap Sosial');
+                            const canModify = canModifySikapEntry(entry);
+                            return (
+                              <div
+                                key={entry.id}
+                                className={`rounded-[10px] border p-3 space-y-1.5 transition-colors ${
+                                  isEditingThis
+                                    ? 'border-[#5B4BA8] bg-[#F7F5FF]'
+                                    : 'border-[#E3E1F0] bg-white'
+                                }`}
+                              >
+                                <div className="flex flex-wrap items-start justify-between gap-2">
+                                  <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                                    <Badge tone={isPositive ? 'success' : 'danger'}>
+                                      {isPositive ? 'Perilaku Sangat Baik' : 'Perilaku Tidak Baik'}
+                                    </Badge>
+                                    <Badge tone="neutral">{aspectLabel}</Badge>
+                                    <span className="text-sm font-bold text-[#1E1B3A]">
+                                      {entry.attitude_trait}
+                                    </span>
+                                  </div>
+                                  {canModify && (
+                                    <div className="flex items-center gap-1 shrink-0">
+                                      <Button
+                                        type="button"
+                                        variant="secondary"
+                                        size="sm"
+                                        disabled={savingSikap || Boolean(deletingSikapId)}
+                                        onClick={() => handleEditSikapEntry(entry)}
+                                        startIcon={<NotePencil size={13} weight="duotone" aria-hidden="true" />}
+                                      >
+                                        Ubah
+                                      </Button>
+                                      <Button
+                                        type="button"
+                                        variant="danger"
+                                        size="sm"
+                                        loading={isDeletingThis}
+                                        disabled={savingSikap || (Boolean(deletingSikapId) && !isDeletingThis)}
+                                        onClick={() => handleDeleteSikapEntry(entry)}
+                                        startIcon={<Trash size={13} weight="duotone" aria-hidden="true" />}
+                                      >
+                                        Hapus
+                                      </Button>
+                                    </div>
+                                  )}
+                                </div>
+                                <p className="text-sm text-[#1E1B3A] m-0 whitespace-pre-wrap break-words">
+                                  {entry.behavior_note}
+                                </p>
+                                {entry.follow_up && (
+                                  <p className="text-xs text-[#5F5B78] m-0">
+                                    <strong>Tindak lanjut:</strong> {entry.follow_up}
+                                  </p>
+                                )}
+                                <div className="text-xs text-[#5F5B78] pt-0.5">
+                                  {entry.subject_name || 'Umum / Pembiasaan'} · {entry.lesson_time || '-'} · Dicatat oleh{' '}
+                                  {entry.recorded_by_name || 'Guru'}
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+
+                    {!isReadOnlyRole && (
+                      <>
+                        <div className="pt-3 border-t border-[#E3E1F0] flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-sm font-bold text-[#1E1B3A]">
+                            {editingSikapId ? 'Ubah Catatan Sikap' : 'Tambah Catatan Sikap Baru'}
+                          </span>
+                          {editingSikapId && (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              disabled={savingSikap}
+                              onClick={resetSikapForm}
+                            >
+                              Batal Ubah
+                            </Button>
+                          )}
+                        </div>
+
+                        <div className="field">
+                          <label className="label required">Kategori Perilaku</label>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            {ATTITUDE_PREDICATES.map((p) => {
+                              const active = sikapForm.predicate === p.code;
+                              return (
+                                <button
+                                  key={p.code}
+                                  type="button"
+                                  onClick={() => setSikapForm((prev) => ({ ...prev, predicate: p.code }))}
+                                  className={`btn ${
+                                    active
+                                      ? p.code === 'SANGAT_BAIK'
+                                        ? 'btn-primary'
+                                        : 'btn-danger'
+                                      : 'btn-secondary'
+                                  }`}
+                                >
+                                  {p.label}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div className="field">
+                            <label className="label required">Aspek Sikap</label>
+                            <select
+                              className="select"
+                              value={sikapForm.aspect}
+                              onChange={(e) => {
+                                const nextAspect = e.target.value;
+                                const defaults = ATTITUDE_TRAITS_BY_ASPECT[nextAspect] || [];
+                                setSikapForm((prev) => ({
+                                  ...prev,
+                                  aspect: nextAspect,
+                                  attitude_trait: defaults[0] || '',
+                                }));
+                              }}
+                            >
+                              {ATTITUDE_ASPECTS.map((a) => (
+                                <option key={a.code} value={a.code}>{a.label}</option>
+                              ))}
+                            </select>
+                          </div>
+                          <div className="field">
+                            <label className="label required">Butir Sikap</label>
+                            <input
+                              type="text"
+                              required
+                              className="input"
+                              value={sikapForm.attitude_trait}
+                              onChange={(e) => setSikapForm((prev) => ({ ...prev, attitude_trait: e.target.value }))}
+                              placeholder="Disiplin, Jujur, Santun..."
+                            />
+                          </div>
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {(ATTITUDE_TRAITS_BY_ASPECT[sikapForm.aspect] || []).map((trait) => (
+                            <button
+                              key={trait}
+                              type="button"
+                              onClick={() => setSikapForm((prev) => ({ ...prev, attitude_trait: trait }))}
+                              className={`btn btn-sm ${sikapForm.attitude_trait === trait ? 'btn-primary' : 'btn-secondary'}`}
+                            >
+                              {trait}
+                            </button>
+                          ))}
+                        </div>
+                        <div className="field">
+                          <label className="label required">Catatan Perilaku</label>
+                          <textarea
+                            rows={3}
+                            required
+                            className="textarea"
+                            value={sikapForm.behavior_note}
+                            onChange={(e) => setSikapForm((prev) => ({ ...prev, behavior_note: e.target.value }))}
+                            placeholder="Tuliskan perilaku siswa yang diamati pada sesi pembelajaran ini..."
+                          />
+                        </div>
+                        <div className="field">
+                          <label className="label">Tindak Lanjut / Apresiasi (Opsional)</label>
+                          <input
+                            type="text"
+                            className="input"
+                            value={sikapForm.follow_up}
+                            onChange={(e) => setSikapForm((prev) => ({ ...prev, follow_up: e.target.value }))}
+                            placeholder="Contoh: Apresiasi lisan / Pembinaan"
+                          />
+                        </div>
+                      </>
+                    )}
+                  </div>
+                  <div className="modal-foot">
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      disabled={savingSikap || Boolean(deletingSikapId)}
+                      onClick={closeQuickSikapModal}
+                    >
+                      Tutup
+                    </Button>
+                    {!isReadOnlyRole && (
+                      <Button
+                        type="submit"
+                        variant="primary"
+                        loading={savingSikap}
+                        disabled={Boolean(deletingSikapId)}
+                      >
+                        {editingSikapId ? 'Simpan Perubahan' : 'Simpan Catatan Sikap'}
+                      </Button>
+                    )}
+                  </div>
+                </form>
+              </div>
+            </div>,
+            document.body
+          );
+        })()}
       {isExportModalOpen &&
         typeof document !== 'undefined' &&
         createPortal(
@@ -3202,6 +3868,82 @@ function PresensiJurnalContent() {
                     Diambil: {formatDateTimeId(teachingPhotoTakenAt)}
                   </p>
                 )}
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
+
+      {isQrScannerOpen &&
+        typeof document !== 'undefined' &&
+        activeDetail?.journal &&
+        createPortal(
+          <div
+            className="modal-overlay"
+            style={{ zIndex: 1200 }}
+            onMouseDown={(e) => {
+              if (e.target === e.currentTarget) closeQrScannerModal();
+            }}
+          >
+            <div role="dialog" aria-modal="true" aria-labelledby="qr-scanner-modal-title" className="modal modal-lg">
+              <div className="modal-head">
+                <div className="min-w-0">
+                  <div id="qr-scanner-modal-title">Scan Barcode / QR Kehadiran Siswa</div>
+                  <p className="modal-subtitle truncate">
+                    Kelas {activeDetail.journal.class_name} · {activeDetail.journal.subject_name || activeDetail.journal.subject_code} ·{' '}
+                    {formatJpRange(sessionStartPeriod, sessionEndPeriod) !== '-'
+                      ? formatJpRange(sessionStartPeriod, sessionEndPeriod)
+                      : formatJpRange(activeDetail.journal.period_number, activeDetail.journal.end_period_number)}{' '}
+                    ({formatDateDdMmYyyy(activeDetail.journal.session_date)})
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={closeQrScannerModal}
+                  className="btn btn-ghost btn-sm btn-icon shrink-0"
+                  aria-label="Tutup scanner"
+                >
+                  <X size={18} weight="bold" aria-hidden="true" />
+                </button>
+              </div>
+              <div className="modal-body space-y-4">
+                <div className="alert alert-info text-xs">
+                  <Info size={16} weight="duotone" className="shrink-0" aria-hidden="true" />
+                  <span>
+                    Arahkan kamera ke <strong>Kartu QR / Barcode Siswa</strong> resmi dari Admin, upload foto kartu QR, atau gunakan <strong>Scanner USB / ketik NISN</strong>.
+                  </span>
+                </div>
+
+                <QRViewfinder
+                  isScanning={isQrScannerOpen}
+                  feedbackState={qrScanFeedback}
+                  statusMessage={qrScanStatusMsg}
+                  onScan={handleModalQrScan}
+                />
+
+                {qrScanRecentLogs.length > 0 && (
+                  <div className="space-y-2">
+                    <div className="text-xs font-bold uppercase tracking-wide text-[#5F5B78]">
+                      Siswa Berhasil Di-scan pada Sesi Ini ({qrScanRecentLogs.length})
+                    </div>
+                    <div className="max-h-40 overflow-y-auto space-y-1.5 pr-1">
+                      {qrScanRecentLogs.map((log) => (
+                        <div
+                          key={log.key}
+                          className="flex items-center justify-between gap-2 rounded-lg border border-[#E3E1F0] bg-[#F3F2FC] px-3 py-2 text-xs"
+                        >
+                          <span className="font-semibold text-[#1E1B3A] truncate">{log.label}</span>
+                          <span className="text-[#5F5B78] tabular-nums shrink-0">{log.time}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+              <div className="modal-foot">
+                <Button type="button" variant="primary" onClick={closeQrScannerModal}>
+                  Selesai / Tutup
+                </Button>
               </div>
             </div>
           </div>,

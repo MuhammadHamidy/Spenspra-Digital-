@@ -351,9 +351,9 @@ function StudentPortalContent() {
   const [learningLog, setLearningLog] = useState({ summary: null, logs: [] });
   const [learningLogLoading, setLearningLogLoading] = useState(false);
   const [learningDateMode, setLearningDateMode] = useState('ALL');
-  const [learningSingleDate, setLearningSingleDate] = useState('');
   const [learningDateFrom, setLearningDateFrom] = useState('');
   const [learningDateTo, setLearningDateTo] = useState('');
+  const [learningDateError, setLearningDateError] = useState('');
   const [learningSubjectFilter, setLearningSubjectFilter] = useState('ALL');
   const [violationRecap, setViolationRecap] = useState({ total_points: 0, total_count: 0, violations: [] });
   const [dailyGradesRecap, setDailyGradesRecap] = useState({ total: 0, average: null, items: [] });
@@ -544,18 +544,18 @@ function StudentPortalContent() {
     let active = true;
     setLearningLogLoading(true);
     const nisn = studentRecord?.nisn || user?.nisn || user?.nimNip || '';
-    let sessionDate = '';
     let dateFrom = '';
     let dateTo = '';
-    if (learningDateMode === 'SINGLE' && learningSingleDate) {
-      sessionDate = learningSingleDate;
-    } else if (learningDateMode === 'RANGE') {
+    if (learningDateMode === 'RANGE') {
       dateFrom = learningDateFrom;
       dateTo = learningDateTo;
     } else if (['TODAY', 'THIS_WEEK', 'LAST_WEEK', 'THIS_MONTH', 'LAST_MONTH'].includes(learningDateMode)) {
       const range = computeDateRangeForMode(learningDateMode);
       dateFrom = range.dateFrom;
       dateTo = range.dateTo;
+    }
+    if (dateFrom && dateTo && dateFrom > dateTo) {
+      dateTo = dateFrom;
     }
 
     kesiswaanApi
@@ -564,7 +564,7 @@ function StudentPortalContent() {
         nisn,
         academicYear: period?.year || '',
         semester: period?.semester || '',
-        sessionDate,
+        sessionDate: '',
         dateFrom,
         dateTo,
         limit: 120,
@@ -585,7 +585,7 @@ function StudentPortalContent() {
     return () => {
       active = false;
     };
-  }, [user, isSiswa, studentRecord, period, learningDateMode, learningSingleDate, learningDateFrom, learningDateTo]);
+  }, [user, isSiswa, studentRecord, period, learningDateMode, learningDateFrom, learningDateTo]);
 
   useEffect(() => {
     if (!user || !isSiswa) return;
@@ -1396,9 +1396,6 @@ function StudentPortalContent() {
                   : allLogs.filter((it) => (it.subject_name || it.subject_code) === learningSubjectFilter);
 
               const activeRangeInfo = (() => {
-                if (learningDateMode === 'SINGLE' && learningSingleDate) {
-                  return `Tanggal: ${learningSingleDate}`;
-                }
                 if (learningDateMode === 'RANGE') {
                   if (learningDateFrom && learningDateTo) return `Periode: ${learningDateFrom} s/d ${learningDateTo}`;
                   if (learningDateFrom) return `Sejak: ${learningDateFrom}`;
@@ -1415,18 +1412,18 @@ function StudentPortalContent() {
                 const cls = studentRecord?.class_name || user?.className || user?.class_name || user?.kelas || '';
                 if (!cls || cls === '-') return;
                 const nisnVal = studentRecord?.nisn || user?.nisn || user?.nimNip || '';
-                let sessionDate = '';
                 let dateFrom = '';
                 let dateTo = '';
-                if (learningDateMode === 'SINGLE' && learningSingleDate) {
-                  sessionDate = learningSingleDate;
-                } else if (learningDateMode === 'RANGE') {
+                if (learningDateMode === 'RANGE') {
                   dateFrom = learningDateFrom;
                   dateTo = learningDateTo;
                 } else if (['TODAY', 'THIS_WEEK', 'LAST_WEEK', 'THIS_MONTH', 'LAST_MONTH'].includes(learningDateMode)) {
                   const range = computeDateRangeForMode(learningDateMode);
                   dateFrom = range.dateFrom;
                   dateTo = range.dateTo;
+                }
+                if (dateFrom && dateTo && dateFrom > dateTo) {
+                  dateTo = dateFrom;
                 }
                 setLearningLogLoading(true);
                 kesiswaanApi
@@ -1435,7 +1432,7 @@ function StudentPortalContent() {
                     nisn: nisnVal,
                     academicYear: period?.year || '',
                     semester: period?.semester || '',
-                    sessionDate,
+                    sessionDate: '',
                     dateFrom,
                     dateTo,
                     limit: 120,
@@ -1455,7 +1452,7 @@ function StudentPortalContent() {
               return (
                 <Panel
                   title={`Jurnal Pembelajaran & Kehadiran — Kelas ${displayClass}`}
-                  subtitle="Pilih tanggal, minggu, atau bulan sebelumnya untuk melihat catatan pembelajaran yang ditulis guru dan status kehadiran Anda."
+                  subtitle="Pilih rentang tanggal (Dari Tanggal s/d Sampai Tanggal) atau periode cepat untuk melihat catatan pembelajaran yang ditulis guru dan status kehadiran Anda."
                   icon={<ClipboardText size={20} weight="duotone" />}
                   className="space-y-5"
                   action={
@@ -1486,11 +1483,16 @@ function StudentPortalContent() {
                         size="sm"
                         variant={learningDateMode === preset.code ? 'primary' : 'secondary'}
                         onClick={() => {
-                          setLearningDateMode(preset.code);
-                          if (preset.code !== 'SINGLE') setLearningSingleDate('');
-                          if (preset.code !== 'RANGE') {
+                          setLearningDateError('');
+                          if (preset.code === 'ALL') {
+                            setLearningDateMode('ALL');
                             setLearningDateFrom('');
                             setLearningDateTo('');
+                          } else {
+                            const r = computeDateRangeForMode(preset.code);
+                            setLearningDateMode(preset.code);
+                            setLearningDateFrom(r.dateFrom);
+                            setLearningDateTo(r.dateTo);
                           }
                         }}
                       >
@@ -1499,68 +1501,70 @@ function StudentPortalContent() {
                     ))}
                   </div>
 
-                  {/* Filter Tanggal Spesifik, Rentang Tanggal & Mapel */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                    <div className="field">
-                      <label htmlFor="stu-jurnal-date" className="label">Pilih Tanggal Pertemuan</label>
-                      <input
-                        id="stu-jurnal-date"
-                        type="date"
-                        className="input"
-                        value={learningSingleDate}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          setLearningSingleDate(val);
-                          setLearningDateFrom('');
-                          setLearningDateTo('');
-                          setLearningDateMode(val ? 'SINGLE' : 'ALL');
-                        }}
-                      />
+                  {/* Filter Rentang Tanggal & Mapel */}
+                  <div className="space-y-2">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div className="field">
+                        <label htmlFor="stu-jurnal-from" className="label">Dari Tanggal</label>
+                        <input
+                          id="stu-jurnal-from"
+                          type="date"
+                          className="input"
+                          value={learningDateFrom}
+                          onChange={(e) => {
+                            setLearningDateError('');
+                            const val = e.target.value;
+                            setLearningDateFrom(val);
+                            const nextTo = val && learningDateTo && val > learningDateTo ? val : learningDateTo;
+                            if (nextTo !== learningDateTo) {
+                              setLearningDateTo(nextTo);
+                            }
+                            setLearningDateMode(val || nextTo ? 'RANGE' : 'ALL');
+                          }}
+                        />
+                      </div>
+                      <div className="field">
+                        <label htmlFor="stu-jurnal-to" className="label">Sampai Tanggal</label>
+                        <input
+                          id="stu-jurnal-to"
+                          type="date"
+                          className="input"
+                          min={learningDateFrom || undefined}
+                          value={learningDateTo}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            if (val && learningDateFrom && val < learningDateFrom) {
+                              setLearningDateError('Sampai Tanggal tidak boleh lebih awal dari Dari Tanggal.');
+                              setLearningDateTo(learningDateFrom);
+                              setLearningDateMode('RANGE');
+                              return;
+                            }
+                            setLearningDateError('');
+                            setLearningDateTo(val);
+                            setLearningDateMode(val || learningDateFrom ? 'RANGE' : 'ALL');
+                          }}
+                        />
+                      </div>
+                      <div className="field">
+                        <label htmlFor="stu-jurnal-mapel" className="label">Filter Mata Pelajaran</label>
+                        <select
+                          id="stu-jurnal-mapel"
+                          className="select"
+                          value={learningSubjectFilter}
+                          onChange={(e) => setLearningSubjectFilter(e.target.value)}
+                        >
+                          <option value="ALL">Semua Mata Pelajaran</option>
+                          {subjectOptions.map((nm) => (
+                            <option key={nm} value={nm}>{nm}</option>
+                          ))}
+                        </select>
+                      </div>
                     </div>
-                    <div className="field">
-                      <label htmlFor="stu-jurnal-from" className="label">Dari Tanggal</label>
-                      <input
-                        id="stu-jurnal-from"
-                        type="date"
-                        className="input"
-                        value={learningDateFrom}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          setLearningDateFrom(val);
-                          setLearningSingleDate('');
-                          setLearningDateMode(val || learningDateTo ? 'RANGE' : 'ALL');
-                        }}
-                      />
-                    </div>
-                    <div className="field">
-                      <label htmlFor="stu-jurnal-to" className="label">Sampai Tanggal</label>
-                      <input
-                        id="stu-jurnal-to"
-                        type="date"
-                        className="input"
-                        value={learningDateTo}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          setLearningDateTo(val);
-                          setLearningSingleDate('');
-                          setLearningDateMode(val || learningDateFrom ? 'RANGE' : 'ALL');
-                        }}
-                      />
-                    </div>
-                    <div className="field">
-                      <label htmlFor="stu-jurnal-mapel" className="label">Filter Mata Pelajaran</label>
-                      <select
-                        id="stu-jurnal-mapel"
-                        className="select"
-                        value={learningSubjectFilter}
-                        onChange={(e) => setLearningSubjectFilter(e.target.value)}
-                      >
-                        <option value="ALL">Semua Mata Pelajaran</option>
-                        {subjectOptions.map((nm) => (
-                          <option key={nm} value={nm}>{nm}</option>
-                        ))}
-                      </select>
-                    </div>
+                    {learningDateError && (
+                      <p className="text-xs font-medium text-[#B42318] m-0" role="alert">
+                        {learningDateError}
+                      </p>
+                    )}
                   </div>
 
                   {/* Ringkasan Kehadiran + Info Periode */}

@@ -213,6 +213,8 @@ type UpdateJournalAttendancesRequest struct {
 	DeliveryStatus     string                   `json:"delivery_status,omitempty"`
 	PeriodNumber       int                      `json:"period_number,omitempty"`
 	EndPeriodNumber    int                      `json:"end_period_number,omitempty"`
+	StartTime          string                   `json:"start_time,omitempty"`
+	EndTime            string                   `json:"end_time,omitempty"`
 	TeachingPhotoData  string                   `json:"teaching_photo_data,omitempty"`
 	ClearTeachingPhoto bool                     `json:"clear_teaching_photo,omitempty"`
 	Attendances        []JournalAttendanceInput `json:"attendances"`
@@ -221,6 +223,8 @@ type UpdateJournalAttendancesRequest struct {
 type JournalExtraUpdate struct {
 	PeriodNumber         int
 	EndPeriodNumber      int
+	StartTime            string
+	EndTime              string
 	TeachingPhotoData    string
 	ClearTeachingPhoto   bool
 	TeachingPhotoTakenAt *time.Time

@@ -155,6 +155,7 @@ func TestSaveValidateAndPreserveTeacherSignature(t *testing.T) {
 			"bangun_pagi": {Days: map[string]bool{"senin": true, "selasa": true, "rabu": true, "kamis": true, "jumat": true, "sabtu": true, "minggu": true}, Note: "05:00"},
 		},
 		ReflectionBest:      "Bangun pagi tepat waktu",
+		ReflectionChallenge: "Tidur cepat karena tugas",
 		ParentNote:          "Sudah disiplin",
 		ParentSignatureData: fakePNG,
 	})
@@ -164,8 +165,8 @@ func TestSaveValidateAndPreserveTeacherSignature(t *testing.T) {
 	if saved.StudentName != "Budi Santoso" || saved.StudentNISN != "001" || saved.ClassName != "VIII-A" || saved.HomeroomTeacherName != "Ibu Sari, S.Pd." {
 		t.Fatalf("expected authoritative Admin identity, got name=%q nisn=%q class=%q walas=%q", saved.StudentName, saved.StudentNISN, saved.ClassName, saved.HomeroomTeacherName)
 	}
-	if saved.AbsenNumber != "12" || saved.ParentName != "Pak Santoso" {
-		t.Fatalf("expected editable absen/parent saved, got absen=%q parent=%q", saved.AbsenNumber, saved.ParentName)
+	if saved.AbsenNumber != "12" || saved.ParentName != "Pak Santoso" || saved.ReflectionChallenge != "Tidur cepat karena tugas" {
+		t.Fatalf("expected editable fields saved, got absen=%q parent=%q challenge=%q", saved.AbsenNumber, saved.ParentName, saved.ReflectionChallenge)
 	}
 	if saved.TotalChecked != 7 || saved.TotalPossible != 49 || saved.CompletionPct != 14 {
 		t.Fatalf("unexpected score: checked=%d possible=%d pct=%d", saved.TotalChecked, saved.TotalPossible, saved.CompletionPct)

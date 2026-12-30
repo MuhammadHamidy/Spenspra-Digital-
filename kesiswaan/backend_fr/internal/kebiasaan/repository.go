@@ -197,7 +197,7 @@ func (r *repository) Upsert(ctx context.Context, j *StudentHabitJournal) error {
 			"student_nisn", "student_name", "class_name", "absen_number",
 			"homeroom_teacher_id", "homeroom_teacher_name", "parent_name",
 			"habits_json", "total_checked", "total_possible", "completion_pct",
-			"reflection_best", "reflection_improve", "reflection_feeling",
+			"reflection_best", "reflection_challenge", "reflection_improve", "reflection_feeling",
 			"parent_note", "parent_signature_data", "parent_signed_at", "is_parent_signed",
 			"teacher_note", "teacher_signature_data", "teacher_signed_by_id", "teacher_signed_by_name", "teacher_signed_at", "is_teacher_signed",
 			"status", "updated_at",

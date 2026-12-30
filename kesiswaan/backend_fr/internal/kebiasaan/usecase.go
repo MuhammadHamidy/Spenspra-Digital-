@@ -313,6 +313,7 @@ func (u *useCase) SaveMyJournal(ctx context.Context, authHeader, studentID, nisn
 	}
 	j.ParentName = parentName
 	j.ReflectionBest = strings.TrimSpace(req.ReflectionBest)
+	j.ReflectionChallenge = strings.TrimSpace(req.ReflectionChallenge)
 	j.ReflectionImprove = strings.TrimSpace(req.ReflectionImprove)
 	j.ReflectionFeeling = strings.TrimSpace(req.ReflectionFeeling)
 	j.ParentNote = strings.TrimSpace(req.ParentNote)

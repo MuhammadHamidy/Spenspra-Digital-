@@ -764,8 +764,10 @@ func (u *useCase) UpdateJournalAttendances(
 		return nil, err
 	}
 
-	if req.PeriodNumber > 0 || req.EndPeriodNumber > 0 || req.ClearTeachingPhoto || photoData != "" {
+	if req.PeriodNumber > 0 || req.EndPeriodNumber > 0 || strings.TrimSpace(req.StartTime) != "" || strings.TrimSpace(req.EndTime) != "" || req.ClearTeachingPhoto || photoData != "" {
 		extra := domain.JournalExtraUpdate{
+			StartTime:          strings.TrimSpace(req.StartTime),
+			EndTime:            strings.TrimSpace(req.EndTime),
 			ClearTeachingPhoto: req.ClearTeachingPhoto,
 		}
 		if req.PeriodNumber > 0 || req.EndPeriodNumber > 0 {

@@ -426,6 +426,12 @@ func (r *repository) UpdateJournalExtra(ctx context.Context, journalID string, e
 	if extra.EndPeriodNumber > 0 {
 		updates["end_period_number"] = extra.EndPeriodNumber
 	}
+	if strings.TrimSpace(extra.StartTime) != "" {
+		updates["start_time"] = strings.TrimSpace(extra.StartTime)
+	}
+	if strings.TrimSpace(extra.EndTime) != "" {
+		updates["end_time"] = strings.TrimSpace(extra.EndTime)
+	}
 	if extra.ClearTeachingPhoto {
 		updates["teaching_photo_data"] = ""
 		updates["teaching_photo_taken_at"] = nil
