@@ -697,9 +697,6 @@ function KetertibanContent() {
                 <option key={c} value={c}>{c}</option>
               ))}
             </select>
-            <Button variant="ghost" size="sm" href="/prestasi">
-              Menu Prestasi
-            </Button>
           </div>
         }
       >
