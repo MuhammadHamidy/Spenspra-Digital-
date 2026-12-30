@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/spenspra/kesiswaan-be/internal/ssoclient"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
@@ -137,10 +138,41 @@ func (r *repository) ListByStudent(ctx context.Context, studentID, nisn, academi
 func (r *repository) ListByWeekAndClass(ctx context.Context, weekStart, className string) ([]StudentHabitJournal, error) {
 	q := r.db.WithContext(ctx).Model(&StudentHabitJournal{}).Where("week_start = ?", strings.TrimSpace(weekStart))
 	if cls := strings.TrimSpace(className); cls != "" {
-		q = q.Where("UPPER(TRIM(class_name)) = UPPER(TRIM(?))", cls)
+		variants := ssoclient.BuildClassVariants(cls)
+		if len(variants) > 0 {
+			q = q.Where("UPPER(TRIM(class_name)) IN ?", variants)
+		} else {
+			q = q.Where("UPPER(TRIM(class_name)) = UPPER(TRIM(?))", cls)
+		}
 	}
 	var list []StudentHabitJournal
 	if err := q.Order("student_name ASC").Find(&list).Error; err != nil {
+		return nil, err
+	}
+	for i := range list {
+		hydrateJournal(&list[i])
+	}
+	return list, nil
+}
+
+func (r *repository) ListByDateRangeAndClass(ctx context.Context, dateFrom, dateTo, className string) ([]StudentHabitJournal, error) {
+	q := r.db.WithContext(ctx).Model(&StudentHabitJournal{})
+	if df := strings.TrimSpace(dateFrom); df != "" {
+		q = q.Where("week_end >= ?", df)
+	}
+	if dt := strings.TrimSpace(dateTo); dt != "" {
+		q = q.Where("week_start <= ?", dt)
+	}
+	if cls := strings.TrimSpace(className); cls != "" {
+		variants := ssoclient.BuildClassVariants(cls)
+		if len(variants) > 0 {
+			q = q.Where("UPPER(TRIM(class_name)) IN ?", variants)
+		} else {
+			q = q.Where("UPPER(TRIM(class_name)) = UPPER(TRIM(?))", cls)
+		}
+	}
+	var list []StudentHabitJournal
+	if err := q.Order("week_start DESC, student_name ASC").Find(&list).Error; err != nil {
 		return nil, err
 	}
 	for i := range list {

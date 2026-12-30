@@ -94,8 +94,6 @@ function KetertibanContent() {
     code: '',
     category_name: '',
     level: 'RINGAN',
-    default_points: 5,
-    description: '',
   });
 
   useEffect(() => {
@@ -137,15 +135,15 @@ function KetertibanContent() {
         setCategories(catRes.data);
         const activeCats = catRes.data.filter((c) => c && c.is_active !== false);
         if (activeCats.length > 0) {
-          setViolForm((p) =>
-            p.category_id
-              ? p
-              : {
-                  ...p,
-                  category_id: activeCats[0].id,
-                  points: String(activeCats[0].default_points),
-                }
-          );
+          setViolForm((p) => {
+            if (p.category_id) return p;
+            const first = activeCats[0];
+            return {
+              ...p,
+              category_id: first.id,
+              points: Number(first.default_points) > 0 ? String(first.default_points) : p.points,
+            };
+          });
         }
       }
       if (violRes?.success && Array.isArray(violRes.data)) setViolations(violRes.data);
@@ -278,7 +276,7 @@ function KetertibanContent() {
 
   const openCreateCategoryModal = () => {
     setEditingCategory(null);
-    setCatForm({ code: '', category_name: '', level: 'RINGAN', default_points: 5, description: '' });
+    setCatForm({ code: '', category_name: '', level: 'RINGAN' });
     setIsCategoryModalOpen(true);
   };
 
@@ -288,8 +286,6 @@ function KetertibanContent() {
       code: cat.code || '',
       category_name: cat.category_name || '',
       level: cat.level || 'RINGAN',
-      default_points: cat.default_points ?? 5,
-      description: cat.description || '',
     });
     setIsCategoryModalOpen(true);
   };
@@ -301,11 +297,11 @@ function KetertibanContent() {
     setBanner(null);
     try {
       const payload = {
-        ...catForm,
         code: String(catForm.code || '').trim(),
         category_name: String(catForm.category_name || '').trim(),
-        default_points: Number(catForm.default_points || 0),
-        description: String(catForm.description || '').trim(),
+        level: catForm.level || 'RINGAN',
+        default_points: editingCategory ? Number(editingCategory.default_points || 0) : 0,
+        description: editingCategory ? String(editingCategory.description || '').trim() : '',
       };
       const res = editingCategory
         ? await kesiswaanApi.updateCategory(editingCategory.id, payload)
@@ -317,7 +313,7 @@ function KetertibanContent() {
           setViolForm((p) => ({
             ...p,
             category_id: saved.id,
-            points: String(saved.default_points ?? p.points),
+            points: Number(saved.default_points) > 0 ? String(saved.default_points) : p.points,
           }));
         }
         setBanner({
@@ -326,7 +322,7 @@ function KetertibanContent() {
             ? `Jenis pelanggaran "${payload.category_name}" berhasil diperbarui.`
             : `Jenis pelanggaran "${payload.category_name}" ditambahkan ke katalog dan siap dipilih.`,
         });
-        setCatForm({ code: '', category_name: '', level: 'RINGAN', default_points: 5, description: '' });
+        setCatForm({ code: '', category_name: '', level: 'RINGAN' });
         setEditingCategory(null);
         setIsCategoryModalOpen(false);
         await loadData();
@@ -791,7 +787,9 @@ function KetertibanContent() {
                     {cat.description && <div className="list-meta">{cat.description}</div>}
                   </div>
                   <div className="actions">
-                    <Badge tone="danger">+{cat.default_points} pt</Badge>
+                    {Number(cat.default_points) > 0 && (
+                      <Badge tone="danger">+{cat.default_points} pt</Badge>
+                    )}
                     {canManage && (
                       <>
                         <Button
@@ -951,7 +949,7 @@ function KetertibanContent() {
                       setViolForm((p) => ({
                         ...p,
                         category_id: e.target.value,
-                        points: found ? String(found.default_points) : p.points,
+                        points: found && Number(found.default_points) > 0 ? String(found.default_points) : p.points,
                       }));
                     }}
                     className="select"
@@ -960,7 +958,7 @@ function KetertibanContent() {
                       {activeCategories.length === 0 ? '-- Belum ada jenis pelanggaran --' : '-- Pilih jenis pelanggaran --'}
                     </option>
                     {activeCategories.map((c) => (
-                      <option key={c.id} value={c.id}>[{c.level}] {c.category_name} ({c.default_points} pt)</option>
+                      <option key={c.id} value={c.id}>{c.category_name}</option>
                     ))}
                   </select>
                   {activeCategories.length === 0 && (
@@ -972,8 +970,19 @@ function KetertibanContent() {
                   )}
                 </div>
                 <div className="field">
-                  <label className="label" htmlFor="kt-poin">Bobot poin</label>
-                  <input id="kt-poin" type="number" min="0" placeholder="Contoh: 10" value={violForm.points} onChange={(e) => setViolForm((p) => ({ ...p, points: e.target.value }))} className="input" />
+                  <span className="label">Kategori pelanggaran</span>
+                  <div className="flex h-10 items-center rounded-[10px] border border-[var(--border)] bg-[var(--bg-page)] px-3">
+                    {(() => {
+                      const sel = activeCategories.find((c) => c.id === violForm.category_id);
+                      if (!sel) return <span className="text-xs text-[var(--text-muted)]">Otomatis sesuai jenis pelanggaran</span>;
+                      const lbl = VIOLATION_LEVELS.find((l) => l.code === sel.level)?.label || sel.level;
+                      return <Badge tone={levelTone(sel.level)}>{lbl}</Badge>;
+                    })()}
+                  </div>
+                </div>
+                <div className="field">
+                  <label className="label required" htmlFor="kt-poin">Bobot poin</label>
+                  <input id="kt-poin" type="number" min="0" required placeholder="Contoh: 5" value={violForm.points} onChange={(e) => setViolForm((p) => ({ ...p, points: e.target.value }))} className="input" />
                 </div>
                 <div className="field">
                   <label className="label" htmlFor="kt-tgl">Tanggal kejadian</label>
@@ -991,7 +1000,7 @@ function KetertibanContent() {
             </div>
             <div className="modal-foot">
               <Button variant="secondary" onClick={() => setIsFormOpen(false)}>Batal</Button>
-              <Button type="submit" variant="primary" disabled={!effectiveStudent || !violForm.category_id}>Simpan</Button>
+              <Button type="submit" variant="primary" disabled={!effectiveStudent || !violForm.category_id || violForm.points === ''}>Simpan</Button>
             </div>
           </form>
         </div>
@@ -1036,20 +1045,12 @@ function KetertibanContent() {
                   <input id="kt-nama" required placeholder="Contoh: Terlambat masuk sekolah" value={catForm.category_name} onChange={(e) => setCatForm((p) => ({ ...p, category_name: e.target.value }))} className="input" />
                 </div>
                 <div className="field">
-                  <label className="label" htmlFor="kt-level">Tingkat</label>
+                  <label className="label" htmlFor="kt-level">Kategori pelanggaran</label>
                   <select id="kt-level" value={catForm.level} onChange={(e) => setCatForm((p) => ({ ...p, level: e.target.value }))} className="select">
                     {VIOLATION_LEVELS.map((l) => (
                       <option key={l.code} value={l.code}>{l.label}</option>
                     ))}
                   </select>
-                </div>
-                <div className="field">
-                  <label className="label required" htmlFor="kt-bobot">Bobot poin</label>
-                  <input id="kt-bobot" type="number" min="0" required placeholder="Contoh: 10" value={catForm.default_points} onChange={(e) => setCatForm((p) => ({ ...p, default_points: e.target.value }))} className="input" />
-                </div>
-                <div className="field field-full">
-                  <label className="label" htmlFor="kt-kat-desc">Keterangan / deskripsi (opsional)</label>
-                  <textarea id="kt-kat-desc" placeholder="Rincian atau contoh pelanggaran..." value={catForm.description} onChange={(e) => setCatForm((p) => ({ ...p, description: e.target.value }))} className="textarea" />
                 </div>
               </div>
             </div>

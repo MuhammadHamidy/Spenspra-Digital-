@@ -141,32 +141,99 @@ func computeJournalStatus(isParentSigned, isTeacherSigned bool) string {
 	return StatusDraft
 }
 
-func (u *useCase) GetMyJournal(ctx context.Context, studentID, nisn, studentName, className, weekStart string) (*StudentHabitJournal, error) {
+func (u *useCase) resolveAuthoritativeStudent(
+	ctx context.Context,
+	authHeader, studentID, nisn, fallbackName, fallbackClass string,
+) (name, nisnOut, className, parentName, teacherID, teacherName string) {
+	name = strings.TrimSpace(fallbackName)
+	nisnOut = strings.TrimSpace(nisn)
+	if nisnOut == "-" {
+		nisnOut = ""
+	}
+	className = strings.TrimSpace(fallbackClass)
+
+	if u.ssoDir != nil {
+		var person *ssoclient.Person
+		if strings.TrimSpace(studentID) != "" {
+			if p, err := u.ssoDir.FindStudent(ctx, authHeader, studentID); err == nil && p != nil {
+				person = p
+			}
+		}
+		if person == nil && nisnOut != "" {
+			if p, err := u.ssoDir.FindStudent(ctx, authHeader, nisnOut); err == nil && p != nil {
+				person = p
+			}
+		}
+		if person != nil {
+			if v := strings.TrimSpace(person.FullName); v != "" {
+				name = v
+			}
+			if v := strings.TrimSpace(person.NISN); v != "" {
+				nisnOut = v
+			}
+			if v := strings.TrimSpace(person.ClassName); v != "" {
+				className = v
+			}
+			parentName = strings.TrimSpace(person.ParentName)
+		}
+		if className != "" {
+			teacherID, teacherName = u.ssoDir.FindHomeroomTeacherForClass(ctx, authHeader, className)
+		}
+	}
+	return name, nisnOut, className, parentName, teacherID, teacherName
+}
+
+func (u *useCase) GetMyJournal(ctx context.Context, authHeader, studentID, nisn, studentName, className, weekStart string) (*StudentHabitJournal, error) {
 	ws, we, month, wom := NormalizeWeekRange(weekStart)
-	existing, err := u.repo.GetByStudentAndWeek(ctx, studentID, nisn, ws)
+	authName, authNISN, authClass, authParent, authTeacherID, authTeacherName := u.resolveAuthoritativeStudent(
+		ctx, authHeader, studentID, nisn, studentName, className,
+	)
+
+	existing, err := u.repo.GetByStudentAndWeek(ctx, studentID, authNISN, ws)
 	if err != nil {
 		return nil, err
 	}
 	if existing != nil {
+		if authName != "" {
+			existing.StudentName = authName
+		}
+		if authNISN != "" {
+			existing.StudentNISN = authNISN
+		}
+		if authClass != "" {
+			existing.ClassName = authClass
+		}
+		if authTeacherName != "" {
+			existing.HomeroomTeacherName = authTeacherName
+			if authTeacherID != "" {
+				existing.HomeroomTeacherID = authTeacherID
+			}
+		}
+		if strings.TrimSpace(existing.ParentName) == "" && authParent != "" {
+			existing.ParentName = authParent
+		}
 		return existing, nil
 	}
 	habits, checked, possible, pct := NormalizeHabitsAndScore(nil)
 	return &StudentHabitJournal{
-		AcademicYear:  defaultAcademicYear(""),
-		Semester:      defaultSemester(""),
-		Month:         month,
-		WeekOfMonth:   wom,
-		WeekStart:     ws,
-		WeekEnd:       we,
-		StudentSsoID:  strings.TrimSpace(studentID),
-		StudentNISN:   strings.TrimSpace(nisn),
-		StudentName:   strings.TrimSpace(studentName),
-		ClassName:     strings.TrimSpace(className),
-		Habits:        habits,
-		TotalChecked:  checked,
-		TotalPossible: possible,
-		CompletionPct: pct,
-		Status:        StatusDraft,
+		AcademicYear:        defaultAcademicYear(""),
+		Semester:            defaultSemester(""),
+		Month:               month,
+		WeekOfMonth:         wom,
+		WeekStart:           ws,
+		WeekEnd:             we,
+		StudentSsoID:        strings.TrimSpace(studentID),
+		StudentNISN:         authNISN,
+		StudentName:         authName,
+		ClassName:           authClass,
+		HomeroomTeacherID:   authTeacherID,
+		HomeroomTeacherName: authTeacherName,
+		ParentName:          authParent,
+		Habits:              habits,
+		TotalChecked:        checked,
+		TotalPossible:       possible,
+		CompletionPct:       pct,
+		Status:              StatusDraft,
 	}, nil
 }
 
@@ -174,51 +241,44 @@ func (u *useCase) ListMyHistory(ctx context.Context, studentID, nisn, academicYe
 	return u.repo.ListByStudent(ctx, studentID, nisn, academicYear, semester)
 }
 
-func (u *useCase) SaveMyJournal(ctx context.Context, studentID, nisn, defaultName, defaultClass string, req SaveStudentHabitRequest) (*StudentHabitJournal, error) {
+func (u *useCase) SaveMyJournal(ctx context.Context, authHeader, studentID, nisn, defaultName, defaultClass string, req SaveStudentHabitRequest) (*StudentHabitJournal, error) {
 	sid := strings.TrimSpace(studentID)
 	if sid == "" {
 		return nil, errors.New("identitas siswa tidak ditemukan")
 	}
 	ws, we, month, wom := NormalizeWeekRange(req.WeekStart)
 
-	cleanNISN := strings.TrimSpace(req.StudentNISN)
-	if cleanNISN == "" || cleanNISN == "-" {
-		cleanNISN = strings.TrimSpace(nisn)
-	}
-	cleanName := strings.TrimSpace(req.StudentName)
-	if cleanName == "" {
-		cleanName = strings.TrimSpace(defaultName)
-	}
-	cleanClass := strings.TrimSpace(req.ClassName)
-	if cleanClass == "" {
-		cleanClass = strings.TrimSpace(defaultClass)
-	}
+	authName, authNISN, authClass, authParent, authTeacherID, authTeacherName := u.resolveAuthoritativeStudent(
+		ctx, authHeader, sid, nisn, defaultName, defaultClass,
+	)
 
 	parentSig, err := ValidateSignatureDataURL(req.ParentSignatureData)
 	if err != nil {
 		return nil, err
 	}
 
-	existing, err := u.repo.GetByStudentAndWeek(ctx, sid, cleanNISN, ws)
+	existing, err := u.repo.GetByStudentAndWeek(ctx, sid, authNISN, ws)
 	if err != nil {
 		return nil, err
 	}
 
 	now := time.Now()
 	j := &StudentHabitJournal{
-		ID:            newID("hab"),
-		AcademicYear:  defaultAcademicYear(req.AcademicYear),
-		Semester:      defaultSemester(req.Semester),
-		Month:         month,
-		WeekOfMonth:   wom,
-		WeekStart:     ws,
-		WeekEnd:       we,
-		StudentSsoID:  sid,
-		StudentNISN:   cleanNISN,
-		StudentName:   cleanName,
-		ClassName:     cleanClass,
-		AbsenNumber:   strings.TrimSpace(req.AbsenNumber),
-		CreatedAt:     now,
+		ID:                  newID("hab"),
+		AcademicYear:        defaultAcademicYear(req.AcademicYear),
+		Semester:            defaultSemester(req.Semester),
+		Month:               month,
+		WeekOfMonth:         wom,
+		WeekStart:           ws,
+		WeekEnd:             we,
+		StudentSsoID:        sid,
+		StudentNISN:         authNISN,
+		StudentName:         authName,
+		ClassName:           authClass,
+		HomeroomTeacherID:   authTeacherID,
+		HomeroomTeacherName: authTeacherName,
+		AbsenNumber:         strings.TrimSpace(req.AbsenNumber),
+		CreatedAt:           now,
 	}
 
 	if existing != nil {
@@ -231,17 +291,22 @@ func (u *useCase) SaveMyJournal(ctx context.Context, studentID, nisn, defaultNam
 		j.TeacherSignedByName = existing.TeacherSignedByName
 		j.TeacherSignedAt = existing.TeacherSignedAt
 		j.IsTeacherSigned = existing.IsTeacherSigned
-		j.HomeroomTeacherID = existing.HomeroomTeacherID
-		j.HomeroomTeacherName = existing.HomeroomTeacherName
+		if j.HomeroomTeacherID == "" {
+			j.HomeroomTeacherID = existing.HomeroomTeacherID
+		}
+		if j.HomeroomTeacherName == "" {
+			j.HomeroomTeacherName = existing.HomeroomTeacherName
+		}
 		j.ParentSignatureData = existing.ParentSignatureData
 		j.ParentSignedAt = existing.ParentSignedAt
 		j.IsParentSigned = existing.IsParentSigned
 	}
 
-	if htn := strings.TrimSpace(req.HomeroomTeacherName); htn != "" && !j.IsTeacherSigned {
-		j.HomeroomTeacherName = htn
+	parentName := strings.TrimSpace(req.ParentName)
+	if parentName == "" {
+		parentName = authParent
 	}
-	j.ParentName = strings.TrimSpace(req.ParentName)
+	j.ParentName = parentName
 	j.ReflectionBest = strings.TrimSpace(req.ReflectionBest)
 	j.ReflectionImprove = strings.TrimSpace(req.ReflectionImprove)
 	j.ReflectionFeeling = strings.TrimSpace(req.ReflectionFeeling)
@@ -273,7 +338,52 @@ func (u *useCase) SaveMyJournal(ctx context.Context, studentID, nisn, defaultNam
 	return j, nil
 }
 
-func (u *useCase) GetByID(ctx context.Context, actorID, actorNISN, actorRole, id string) (*StudentHabitJournal, error) {
+func (u *useCase) resolveHomeroomClasses(ctx context.Context, authHeader, actorRole, actorClassName string) []string {
+	seen := make(map[string]bool)
+	out := make([]string, 0)
+	add := func(cls string) {
+		trimmed := strings.TrimSpace(cls)
+		key := strings.ToUpper(trimmed)
+		if trimmed != "" && !seen[key] {
+			seen[key] = true
+			out = append(out, trimmed)
+		}
+	}
+	if u.ssoDir != nil {
+		if positions, err := u.ssoDir.ListMyPositions(ctx, authHeader); err == nil {
+			for _, p := range positions {
+				if strings.EqualFold(strings.TrimSpace(p.PositionCode), "WALI_KELAS") {
+					add(p.EffectiveScope())
+				}
+			}
+		}
+	}
+	if len(out) == 0 && strings.EqualFold(strings.TrimSpace(actorRole), "WALI_KELAS") {
+		add(actorClassName)
+	}
+	return out
+}
+
+func classMatchesAny(target string, allowed []string) bool {
+	tVariants := ssoclient.BuildClassVariants(target)
+	if len(tVariants) == 0 {
+		return false
+	}
+	tSet := make(map[string]bool, len(tVariants))
+	for _, v := range tVariants {
+		tSet[strings.ToUpper(strings.TrimSpace(v))] = true
+	}
+	for _, a := range allowed {
+		for _, v := range ssoclient.BuildClassVariants(a) {
+			if tSet[strings.ToUpper(strings.TrimSpace(v))] {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func (u *useCase) GetByID(ctx context.Context, authHeader, actorID, actorNISN, actorRole, actorClassName, id string) (*StudentHabitJournal, error) {
 	j, err := u.repo.GetByID(ctx, id)
 	if err != nil {
 		return nil, err
@@ -282,6 +392,10 @@ func (u *useCase) GetByID(ctx context.Context, actorID, actorNISN, actorRole, id
 		return nil, errors.New("jurnal 7 kebiasaan tidak ditemukan")
 	}
 	if middleware.IsStaffRole(actorRole) {
+		allowed := u.resolveHomeroomClasses(ctx, authHeader, actorRole, actorClassName)
+		if len(allowed) == 0 || !classMatchesAny(j.ClassName, allowed) {
+			return nil, errors.New("akses ditolak: Anda hanya dapat melihat jurnal siswa pada kelas perwalian Anda")
+		}
 		return j, nil
 	}
 	isOwnerID := strings.TrimSpace(actorID) != "" && j.StudentSsoID == strings.TrimSpace(actorID)
@@ -292,13 +406,18 @@ func (u *useCase) GetByID(ctx context.Context, actorID, actorNISN, actorRole, id
 	return j, nil
 }
 
-func (u *useCase) ValidateJournal(ctx context.Context, actorID, actorName, id string, req ValidateHabitJournalRequest) (*StudentHabitJournal, error) {
+func (u *useCase) ValidateJournal(ctx context.Context, authHeader, actorID, actorName, actorRole, actorClassName, id string, req ValidateHabitJournalRequest) (*StudentHabitJournal, error) {
 	j, err := u.repo.GetByID(ctx, id)
 	if err != nil {
 		return nil, err
 	}
 	if j == nil {
 		return nil, errors.New("jurnal 7 kebiasaan tidak ditemukan")
+	}
+
+	allowed := u.resolveHomeroomClasses(ctx, authHeader, actorRole, actorClassName)
+	if len(allowed) == 0 || !classMatchesAny(j.ClassName, allowed) {
+		return nil, errors.New("akses ditolak: hanya Wali Kelas yang bersangkutan yang dapat memvalidasi jurnal kelas ini")
 	}
 
 	sig, err := ValidateSignatureDataURL(req.TeacherSignatureData)
@@ -345,26 +464,73 @@ func (u *useCase) ValidateJournal(ctx context.Context, actorID, actorName, id st
 	return j, nil
 }
 
-func (u *useCase) GetMonitoring(ctx context.Context, authHeader string, filter MonitoringFilter) (*MonitoringResponse, error) {
-	ws, we, month, wom := NormalizeWeekRange(filter.WeekStart)
-	className := strings.TrimSpace(filter.ClassName)
+func (u *useCase) GetMonitoring(ctx context.Context, authHeader, actorRole, actorClassName string, filter MonitoringFilter) (*MonitoringResponse, error) {
+	allowed := u.resolveHomeroomClasses(ctx, authHeader, actorRole, actorClassName)
+	if len(allowed) == 0 {
+		return nil, errors.New("akses ditolak: monitoring Jurnal 7 Kebiasaan (KAIH) hanya tersedia untuk Wali Kelas")
+	}
 
-	journals, err := u.repo.ListByWeekAndClass(ctx, ws, className)
+	ws, we, month, wom := NormalizeWeekRange(filter.WeekStart)
+	dateFrom := strings.TrimSpace(filter.DateFrom)
+	dateTo := strings.TrimSpace(filter.DateTo)
+	if dateFrom == "" && dateTo == "" {
+		dateFrom = ws
+		dateTo = we
+	} else if dateFrom != "" && dateTo == "" {
+		dateTo = dateFrom
+	} else if dateFrom == "" && dateTo != "" {
+		dateFrom = dateTo
+	}
+	if dateFrom > dateTo {
+		dateFrom, dateTo = dateTo, dateFrom
+	}
+	className := strings.TrimSpace(filter.ClassName)
+	if className == "" {
+		className = allowed[0]
+	} else if !classMatchesAny(className, allowed) {
+		return nil, errors.New("akses ditolak: Anda hanya dapat memonitor kelas perwalian Anda sendiri")
+	}
+
+	journals, err := u.repo.ListByDateRangeAndClass(ctx, dateFrom, dateTo, className)
 	if err != nil {
 		return nil, err
 	}
 
-	byID := make(map[string]*StudentHabitJournal, len(journals))
-	byNISN := make(map[string]*StudentHabitJournal, len(journals))
+	// Keep the latest journal per student as primary, and aggregate checked totals across multi-week ranges.
+	type studentRollup struct {
+		latest        *StudentHabitJournal
+		totalChecked  int
+		totalPossible int
+	}
+	byID := make(map[string]*studentRollup, len(journals))
+	byNISN := make(map[string]*studentRollup, len(journals))
 	matchedJournalIDs := make(map[string]bool, len(journals))
 	for i := range journals {
 		j := &journals[i]
+		var roll *studentRollup
 		if j.StudentSsoID != "" {
-			byID[strings.ToLower(j.StudentSsoID)] = j
+			roll = byID[strings.ToLower(j.StudentSsoID)]
 		}
-		if j.StudentNISN != "" && j.StudentNISN != "-" {
-			byNISN[strings.ToLower(j.StudentNISN)] = j
+		if roll == nil && j.StudentNISN != "" && j.StudentNISN != "-" {
+			roll = byNISN[strings.ToLower(j.StudentNISN)]
 		}
+		if roll == nil {
+			roll = &studentRollup{latest: j}
+			if j.StudentSsoID != "" {
+				byID[strings.ToLower(j.StudentSsoID)] = roll
+			}
+			if j.StudentNISN != "" && j.StudentNISN != "-" {
+				byNISN[strings.ToLower(j.StudentNISN)] = roll
+			}
+		} else if j.WeekStart > roll.latest.WeekStart {
+			roll.latest = j
+		}
+		roll.totalChecked += j.TotalChecked
+		possible := j.TotalPossible
+		if possible <= 0 {
+			possible = len(HabitKeys) * len(DayKeys)
+		}
+		roll.totalPossible += possible
 	}
 
 	var roster []ssoclient.Person
@@ -376,12 +542,12 @@ func (u *useCase) GetMonitoring(ctx context.Context, authHeader string, filter M
 
 	allRows := make([]MonitoringStudentRow, 0, len(roster)+len(journals))
 	for _, st := range roster {
-		var j *StudentHabitJournal
+		var roll *studentRollup
 		if st.ID != "" {
-			j = byID[strings.ToLower(st.ID)]
+			roll = byID[strings.ToLower(st.ID)]
 		}
-		if j == nil && st.NISN != "" && st.NISN != "-" {
-			j = byNISN[strings.ToLower(st.NISN)]
+		if roll == nil && st.NISN != "" && st.NISN != "-" {
+			roll = byNISN[strings.ToLower(st.NISN)]
 		}
 		row := MonitoringStudentRow{
 			StudentSsoID:  st.ID,
@@ -392,15 +558,18 @@ func (u *useCase) GetMonitoring(ctx context.Context, authHeader string, filter M
 			Status:        StatusNotFilled,
 			TotalPossible: len(HabitKeys) * len(DayKeys),
 		}
-		if j != nil {
+		if roll != nil && roll.latest != nil {
+			j := roll.latest
 			matchedJournalIDs[j.ID] = true
 			if j.ParentName != "" {
 				row.ParentName = j.ParentName
 			}
 			row.Status = j.Status
-			row.TotalChecked = j.TotalChecked
-			row.TotalPossible = j.TotalPossible
-			row.CompletionPct = j.CompletionPct
+			row.TotalChecked = roll.totalChecked
+			row.TotalPossible = roll.totalPossible
+			if roll.totalPossible > 0 {
+				row.CompletionPct = int(math.Round(float64(roll.totalChecked) * 100.0 / float64(roll.totalPossible)))
+			}
 			row.IsParentSigned = j.IsParentSigned
 			row.IsTeacherSigned = j.IsTeacherSigned
 			row.JournalID = j.ID
@@ -415,6 +584,25 @@ func (u *useCase) GetMonitoring(ctx context.Context, authHeader string, filter M
 		if matchedJournalIDs[j.ID] {
 			continue
 		}
+		var roll *studentRollup
+		if j.StudentSsoID != "" {
+			roll = byID[strings.ToLower(j.StudentSsoID)]
+		}
+		if roll == nil && j.StudentNISN != "" && j.StudentNISN != "-" {
+			roll = byNISN[strings.ToLower(j.StudentNISN)]
+		}
+		if roll != nil && roll.latest != nil && roll.latest.ID != j.ID {
+			continue
+		}
+		matchedJournalIDs[j.ID] = true
+		tc, tp := j.TotalChecked, j.TotalPossible
+		if roll != nil {
+			tc, tp = roll.totalChecked, roll.totalPossible
+		}
+		pct := j.CompletionPct
+		if tp > 0 {
+			pct = int(math.Round(float64(tc) * 100.0 / float64(tp)))
+		}
 		allRows = append(allRows, MonitoringStudentRow{
 			StudentSsoID:    j.StudentSsoID,
 			StudentNISN:     j.StudentNISN,
@@ -422,9 +610,9 @@ func (u *useCase) GetMonitoring(ctx context.Context, authHeader string, filter M
 			ClassName:       j.ClassName,
 			ParentName:      j.ParentName,
 			Status:          j.Status,
-			TotalChecked:    j.TotalChecked,
-			TotalPossible:   j.TotalPossible,
-			CompletionPct:   j.CompletionPct,
+			TotalChecked:    tc,
+			TotalPossible:   tp,
+			CompletionPct:   pct,
 			IsParentSigned:  j.IsParentSigned,
 			IsTeacherSigned: j.IsTeacherSigned,
 			JournalID:       j.ID,
@@ -479,6 +667,8 @@ func (u *useCase) GetMonitoring(ctx context.Context, authHeader string, filter M
 	return &MonitoringResponse{
 		WeekStart:   ws,
 		WeekEnd:     we,
+		DateFrom:    dateFrom,
+		DateTo:      dateTo,
 		Month:       month,
 		WeekOfMonth: wom,
 		ClassName:   className,

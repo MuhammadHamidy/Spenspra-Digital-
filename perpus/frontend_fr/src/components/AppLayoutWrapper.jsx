@@ -45,13 +45,14 @@ export default function AppLayoutWrapper({ children }) {
   useEffect(() => {
     if (typeof window !== 'undefined') {
       try {
-        const params = new URLSearchParams(window.location.search);
-        if (params.get('embed') === '1') {
+        const inIframe = window.self !== window.top;
+        if (inIframe) {
           sessionStorage.setItem('spenspra_embed_mode', '1');
+          setIsEmbedded(true);
+        } else {
+          sessionStorage.removeItem('spenspra_embed_mode');
+          setIsEmbedded(false);
         }
-        setIsEmbedded(
-          window.self !== window.top || sessionStorage.getItem('spenspra_embed_mode') === '1'
-        );
       } catch {
         setIsEmbedded(false);
       }

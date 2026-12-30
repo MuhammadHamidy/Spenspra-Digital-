@@ -112,6 +112,8 @@ type MonitoringFilter struct {
 	Semester     string
 	ClassName    string
 	WeekStart    string
+	DateFrom     string
+	DateTo       string
 	Status       string
 	Query        string
 }
@@ -144,6 +146,8 @@ type MonitoringSummary struct {
 type MonitoringResponse struct {
 	WeekStart   string                 `json:"week_start"`
 	WeekEnd     string                 `json:"week_end"`
+	DateFrom    string                 `json:"date_from"`
+	DateTo      string                 `json:"date_to"`
 	Month       string                 `json:"month"`
 	WeekOfMonth int                    `json:"week_of_month"`
 	ClassName   string                 `json:"class_name"`
@@ -156,18 +160,22 @@ type Repository interface {
 	GetByStudentAndWeek(ctx context.Context, studentID, nisn, weekStart string) (*StudentHabitJournal, error)
 	ListByStudent(ctx context.Context, studentID, nisn, academicYear, semester string) ([]StudentHabitJournal, error)
 	ListByWeekAndClass(ctx context.Context, weekStart, className string) ([]StudentHabitJournal, error)
+	ListByDateRangeAndClass(ctx context.Context, dateFrom, dateTo, className string) ([]StudentHabitJournal, error)
 	Upsert(ctx context.Context, j *StudentHabitJournal) error
 }
 
 type StudentDirectory interface {
 	ListStudentsByClass(ctx context.Context, authHeader, className string) ([]ssoclient.Person, error)
+	ListMyPositions(ctx context.Context, authHeader string) ([]ssoclient.SchoolPosition, error)
+	FindStudent(ctx context.Context, authHeader, idOrNISNOrBarcode string) (*ssoclient.Person, error)
+	FindHomeroomTeacherForClass(ctx context.Context, authHeader, className string) (string, string)
 }
 
 type UseCase interface {
-	GetMyJournal(ctx context.Context, studentID, nisn, studentName, className, weekStart string) (*StudentHabitJournal, error)
+	GetMyJournal(ctx context.Context, authHeader, studentID, nisn, studentName, className, weekStart string) (*StudentHabitJournal, error)
 	ListMyHistory(ctx context.Context, studentID, nisn, academicYear, semester string) ([]StudentHabitJournal, error)
-	SaveMyJournal(ctx context.Context, studentID, nisn, defaultName, defaultClass string, req SaveStudentHabitRequest) (*StudentHabitJournal, error)
-	GetByID(ctx context.Context, actorID, actorNISN, actorRole, id string) (*StudentHabitJournal, error)
-	ValidateJournal(ctx context.Context, actorID, actorName, id string, req ValidateHabitJournalRequest) (*StudentHabitJournal, error)
-	GetMonitoring(ctx context.Context, authHeader string, filter MonitoringFilter) (*MonitoringResponse, error)
+	SaveMyJournal(ctx context.Context, authHeader, studentID, nisn, defaultName, defaultClass string, req SaveStudentHabitRequest) (*StudentHabitJournal, error)
+	GetByID(ctx context.Context, authHeader, actorID, actorNISN, actorRole, actorClassName, id string) (*StudentHabitJournal, error)
+	ValidateJournal(ctx context.Context, authHeader, actorID, actorName, actorRole, actorClassName, id string, req ValidateHabitJournalRequest) (*StudentHabitJournal, error)
+	GetMonitoring(ctx context.Context, authHeader, actorRole, actorClassName string, filter MonitoringFilter) (*MonitoringResponse, error)
 }

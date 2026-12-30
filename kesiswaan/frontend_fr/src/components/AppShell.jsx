@@ -195,12 +195,14 @@ export default function AppShell({ children, hideBackgroundDecor = false }) {
     setIsAccountOpen(false);
     if (typeof window !== 'undefined') {
       try {
-        const params = new URLSearchParams(window.location.search);
-        if (params.get('embed') === '1') {
-          sessionStorage.setItem('spenspra_embed_mode', '1');
-        }
         const inIframe = window.self !== window.top;
-        setIsEmbedded(inIframe || sessionStorage.getItem('spenspra_embed_mode') === '1');
+        if (inIframe) {
+          sessionStorage.setItem('spenspra_embed_mode', '1');
+          setIsEmbedded(true);
+        } else {
+          sessionStorage.removeItem('spenspra_embed_mode');
+          setIsEmbedded(false);
+        }
       } catch {
         setIsEmbedded(false);
       }
@@ -225,7 +227,10 @@ export default function AppShell({ children, hideBackgroundDecor = false }) {
     const postHeight = () => {
       const el = embedRootRef.current;
       if (!el) return;
-      const height = Math.ceil(Math.max(el.scrollHeight, el.getBoundingClientRect().height)) + 24;
+      const height =
+        Math.ceil(
+          Math.max(el.scrollHeight, el.getBoundingClientRect().height, document.body.scrollHeight || 0)
+        ) + 24;
       try {
         window.parent?.postMessage(
           { type: 'SPENSPRA_EMBED_HEIGHT', app: 'kesiswaan', height },
@@ -241,6 +246,7 @@ export default function AppShell({ children, hideBackgroundDecor = false }) {
     const resizeObserver = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(schedulePost) : null;
     if (resizeObserver && embedRootRef.current) {
       resizeObserver.observe(embedRootRef.current);
+      resizeObserver.observe(document.body);
     }
     const mutationObserver = typeof MutationObserver !== 'undefined' ? new MutationObserver(schedulePost) : null;
     if (mutationObserver && embedRootRef.current) {
@@ -249,6 +255,7 @@ export default function AppShell({ children, hideBackgroundDecor = false }) {
     window.addEventListener('resize', schedulePost);
     const t1 = setTimeout(schedulePost, 150);
     const t2 = setTimeout(schedulePost, 500);
+    const t3 = setTimeout(schedulePost, 1200);
     schedulePost();
 
     const handleEmbedMessage = (event) => {
@@ -265,6 +272,7 @@ export default function AppShell({ children, hideBackgroundDecor = false }) {
       if (rafId) cancelAnimationFrame(rafId);
       clearTimeout(t1);
       clearTimeout(t2);
+      clearTimeout(t3);
       resizeObserver?.disconnect();
       mutationObserver?.disconnect();
       window.removeEventListener('resize', schedulePost);

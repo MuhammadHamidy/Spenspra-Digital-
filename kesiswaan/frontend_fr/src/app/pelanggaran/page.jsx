@@ -65,8 +65,6 @@ function PelanggaranContent() {
     code: '',
     category_name: '',
     level: 'RINGAN',
-    default_points: 5,
-    description: '',
   });
 
   const [form, setForm] = useState({
@@ -104,15 +102,15 @@ function PelanggaranContent() {
       if (catRes?.success && Array.isArray(catRes.data)) {
         setCategories(catRes.data);
         if (catRes.data.length > 0) {
-          setForm((p) =>
-            p.category_id
-              ? p
-              : {
-                  ...p,
-                  category_id: catRes.data[0].id,
-                  points: String(catRes.data[0].default_points),
-                }
-          );
+          setForm((p) => {
+            if (p.category_id) return p;
+            const first = catRes.data[0];
+            return {
+              ...p,
+              category_id: first.id,
+              points: Number(first.default_points) > 0 ? String(first.default_points) : p.points,
+            };
+          });
         }
       }
       if (violRes?.success && Array.isArray(violRes.data)) setViolations(violRes.data);
@@ -158,8 +156,8 @@ function PelanggaranContent() {
         code: String(catForm.code || '').trim(),
         category_name: String(catForm.category_name || '').trim(),
         level: catForm.level || 'RINGAN',
-        default_points: Number(catForm.default_points || 0),
-        description: String(catForm.description || '').trim(),
+        default_points: 0,
+        description: '',
       };
       const res = await kesiswaanApi.createCategory(payload);
       if (res?.success) {
@@ -169,14 +167,14 @@ function PelanggaranContent() {
           setForm((p) => ({
             ...p,
             category_id: saved.id,
-            points: String(saved.default_points ?? ''),
+            points: Number(saved.default_points) > 0 ? String(saved.default_points) : p.points,
           }));
         }
         setBanner({
           type: 'success',
           message: `Jenis pelanggaran "${payload.category_name}" berhasil ditambahkan dan langsung dipilih.`,
         });
-        setCatForm({ code: '', category_name: '', level: 'RINGAN', default_points: 5, description: '' });
+        setCatForm({ code: '', category_name: '', level: 'RINGAN' });
         setIsCategoryModalOpen(false);
         await loadData();
       } else {
@@ -309,6 +307,10 @@ function PelanggaranContent() {
 
   const redThreshold = settings?.red_threshold || 100;
   const isToleranceReady = Boolean(settings?.is_configured);
+  const selectedCategory = useMemo(
+    () => categories.find((c) => c.id === form.category_id) || null,
+    [categories, form.category_id]
+  );
 
   return (
     <AppShell>
@@ -477,7 +479,7 @@ function PelanggaranContent() {
                   setForm((p) => ({
                     ...p,
                     category_id: e.target.value,
-                    points: found ? String(found.default_points) : p.points,
+                    points: found && Number(found.default_points) > 0 ? String(found.default_points) : p.points,
                   }));
                 }}
                 className="select"
@@ -487,7 +489,7 @@ function PelanggaranContent() {
                 </option>
                 {categories.map((c) => (
                   <option key={c.id} value={c.id}>
-                    [{c.level}] {c.category_name} ({c.default_points} pt)
+                    {c.category_name}
                   </option>
                 ))}
               </select>
@@ -501,12 +503,26 @@ function PelanggaranContent() {
             </div>
 
             <div className="field">
-              <label className="label" htmlFor="plg-poin">Bobot poin</label>
+              <span className="label">Kategori pelanggaran</span>
+              <div className="flex h-10 items-center rounded-[10px] border border-[var(--border)] bg-[var(--bg-page)] px-3">
+                {selectedCategory ? (
+                  <Badge tone={levelTone(selectedCategory.level)}>
+                    {VIOLATION_LEVELS.find((l) => l.code === selectedCategory.level)?.label || selectedCategory.level}
+                  </Badge>
+                ) : (
+                  <span className="text-xs text-[var(--text-muted)]">Otomatis sesuai jenis pelanggaran</span>
+                )}
+              </div>
+            </div>
+
+            <div className="field">
+              <label className="label required" htmlFor="plg-poin">Bobot poin</label>
               <input
                 id="plg-poin"
                 type="number"
                 min="0"
-                placeholder="Contoh: 10"
+                required
+                placeholder="Contoh: 5"
                 value={form.points}
                 onChange={(e) => setForm((p) => ({ ...p, points: e.target.value }))}
                 className="input"
@@ -552,7 +568,7 @@ function PelanggaranContent() {
               type="submit"
               variant="primary"
               loading={submitting}
-              disabled={!isToleranceReady || !selectedStudent || !form.category_id || submitting}
+              disabled={!isToleranceReady || !selectedStudent || !form.category_id || form.points === '' || submitting}
               startIcon={<Plus size={16} weight="duotone" />}
             >
               {submitting ? 'Menyimpan...' : 'Simpan Pelanggaran'}
@@ -673,7 +689,7 @@ function PelanggaranContent() {
                     />
                   </div>
                   <div className="field">
-                    <label className="label" htmlFor="plg-level">Tingkat</label>
+                    <label className="label" htmlFor="plg-level">Kategori pelanggaran</label>
                     <select
                       id="plg-level"
                       value={catForm.level}
@@ -684,29 +700,6 @@ function PelanggaranContent() {
                         <option key={l.code} value={l.code}>{l.label}</option>
                       ))}
                     </select>
-                  </div>
-                  <div className="field">
-                    <label className="label required" htmlFor="plg-bobot">Bobot poin</label>
-                    <input
-                      id="plg-bobot"
-                      type="number"
-                      min="0"
-                      required
-                      placeholder="Contoh: 10"
-                      value={catForm.default_points}
-                      onChange={(e) => setCatForm((p) => ({ ...p, default_points: e.target.value }))}
-                      className="input"
-                    />
-                  </div>
-                  <div className="field field-full">
-                    <label className="label" htmlFor="plg-kat-desc">Keterangan / deskripsi (opsional)</label>
-                    <textarea
-                      id="plg-kat-desc"
-                      placeholder="Rincian atau contoh pelanggaran..."
-                      value={catForm.description}
-                      onChange={(e) => setCatForm((p) => ({ ...p, description: e.target.value }))}
-                      className="textarea"
-                    />
                   </div>
                 </div>
               </div>

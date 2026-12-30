@@ -65,6 +65,7 @@ func (h *Handler) GetMyJournal(c *fiber.Ctx) error {
 	weekStart := queryStr(c, "week_start")
 	j, err := h.uc.GetMyJournal(
 		c.Context(),
+		strings.Clone(c.Get("Authorization")),
 		middleware.ActorID(c),
 		resolvedStudentNISN(c),
 		middleware.ActorName(c),
@@ -113,6 +114,7 @@ func (h *Handler) SaveMyJournal(c *fiber.Ctx) error {
 	}
 	j, err := h.uc.SaveMyJournal(
 		c.Context(),
+		strings.Clone(c.Get("Authorization")),
 		middleware.ActorID(c),
 		resolvedStudentNISN(c),
 		middleware.ActorName(c),
@@ -133,18 +135,30 @@ func (h *Handler) SaveMyJournal(c *fiber.Ctx) error {
 }
 
 func (h *Handler) GetMonitoring(c *fiber.Ctx) error {
-	res, err := h.uc.GetMonitoring(c.Context(), strings.Clone(c.Get("Authorization")), MonitoringFilter{
-		AcademicYear: queryStr(c, "academic_year"),
-		Semester:     queryStr(c, "semester"),
-		ClassName:    queryStr(c, "class_name"),
-		WeekStart:    queryStr(c, "week_start"),
-		Status:       queryStr(c, "status"),
-		Query:        queryStr(c, "q"),
-	})
+	res, err := h.uc.GetMonitoring(
+		c.Context(),
+		strings.Clone(c.Get("Authorization")),
+		middleware.ActorRole(c),
+		middleware.ActorClassName(c),
+		MonitoringFilter{
+			AcademicYear: queryStr(c, "academic_year"),
+			Semester:     queryStr(c, "semester"),
+			ClassName:    queryStr(c, "class_name"),
+			WeekStart:    queryStr(c, "week_start"),
+			DateFrom:     queryStr(c, "date_from"),
+			DateTo:       queryStr(c, "date_to"),
+			Status:       queryStr(c, "status"),
+			Query:        queryStr(c, "q"),
+		},
+	)
 	if err != nil {
-		return c.Status(http.StatusInternalServerError).JSON(fiber.Map{
+		status := http.StatusInternalServerError
+		if strings.Contains(strings.ToLower(err.Error()), "akses ditolak") {
+			status = http.StatusForbidden
+		}
+		return c.Status(status).JSON(fiber.Map{
 			"success": false,
-			"error":   fiber.Map{"code": "INTERNAL_ERROR", "message": err.Error()},
+			"error":   fiber.Map{"code": "FORBIDDEN", "message": err.Error()},
 		})
 	}
 	return c.Status(http.StatusOK).JSON(fiber.Map{
@@ -156,9 +170,11 @@ func (h *Handler) GetMonitoring(c *fiber.Ctx) error {
 func (h *Handler) GetByID(c *fiber.Ctx) error {
 	j, err := h.uc.GetByID(
 		c.Context(),
+		strings.Clone(c.Get("Authorization")),
 		middleware.ActorID(c),
 		resolvedStudentNISN(c),
 		middleware.ActorRole(c),
+		middleware.ActorClassName(c),
 		paramStr(c, "id"),
 	)
 	if err != nil {
@@ -190,15 +206,21 @@ func (h *Handler) ValidateJournal(c *fiber.Ctx) error {
 	}
 	j, err := h.uc.ValidateJournal(
 		c.Context(),
+		strings.Clone(c.Get("Authorization")),
 		middleware.ActorID(c),
 		middleware.ActorName(c),
+		middleware.ActorRole(c),
+		middleware.ActorClassName(c),
 		paramStr(c, "id"),
 		req,
 	)
 	if err != nil {
 		status := http.StatusBadRequest
-		if strings.Contains(strings.ToLower(err.Error()), "tidak ditemukan") {
+		low := strings.ToLower(err.Error())
+		if strings.Contains(low, "tidak ditemukan") {
 			status = http.StatusNotFound
+		} else if strings.Contains(low, "akses ditolak") {
+			status = http.StatusForbidden
 		}
 		return c.Status(status).JSON(fiber.Map{
 			"success": false,

@@ -85,6 +85,25 @@ function shiftWeekIso(weekStartIso, deltaWeeks) {
   return getMondayIso(toIsoDate(d));
 }
 
+function addDaysIso(isoStr, days) {
+  const d = new Date(`${isoStr}T00:00:00`);
+  if (Number.isNaN(d.getTime())) return toIsoDate(new Date());
+  d.setDate(d.getDate() + days);
+  return toIsoDate(d);
+}
+
+function formatRangeHeading(dateFrom, dateTo, weekOfMonth) {
+  if (!dateFrom && !dateTo) return '-';
+  const s = new Date(`${dateFrom}T00:00:00`);
+  const e = new Date(`${(dateTo || dateFrom)}T00:00:00`);
+  if (Number.isNaN(s.getTime()) || Number.isNaN(e.getTime())) return `${dateFrom} – ${dateTo}`;
+  const diffDays = Math.round((e - s) / 864e5);
+  if (diffDays === 6 && s.getDay() === 1) {
+    return formatWeekLabel(dateFrom, dateTo, weekOfMonth);
+  }
+  return `Rentang ${s.getDate()} ${SHORT_MONTHS[s.getMonth()]} ${s.getFullYear()} – ${e.getDate()} ${SHORT_MONTHS[e.getMonth()]} ${e.getFullYear()}`;
+}
+
 function formatWeekLabel(weekStartIso, weekEndIso, weekOfMonth) {
   if (!weekStartIso) return '-';
   const s = new Date(`${weekStartIso}T00:00:00`);
@@ -542,6 +561,15 @@ function StudentHabitView({ user, period }) {
               <span className="rounded-[10px] border border-[var(--border)] bg-[var(--primary-50)] px-3 py-2 text-sm font-semibold text-[var(--primary-900)]">
                 {formatWeekLabel(journal.week_start || weekStart, journal.week_end, journal.week_of_month)}
               </span>
+              <input
+                type="date"
+                className="input h-9 w-auto text-sm"
+                value={journal.week_start || weekStart}
+                onChange={(e) => {
+                  if (e.target.value) setWeekStart(getMondayIso(e.target.value));
+                }}
+                aria-label="Lompat ke minggu dari tanggal"
+              />
               <Button
                 type="button"
                 variant="secondary"
@@ -602,21 +630,23 @@ function StudentHabitView({ user, period }) {
               <label className="label" htmlFor="kb-nama">Nama Lengkap</label>
               <input
                 id="kb-nama"
-                className="input"
-                placeholder="Contoh: Budi Santoso"
-                value={journal.student_name || ''}
-                onChange={(e) => updateField({ student_name: e.target.value })}
+                className="input bg-[var(--bg-page)] text-[var(--text-body)] cursor-not-allowed"
+                value={journal.student_name || '-'}
+                readOnly
+                disabled
               />
+              <span className="hint">Otomatis dari data Admin (tidak dapat diubah).</span>
             </div>
             <div className="field">
               <label className="label" htmlFor="kb-kelas">Kelas</label>
               <input
                 id="kb-kelas"
-                className="input"
-                placeholder="Contoh: VIII-A"
-                value={journal.class_name || ''}
-                onChange={(e) => updateField({ class_name: e.target.value })}
+                className="input bg-[var(--bg-page)] text-[var(--text-body)] cursor-not-allowed"
+                value={journal.class_name || '-'}
+                readOnly
+                disabled
               />
+              <span className="hint">Otomatis dari data Admin (tidak dapat diubah).</span>
             </div>
             <div className="field">
               <label className="label" htmlFor="kb-absen">No. Absen</label>
@@ -632,21 +662,23 @@ function StudentHabitView({ user, period }) {
               <label className="label" htmlFor="kb-nisn">NISN</label>
               <input
                 id="kb-nisn"
-                className="input"
-                placeholder="Masukkan 10 digit NISN"
-                value={journal.student_nisn || ''}
-                onChange={(e) => updateField({ student_nisn: e.target.value })}
+                className="input bg-[var(--bg-page)] text-[var(--text-body)] cursor-not-allowed"
+                value={journal.student_nisn || '-'}
+                readOnly
+                disabled
               />
+              <span className="hint">Otomatis dari data Admin (tidak dapat diubah).</span>
             </div>
             <div className="field">
               <label className="label" htmlFor="kb-walas">Nama Wali Kelas</label>
               <input
                 id="kb-walas"
-                className="input"
-                placeholder="Nama wali kelas (otomatis terisi saat divalidasi)"
-                value={journal.homeroom_teacher_name || ''}
-                onChange={(e) => updateField({ homeroom_teacher_name: e.target.value })}
+                className="input bg-[var(--bg-page)] text-[var(--text-body)] cursor-not-allowed"
+                value={journal.homeroom_teacher_name || 'Belum ditetapkan oleh Admin'}
+                readOnly
+                disabled
               />
+              <span className="hint">Otomatis dari penetapan Wali Kelas oleh Admin.</span>
             </div>
             <div className="field">
               <label className="label" htmlFor="kb-ortu">Nama Orang Tua / Wali</label>
@@ -922,11 +954,13 @@ function StudentHabitView({ user, period }) {
   );
 }
 
-function StaffMonitoringView({ user, period }) {
-  const [weekStart, setWeekStart] = useState(() => getMondayIso());
+function StaffMonitoringView({ user, role, period }) {
+  const initialMon = getMondayIso();
+  const [dateFrom, setDateFrom] = useState(initialMon);
+  const [dateTo, setDateTo] = useState(() => addDaysIso(initialMon, 6));
   const [className, setClassName] = useState('');
-  const [walasScope, setWalasScope] = useState('');
-  const [classOptions, setClassOptions] = useState([]);
+  const [walasClasses, setWalasClasses] = useState([]);
+  const [checkingAccess, setCheckingAccess] = useState(true);
   const [statusFilter, setStatusFilter] = useState('');
   const [query, setQuery] = useState('');
   const [loadingMon, setLoadingMon] = useState(false);
@@ -967,51 +1001,60 @@ function StaffMonitoringView({ user, period }) {
 
   useEffect(() => {
     let active = true;
-    Promise.all([
-      kesiswaanApi.getMyPositions().catch(() => null),
-      kesiswaanApi.listSchoolPeople('SISWA').catch(() => []),
-      kesiswaanApi.listClasses().catch(() => null),
-    ]).then(([posRes, peopleRes, clsRes]) => {
-      if (!active) return;
-      const people = Array.isArray(peopleRes) ? peopleRes : [];
-      const fromPeople = people.map((p) => p?.class_name).filter(Boolean);
-      const clsList = Array.isArray(clsRes?.data) ? clsRes.data.map((c) => c?.name || c?.class_code).filter(Boolean) : [];
-      const merged = [...new Set([...fromPeople, ...clsList])].sort();
-      setClassOptions(merged);
-
-      const positions = Array.isArray(posRes?.data) ? posRes.data : [];
-      const walasPos = positions.find((p) => String(p?.position_code || '').toUpperCase() === 'WALI_KELAS');
-      const scope = String(walasPos?.scope || '').trim();
-      if (scope) {
-        setWalasScope(scope);
-        setClassName(scope);
-      } else if (merged.length > 0) {
-        setClassName(merged[0]);
-      }
-    });
+    setCheckingAccess(true);
+    kesiswaanApi
+      .getMyPositions()
+      .catch(() => null)
+      .then((posRes) => {
+        if (!active) return;
+        const positions = Array.isArray(posRes?.data) ? posRes.data : [];
+        const scopes = [
+          ...new Set(
+            positions
+              .filter((p) => String(p?.position_code || '').toUpperCase() === 'WALI_KELAS')
+              .map((p) => String(p?.scope_label || p?.scope || '').trim())
+              .filter(Boolean)
+          ),
+        ];
+        if (scopes.length === 0 && String(role || '').toUpperCase() === 'WALI_KELAS' && user?.class_name) {
+          scopes.push(String(user.class_name).trim());
+        }
+        setWalasClasses(scopes);
+        setClassName(scopes[0] || '');
+      })
+      .finally(() => {
+        if (active) setCheckingAccess(false);
+      });
     return () => {
       active = false;
     };
-  }, []);
+  }, [role, user]);
+
+  const walasScope = walasClasses[0] || '';
 
   const loadMonitoring = useCallback(async () => {
+    if (!className || walasClasses.length === 0) return;
     setLoadingMon(true);
     try {
       const res = await kesiswaanApi.getHabitMonitoring({
         academicYear: period.academicYear,
         semester: period.semester,
         className,
-        weekStart,
+        weekStart: dateFrom,
+        dateFrom,
+        dateTo,
         status: statusFilter,
         query,
       });
       if (res?.success && res.data) {
         setMonitoring(res.data);
+      } else if (res?.error?.message) {
+        setBanner({ type: 'error', message: res.error.message });
       }
     } finally {
       setLoadingMon(false);
     }
-  }, [period.academicYear, period.semester, className, weekStart, statusFilter, query]);
+  }, [period.academicYear, period.semester, className, walasClasses.length, dateFrom, dateTo, statusFilter, query]);
 
   useEffect(() => {
     loadMonitoring();
@@ -1070,6 +1113,32 @@ function StaffMonitoringView({ user, period }) {
 
   const sum = monitoring.summary || {};
 
+  if (checkingAccess) {
+    return <LoadingSkeleton label="Memeriksa akses Wali Kelas..." />;
+  }
+
+  if (walasClasses.length === 0) {
+    return (
+      <div className="page no-print">
+        <PageHeader
+          badge="Jurnal KAIH"
+          category="kebiasaan"
+          title="Monitoring Jurnal 7 Kebiasaan (KAIH)"
+          keyword="7 Kebiasaan"
+          subtitle="Akses monitoring Jurnal 7 Kebiasaan Anak Indonesia Hebat dikhususkan bagi Wali Kelas sesuai kelas perwaliannya."
+        />
+        <Panel title="Akses Khusus Wali Kelas" icon={<Warning size={20} weight="duotone" />}>
+          <Tile tone="warning" className="space-y-2">
+            <p className="list-title m-0">Akun ini belum ditetapkan sebagai Wali Kelas.</p>
+            <p className="list-meta m-0">
+              Menu monitoring Jurnal 7 Kebiasaan (KAIH) hanya muncul dan dapat diakses oleh guru atau admin yang memiliki jabatan aktif sebagai <strong>Wali Kelas</strong>, dan datanya hanya menampilkan siswa di kelas perwaliannya.
+            </p>
+          </Tile>
+        </Panel>
+      </div>
+    );
+  }
+
   return (
     <>
       <div className="page no-print">
@@ -1123,7 +1192,7 @@ function StaffMonitoringView({ user, period }) {
         </div>
 
         <Panel
-          title={`Daftar Siswa — ${formatWeekLabel(monitoring.week_start || weekStart, monitoring.week_end, monitoring.week_of_month)}`}
+          title={`Daftar Siswa — ${formatRangeHeading(dateFrom, dateTo, monitoring.week_of_month)}`}
           icon={<Sparkle size={20} weight="duotone" />}
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1132,23 +1201,55 @@ function StaffMonitoringView({ user, period }) {
                 type="button"
                 variant="secondary"
                 size="sm"
-                onClick={() => setWeekStart((ws) => shiftWeekIso(ws, -1))}
+                onClick={() => {
+                  const prevMon = shiftWeekIso(dateFrom, -1);
+                  setDateFrom(prevMon);
+                  setDateTo(addDaysIso(prevMon, 6));
+                }}
                 startIcon={<CaretLeft size={14} weight="bold" />}
               >
                 Minggu Lalu
               </Button>
-              <input
-                type="date"
-                className="input w-auto"
-                value={weekStart}
-                onChange={(e) => setWeekStart(getMondayIso(e.target.value))}
-                aria-label="Pilih tanggal minggu"
-              />
+              <label className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text-muted)]">
+                <span>Dari</span>
+                <input
+                  type="date"
+                  className="input w-auto h-10 text-sm"
+                  value={dateFrom}
+                  onChange={(e) => {
+                    const nextFrom = e.target.value;
+                    if (!nextFrom) return;
+                    setDateFrom(nextFrom);
+                    if (dateTo && nextFrom > dateTo) setDateTo(nextFrom);
+                  }}
+                  aria-label="Tanggal mulai"
+                />
+              </label>
+              <label className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text-muted)]">
+                <span>s/d</span>
+                <input
+                  type="date"
+                  className="input w-auto h-10 text-sm"
+                  value={dateTo}
+                  min={dateFrom || undefined}
+                  onChange={(e) => {
+                    const nextTo = e.target.value;
+                    if (!nextTo) return;
+                    setDateTo(nextTo);
+                    if (dateFrom && nextTo < dateFrom) setDateFrom(nextTo);
+                  }}
+                  aria-label="Tanggal akhir"
+                />
+              </label>
               <Button
                 type="button"
                 variant="secondary"
                 size="sm"
-                onClick={() => setWeekStart((ws) => shiftWeekIso(ws, 1))}
+                onClick={() => {
+                  const nextMon = shiftWeekIso(dateFrom, 1);
+                  setDateFrom(nextMon);
+                  setDateTo(addDaysIso(nextMon, 6));
+                }}
                 endIcon={<CaretRight size={14} weight="bold" />}
               >
                 Minggu Depan
@@ -1156,17 +1257,20 @@ function StaffMonitoringView({ user, period }) {
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <select
-                className="select w-auto min-w-[150px]"
-                value={className}
-                onChange={(e) => setClassName(e.target.value)}
-                aria-label="Filter kelas"
-              >
-                <option value="">Semua Kelas</option>
-                {classOptions.map((c) => (
-                  <option key={c} value={c}>{c}</option>
-                ))}
-              </select>
+              {walasClasses.length === 1 ? (
+                <Badge tone="success">Kelas {walasClasses[0]}</Badge>
+              ) : (
+                <select
+                  className="select w-auto min-w-[150px]"
+                  value={className}
+                  onChange={(e) => setClassName(e.target.value)}
+                  aria-label="Pilih kelas perwalian"
+                >
+                  {walasClasses.map((c) => (
+                    <option key={c} value={c}>Kelas {c}</option>
+                  ))}
+                </select>
+              )}
               <select
                 className="select w-auto min-w-[170px]"
                 value={statusFilter}
@@ -1515,7 +1619,7 @@ function KebiasaanContent() {
       {isSiswa ? (
         <StudentHabitView user={user} period={period} />
       ) : (
-        <StaffMonitoringView user={user} period={period} />
+        <StaffMonitoringView user={user} role={role} period={period} />
       )}
     </AppShell>
   );

@@ -62,10 +62,23 @@ func (c Course) ResolveJP(grade string) int {
 
 type SchoolPosition struct {
 	ID           string `json:"id"`
+	UserID       string `json:"user_id"`
+	PersonID     string `json:"person_id"`
+	UserName     string `json:"username"`
+	UserFullName string `json:"user_full_name"`
 	PositionCode string `json:"position_code"`
 	PositionName string `json:"position_name"`
+	ScopeLabel   string `json:"scope_label"`
 	Scope        string `json:"scope"`
 	AcademicYear string `json:"academic_year"`
+	IsActive     bool   `json:"is_active"`
+}
+
+func (p SchoolPosition) EffectiveScope() string {
+	if s := strings.TrimSpace(p.ScopeLabel); s != "" {
+		return s
+	}
+	return strings.TrimSpace(p.Scope)
 }
 
 type SchoolClass struct {
@@ -440,6 +453,83 @@ func (c *Client) ListMyPositions(ctx context.Context, authHeader string) ([]Scho
 		return nil, err
 	}
 	return env.Data, nil
+}
+
+func (c *Client) ListSchoolPositions(ctx context.Context, authHeader, positionCode string) ([]SchoolPosition, error) {
+	pc := strings.ToUpper(strings.TrimSpace(positionCode))
+	cacheKey := "positions:" + pc
+	if v, ok := c.getCache(cacheKey); ok {
+		return v.([]SchoolPosition), nil
+	}
+	u := c.ssoBaseURL + "/api/admin/positions"
+	if pc != "" {
+		u += "?position_code=" + url.QueryEscape(pc)
+	}
+	var env struct {
+		Success bool             `json:"success"`
+		Data    []SchoolPosition `json:"data"`
+	}
+	if err := c.doJSON(ctx, http.MethodGet, u, authHeader, nil, &env); err != nil {
+		return nil, err
+	}
+	if len(env.Data) > 0 {
+		c.setCache(cacheKey, env.Data, 45*time.Second)
+	}
+	return env.Data, nil
+}
+
+func (c *Client) FindHomeroomTeacherForClass(ctx context.Context, authHeader, className string) (string, string) {
+	variants := BuildClassVariants(className)
+	if len(variants) == 0 {
+		return "", ""
+	}
+	vSet := make(map[string]bool, len(variants))
+	for _, v := range variants {
+		vSet[strings.ToUpper(strings.TrimSpace(v))] = true
+	}
+
+	if positions, err := c.ListSchoolPositions(ctx, authHeader, "WALI_KELAS"); err == nil {
+		for _, pos := range positions {
+			if !pos.IsActive && strings.TrimSpace(pos.ID) != "" {
+				// allow records where IsActive wasn't set by checking scope match only if explicitly false? No, respect IsActive when present
+				continue
+			}
+			for _, sv := range BuildClassVariants(pos.EffectiveScope()) {
+				if vSet[strings.ToUpper(strings.TrimSpace(sv))] {
+					if name := strings.TrimSpace(pos.UserFullName); name != "" {
+						return strings.TrimSpace(pos.UserID), name
+					}
+				}
+			}
+		}
+	}
+
+	if classes, err := c.ListClasses(ctx, authHeader); err == nil {
+		for _, cls := range classes {
+			matched := false
+			for _, candidate := range []string{cls.Name, cls.Code, cls.ClassCode} {
+				for _, cv := range BuildClassVariants(candidate) {
+					if vSet[strings.ToUpper(strings.TrimSpace(cv))] {
+						matched = true
+						break
+					}
+				}
+				if matched {
+					break
+				}
+			}
+			if matched {
+				if hr := strings.TrimSpace(cls.Homeroom); hr != "" {
+					return strings.TrimSpace(cls.TeacherID), hr
+				}
+				if tn := strings.TrimSpace(cls.TeacherName); tn != "" {
+					return strings.TrimSpace(cls.TeacherID), tn
+				}
+			}
+		}
+	}
+
+	return "", ""
 }
 
 func (c *Client) ListClasses(ctx context.Context, authHeader string) ([]SchoolClass, error) {

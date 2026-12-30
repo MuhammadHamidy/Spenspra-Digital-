@@ -440,15 +440,6 @@ function TeacherPortalContent() {
       href: sikapUrl,
     },
     {
-      key: 'kebiasaan',
-      title: 'Jurnal 7 Kebiasaan',
-      description: 'Pantau pengisian 7 Kebiasaan Anak Indonesia Hebat per siswa, beri catatan pembinaan, dan bubuhkan TTD validasi Wali Kelas.',
-      icon: 'clipboard',
-      tone: 'primary',
-      ctaLabel: 'Monitoring 7 Kebiasaan',
-      href: kebiasaanUrl,
-    },
-    {
       key: 'pelanggaran',
       title: 'Catat Poin Pelanggaran',
       description: 'Laporkan pelanggaran tata tertib siswa beserta keterangan & hukuman untuk diproses Tim Ketertiban.',

@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   BookOpen,
   CalendarBlank,
@@ -18,6 +18,7 @@ import {
 import AppShell, { useKesiswaanAuth } from '@/components/AppShell';
 import { useRevealOnScroll } from '@/components/MotionPrimitives';
 import { Button, PageHeader, Panel, ServiceCard } from '@/components/ui';
+import { kesiswaanApi } from '@/lib/kesiswaanApi';
 import {
   buildSsoLoginUrl,
   canManagePlotting,
@@ -81,6 +82,35 @@ export default function KesiswaanHomePage() {
   const isSiswa = isStudentRole(role);
   const isKepsek = isPrincipalRole(role);
   const canBKPanel = canManagePlotting(role) && !isKepsek;
+  const [hasWaliKelasPosition, setHasWaliKelasPosition] = useState(false);
+
+  useEffect(() => {
+    if (!user || isSiswa) {
+      setHasWaliKelasPosition(false);
+      return;
+    }
+    let active = true;
+    kesiswaanApi
+      .getMyPositions()
+      .then((res) => {
+        if (!active) return;
+        const list = Array.isArray(res?.data) ? res.data : [];
+        const isWalas = list.some(
+          (p) =>
+            String(p?.position_code || '').toUpperCase() === 'WALI_KELAS' &&
+            String(p?.scope_label || p?.scope || '').trim() !== ''
+        );
+        setHasWaliKelasPosition(isWalas);
+      })
+      .catch(() => {
+        if (active) setHasWaliKelasPosition(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [user, isSiswa]);
+
+  const isWaliKelas = String(role || '').toUpperCase() === 'WALI_KELAS' || hasWaliKelasPosition;
   const canMonitorKurikulum = [
     'ADMIN',
     'WAKA_KURIKULUM',
@@ -93,17 +123,21 @@ export default function KesiswaanHomePage() {
   ].includes(String(role || '').toUpperCase());
 
   const kesiswaanCards = [
-    {
-      key: 'kebiasaan',
-      badge: 'Pembiasaan Karakter',
-      title: 'Jurnal 7 Kebiasaan',
-      description: 'Isi dan pantau pembiasaan 7 Kebiasaan Anak Indonesia Hebat lengkap dengan refleksi mingguan, TTD wali murid & validasi wali kelas.',
-      icon: 'clipboard',
-      tone: 'lavender',
-      href: '/kebiasaan',
-      ctaLabel: isSiswa ? 'Isi Jurnal Saya' : 'Monitoring Kelas',
-      guestLabel: 'Masuk untuk Mengakses',
-    },
+    ...(isSiswa || isWaliKelas
+      ? [
+          {
+            key: 'kebiasaan',
+            badge: 'Pembiasaan Karakter',
+            title: 'Jurnal 7 Kebiasaan',
+            description: 'Isi dan pantau pembiasaan 7 Kebiasaan Anak Indonesia Hebat lengkap dengan refleksi mingguan, TTD wali murid & validasi wali kelas.',
+            icon: 'clipboard',
+            tone: 'lavender',
+            href: '/kebiasaan',
+            ctaLabel: isSiswa ? 'Isi Jurnal Saya' : 'Monitoring Kelas',
+            guestLabel: 'Masuk untuk Mengakses',
+          },
+        ]
+      : []),
     {
       key: 'sikap',
       badge: 'Jurnal Sikap',

@@ -55,6 +55,23 @@ func (m *memRepo) ListByWeekAndClass(ctx context.Context, weekStart, className s
 	return out, nil
 }
 
+func (m *memRepo) ListByDateRangeAndClass(ctx context.Context, dateFrom, dateTo, className string) ([]kebiasaan.StudentHabitJournal, error) {
+	out := []kebiasaan.StudentHabitJournal{}
+	for _, j := range m.items {
+		if dateFrom != "" && j.WeekEnd < dateFrom {
+			continue
+		}
+		if dateTo != "" && j.WeekStart > dateTo {
+			continue
+		}
+		if className != "" && !strings.EqualFold(j.ClassName, className) {
+			continue
+		}
+		out = append(out, *j)
+	}
+	return out, nil
+}
+
 func (m *memRepo) Upsert(ctx context.Context, j *kebiasaan.StudentHabitJournal) error {
 	cp := *j
 	m.items[j.ID] = &cp
@@ -62,11 +79,35 @@ func (m *memRepo) Upsert(ctx context.Context, j *kebiasaan.StudentHabitJournal) 
 }
 
 type fakeSSO struct {
-	students []ssoclient.Person
+	students  []ssoclient.Person
+	positions []ssoclient.SchoolPosition
 }
 
 func (f *fakeSSO) ListStudentsByClass(ctx context.Context, authHeader, className string) ([]ssoclient.Person, error) {
 	return f.students, nil
+}
+
+func (f *fakeSSO) ListMyPositions(ctx context.Context, authHeader string) ([]ssoclient.SchoolPosition, error) {
+	return f.positions, nil
+}
+
+func (f *fakeSSO) FindStudent(ctx context.Context, authHeader, idOrNISNOrBarcode string) (*ssoclient.Person, error) {
+	for i := range f.students {
+		st := &f.students[i]
+		if strings.EqualFold(st.ID, idOrNISNOrBarcode) || strings.EqualFold(st.NISN, idOrNISNOrBarcode) {
+			return st, nil
+		}
+	}
+	return nil, nil
+}
+
+func (f *fakeSSO) FindHomeroomTeacherForClass(ctx context.Context, authHeader, className string) (string, string) {
+	for _, p := range f.positions {
+		if strings.EqualFold(p.PositionCode, "WALI_KELAS") && strings.EqualFold(p.EffectiveScope(), className) {
+			return p.UserID, p.UserFullName
+		}
+	}
+	return "", ""
 }
 
 func TestNormalizeWeekRange(t *testing.T) {
@@ -85,23 +126,31 @@ func TestSaveValidateAndPreserveTeacherSignature(t *testing.T) {
 			{ID: "stu-1", NISN: "001", FullName: "Budi Santoso", ClassName: "VIII-A"},
 			{ID: "stu-2", NISN: "002", FullName: "Ayu Lestari", ClassName: "VIII-A"},
 		},
+		positions: []ssoclient.SchoolPosition{
+			{ID: "pos-1", UserID: "guru-1", UserFullName: "Ibu Sari, S.Pd.", PositionCode: "WALI_KELAS", ScopeLabel: "VIII-A", IsActive: true},
+		},
 	}
 	uc := kebiasaan.NewUseCase(repo, sso)
 
 	const fakePNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
 
 	// 1. Invalid signature must be rejected
-	if _, err := uc.SaveMyJournal(ctx, "stu-1", "001", "Budi Santoso", "VIII-A", kebiasaan.SaveStudentHabitRequest{
+	if _, err := uc.SaveMyJournal(ctx, "", "stu-1", "001", "Budi Santoso", "VIII-A", kebiasaan.SaveStudentHabitRequest{
 		WeekStart:           "2026-12-30",
 		ParentSignatureData: "not-a-data-url",
 	}); err == nil {
 		t.Fatalf("expected invalid signature error")
 	}
 
-	// 2. Valid student save with 7 checked habits + parent signature => MENUNGGU_VALIDASI
-	saved, err := uc.SaveMyJournal(ctx, "stu-1", "001", "Budi Santoso", "VIII-A", kebiasaan.SaveStudentHabitRequest{
-		WeekStart:  "2026-12-30",
-		ParentName: "Pak Santoso",
+	// 2. Valid student save with spoofed identity => backend locks name, NISN, class, and homeroom teacher to Admin/SSO
+	saved, err := uc.SaveMyJournal(ctx, "", "stu-1", "001", "Budi Santoso", "VIII-A", kebiasaan.SaveStudentHabitRequest{
+		WeekStart:           "2026-12-30",
+		StudentName:         "NAMA PALSU",
+		StudentNISN:         "9999999999",
+		ClassName:           "IX-Z",
+		HomeroomTeacherName: "GURU PALSU",
+		AbsenNumber:         "12",
+		ParentName:          "Pak Santoso",
 		Habits: map[string]kebiasaan.HabitEntry{
 			"bangun_pagi": {Days: map[string]bool{"senin": true, "selasa": true, "rabu": true, "kamis": true, "jumat": true, "sabtu": true, "minggu": true}, Note: "05:00"},
 		},
@@ -112,6 +161,12 @@ func TestSaveValidateAndPreserveTeacherSignature(t *testing.T) {
 	if err != nil {
 		t.Fatalf("SaveMyJournal failed: %v", err)
 	}
+	if saved.StudentName != "Budi Santoso" || saved.StudentNISN != "001" || saved.ClassName != "VIII-A" || saved.HomeroomTeacherName != "Ibu Sari, S.Pd." {
+		t.Fatalf("expected authoritative Admin identity, got name=%q nisn=%q class=%q walas=%q", saved.StudentName, saved.StudentNISN, saved.ClassName, saved.HomeroomTeacherName)
+	}
+	if saved.AbsenNumber != "12" || saved.ParentName != "Pak Santoso" {
+		t.Fatalf("expected editable absen/parent saved, got absen=%q parent=%q", saved.AbsenNumber, saved.ParentName)
+	}
 	if saved.TotalChecked != 7 || saved.TotalPossible != 49 || saved.CompletionPct != 14 {
 		t.Fatalf("unexpected score: checked=%d possible=%d pct=%d", saved.TotalChecked, saved.TotalPossible, saved.CompletionPct)
 	}
@@ -119,8 +174,29 @@ func TestSaveValidateAndPreserveTeacherSignature(t *testing.T) {
 		t.Fatalf("expected MENUNGGU_VALIDASI with IsParentSigned=true, got status=%s signed=%v", saved.Status, saved.IsParentSigned)
 	}
 
-	// 3. Homeroom teacher validates with note and signature => TERVALIDASI
-	validated, err := uc.ValidateJournal(ctx, "guru-1", "Ibu Sari", saved.ID, kebiasaan.ValidateHabitJournalRequest{
+	// 3. Non-Wali-Kelas / wrong class must be denied
+	if _, err := uc.GetMonitoring(ctx, "", "GURU", "", kebiasaan.MonitoringFilter{
+		ClassName: "IX-B",
+		WeekStart: "2026-12-30",
+	}); err == nil {
+		t.Fatalf("expected error when Wali Kelas VIII-A requests class IX-B")
+	}
+	noWalasSSO := &fakeSSO{students: sso.students, positions: nil}
+	noWalasUC := kebiasaan.NewUseCase(repo, noWalasSSO)
+	if _, err := noWalasUC.GetMonitoring(ctx, "", "ADMIN", "", kebiasaan.MonitoringFilter{
+		ClassName: "VIII-A",
+		WeekStart: "2026-12-30",
+	}); err == nil {
+		t.Fatalf("expected error when non-Wali-Kelas accesses monitoring")
+	}
+	if _, err := noWalasUC.ValidateJournal(ctx, "", "admin-1", "Admin", "ADMIN", "", saved.ID, kebiasaan.ValidateHabitJournalRequest{
+		Validated: true,
+	}); err == nil {
+		t.Fatalf("expected error when non-Wali-Kelas validates journal")
+	}
+
+	// 4. Homeroom teacher validates with note and signature => TERVALIDASI
+	validated, err := uc.ValidateJournal(ctx, "", "guru-1", "Ibu Sari", "GURU", "", saved.ID, kebiasaan.ValidateHabitJournalRequest{
 		HomeroomTeacherName:  "Ibu Sari, S.Pd.",
 		TeacherNote:          "Pertahankan kebiasaan baik!",
 		TeacherSignatureData: fakePNG,
@@ -134,7 +210,7 @@ func TestSaveValidateAndPreserveTeacherSignature(t *testing.T) {
 	}
 
 	// 4. Subsequent student save must NOT erase teacher validation or signature
-	resaved, err := uc.SaveMyJournal(ctx, "stu-1", "001", "Budi Santoso", "VIII-A", kebiasaan.SaveStudentHabitRequest{
+	resaved, err := uc.SaveMyJournal(ctx, "", "stu-1", "001", "Budi Santoso", "VIII-A", kebiasaan.SaveStudentHabitRequest{
 		WeekStart:           "2026-12-30",
 		ParentName:          "Pak Santoso",
 		ReflectionFeeling:   "Senang sekali",
@@ -147,10 +223,11 @@ func TestSaveValidateAndPreserveTeacherSignature(t *testing.T) {
 		t.Fatalf("student save overwrote teacher validation: %+v", resaved)
 	}
 
-	// 5. Monitoring merges roster (stu-2 as BELUM_MENGISI) + summary counts
-	mon, err := uc.GetMonitoring(ctx, "", kebiasaan.MonitoringFilter{
+	// 5. Monitoring merges roster (stu-2 as BELUM_MENGISI) + supports date_from / date_to range
+	mon, err := uc.GetMonitoring(ctx, "", "GURU", "", kebiasaan.MonitoringFilter{
 		ClassName: "VIII-A",
-		WeekStart: "2026-12-30",
+		DateFrom:  "2026-12-28",
+		DateTo:    "2027-01-03",
 	})
 	if err != nil {
 		t.Fatalf("GetMonitoring failed: %v", err)

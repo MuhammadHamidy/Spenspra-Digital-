@@ -75,7 +75,6 @@ func (u *useCase) GetModuleCatalog() []domain.AdminModuleDefinition {
 			Category:    "Kesiswaan",
 			Tone:        "accent",
 			SubMenus: []domain.AdminSubMenuItem{
-				{Code: "kesiswaan_kebiasaan", Label: "Jurnal 7 Kebiasaan", Href: "/kebiasaan", TargetApp: "kesiswaan"},
 				{Code: "kesiswaan_tatib", Label: "Ketertiban & Poin Pelanggaran", Href: "/ketertiban", TargetApp: "kesiswaan"},
 				{Code: "kesiswaan_prestasi", Label: "Prestasi Siswa", Href: "/prestasi", TargetApp: "kesiswaan"},
 				{Code: "kesiswaan_ekskul", Label: "Ekstrakurikuler", Href: "/ekskul", TargetApp: "kesiswaan"},

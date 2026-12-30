@@ -714,12 +714,14 @@ export const kesiswaanApi = {
       body: JSON.stringify(payload),
     }),
 
-  getHabitMonitoring: async ({ academicYear = '', semester = '', className = '', weekStart = '', status = '', query = '' } = {}) => {
+  getHabitMonitoring: async ({ academicYear = '', semester = '', className = '', weekStart = '', dateFrom = '', dateTo = '', status = '', query = '' } = {}) => {
     const q = new URLSearchParams();
     if (academicYear) q.set('academic_year', academicYear);
     if (semester) q.set('semester', semester);
     if (className) q.set('class_name', className);
     if (weekStart) q.set('week_start', weekStart);
+    if (dateFrom) q.set('date_from', dateFrom);
+    if (dateTo) q.set('date_to', dateTo);
     if (status) q.set('status', status);
     if (query) q.set('q', query);
     const qs = q.toString();
