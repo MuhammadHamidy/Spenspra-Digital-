@@ -166,6 +166,151 @@ function statusMeta(status) {
   return { label: 'Draft', tone: 'primary' };
 }
 
+function evaluateAchievementTier(checked, possible = 49) {
+  const safePossible = Number(possible) > 0 ? Number(possible) : 49;
+  const safeChecked = Math.max(0, Number(checked) || 0);
+  const score49 = Math.round((safeChecked * 49) / safePossible);
+  const pct = Math.round((safeChecked * 100) / safePossible);
+  if (score49 >= 42) {
+    return {
+      code: 'SANGAT_BAIK',
+      label: 'Sangat Baik',
+      subtitle: 'Pertahankan konsistensi karakter hebat setiap minggu!',
+      tone: 'success',
+      accent: '#12714A',
+      softBg: '#E4F4EC',
+      borderColor: '#A8D9BD',
+      isRed: false,
+      score49,
+      pct,
+    };
+  }
+  if (score49 >= 32) {
+    return {
+      code: 'BAIK',
+      label: 'Baik',
+      subtitle: 'Kebiasaan sudah berjalan baik, terus tingkatkan konsistensi.',
+      tone: 'info',
+      accent: '#2F5D8C',
+      softBg: '#E4EFFA',
+      borderColor: '#B8D2E8',
+      isRed: false,
+      score49,
+      pct,
+    };
+  }
+  if (score49 >= 21) {
+    return {
+      code: 'CUKUP',
+      label: 'Cukup',
+      subtitle: 'Perlu penguatan pada beberapa kebiasaan yang masih terlewat.',
+      tone: 'warning',
+      accent: '#8F5300',
+      softBg: '#FCF3D6',
+      borderColor: '#F0D78D',
+      isRed: false,
+      score49,
+      pct,
+    };
+  }
+  return {
+    code: 'PERLU_PENDAMPINGAN',
+    label: 'Perlu Pendampingan',
+    subtitle: 'Diskusi dengan Orang Tua & Wali Kelas',
+    tone: 'danger',
+    accent: '#C4161C',
+    softBg: '#FFF5F6',
+    borderColor: '#E5AAB6',
+    isRed: true,
+    score49,
+    pct,
+  };
+}
+
+function getWeakHabits(journal) {
+  if (!journal?.habits) return [];
+  const weak = [];
+  for (const h of SEVEN_HABITS) {
+    const entry = journal.habits[h.key];
+    let done = 0;
+    for (const d of HABIT_DAYS) {
+      if (entry?.days?.[d.key]) done++;
+    }
+    if (done < 3) weak.push(h.title);
+  }
+  return weak.slice(0, 4);
+}
+
+function AchievementBannerCard({ title = 'PENCAPAIAN MINGGU INI', checked = 0, possible = 49, action = null }) {
+  const safePossible = Number(possible) > 0 ? Number(possible) : 49;
+  const safeChecked = Math.max(0, Math.round(Number(checked) || 0));
+  const tier = evaluateAchievementTier(safeChecked, safePossible);
+
+  return (
+    <div className="rounded-[12px] border border-[var(--border)] bg-white p-5 shadow-[var(--shadow-card)]">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+        <div className="flex items-center gap-4 min-w-0">
+          <div
+            className="flex h-[74px] w-[74px] shrink-0 flex-col items-center justify-center rounded-[14px] border"
+            style={{
+              backgroundColor: tier.softBg,
+              borderColor: tier.borderColor,
+              color: tier.accent,
+            }}
+          >
+            <span className="text-2xl font-extrabold leading-none tabular-nums">{safeChecked}</span>
+            <span className="mt-1 text-xs font-semibold opacity-80 tabular-nums">/ {safePossible}</span>
+          </div>
+          <div className="min-w-0 space-y-0.5">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)] truncate">
+              {title}
+            </div>
+            <div className="text-xl sm:text-2xl font-bold leading-tight" style={{ color: tier.accent }}>
+              {tier.label}
+            </div>
+            <p className="text-xs sm:text-sm text-[var(--text-body)] m-0">{tier.subtitle}</p>
+          </div>
+        </div>
+
+        <div className="w-full lg:w-[44%] space-y-2">
+          <div className="flex items-center justify-between gap-2 text-xs sm:text-sm font-semibold">
+            <span className="text-[var(--text-strong)]">Progres Centang Harian (✓)</span>
+            <span className="tabular-nums" style={{ color: tier.accent }}>{tier.pct}%</span>
+          </div>
+          <div className="h-3 w-full overflow-hidden rounded-full bg-[var(--primary-100)]">
+            <div
+              className="h-full rounded-full transition-all duration-300"
+              style={{
+                width: `${Math.min(100, tier.pct)}%`,
+                backgroundColor: tier.accent,
+              }}
+            />
+          </div>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-[var(--text-body)]">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2 w-2 rounded-full bg-[#12714A]" />
+              42–49 Sangat Baik
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2 w-2 rounded-full bg-[#2F5D8C]" />
+              32–41 Baik
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2 w-2 rounded-full bg-[#8F5300]" />
+              21–31 Cukup
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2 w-2 rounded-full bg-[#C4161C]" />
+              &lt;21 Pendampingan
+            </span>
+          </div>
+          {action && <div className="pt-1 flex justify-end">{action}</div>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function KebiasaanPrintSheet({ journal, academicYear, semester }) {
   if (!journal) return null;
   const habits = normalizeHabits(journal.habits);
@@ -228,7 +373,7 @@ function KebiasaanPrintSheet({ journal, academicYear, semester }) {
               <th key={d.key} style={{ width: 34, textAlign: 'center' }}>{d.short}</th>
             ))}
             <th style={{ width: 42, textAlign: 'center' }}>Jml</th>
-            <th style={{ textAlign: 'left' }}>Catatan / Waktu</th>
+            <th style={{ textAlign: 'left' }}>Catatan Kegiatan</th>
           </tr>
         </thead>
         <tbody>
@@ -625,7 +770,7 @@ function StudentHabitView({ user, period }) {
             </Badge>
           }
         >
-          <div className="form">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="field">
               <label className="label" htmlFor="kb-nama">Nama Lengkap</label>
               <input
@@ -696,27 +841,35 @@ function StudentHabitView({ user, period }) {
         <div className="stats-grid">
           <StatCard
             label="Progres ceklis mingguan"
-            value={`${stats.checked} / ${stats.possible}`}
+            value={stats.checked}
+            hint={`dari ${stats.possible} ceklis`}
             tone="primary"
             loading={loadingJournal}
             icon={<CheckCircle size={24} weight="duotone" />}
           />
           <StatCard
             label="Konsistensi minggu ini"
-            value={`${stats.pct}%`}
+            value={stats.pct}
+            hint="persen (%)"
             tone={stats.pct >= 80 ? 'success' : stats.pct >= 50 ? 'info' : 'warning'}
             loading={loadingJournal}
             icon={<Sparkle size={24} weight="duotone" />}
           />
           <StatCard
-            label="Status validasi"
-            value={journal.is_teacher_signed ? 'Selesai' : journal.is_parent_signed ? '1 / 2 TTD' : 'Belum TTD'}
-            hint={sMeta.label}
+            label="Status tanda tangan"
+            value={(journal.is_parent_signed ? 1 : 0) + (journal.is_teacher_signed ? 1 : 0)}
+            hint={`dari 2 TTD · ${sMeta.label}`}
             tone={sMeta.tone}
             loading={loadingJournal}
             icon={<PenNib size={24} weight="duotone" />}
           />
         </div>
+
+        <AchievementBannerCard
+          title="PENCAPAIAN MINGGU INI"
+          checked={stats.checked}
+          possible={stats.possible}
+        />
 
         {/* Pemantauan Harian */}
         <div ref={dailyRef}>
@@ -734,7 +887,7 @@ function StudentHabitView({ user, period }) {
                       <th key={day.key} className="text-center w-14">{day.short}</th>
                     ))}
                     <th className="text-center w-16">Total</th>
-                    <th className="min-w-[190px]">Catatan / Waktu</th>
+                    <th className="min-w-[210px]">Catatan Kegiatan</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -963,6 +1116,7 @@ function StaffMonitoringView({ user, role, period }) {
   const [checkingAccess, setCheckingAccess] = useState(true);
   const [statusFilter, setStatusFilter] = useState('');
   const [query, setQuery] = useState('');
+  const [selectedStudentFilter, setSelectedStudentFilter] = useState('');
   const [loadingMon, setLoadingMon] = useState(false);
   const [banner, setBanner] = useState(null);
   const [monitoring, setMonitoring] = useState({
@@ -1113,6 +1267,37 @@ function StaffMonitoringView({ user, role, period }) {
 
   const sum = monitoring.summary || {};
 
+  const dashboardStats = useMemo(() => {
+    const rows = Array.isArray(monitoring.rows) ? monitoring.rows : [];
+    const tierCounts = { SANGAT_BAIK: 0, BAIK: 0, CUKUP: 0, PERLU_PENDAMPINGAN: 0 };
+    let totalCheckedSum = 0;
+    let totalPossibleSum = 0;
+    for (const r of rows) {
+      const p = Number(r.total_possible) > 0 ? Number(r.total_possible) : 49;
+      const c = Math.max(0, Number(r.total_checked) || 0);
+      totalCheckedSum += c;
+      totalPossibleSum += p;
+      const tier = evaluateAchievementTier(c, p);
+      tierCounts[tier.code] = (tierCounts[tier.code] || 0) + 1;
+    }
+    const avgChecked49 =
+      totalPossibleSum > 0 ? Math.round((totalCheckedSum * 49) / totalPossibleSum) : 0;
+    const selectedRowObj = selectedStudentFilter
+      ? rows.find(
+          (r) =>
+            (r.student_sso_id && r.student_sso_id === selectedStudentFilter) ||
+            (r.student_nisn && r.student_nisn === selectedStudentFilter)
+        ) || null
+      : null;
+    const targetRows = selectedRowObj ? [selectedRowObj] : rows;
+    const redAttentionRows = targetRows.filter((r) => {
+      const p = Number(r.total_possible) > 0 ? Number(r.total_possible) : 49;
+      const c = Math.max(0, Number(r.total_checked) || 0);
+      return evaluateAchievementTier(c, p).isRed;
+    });
+    return { rows, tierCounts, avgChecked49, selectedRowObj, redAttentionRows };
+  }, [monitoring.rows, selectedStudentFilter]);
+
   if (checkingAccess) {
     return <LoadingSkeleton label="Memeriksa akses Wali Kelas..." />;
   }
@@ -1167,8 +1352,8 @@ function StaffMonitoringView({ user, role, period }) {
           />
           <StatCard
             label="Sudah mengisi"
-            value={`${Number(sum.filled_count || 0)} / ${Number(sum.total_students || 0)}`}
-            hint={`Rata-rata ${Number(sum.avg_completion_pct || 0)}%`}
+            value={Number(sum.filled_count || 0)}
+            hint={`dari ${Number(sum.total_students || 0)} siswa · Rata-rata ${Number(sum.avg_completion_pct || 0)}%`}
             tone="info"
             loading={loadingMon}
             icon={<ClipboardText size={24} weight="duotone" />}
@@ -1190,6 +1375,118 @@ function StaffMonitoringView({ user, role, period }) {
             icon={<CheckCircle size={24} weight="duotone" />}
           />
         </div>
+
+        {/* DASHBOARD 1: PENCAPAIAN MINGGUAN & FILTER NAMA SISWA */}
+        <Panel
+          title="Dashboard Pencapaian Mingguan Siswa"
+          icon={<Sparkle size={20} weight="duotone" />}
+          action={
+            <select
+              className="select w-full sm:w-auto min-w-[230px]"
+              value={selectedStudentFilter}
+              onChange={(e) => setSelectedStudentFilter(e.target.value)}
+              aria-label="Filter nama siswa untuk pencapaian"
+            >
+              <option value="">Semua Siswa (Rata-rata Kelas)</option>
+              {dashboardStats.rows.map((r) => {
+                const key = r.student_sso_id || r.student_nisn;
+                return (
+                  <option key={key} value={key}>
+                    {r.student_name}
+                  </option>
+                );
+              })}
+            </select>
+          }
+        >
+          {dashboardStats.selectedRowObj ? (
+            <AchievementBannerCard
+              title={`PENCAPAIAN MINGGU INI — ${dashboardStats.selectedRowObj.student_name}`}
+              checked={dashboardStats.selectedRowObj.total_checked || 0}
+              possible={dashboardStats.selectedRowObj.total_possible || 49}
+              action={
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => openDetailModal(dashboardStats.selectedRowObj)}
+                  startIcon={<Eye size={14} weight="duotone" />}
+                >
+                  {dashboardStats.selectedRowObj.journal ? 'Lihat & Validasi Jurnal' : 'Detail Siswa'}
+                </Button>
+              }
+            />
+          ) : (
+            <div className="space-y-3">
+              <AchievementBannerCard
+                title={`PENCAPAIAN RATA-RATA KELAS ${className}`}
+                checked={dashboardStats.avgChecked49}
+                possible={49}
+              />
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge tone="success">Sangat Baik: {dashboardStats.tierCounts.SANGAT_BAIK}</Badge>
+                <Badge tone="info">Baik: {dashboardStats.tierCounts.BAIK}</Badge>
+                <Badge tone="warning">Cukup: {dashboardStats.tierCounts.CUKUP}</Badge>
+                <Badge tone="danger">Perlu Pendampingan: {dashboardStats.tierCounts.PERLU_PENDAMPINGAN}</Badge>
+              </div>
+            </div>
+          )}
+
+          {dashboardStats.redAttentionRows.length > 0 && (
+            <div className="rounded-[12px] border border-[#E5AAB6] bg-[#FFF5F6] p-4 space-y-3">
+              <div className="flex items-start gap-2.5">
+                <Warning size={20} weight="fill" className="shrink-0 mt-0.5 text-[#C4161C]" />
+                <div className="min-w-0">
+                  <div className="text-sm font-bold text-[#C4161C]">
+                    Perlu Perhatian &amp; Pendampingan ({dashboardStats.redAttentionRows.length} siswa berstatus merah)
+                  </div>
+                  <p className="text-xs text-[#9B3547] m-0">
+                    Siswa di bawah ini memiliki pencapaian &lt; 21/49 (Perlu Pendampingan) dan disarankan untuk didiskusikan bersama Orang Tua &amp; Wali Kelas.
+                  </p>
+                </div>
+              </div>
+
+              <div className="max-h-60 overflow-y-auto space-y-2 pr-1">
+                {dashboardStats.redAttentionRows.map((row, i) => {
+                  const weak = getWeakHabits(row.journal);
+                  const desc = !row.journal
+                    ? 'Belum mengisi jurnal 7 kebiasaan pada periode ini.'
+                    : weak.length > 0
+                      ? `Perlu pendampingan pada: ${weak.join(', ')}.`
+                      : 'Konsistensi harian masih di bawah target (< 21/49).';
+                  return (
+                    <div
+                      key={row.student_sso_id || row.student_nisn || i}
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-[#E5AAB6] bg-white px-3.5 py-2.5"
+                    >
+                      <div className="min-w-0 flex-1 space-y-0.5">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-sm font-semibold text-[#1E1B3A]">{row.student_name}</span>
+                          <Badge tone="danger">
+                            {row.total_checked || 0}/{row.total_possible || 49} ({row.completion_pct || 0}%)
+                          </Badge>
+                          <Badge tone={!row.journal ? 'warning' : 'danger'}>
+                            {!row.journal ? 'Belum Mengisi' : 'Perlu Pendampingan'}
+                          </Badge>
+                        </div>
+                        <p className="text-xs text-[#5F5B78] m-0">{desc}</p>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => openDetailModal(row)}
+                        startIcon={<Eye size={14} weight="duotone" />}
+                      >
+                        {row.journal ? 'Lihat & Validasi' : 'Detail'}
+                      </Button>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </Panel>
 
         <Panel
           title={`Daftar Siswa — ${formatRangeHeading(dateFrom, dateTo, monitoring.week_of_month)}`}
@@ -1326,28 +1623,31 @@ function StaffMonitoringView({ user, role, period }) {
                           </div>
                         </td>
                         <td>
-                          <div className="space-y-1">
-                            <div className="flex items-center justify-between text-xs">
-                              <span className="font-semibold text-[var(--text-strong)]">
-                                {row.total_checked || 0} / {row.total_possible || 49}
-                              </span>
-                              <span className="text-[var(--text-muted)]">{row.completion_pct || 0}%</span>
-                            </div>
-                            <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--primary-100)]">
-                              <div
-                                className="h-full rounded-full transition-all"
-                                style={{
-                                  width: `${Math.min(100, row.completion_pct || 0)}%`,
-                                  backgroundColor:
-                                    row.completion_pct >= 80
-                                      ? '#12714A'
-                                      : row.completion_pct >= 50
-                                        ? '#5B4BA8'
-                                        : '#8F5300',
-                                }}
-                              />
-                            </div>
-                          </div>
+                          {(() => {
+                            const tier = evaluateAchievementTier(row.total_checked || 0, row.total_possible || 49);
+                            return (
+                              <div className="space-y-1.5">
+                                <div className="flex items-center justify-between gap-2 text-xs">
+                                  <span className="font-semibold text-[var(--text-strong)] tabular-nums">
+                                    {row.total_checked || 0} / {row.total_possible || 49}
+                                  </span>
+                                  <span className="font-semibold tabular-nums" style={{ color: tier.accent }}>
+                                    {tier.pct}%
+                                  </span>
+                                </div>
+                                <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--primary-100)]">
+                                  <div
+                                    className="h-full rounded-full transition-all"
+                                    style={{
+                                      width: `${Math.min(100, tier.pct)}%`,
+                                      backgroundColor: tier.accent,
+                                    }}
+                                  />
+                                </div>
+                                <Badge tone={tier.tone}>{tier.label}</Badge>
+                              </div>
+                            );
+                          })()}
                         </td>
                         <td>
                           <Badge tone={row.is_parent_signed ? 'success' : 'warning'}>
@@ -1441,7 +1741,7 @@ function StaffMonitoringView({ user, role, period }) {
                             {HABIT_DAYS.map((d) => (
                               <th key={d.key} className="text-center w-10">{d.short}</th>
                             ))}
-                            <th>Catatan</th>
+                            <th>Catatan Kegiatan</th>
                           </tr>
                         </thead>
                         <tbody>

@@ -203,7 +203,10 @@ func (u *useCase) GetMyJournal(ctx context.Context, authHeader, studentID, nisn,
 		if authClass != "" {
 			existing.ClassName = authClass
 		}
-		if authTeacherName != "" {
+		if !existing.IsTeacherSigned {
+			existing.HomeroomTeacherName = authTeacherName
+			existing.HomeroomTeacherID = authTeacherID
+		} else if authTeacherName != "" {
 			existing.HomeroomTeacherName = authTeacherName
 			if authTeacherID != "" {
 				existing.HomeroomTeacherID = authTeacherID
@@ -291,11 +294,13 @@ func (u *useCase) SaveMyJournal(ctx context.Context, authHeader, studentID, nisn
 		j.TeacherSignedByName = existing.TeacherSignedByName
 		j.TeacherSignedAt = existing.TeacherSignedAt
 		j.IsTeacherSigned = existing.IsTeacherSigned
-		if j.HomeroomTeacherID == "" {
-			j.HomeroomTeacherID = existing.HomeroomTeacherID
-		}
-		if j.HomeroomTeacherName == "" {
-			j.HomeroomTeacherName = existing.HomeroomTeacherName
+		if existing.IsTeacherSigned {
+			if j.HomeroomTeacherID == "" {
+				j.HomeroomTeacherID = existing.HomeroomTeacherID
+			}
+			if j.HomeroomTeacherName == "" {
+				j.HomeroomTeacherName = existing.HomeroomTeacherName
+			}
 		}
 		j.ParentSignatureData = existing.ParentSignatureData
 		j.ParentSignedAt = existing.ParentSignedAt

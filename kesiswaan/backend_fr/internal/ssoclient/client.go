@@ -478,6 +478,46 @@ func (c *Client) ListSchoolPositions(ctx context.Context, authHeader, positionCo
 	return env.Data, nil
 }
 
+type RaporTeacher struct {
+	ID        string `json:"id"`
+	FullName  string `json:"full_name"`
+	Name      string `json:"name"`
+	NIP       string `json:"nip"`
+	NimNip    string `json:"nim_nip"`
+	ClassName string `json:"class_name"`
+}
+
+func (c *Client) ListRaporTeachers(ctx context.Context, authHeader string) ([]RaporTeacher, error) {
+	if v, ok := c.getCache("rapor_teachers"); ok {
+		return v.([]RaporTeacher), nil
+	}
+	u := c.raporBaseURL + "/api/school/teachers"
+	var rawEnv struct {
+		Success bool            `json:"success"`
+		Data    json.RawMessage `json:"data"`
+	}
+	if err := c.doJSON(ctx, http.MethodGet, u, authHeader, nil, &rawEnv); err != nil {
+		return nil, err
+	}
+	if len(rawEnv.Data) == 0 {
+		return nil, nil
+	}
+	var list []RaporTeacher
+	if err := json.Unmarshal(rawEnv.Data, &list); err != nil {
+		var wrapped struct {
+			Teachers []RaporTeacher `json:"teachers"`
+		}
+		if wErr := json.Unmarshal(rawEnv.Data, &wrapped); wErr != nil {
+			return nil, err
+		}
+		list = wrapped.Teachers
+	}
+	if len(list) > 0 {
+		c.setCache("rapor_teachers", list, 45*time.Second)
+	}
+	return list, nil
+}
+
 func (c *Client) FindHomeroomTeacherForClass(ctx context.Context, authHeader, className string) (string, string) {
 	variants := BuildClassVariants(className)
 	if len(variants) == 0 {
@@ -488,10 +528,10 @@ func (c *Client) FindHomeroomTeacherForClass(ctx context.Context, authHeader, cl
 		vSet[strings.ToUpper(strings.TrimSpace(v))] = true
 	}
 
+	// Source 1: Authoritative SSO Struktur Jabatan (WALI_KELAS)
 	if positions, err := c.ListSchoolPositions(ctx, authHeader, "WALI_KELAS"); err == nil {
 		for _, pos := range positions {
-			if !pos.IsActive && strings.TrimSpace(pos.ID) != "" {
-				// allow records where IsActive wasn't set by checking scope match only if explicitly false? No, respect IsActive when present
+			if !pos.IsActive {
 				continue
 			}
 			for _, sv := range BuildClassVariants(pos.EffectiveScope()) {
@@ -504,6 +544,27 @@ func (c *Client) FindHomeroomTeacherForClass(ctx context.Context, authHeader, cl
 		}
 	}
 
+	// Source 2: Authoritative e-Rapor Penetapan Wali Kelas (/api/school/teachers)
+	if teachers, err := c.ListRaporTeachers(ctx, authHeader); err == nil {
+		for _, t := range teachers {
+			if strings.TrimSpace(t.ClassName) == "" {
+				continue
+			}
+			for _, tv := range BuildClassVariants(t.ClassName) {
+				if vSet[strings.ToUpper(strings.TrimSpace(tv))] {
+					name := strings.TrimSpace(t.FullName)
+					if name == "" {
+						name = strings.TrimSpace(t.Name)
+					}
+					if name != "" {
+						return strings.TrimSpace(t.ID), name
+					}
+				}
+			}
+		}
+	}
+
+	// Source 3: Explicit Homeroom field only (NEVER cls.TeacherName, which is a subject teacher!)
 	if classes, err := c.ListClasses(ctx, authHeader); err == nil {
 		for _, cls := range classes {
 			matched := false
@@ -521,9 +582,6 @@ func (c *Client) FindHomeroomTeacherForClass(ctx context.Context, authHeader, cl
 			if matched {
 				if hr := strings.TrimSpace(cls.Homeroom); hr != "" {
 					return strings.TrimSpace(cls.TeacherID), hr
-				}
-				if tn := strings.TrimSpace(cls.TeacherName); tn != "" {
-					return strings.TrimSpace(cls.TeacherID), tn
 				}
 			}
 		}
