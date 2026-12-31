@@ -128,3 +128,33 @@ func TestAdminMenusExcludeCbtAndPerpus(t *testing.T) {
 		}
 	}
 }
+
+func TestPustakawanPositionInCatalogAndAssignable(t *testing.T) {
+	repo := &stubAdminAccessRepo{}
+	uc := NewUseCase(repo)
+	ctx := context.Background()
+
+	found := false
+	for _, item := range uc.GetPositionCatalog() {
+		if item.Code == "PUSTAKAWAN" {
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Fatalf("expected PUSTAKAWAN in position catalog")
+	}
+
+	pos, err := uc.AssignSchoolPosition(ctx, "admin-1", domain.AssignPositionRequest{
+		UserID:       "guru-2",
+		UserFullName: "Siti Rahma, S.Pd.",
+		PositionCode: "PUSTAKAWAN",
+		AcademicYear: "2026/2027",
+	})
+	if err != nil {
+		t.Fatalf("assign PUSTAKAWAN failed: %v", err)
+	}
+	if pos.PositionCode != "PUSTAKAWAN" {
+		t.Fatalf("expected PUSTAKAWAN, got %s", pos.PositionCode)
+	}
+}

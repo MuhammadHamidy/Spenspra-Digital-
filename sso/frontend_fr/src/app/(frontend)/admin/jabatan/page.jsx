@@ -148,7 +148,10 @@ export default function AdminStrukturJabatanPage() {
       setSelectedUserId('');
       setSearchTeacher('');
       setTeacherDropdownOpen(false);
-      addToast('Jabatan sekolah berhasil ditetapkan.', 'success');
+      addToast(
+        'Jabatan sekolah berhasil ditetapkan. Jika pengguna sedang login, silakan keluar lalu masuk ulang agar hak akses terbaru aktif.',
+        'success'
+      );
       await loadData();
     } catch (err) {
       addToast(err?.message || 'Gagal menetapkan jabatan sekolah.', 'error');

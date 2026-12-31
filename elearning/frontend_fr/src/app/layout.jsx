@@ -4,6 +4,7 @@ import { cookies } from 'next/headers';
 import { AppRouterCacheProvider } from '@mui/material-nextjs/v15-appRouter';
 import ThemeRegistry from '@/theme/ThemeRegistry';
 import AppLayoutWrapper from '@/components/AppLayoutWrapper';
+import WebVitalsReporter from '@/components/WebVitalsReporter';
 
 export const metadata = {
   title: 'Spenspra Belajar | SMP Negeri 1 Prambon',
@@ -21,6 +22,7 @@ export default async function RootLayout({ children }) {
   return (
     <html lang="id">
       <body className="antialiased min-h-screen">
+        <WebVitalsReporter appName="elearning" />
         <AppRouterCacheProvider>
           <ThemeRegistry>
             <AppLayoutWrapper initialSidebarCollapsed={initialSidebarCollapsed}>

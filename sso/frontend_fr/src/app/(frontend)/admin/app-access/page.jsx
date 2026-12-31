@@ -56,7 +56,7 @@ const APPS = [
     tone: 'success',
     statusLabel: 'Rilis Aktif',
     roles: [
-      { code: 'PUSTAKAWAN', label: 'Pustakawan' },
+      { code: 'PUSTAKAWAN', label: 'Pustakawan (Khusus Non-Guru; Guru atur di Struktur Jabatan)' },
       { code: 'GURU', label: 'Guru (Peminjaman)' },
       { code: 'SISWA', label: 'Siswa (Riwayat & Pinjam)' },
     ],

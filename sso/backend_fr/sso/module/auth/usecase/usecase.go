@@ -274,6 +274,27 @@ func (u *useCase) Login(ctx context.Context, req domain.LoginRequest) (*domain.L
 		aud = []string{"sso"}
 	}
 
+	hasPerpusPos := false
+	for _, pos := range account.Positions {
+		p := strings.ToUpper(strings.TrimSpace(pos))
+		if p == "PUSTAKAWAN" || p == "KEPALA_PERPUSTAKAAN" {
+			hasPerpusPos = true
+			break
+		}
+	}
+	if hasPerpusPos && !strings.EqualFold(strings.TrimSpace(account.RoleName), "SISWA") {
+		hasPerpusAud := false
+		for _, a := range aud {
+			if a == "perpus" {
+				hasPerpusAud = true
+				break
+			}
+		}
+		if !hasPerpusAud {
+			aud = append(aud, "perpus")
+		}
+	}
+
 	expiresAt := time.Now().Add(7 * 24 * time.Hour)
 	claims := jwt.MapClaims{
 		"jti":       jti,
@@ -292,6 +313,7 @@ func (u *useCase) Login(ctx context.Context, req domain.LoginRequest) (*domain.L
 		"class_codes":  account.ClassCodes,
 		"class_ids":    account.ClassIds,
 		"class_name":   account.ClassName,
+		"positions":    account.Positions,
 		"exp":          expiresAt.Unix(),
 		"iat":          time.Now().Unix(),
 	}

@@ -229,6 +229,7 @@ function TeacherPortalContent() {
   const nilaiKomponenUrl = buildPortalAppUrl('rapor', '/penilaian/komponen', user);
   const waliKelasUrl = buildPortalAppUrl('rapor', '/wali-kelas', user);
   const perpusKaryaUrl = buildPortalAppUrl('perpus', '/karya-tulis', user);
+  const pustakawanUrl = buildPortalAppUrl('perpus', '/pustakawan', user);
   const cbtMonitorUasUrl = buildPortalAppUrl('elearning', '/guru/monitoring?channel=UAS', user);
   const cbtUhUrl = buildPortalAppUrl('elearning', '/guru/ujian?channel=BELAJAR', user);
   const cbtUtsUrl = buildPortalAppUrl('elearning', '/guru/ujian?channel=UTS', user);
@@ -308,6 +309,7 @@ function TeacherPortalContent() {
     ...(capabilities.isWakaKesiswaan ? [{ label: 'Waka Kesiswaan' }] : []),
     ...(capabilities.isGuruTatib ? [{ label: 'Tim Ketertiban' }] : []),
     ...(capabilities.isGuruBK ? [{ label: 'Guru BK' }] : []),
+    ...(capabilities.isPustakawan ? [{ label: 'Pustakawan' }] : []),
     ...(capabilities.isProctor ? [{ label: 'Proktor UAS/TKA' }] : []),
     ...(capabilities.isWaliKelas
       ? [
@@ -577,6 +579,19 @@ function TeacherPortalContent() {
           },
         ]
       : []),
+    ...(capabilities.isPustakawan
+      ? [
+          {
+            key: 'pos_pustakawan',
+            badge: 'Pustakawan',
+            title: 'Panel Pustakawan (e-Perpus)',
+            desc: 'Kelola katalog buku, sirkulasi peminjaman dan pengembalian, anggota, kunjungan, serta konten perpustakaan.',
+            cta: 'Buka Panel Pustakawan',
+            href: pustakawanUrl,
+            tone: 'success',
+          },
+        ]
+      : []),
     ...(capabilities.isUnifiedAdmin
       ? [
           {
@@ -601,6 +616,7 @@ function TeacherPortalContent() {
     pos_proktor: 'shield',
     pos_piket: 'calendar',
     pos_ekskul: 'trophy',
+    pos_pustakawan: 'library',
     pos_admin: 'dashboard',
   };
 

@@ -149,6 +149,9 @@ function parseJwtUser(token) {
       courseIds: parsed.course_ids || parsed.courseIds || [],
       classCodes: parsed.class_codes || parsed.classCodes || [],
       classIds: parsed.class_ids || parsed.classIds || [],
+      positions: Array.isArray(parsed.positions)
+        ? parsed.positions.map((p) => String(p).toUpperCase())
+        : [],
     };
   } catch {
     return null;

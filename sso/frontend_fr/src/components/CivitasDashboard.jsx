@@ -27,7 +27,12 @@ export default function CivitasDashboard() {
   const perpusBaseUrl = getDynamicAppUrl(process.env.NEXT_PUBLIC_PERPUS_URL, 'perpus');
   const belajarBaseUrl = getDynamicAppUrl(process.env.NEXT_PUBLIC_ELEARNING_URL, 'belajar');
 
-  const isLibrarian = role === 'ADMIN_PERPUS' || role === 'PUSTAKAWAN';
+  const hasPustakawanPos =
+    Array.isArray(user?.positions) &&
+    user.positions.some((p) =>
+      ['PUSTAKAWAN', 'KEPALA_PERPUSTAKAAN'].includes(String(p).toUpperCase())
+    );
+  const isLibrarian = role === 'ADMIN_PERPUS' || role === 'PUSTAKAWAN' || hasPustakawanPos;
   const isRaporAdmin = role === 'ADMIN_RAPOR';
 
   const getRaporLaunchUrl = (targetPath = '') => {
@@ -89,11 +94,12 @@ export default function CivitasDashboard() {
       id: user?.id || user?.person_id || 'user-1',
       username: user?.username || '',
       fullName: user?.fullName || user?.full_name || '',
-      roleName: isLibrarian ? 'ADMIN_PERPUS' : (isKepalaSekolah ? 'KEPALA_SEKOLAH' : (isSiswa ? 'SISWA' : 'GURU')),
+      roleName: isLibrarian ? 'PUSTAKAWAN' : (isKepalaSekolah ? 'KEPALA_SEKOLAH' : (isSiswa ? 'SISWA' : 'GURU')),
+      positions: Array.isArray(user?.positions) ? user.positions : [],
       nimNip: user?.nimNip || user?.nip || user?.nisn || '',
       nama: user?.fullName || user?.full_name || '',
-      peran: isLibrarian ? 'ADMIN_PERPUS' : (isSiswa ? 'SISWA' : 'GURU'),
-      kelas_atau_jabatan: isLibrarian ? 'Pustakawan / Guru' : (user?.className || user?.kelas || (isSiswa ? 'Peserta Didik' : 'Pendidik')),
+      peran: isLibrarian ? 'PUSTAKAWAN' : (isSiswa ? 'SISWA' : 'GURU'),
+      kelas_atau_jabatan: isLibrarian ? 'Pustakawan' : (user?.className || user?.kelas || (isSiswa ? 'Peserta Didik' : 'Pendidik')),
     };
     const encodedUser = typeof window !== 'undefined' ? btoa(unescape(encodeURIComponent(JSON.stringify(userPayload)))) : '';
     const redirectParam = destination ? `&redirect=${encodeURIComponent(destination)}` : '';

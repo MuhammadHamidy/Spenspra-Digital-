@@ -43,6 +43,7 @@ type Account struct {
 	CourseNames  []string  `json:"course_names,omitempty" gorm:"-"`
 	ClassIds     []string  `json:"class_ids,omitempty" gorm:"-"`
 	ClassCodes   []string  `json:"class_codes,omitempty" gorm:"-"`
+	Positions    []string  `json:"positions,omitempty" gorm:"-"`
 	HasFace      bool      `json:"has_face" gorm:"-"`
 	CreatedAt    time.Time `json:"created_at"`
 	UpdatedAt    time.Time `json:"updated_at"`

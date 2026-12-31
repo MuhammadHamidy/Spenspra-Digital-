@@ -122,6 +122,15 @@ function parseJwtUser(token) {
         roleName = 'SISWA';
       }
     }
+    const baseRole = roleName;
+    const positions = Array.isArray(parsed.positions)
+      ? parsed.positions.map((p) => String(p).toUpperCase())
+      : [];
+    const hasPustakawanPos =
+      positions.includes('PUSTAKAWAN') || positions.includes('KEPALA_PERPUSTAKAAN');
+    if (hasPustakawanPos && !['ADMIN', 'SUPER_ADMIN', 'SISWA'].includes(roleName)) {
+      roleName = 'PUSTAKAWAN';
+    }
     const fullName = parsed.full_name || parsed.fullName || parsed.name || parsed.username || '';
     const rawClass = parsed.class_name || parsed.className || parsed.kelas || '';
     const className = rawClass || (roleName === 'SISWA' ? 'Peserta Didik' : 'Civitas Spenspra');
@@ -139,6 +148,8 @@ function parseJwtUser(token) {
       roleName: roleName,
       role_name: roleName,
       peran: roleName,
+      baseRole: baseRole,
+      positions: positions,
       kelas_atau_jabatan: className,
       className: className,
       class_name: rawClass,

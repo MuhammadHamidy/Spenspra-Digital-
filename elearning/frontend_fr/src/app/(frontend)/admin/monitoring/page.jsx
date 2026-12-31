@@ -23,9 +23,14 @@ import {
   XCircle,
   WhatsappLogo,
 } from '@phosphor-icons/react';
+import dynamic from 'next/dynamic';
 import Modal from '@/components/Modal';
-import DigitalSignatureModal from '@/components/DigitalSignatureModal';
 import ConfirmModal from '@/components/ConfirmModal';
+
+const DigitalSignatureModal = dynamic(() => import('@/components/DigitalSignatureModal'), {
+  ssr: false,
+  loading: () => null,
+});
 import {
   Badge,
   Button,

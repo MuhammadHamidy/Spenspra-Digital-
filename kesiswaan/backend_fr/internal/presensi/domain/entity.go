@@ -2,12 +2,22 @@ package domain
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"sort"
 	"strings"
 	"time"
 )
+
+const (
+	MaxTeachingPhotos = 3
+)
+
+type TeachingPhotoItem struct {
+	Data    string `json:"data"`
+	TakenAt string `json:"taken_at,omitempty"`
+}
 
 const (
 	StatusHadir      = "HADIR"
@@ -606,7 +616,7 @@ func FormatPeriodLabel(start, end int) string {
 	return fmt.Sprintf("JP %d", start)
 }
 
-func ValidateTeachingPhotoDataURL(raw string) (string, error) {
+func validateSingleTeachingPhotoDataURL(raw string) (string, error) {
 	s := strings.TrimSpace(raw)
 	if s == "" {
 		return "", nil
@@ -621,6 +631,105 @@ func ValidateTeachingPhotoDataURL(raw string) (string, error) {
 		return "", errors.New("ukuran foto bukti mengajar terlalu besar (maksimal ~950KB)")
 	}
 	return s, nil
+}
+
+func ValidateTeachingPhotoDataURL(raw string) (string, error) {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return "", nil
+	}
+	if strings.HasPrefix(s, "[") {
+		var items []TeachingPhotoItem
+		if err := json.Unmarshal([]byte(s), &items); err != nil {
+			var strItems []string
+			if strErr := json.Unmarshal([]byte(s), &strItems); strErr != nil {
+				return "", errors.New("format daftar foto bukti mengajar tidak valid")
+			}
+			for _, v := range strItems {
+				items = append(items, TeachingPhotoItem{Data: v})
+			}
+		} else {
+			hasData := false
+			for _, it := range items {
+				if strings.TrimSpace(it.Data) != "" {
+					hasData = true
+					break
+				}
+			}
+			if !hasData && len(items) > 0 {
+				var strItems []string
+				if strErr := json.Unmarshal([]byte(s), &strItems); strErr == nil {
+					items = items[:0]
+					for _, v := range strItems {
+						items = append(items, TeachingPhotoItem{Data: v})
+					}
+				}
+			}
+		}
+
+		cleaned := make([]TeachingPhotoItem, 0, len(items))
+		for _, it := range items {
+			d, err := validateSingleTeachingPhotoDataURL(it.Data)
+			if err != nil {
+				return "", err
+			}
+			if d == "" {
+				continue
+			}
+			cleaned = append(cleaned, TeachingPhotoItem{
+				Data:    d,
+				TakenAt: strings.TrimSpace(it.TakenAt),
+			})
+		}
+		if len(cleaned) == 0 {
+			return "", nil
+		}
+		if len(cleaned) > MaxTeachingPhotos {
+			return "", fmt.Errorf("maksimal %d foto bukti mengajar per sesi pertemuan", MaxTeachingPhotos)
+		}
+		encoded, err := json.Marshal(cleaned)
+		if err != nil {
+			return "", errors.New("gagal memproses daftar foto bukti mengajar")
+		}
+		if len(encoded) > 2800000 {
+			return "", errors.New("total ukuran foto bukti mengajar terlalu besar")
+		}
+		return string(encoded), nil
+	}
+	return validateSingleTeachingPhotoDataURL(s)
+}
+
+func CountTeachingPhotos(raw string) int {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return 0
+	}
+	if strings.HasPrefix(s, "[") {
+		var items []TeachingPhotoItem
+		if err := json.Unmarshal([]byte(s), &items); err == nil {
+			cnt := 0
+			for _, it := range items {
+				if strings.TrimSpace(it.Data) != "" {
+					cnt++
+				}
+			}
+			if cnt > 0 {
+				return cnt
+			}
+		}
+		var strItems []string
+		if err := json.Unmarshal([]byte(s), &strItems); err == nil {
+			cnt := 0
+			for _, v := range strItems {
+				if strings.TrimSpace(v) != "" {
+					cnt++
+				}
+			}
+			return cnt
+		}
+		return 0
+	}
+	return 1
 }
 
 func NormalizeAttendanceStatus(raw string) (string, error) {

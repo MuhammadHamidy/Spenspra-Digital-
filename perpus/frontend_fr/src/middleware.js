@@ -61,6 +61,7 @@ export function middleware(request) {
   const isAuthenticated = Boolean(authToken || authUser);
 
   let userRole = '';
+  let userPositions = [];
   if (authToken) {
     try {
       const parts = authToken.split('.');
@@ -68,9 +69,18 @@ export function middleware(request) {
         const payloadJson = Buffer.from(parts[1], 'base64url').toString('utf8');
         const payload = JSON.parse(payloadJson);
         userRole = (payload.role || payload.role_name || payload.roleName || '').toUpperCase();
+        userPositions = Array.isArray(payload.positions)
+          ? payload.positions.map((p) => String(p).toUpperCase())
+          : [];
       }
     } catch {}
   }
+
+  const hasPustakawanPos =
+    userPositions.includes('PUSTAKAWAN') || userPositions.includes('KEPALA_PERPUSTAKAAN');
+  const isLibrarian =
+    ['PUSTAKAWAN', 'ADMIN_PERPUS', 'ADMIN', 'SUPER_ADMIN'].includes(userRole) ||
+    (hasPustakawanPos && userRole !== 'SISWA');
 
   // Rute publik perpustakaan (beranda katalog, bibliografi, bookmark, callback SSO, dan Layanan Mandiri/Kiosk)
   // dapat diakses umum tanpa harus login terlebih dahulu.
@@ -86,7 +96,7 @@ export function middleware(request) {
   // Rute /login kini dialihkan langsung ke SSO terpusat
   if (pathname === '/login') {
     if (isAuthenticated) {
-      const targetPath = userRole === 'SISWA' ? '/' : '/pustakawan';
+      const targetPath = isLibrarian ? '/pustakawan' : '/';
       return NextResponse.redirect(new URL(targetPath, publicOrigin));
     }
     return NextResponse.redirect(getSsoLoginUrl(request));
@@ -99,7 +109,7 @@ export function middleware(request) {
 
   // Jika sudah login di root ('/') dan role adalah pustakawan/admin -> alihkan ke dashboard pustakawan
   if (isAuthenticated && pathname === '/') {
-    if (userRole === 'PUSTAKAWAN' || userRole === 'ADMIN_PERPUS' || userRole === 'SUPER_ADMIN') {
+    if (isLibrarian) {
       return NextResponse.redirect(new URL('/pustakawan', publicOrigin));
     }
   }
@@ -123,17 +133,16 @@ export function middleware(request) {
 
   if (
     isReadingInsights &&
-    !['GURU', 'WALI_KELAS', 'PUSTAKAWAN', 'ADMIN', 'ADMIN_PERPUS', 'SUPER_ADMIN'].includes(userRole)
+    !isLibrarian &&
+    !['GURU', 'WALI_KELAS'].includes(userRole)
   ) {
     return NextResponse.redirect(new URL('/', publicOrigin));
   }
 
-  // Guru diizinkan mengakses /reading-insights untuk mengoreksi literasi/kuis kelasnya
+  // Guru tanpa jabatan Pustakawan hanya diizinkan mengakses /reading-insights
   if (
     userRole === 'GURU' &&
-    userRole !== 'PUSTAKAWAN' &&
-    userRole !== 'ADMIN_PERPUS' &&
-    userRole !== 'SUPER_ADMIN' &&
+    !isLibrarian &&
     isLibrarianAdminPath &&
     !isReadingInsights
   ) {

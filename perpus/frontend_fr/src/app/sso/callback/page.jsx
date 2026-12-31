@@ -70,6 +70,9 @@ function SSOCallbackContent() {
               nisn: jwtClaims.nisn || '',
               nimNip: jwtClaims.nip || jwtClaims.nim_nip || jwtClaims.nisn || '',
               className: jwtClaims.class_name || jwtClaims.className || '',
+              positions: Array.isArray(jwtClaims.positions)
+                ? jwtClaims.positions.map((p) => String(p).toUpperCase())
+                : [],
             };
           }
         } catch (jwtErr) {
@@ -102,6 +105,28 @@ function SSOCallbackContent() {
         if (!user.kelas_atau_jabatan)
           user.kelas_atau_jabatan = user.className || user.kelas || 'Peserta Didik';
 
+        const rawRoleUpper = (user.roleName || user.peran || user.role || '').toUpperCase();
+        const userPositions = Array.isArray(user.positions)
+          ? user.positions.map((p) => String(p).toUpperCase())
+          : [];
+        const hasPustakawanPos =
+          userPositions.includes('PUSTAKAWAN') ||
+          userPositions.includes('KEPALA_PERPUSTAKAAN');
+        if (hasPustakawanPos && !['ADMIN', 'SUPER_ADMIN', 'SISWA'].includes(rawRoleUpper)) {
+          user.baseRole = rawRoleUpper;
+          user.roleName = 'PUSTAKAWAN';
+          user.role = 'PUSTAKAWAN';
+          user.peran = 'PUSTAKAWAN';
+        }
+        user.positions = userPositions;
+        const roleUpper = (user.roleName || user.peran || user.role || '').toUpperCase();
+        const isLibrarian =
+          roleUpper === 'ADMIN' ||
+          roleUpper === 'ADMIN_PERPUS' ||
+          roleUpper === 'PUSTAKAWAN' ||
+          roleUpper === 'SUPER_ADMIN' ||
+          (hasPustakawanPos && roleUpper !== 'SISWA');
+
         tokenStorage.setUser(user);
 
         // Fallback cadangan di sessionStorage saja (Mode Session Only)
@@ -120,28 +145,18 @@ function SSOCallbackContent() {
             sessionStorage.setItem('spenspra_embed_mode', '1');
           } catch {}
         }
-        const roleUpper = (user.roleName || user.peran || user.role || '').toUpperCase();
-
         if (!destination || destination === '/sso/callback') {
-          if (
-            roleUpper === 'ADMIN' ||
-            roleUpper === 'ADMIN_PERPUS' ||
-            roleUpper === 'PUSTAKAWAN' ||
-            roleUpper === 'SUPER_ADMIN'
-          ) {
+          if (isLibrarian) {
             destination = '/pustakawan';
           } else {
             destination = '/';
           }
         }
 
-        // Siswa dan Guru (selain Admin Perpus/Pustakawan/Super Admin) diarahkan ke beranda utama
+        // Siswa dan Guru tanpa jabatan Pustakawan diarahkan ke beranda utama
         if (
-          (roleUpper === 'SISWA' || roleUpper === 'GURU') &&
-          roleUpper !== 'ADMIN' &&
-          roleUpper !== 'ADMIN_PERPUS' &&
-          roleUpper !== 'PUSTAKAWAN' &&
-          roleUpper !== 'SUPER_ADMIN' &&
+          (rawRoleUpper === 'SISWA' || roleUpper === 'GURU') &&
+          !isLibrarian &&
           destination.startsWith('/pustakawan')
         ) {
           destination = '/';

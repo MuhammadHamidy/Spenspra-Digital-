@@ -225,6 +225,12 @@ func (u *useCase) GetPositionCatalog() []domain.PositionCatalogItem {
 			Description: "Membantu pencatatan presensi kelas pengganti dan rekap kehadiran harian saat bertugas piket.",
 			Category:    "Layanan Harian",
 		},
+		{
+			Code:        "PUSTAKAWAN",
+			Label:       "Pustakawan",
+			Description: "Mengelola katalog koleksi buku, sirkulasi peminjaman dan pengembalian, anggota, kunjungan, serta konten e-Perpustakaan sambil mempertahankan akses mengajar jika berstatus guru.",
+			Category:    "Layanan Perpustakaan",
+		},
 	}
 }
 

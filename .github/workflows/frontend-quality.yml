@@ -1,0 +1,66 @@
+name: Frontend Quality & Performance CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '**/frontend_fr/**'
+      - 'scripts/frontend-audit.mjs'
+      - '.github/workflows/frontend-quality.yml'
+  pull_request:
+    paths:
+      - '**/frontend_fr/**'
+      - 'scripts/frontend-audit.mjs'
+      - '.github/workflows/frontend-quality.yml'
+
+jobs:
+  static-audit:
+    name: Static Performance & Code Audit
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Run frontend audit (strict)
+        run: node scripts/frontend-audit.mjs --strict
+
+  lint-and-test:
+    name: Lint & Test (${{ matrix.app }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [kesiswaan, sso, elearning, rapor, perpus]
+    defaults:
+      run:
+        working-directory: ${{ matrix.app }}/frontend_fr
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: ${{ matrix.app }}/frontend_fr/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Run ESLint (advisory for legacy warnings)
+        run: npm run lint
+        continue-on-error: true
+
+      - name: Run unit tests (if configured)
+        run: |
+          if node -e "const p=require('./package.json'); process.exit(p.scripts && p.scripts.test ? 0 : 1)"; then
+            npm test
+          else
+            echo "No test script configured for ${{ matrix.app }} — skipping."
+          fi

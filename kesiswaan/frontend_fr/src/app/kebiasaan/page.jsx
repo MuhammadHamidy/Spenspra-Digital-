@@ -25,9 +25,14 @@ import {
   X,
 } from '@phosphor-icons/react';
 import AppShell, { useKesiswaanAuth } from '@/components/AppShell';
+import dynamic from 'next/dynamic';
 import LoadingSkeleton from '@/components/LoadingSkeleton';
-import SignaturePad from '@/components/SignaturePad';
 import Toast from '@/components/Toast';
+
+const SignaturePad = dynamic(() => import('@/components/SignaturePad'), {
+  ssr: false,
+  loading: () => <div className="empty py-4 text-xs">Menyiapkan papan tanda tangan...</div>,
+});
 import { Badge, Button, PageHeader, Panel, StatCard, Tile } from '@/components/ui';
 import { HABIT_DAYS, SEVEN_HABITS, kesiswaanApi } from '@/lib/kesiswaanApi';
 import { buildSsoLoginUrl, isStudentRole } from '@/lib/tokenStorage';

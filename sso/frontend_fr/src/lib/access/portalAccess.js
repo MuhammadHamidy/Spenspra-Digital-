@@ -52,21 +52,27 @@ export function getTeacherCapabilities(user, access = null) {
     ? user?.classCodes || user?.class_codes || user?.classes
     : [];
 
-  const positions = Array.isArray(access?.positions) ? access.positions : [];
-  const positionCodes = new Set(
-    positions
+  const accessPositions = Array.isArray(access?.positions) ? access.positions : [];
+  const jwtPositionCodes = Array.isArray(user?.positions)
+    ? user.positions.map((p) => String(p || '').toUpperCase().trim()).filter(Boolean)
+    : [];
+  const positionCodes = new Set([
+    ...accessPositions
       .map((p) => String(p?.position_code || '').toUpperCase().trim())
-      .filter(Boolean)
-  );
+      .filter(Boolean),
+    ...jwtPositionCodes,
+  ]);
   const hasPos = (code) => positionCodes.has(code);
   const getPositionScope = (code) => {
-    const found = positions.find((p) => String(p?.position_code || '').toUpperCase().trim() === code);
+    const found = accessPositions.find(
+      (p) => String(p?.position_code || '').toUpperCase().trim() === code
+    );
     return String(found?.scope_label || '').trim();
   };
 
   return {
     role,
-    positions,
+    positions: accessPositions,
     positionCodes: [...positionCodes],
     getPositionScope,
     isProctor:
@@ -86,6 +92,11 @@ export function getTeacherCapabilities(user, access = null) {
     isKepalaSekolah: role === 'KEPALA_SEKOLAH' || role.includes('KEPALA') || hasPos('KEPALA_SEKOLAH'),
     isPembinaEkskul: hasPos('PEMBINA_EKSKUL'),
     isGuruPiket: hasPos('GURU_PIKET'),
+    isPustakawan:
+      role === 'PUSTAKAWAN' ||
+      role === 'ADMIN_PERPUS' ||
+      hasPos('PUSTAKAWAN') ||
+      hasPos('KEPALA_PERPUSTAKAAN'),
     isUnifiedAdmin: isUnifiedAdminUser(user, access),
     subjectCount: courseList.length,
     classCount: classList.length,

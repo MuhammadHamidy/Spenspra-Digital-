@@ -20,9 +20,14 @@ import {
   Users,
   WarningCircle,
 } from '@phosphor-icons/react';
+import dynamic from 'next/dynamic';
 import AttendanceBadge from '@/components/AttendanceBadge';
-import QRViewfinder from '@/components/QRViewfinder';
 import Modal from '@/components/Modal';
+
+const QRViewfinder = dynamic(() => import('@/components/QRViewfinder'), {
+  ssr: false,
+  loading: () => <div className="empty py-6 text-xs">Menyiapkan pemindai barcode...</div>,
+});
 import ConfirmModal from '@/components/ConfirmModal';
 import { Badge, Button, Panel, StatCard, Tile } from '@/components/ui';
 import { attendanceApi } from '@/lib/attendanceApi';

@@ -3,9 +3,14 @@
 import AppShell from '@/components/AppShell';
 import React, { useEffect, useState, useRef, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
+import dynamic from 'next/dynamic';
 import AttendanceBadge from '@/components/AttendanceBadge';
-import QRViewfinder from '@/components/QRViewfinder';
 import Modal from '@/components/Modal';
+
+const QRViewfinder = dynamic(() => import('@/components/QRViewfinder'), {
+  ssr: false,
+  loading: () => <div className="empty py-6 text-xs">Menyiapkan pemindai barcode...</div>,
+});
 import Toast from '@/components/Toast';
 import { Badge, Button, PageHeader, Panel, StatCard, Tile } from '@/components/ui';
 import {

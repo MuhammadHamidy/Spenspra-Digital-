@@ -21,9 +21,14 @@ import {
   WhatsappLogo,
 } from '@phosphor-icons/react';
 import { Badge, Button, PageHeader, Panel, StatCard, Tile } from '@/components/ui';
+import dynamic from 'next/dynamic';
 import Modal from '@/components/Modal';
-import DigitalSignatureModal from '@/components/rapor/DigitalSignatureModal';
 import ConfirmModal from '@/components/ConfirmModal';
+
+const DigitalSignatureModal = dynamic(() => import('@/components/rapor/DigitalSignatureModal'), {
+  ssr: false,
+  loading: () => null,
+});
 import { gradeApi } from '@/lib/rapor/gradeApi';
 import { deadlineApiAdapter } from '@/lib/rapor/deadlineApiAdapter';
 import { exportToExcelXml } from '@/lib/rapor/excelExport';

@@ -125,6 +125,32 @@ function computeDateRangeForMode(mode) {
   return { dateFrom: '', dateTo: '' };
 }
 
+function parseStudentTeachingPhotos(raw) {
+  if (!raw || typeof raw !== 'string') return [];
+  const trimmed = raw.trim();
+  if (!trimmed) return [];
+  if (trimmed.startsWith('[')) {
+    try {
+      const parsed = JSON.parse(trimmed);
+      if (Array.isArray(parsed)) {
+        return parsed
+          .map((item) => {
+            if (typeof item === 'string') return item.trim();
+            if (item && typeof item === 'object' && typeof item.data === 'string') {
+              return item.data.trim();
+            }
+            return '';
+          })
+          .filter((url) => url.startsWith('data:image/'));
+      }
+    } catch {
+      return [];
+    }
+    return [];
+  }
+  return trimmed.startsWith('data:image/') ? [trimmed] : [];
+}
+
 function diffDaysFromToday(dateStr, todayIso) {
   const p1 = String(todayIso || '').split('-').map(Number);
   const p2 = String(dateStr || '').split('-').map(Number);
@@ -1643,16 +1669,31 @@ function StudentPortalContent() {
                                 <strong>Catatan Pembelajaran:</strong> {item.topic_summary}
                               </p>
                             )}
-                            {item.teaching_photo_data && (
-                              <div className="pt-1">
-                                <p className="hint mb-1">Dokumentasi Mengajar:</p>
-                                <img
-                                  src={item.teaching_photo_data}
-                                  alt={`Dokumentasi mengajar ${item.subject_name || item.subject_code}`}
-                                  className="max-h-40 w-auto rounded-[10px] border border-[var(--border)] object-cover"
-                                />
-                              </div>
-                            )}
+                            {(() => {
+                              const photos = parseStudentTeachingPhotos(item.teaching_photo_data);
+                              if (photos.length === 0) return null;
+                              return (
+                                <div className="pt-1">
+                                  <p className="hint mb-1">
+                                    {photos.length > 1
+                                      ? `Dokumentasi Mengajar (${photos.length} Foto):`
+                                      : 'Dokumentasi Mengajar:'}
+                                  </p>
+                                  <div className="flex flex-wrap gap-2">
+                                    {photos.map((src, pIdx) => (
+                                      <img
+                                        key={`${item.journal_id || 'j'}-p-${pIdx}`}
+                                        src={src}
+                                        alt={`Dokumentasi mengajar ${item.subject_name || item.subject_code} (${pIdx + 1})`}
+                                        loading="lazy"
+                                        decoding="async"
+                                        className="max-h-40 w-auto rounded-[10px] border border-[var(--border)] object-cover"
+                                      />
+                                    ))}
+                                  </div>
+                                </div>
+                              );
+                            })()}
                             {item.reason_note && (
                               <p className="hint">
                                 Catatan Presensi: {item.reason_note}

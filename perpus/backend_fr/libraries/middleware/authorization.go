@@ -47,6 +47,49 @@ func normalizeSSORole(username, roleName string) string {
 	}
 }
 
+func extractStringSliceClaim(raw interface{}) []string {
+	switch v := raw.(type) {
+	case []string:
+		out := make([]string, 0, len(v))
+		for _, item := range v {
+			if s := strings.ToUpper(strings.TrimSpace(item)); s != "" {
+				out = append(out, s)
+			}
+		}
+		return out
+	case []interface{}:
+		out := make([]string, 0, len(v))
+		for _, item := range v {
+			if s, ok := item.(string); ok {
+				if up := strings.ToUpper(strings.TrimSpace(s)); up != "" {
+					out = append(out, up)
+				}
+			}
+		}
+		return out
+	default:
+		return nil
+	}
+}
+
+func hasLibrarianPosition(positions []string) bool {
+	for _, p := range positions {
+		up := strings.ToUpper(strings.TrimSpace(p))
+		if up == "PUSTAKAWAN" || up == "KEPALA_PERPUSTAKAAN" {
+			return true
+		}
+	}
+	return false
+}
+
+func normalizeSSORoleWithPositions(username, roleName string, positions []string) string {
+	base := normalizeSSORole(username, roleName)
+	if base != "ADMIN" && base != "SISWA" && hasLibrarianPosition(positions) {
+		return "PUSTAKAWAN"
+	}
+	return base
+}
+
 func (a *AuthorizationMiddleware) fetchPublicKeyFromSSO() *rsa.PublicKey {
 	ssoUrl := os.Getenv("SSO_API_URL")
 	if ssoUrl == "" {
@@ -204,11 +247,13 @@ func (a *AuthorizationMiddleware) Authenticate(scopes ...string) fiber.Handler {
 				roleName, _ := claims["role_name"].(string)
 				username, _ := claims["username"].(string)
 				fullName, _ := claims["full_name"].(string)
+				positions := extractStringSliceClaim(claims["positions"])
 
 				c.Locals(XUserIdKey, sub)
 				c.Locals(XTokenKey, token)
 				c.Locals(XExternalSubject, sub)
-				c.Locals("user_role", normalizeSSORole(username, roleName))
+				c.Locals("positions", positions)
+				c.Locals("user_role", normalizeSSORoleWithPositions(username, roleName, positions))
 				c.Locals("username", username)
 				c.Locals("full_name", fullName)
 				c.Locals("claims", claims)

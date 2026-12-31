@@ -22,9 +22,14 @@ import {
   WhatsappLogo,
   XCircle,
 } from '@phosphor-icons/react';
+import dynamic from 'next/dynamic';
 import Modal from '@/components/Modal';
-import DigitalSignatureModal from '@/components/DigitalSignatureModal';
 import ConfirmModal from '@/components/ConfirmModal';
+
+const DigitalSignatureModal = dynamic(() => import('@/components/DigitalSignatureModal'), {
+  ssr: false,
+  loading: () => null,
+});
 import { Badge, Button, PageHeader, Panel, StatCard, Tile } from '@/components/ui';
 import { gradeApi } from '@/lib/gradeApi';
 import { deadlineApiAdapter } from '@/lib/features/deadlines/infrastructure/deadlineApiAdapter';

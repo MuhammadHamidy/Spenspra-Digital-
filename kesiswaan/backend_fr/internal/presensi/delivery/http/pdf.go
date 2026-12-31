@@ -418,7 +418,9 @@ func drawLessonSection(b *jpdfBuilder, rows []LessonJournalPDFRow) {
 		if strings.EqualFold(j.Status, "CLOSED") {
 			statusLbl = "Selesai"
 		}
-		if strings.TrimSpace(j.TeachingPhotoData) != "" {
+		if photoCount := domain.CountTeachingPhotos(j.TeachingPhotoData); photoCount > 1 {
+			statusLbl += fmt.Sprintf("\n[%d Foto KBM]", photoCount)
+		} else if photoCount == 1 {
 			statusLbl += "\n[Foto KBM]"
 		}
 		teacher := j.RecordedByTeacherName

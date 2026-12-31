@@ -2,6 +2,7 @@ package usecase_test
 
 import (
 	"context"
+	"encoding/json"
 	"testing"
 
 	"github.com/spenspra/kesiswaan-be/internal/presensi/domain"
@@ -241,11 +242,59 @@ func TestValidateTeachingPhotoDataURL(t *testing.T) {
 	if out, err := domain.ValidateTeachingPhotoDataURL(""); err != nil || out != "" {
 		t.Fatalf("expected empty allowed, got %q %v", out, err)
 	}
+	if cnt := domain.CountTeachingPhotos(""); cnt != 0 {
+		t.Fatalf("expected count 0, got %d", cnt)
+	}
+
 	valid := "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD/"
 	if out, err := domain.ValidateTeachingPhotoDataURL(valid); err != nil || out != valid {
-		t.Fatalf("expected valid jpeg accepted, got %v", err)
+		t.Fatalf("expected valid legacy jpeg accepted, got %v", err)
+	}
+	if cnt := domain.CountTeachingPhotos(valid); cnt != 1 {
+		t.Fatalf("expected legacy count 1, got %d", cnt)
 	}
 	if _, err := domain.ValidateTeachingPhotoDataURL("https://example.com/photo.jpg"); err == nil {
 		t.Fatalf("expected non-data URL rejected")
+	}
+
+	// JSON array of 1 photo
+	oneArr, _ := json.Marshal([]domain.TeachingPhotoItem{{Data: valid, TakenAt: "2026-12-30T10:00:00Z"}})
+	outOne, err := domain.ValidateTeachingPhotoDataURL(string(oneArr))
+	if err != nil {
+		t.Fatalf("expected 1-photo array accepted, got %v", err)
+	}
+	if cnt := domain.CountTeachingPhotos(outOne); cnt != 1 {
+		t.Fatalf("expected count 1 for 1-photo array, got %d", cnt)
+	}
+
+	// JSON array of 3 photos
+	threeArr, _ := json.Marshal([]domain.TeachingPhotoItem{
+		{Data: valid, TakenAt: "2026-12-30T10:00:00Z"},
+		{Data: valid, TakenAt: "2026-12-30T10:05:00Z"},
+		{Data: valid, TakenAt: "2026-12-30T10:10:00Z"},
+	})
+	outThree, err := domain.ValidateTeachingPhotoDataURL(string(threeArr))
+	if err != nil {
+		t.Fatalf("expected 3-photo array accepted, got %v", err)
+	}
+	if cnt := domain.CountTeachingPhotos(outThree); cnt != 3 {
+		t.Fatalf("expected count 3 for 3-photo array, got %d", cnt)
+	}
+
+	// JSON array of 4 photos rejected
+	fourArr, _ := json.Marshal([]domain.TeachingPhotoItem{
+		{Data: valid}, {Data: valid}, {Data: valid}, {Data: valid},
+	})
+	if _, err := domain.ValidateTeachingPhotoDataURL(string(fourArr)); err == nil {
+		t.Fatalf("expected 4-photo array rejected")
+	}
+
+	// JSON array containing invalid URL rejected
+	badArr, _ := json.Marshal([]domain.TeachingPhotoItem{
+		{Data: valid},
+		{Data: "https://example.com/photo.jpg"},
+	})
+	if _, err := domain.ValidateTeachingPhotoDataURL(string(badArr)); err == nil {
+		t.Fatalf("expected invalid URL inside array rejected")
 	}
 }

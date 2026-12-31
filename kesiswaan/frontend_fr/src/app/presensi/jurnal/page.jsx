@@ -1,9 +1,14 @@
 'use client';
 
 import AppShell from '@/components/AppShell';
-import QRViewfinder from '@/components/QRViewfinder';
 import Toast from '@/components/Toast';
 import { Badge, Button } from '@/components/ui';
+import dynamic from 'next/dynamic';
+
+const QRViewfinder = dynamic(() => import('@/components/QRViewfinder'), {
+  ssr: false,
+  loading: () => <div className="empty py-6 text-xs">Menyiapkan pemindai barcode...</div>,
+});
 import {
   ArrowRight,
   ArrowsClockwise,
@@ -92,7 +97,57 @@ function formatJpWords(start, end) {
   return `Jam ke-${s}`;
 }
 
-function compressImageElementToJpegDataUrl(imgOrVideo, maxWidth = 960, quality = 0.72) {
+const MAX_TEACHING_PHOTOS = 3;
+
+function parseTeachingPhotos(raw, fallbackTakenAt = null) {
+  if (!raw || typeof raw !== 'string') return [];
+  const trimmed = raw.trim();
+  if (!trimmed) return [];
+  if (trimmed.startsWith('[')) {
+    try {
+      const parsed = JSON.parse(trimmed);
+      if (Array.isArray(parsed)) {
+        return parsed
+          .map((item, idx) => {
+            if (typeof item === 'string') {
+              return item.trim()
+                ? { id: `saved-${idx}-${item.length}`, data: item.trim(), taken_at: fallbackTakenAt || '' }
+                : null;
+            }
+            if (item && typeof item === 'object' && typeof item.data === 'string' && item.data.trim()) {
+              return {
+                id: `saved-${idx}-${item.data.length}`,
+                data: item.data.trim(),
+                taken_at: item.taken_at || fallbackTakenAt || '',
+              };
+            }
+            return null;
+          })
+          .filter(Boolean)
+          .slice(0, MAX_TEACHING_PHOTOS);
+      }
+    } catch {
+      return [];
+    }
+    return [];
+  }
+  if (trimmed.startsWith('data:image/')) {
+    return [{ id: `saved-0-${trimmed.length}`, data: trimmed, taken_at: fallbackTakenAt || '' }];
+  }
+  return [];
+}
+
+function serializeTeachingPhotos(photos) {
+  if (!Array.isArray(photos) || photos.length === 0) return '';
+  return JSON.stringify(
+    photos.slice(0, MAX_TEACHING_PHOTOS).map((p) => ({
+      data: p.data,
+      taken_at: p.taken_at || '',
+    }))
+  );
+}
+
+function compressImageElementToJpegDataUrl(imgOrVideo, maxWidth = 800, quality = 0.70) {
   const srcW = imgOrVideo.videoWidth || imgOrVideo.naturalWidth || imgOrVideo.width || 640;
   const srcH = imgOrVideo.videoHeight || imgOrVideo.naturalHeight || imgOrVideo.height || 480;
   const scale = srcW > maxWidth ? maxWidth / srcW : 1;
@@ -113,7 +168,7 @@ function compressFileToJpegDataUrl(file) {
       const img = new Image();
       img.onload = () => {
         try {
-          resolve(compressImageElementToJpegDataUrl(img, 960, 0.72));
+          resolve(compressImageElementToJpegDataUrl(img, 800, 0.70));
         } catch (err) {
           reject(err);
         }
@@ -256,13 +311,13 @@ function PresensiJurnalContent() {
   // Rentang JP & Foto Bukti Mengajar (saat KBM)
   const [sessionStartPeriod, setSessionStartPeriod] = useState(1);
   const [sessionEndPeriod, setSessionEndPeriod] = useState(1);
-  const [teachingPhotoData, setTeachingPhotoData] = useState('');
-  const [teachingPhotoTakenAt, setTeachingPhotoTakenAt] = useState(null);
+  const [teachingPhotos, setTeachingPhotos] = useState([]);
   const [clearTeachingPhoto, setClearTeachingPhoto] = useState(false);
   const [isCameraModalOpen, setIsCameraModalOpen] = useState(false);
   const [cameraError, setCameraError] = useState('');
   const [cameraFacingMode, setCameraFacingMode] = useState('environment');
-  const [isPhotoLightboxOpen, setIsPhotoLightboxOpen] = useState(false);
+  const [lightboxPhotoIndex, setLightboxPhotoIndex] = useState(null);
+  const [photoLimitAlert, setPhotoLimitAlert] = useState('');
   const videoRef = useRef(null);
   const streamRef = useRef(null);
   const fileInputRef = useRef(null);
@@ -1134,19 +1189,72 @@ function PresensiJurnalContent() {
     setCameraError('');
   }, [stopCameraStream]);
 
+  const showPhotoLimitWarning = useCallback((customMsg) => {
+    const msg =
+      customMsg ||
+      `Batas maksimal ${MAX_TEACHING_PHOTOS} foto bukti mengajar sudah tercapai. Hapus salah satu foto terlebih dahulu untuk menambah foto baru.`;
+    setPhotoLimitAlert(msg);
+    setBanner({ type: 'warning', message: msg });
+  }, []);
+
+  const handleOpenCameraForPhoto = () => {
+    if (teachingPhotos.length >= MAX_TEACHING_PHOTOS) {
+      showPhotoLimitWarning(
+        `Batas maksimal ${MAX_TEACHING_PHOTOS} foto bukti mengajar sudah tercapai. Hapus salah satu foto terlebih dahulu untuk mengambil foto baru.`
+      );
+      return;
+    }
+    setPhotoLimitAlert('');
+    startCameraModal(cameraFacingMode);
+  };
+
+  const handleTriggerPhotoUpload = () => {
+    if (teachingPhotos.length >= MAX_TEACHING_PHOTOS) {
+      showPhotoLimitWarning(
+        `Batas maksimal ${MAX_TEACHING_PHOTOS} foto bukti mengajar sudah tercapai. Hapus salah satu foto terlebih dahulu untuk mengunggah foto baru.`
+      );
+      return;
+    }
+    setPhotoLimitAlert('');
+    fileInputRef.current?.click();
+  };
+
   const handleCapturePhoto = () => {
     const video = videoRef.current;
     if (!video) return;
+    if (teachingPhotos.length >= MAX_TEACHING_PHOTOS) {
+      handleCloseCameraModal();
+      showPhotoLimitWarning(
+        `Batas maksimal ${MAX_TEACHING_PHOTOS} foto bukti mengajar sudah tercapai. Hapus salah satu foto terlebih dahulu untuk mengambil foto baru.`
+      );
+      return;
+    }
     try {
-      const dataUrl = compressImageElementToJpegDataUrl(video, 960, 0.72);
-      setTeachingPhotoData(dataUrl);
-      setTeachingPhotoTakenAt(new Date().toISOString());
+      const dataUrl = compressImageElementToJpegDataUrl(video, 800, 0.70);
+      const nextCount = teachingPhotos.length + 1;
+      const newPhoto = {
+        id: `photo-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        data: dataUrl,
+        taken_at: new Date().toISOString(),
+      };
+      setTeachingPhotos((prev) => [...prev, newPhoto].slice(0, MAX_TEACHING_PHOTOS));
       setClearTeachingPhoto(false);
       handleCloseCameraModal();
-      setBanner({
-        type: 'success',
-        message: 'Foto saat mengajar berhasil diambil. Klik "Simpan Presensi & Jurnal" untuk menyimpan.',
-      });
+      if (nextCount >= MAX_TEACHING_PHOTOS) {
+        setPhotoLimitAlert(
+          `Batas maksimal ${MAX_TEACHING_PHOTOS} foto bukti mengajar untuk sesi ini sudah tercapai.`
+        );
+        setBanner({
+          type: 'warning',
+          message: `Foto ke-${MAX_TEACHING_PHOTOS} berhasil diambil (batas maksimal ${MAX_TEACHING_PHOTOS} foto tercapai). Klik "Simpan Presensi & Jurnal" untuk menyimpan.`,
+        });
+      } else {
+        setPhotoLimitAlert('');
+        setBanner({
+          type: 'success',
+          message: `Foto ke-${nextCount} dari ${MAX_TEACHING_PHOTOS} berhasil diambil. Klik "Simpan Presensi & Jurnal" untuk menyimpan.`,
+        });
+      }
     } catch {
       setCameraError('Gagal mengambil gambar dari kamera. Silakan coba lagi.');
     }
@@ -1159,25 +1267,73 @@ function PresensiJurnalContent() {
   };
 
   const handlePhotoFileChange = async (e) => {
-    const file = e.target.files?.[0];
+    const files = Array.from(e.target.files || []);
     e.target.value = '';
-    if (!file) return;
-    if (!file.type.startsWith('image/')) {
+    if (files.length === 0) return;
+
+    const remaining = MAX_TEACHING_PHOTOS - teachingPhotos.length;
+    if (remaining <= 0) {
+      showPhotoLimitWarning(
+        `Batas maksimal ${MAX_TEACHING_PHOTOS} foto bukti mengajar sudah tercapai. Hapus salah satu foto terlebih dahulu untuk mengunggah foto baru.`
+      );
+      return;
+    }
+
+    const imageFiles = files.filter((f) => f.type && f.type.startsWith('image/'));
+    if (imageFiles.length === 0) {
       setBanner({ type: 'error', message: 'File harus berupa gambar (JPG, PNG, atau WebP).' });
       return;
     }
+
+    const exceeded = imageFiles.length > remaining;
+    const toProcess = imageFiles.slice(0, remaining);
+
     try {
-      const dataUrl = await compressFileToJpegDataUrl(file);
-      setTeachingPhotoData(dataUrl);
-      setTeachingPhotoTakenAt(new Date().toISOString());
-      setClearTeachingPhoto(false);
-      setBanner({
-        type: 'success',
-        message: 'Foto bukti mengajar siap disimpan. Klik "Simpan Presensi & Jurnal".',
-      });
+      const addedPhotos = [];
+      for (const file of toProcess) {
+        const dataUrl = await compressFileToJpegDataUrl(file);
+        addedPhotos.push({
+          id: `photo-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          data: dataUrl,
+          taken_at: new Date().toISOString(),
+        });
+      }
+      if (addedPhotos.length > 0) {
+        const nextTotal = Math.min(MAX_TEACHING_PHOTOS, teachingPhotos.length + addedPhotos.length);
+        setTeachingPhotos((prev) => [...prev, ...addedPhotos].slice(0, MAX_TEACHING_PHOTOS));
+        setClearTeachingPhoto(false);
+        if (exceeded) {
+          const msg = `Maksimal ${MAX_TEACHING_PHOTOS} foto bukti mengajar per sesi. Hanya ${addedPhotos.length} foto pertama yang dilampirkan.`;
+          setPhotoLimitAlert(msg);
+          setBanner({ type: 'warning', message: msg });
+        } else if (nextTotal >= MAX_TEACHING_PHOTOS) {
+          const msg = `Batas maksimal ${MAX_TEACHING_PHOTOS} foto bukti mengajar untuk sesi ini sudah tercapai.`;
+          setPhotoLimitAlert(msg);
+          setBanner({
+            type: 'warning',
+            message: `${addedPhotos.length} foto ditambahkan (${nextTotal}/${MAX_TEACHING_PHOTOS} — batas maksimal tercapai). Klik "Simpan Presensi & Jurnal" untuk menyimpan.`,
+          });
+        } else {
+          setPhotoLimitAlert('');
+          setBanner({
+            type: 'success',
+            message: `${addedPhotos.length} foto bukti mengajar ditambahkan (${nextTotal}/${MAX_TEACHING_PHOTOS}). Klik "Simpan Presensi & Jurnal".`,
+          });
+        }
+      }
     } catch (err) {
       setBanner({ type: 'error', message: err?.message || 'Gagal memproses foto.' });
     }
+  };
+
+  const handleRemoveTeachingPhoto = (photoId) => {
+    setTeachingPhotos((prev) => {
+      const next = prev.filter((p) => p.id !== photoId);
+      setClearTeachingPhoto(next.length === 0);
+      return next;
+    });
+    setPhotoLimitAlert('');
+    setLightboxPhotoIndex(null);
   };
 
   const applyJournalDetail = (detail) => {
@@ -1195,9 +1351,10 @@ function PresensiJurnalContent() {
     const endP = Number(j.end_period_number) > startP ? Number(j.end_period_number) : startP;
     setSessionStartPeriod(startP);
     setSessionEndPeriod(endP);
-    setTeachingPhotoData(j.teaching_photo_data || '');
-    setTeachingPhotoTakenAt(j.teaching_photo_taken_at || null);
+    setTeachingPhotos(parseTeachingPhotos(j.teaching_photo_data, j.teaching_photo_taken_at));
     setClearTeachingPhoto(false);
+    setPhotoLimitAlert('');
+    setLightboxPhotoIndex(null);
     setSelectedTps([]);
     setAttendanceRows(Array.isArray(detail.attendances) ? detail.attendances : []);
   };
@@ -1328,8 +1485,11 @@ function PresensiJurnalContent() {
         end_period_number: effectiveEndP,
         start_time: startSlot?.start_time || activeDetail.journal.start_time || '',
         end_time: endSlot?.end_time || activeDetail.journal.end_time || '',
-        teaching_photo_data: clearTeachingPhoto ? '' : teachingPhotoData || '',
-        clear_teaching_photo: clearTeachingPhoto,
+        teaching_photo_data:
+          clearTeachingPhoto || teachingPhotos.length === 0
+            ? ''
+            : serializeTeachingPhotos(teachingPhotos),
+        clear_teaching_photo: clearTeachingPhoto || teachingPhotos.length === 0,
         attendances: attendanceRows.map((r) => ({
           student_sso_id: r.student_sso_id,
           student_nisn: r.student_nisn,
@@ -2474,12 +2634,12 @@ function PresensiJurnalContent() {
                               Foto Bukti Mengajar (Saat KBM)
                             </h3>
                             <p className="text-xs text-[#5F5B78] m-0">
-                              Ambil foto langsung dari kamera kelas atau unggah dokumentasi saat mengajar.
+                              Ambil foto langsung dari kamera kelas atau unggah dokumentasi saat mengajar (maksimal {MAX_TEACHING_PHOTOS} foto per sesi).
                             </p>
                           </div>
                         </div>
-                        <Badge tone={!clearTeachingPhoto && teachingPhotoData ? 'success' : 'warning'}>
-                          {!clearTeachingPhoto && teachingPhotoData ? 'Foto Terlampir' : 'Belum Ada Foto'}
+                        <Badge tone={teachingPhotos.length > 0 ? 'success' : 'warning'}>
+                          {teachingPhotos.length} / {MAX_TEACHING_PHOTOS} Foto
                         </Badge>
                       </div>
 
@@ -2497,6 +2657,7 @@ function PresensiJurnalContent() {
                             ref={fileInputRef}
                             type="file"
                             accept="image/*"
+                            multiple
                             className="hidden"
                             onChange={handlePhotoFileChange}
                           />
@@ -2506,7 +2667,7 @@ function PresensiJurnalContent() {
                             size="sm"
                             className="h-10"
                             startIcon={<Camera size={16} weight="duotone" />}
-                            onClick={() => startCameraModal(cameraFacingMode)}
+                            onClick={handleOpenCameraForPhoto}
                           >
                             Ambil Foto Kamera
                           </Button>
@@ -2516,66 +2677,83 @@ function PresensiJurnalContent() {
                             size="sm"
                             className="h-10"
                             startIcon={<UploadSimple size={16} weight="duotone" />}
-                            onClick={() => fileInputRef.current?.click()}
+                            onClick={handleTriggerPhotoUpload}
                           >
                             Unggah Foto
                           </Button>
                         </div>
                       )}
 
-                      {!clearTeachingPhoto && teachingPhotoData && (
-                        <div className="flex flex-wrap items-start gap-3 rounded-[10px] border border-[#E3E1F0] bg-white p-3">
-                          <button
-                            type="button"
-                            onClick={() => setIsPhotoLightboxOpen(true)}
-                            className="group relative overflow-hidden rounded-[8px] border border-[#E3E1F0] cursor-pointer shrink-0"
-                            aria-label="Perbesar foto bukti mengajar"
-                          >
-                            <img
-                              src={teachingPhotoData}
-                              alt="Foto bukti mengajar di kelas"
-                              className="h-24 w-32 object-cover transition-transform group-hover:scale-105"
-                            />
-                            <span className="absolute inset-0 bg-[#1E1B3A]/0 group-hover:bg-[#1E1B3A]/30 flex items-center justify-center text-white transition-colors">
-                              <Eye size={18} weight="bold" className="opacity-0 group-hover:opacity-100" />
-                            </span>
-                          </button>
-                          <div className="flex-1 min-w-[180px] space-y-2">
-                            <div className="text-xs font-semibold text-[#1E1B3A]">
-                              Dokumentasi KBM Terlampir
-                            </div>
-                            <div className="text-xs text-[#5F5B78]">
-                              {teachingPhotoTakenAt
-                                ? `Diambil: ${formatDateTimeId(teachingPhotoTakenAt)}`
-                                : 'Tersimpan pada jurnal ini'}
-                            </div>
-                            <div className="flex flex-wrap gap-2">
-                              <Button
+                      {(photoLimitAlert || teachingPhotos.length >= MAX_TEACHING_PHOTOS) && (
+                        <div className="alert alert-warning text-xs" role="alert">
+                          <Info size={16} weight="duotone" className="shrink-0" aria-hidden="true" />
+                          <span>
+                            {photoLimitAlert ||
+                              `Batas maksimal ${MAX_TEACHING_PHOTOS} foto bukti mengajar sudah tercapai. Hapus salah satu foto jika ingin mengganti.`}
+                          </span>
+                        </div>
+                      )}
+
+                      {!clearTeachingPhoto && teachingPhotos.length > 0 && (
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                          {teachingPhotos.map((photo, idx) => (
+                            <div
+                              key={photo.id}
+                              className="flex flex-col rounded-[10px] border border-[#E3E1F0] bg-white overflow-hidden"
+                            >
+                              <button
                                 type="button"
-                                variant="ghost"
-                                size="sm"
-                                startIcon={<Eye size={14} weight="duotone" />}
-                                onClick={() => setIsPhotoLightboxOpen(true)}
+                                onClick={() => setLightboxPhotoIndex(idx)}
+                                className="group relative w-full h-32 bg-[#F3F2FC] cursor-pointer overflow-hidden border-0 p-0"
+                                aria-label={`Perbesar foto ${idx + 1}`}
                               >
-                                Lihat Penuh
-                              </Button>
-                              {!isReadOnlyRole && (
-                                <Button
-                                  type="button"
-                                  variant="danger"
-                                  size="sm"
-                                  startIcon={<Trash size={14} weight="duotone" />}
-                                  onClick={() => {
-                                    setTeachingPhotoData('');
-                                    setTeachingPhotoTakenAt(null);
-                                    setClearTeachingPhoto(true);
-                                  }}
-                                >
-                                  Hapus Foto
-                                </Button>
-                              )}
+                                <img
+                                  src={photo.data}
+                                  alt={`Foto bukti mengajar ${idx + 1}`}
+                                  loading="lazy"
+                                  decoding="async"
+                                  className="w-full h-full object-cover transition-transform group-hover:scale-105"
+                                />
+                                <span className="absolute inset-0 bg-[#1E1B3A]/0 group-hover:bg-[#1E1B3A]/30 flex items-center justify-center text-white transition-colors">
+                                  <Eye size={18} weight="bold" className="opacity-0 group-hover:opacity-100" />
+                                </span>
+                              </button>
+                              <div className="p-2.5 flex flex-col gap-2 flex-1">
+                                <div className="min-w-0">
+                                  <div className="text-xs font-bold text-[#1E1B3A]">
+                                    Foto {idx + 1}
+                                  </div>
+                                  <div className="text-xs text-[#5F5B78] truncate">
+                                    {photo.taken_at
+                                      ? formatDateTimeId(photo.taken_at)
+                                      : 'Tersimpan'}
+                                  </div>
+                                </div>
+                                <div className="flex flex-wrap gap-1.5 mt-auto">
+                                  <Button
+                                    type="button"
+                                    variant="secondary"
+                                    size="sm"
+                                    startIcon={<Eye size={13} weight="duotone" />}
+                                    onClick={() => setLightboxPhotoIndex(idx)}
+                                  >
+                                    Lihat
+                                  </Button>
+                                  {!isReadOnlyRole && (
+                                    <Button
+                                      type="button"
+                                      variant="danger"
+                                      size="sm"
+                                      startIcon={<Trash size={13} weight="duotone" />}
+                                      onClick={() => handleRemoveTeachingPhoto(photo.id)}
+                                    >
+                                      Hapus
+                                    </Button>
+                                  )}
+                                </div>
+                              </div>
                             </div>
-                          </div>
+                          ))}
                         </div>
                       )}
                     </div>
@@ -3845,34 +4023,81 @@ function PresensiJurnalContent() {
           document.body
         )}
 
-      {isPhotoLightboxOpen &&
-        teachingPhotoData &&
+      {lightboxPhotoIndex !== null &&
+        teachingPhotos[lightboxPhotoIndex] &&
         typeof document !== 'undefined' &&
-        createPortal(
-          <div className="modal-overlay" style={{ zIndex: 1200 }} onMouseDown={(e) => { if (e.target === e.currentTarget) setIsPhotoLightboxOpen(false); }}>
-            <div role="dialog" aria-modal="true" className="modal modal-lg">
-              <div className="modal-head">
-                <span>Foto Bukti Mengajar ({formatJpRange(sessionStartPeriod, sessionEndPeriod)})</span>
-                <Button type="button" variant="ghost" size="sm" className="btn-icon" aria-label="Tutup pratinjau" onClick={() => setIsPhotoLightboxOpen(false)}>
-                  <X size={16} weight="duotone" />
-                </Button>
+        (() => {
+          const activePhoto = teachingPhotos[lightboxPhotoIndex];
+          return createPortal(
+            <div
+              className="modal-overlay"
+              style={{ zIndex: 1200 }}
+              onMouseDown={(e) => {
+                if (e.target === e.currentTarget) setLightboxPhotoIndex(null);
+              }}
+            >
+              <div role="dialog" aria-modal="true" className="modal modal-lg">
+                <div className="modal-head">
+                  <span>
+                    Foto {lightboxPhotoIndex + 1} dari {teachingPhotos.length} ({formatJpRange(sessionStartPeriod, sessionEndPeriod)})
+                  </span>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="btn-icon"
+                    aria-label="Tutup pratinjau"
+                    onClick={() => setLightboxPhotoIndex(null)}
+                  >
+                    <X size={16} weight="duotone" />
+                  </Button>
+                </div>
+                <div className="modal-body space-y-2 text-center">
+                  <img
+                    src={activePhoto.data}
+                    alt={`Foto bukti mengajar ${lightboxPhotoIndex + 1} ukuran penuh`}
+                    className="max-h-[70vh] w-auto mx-auto rounded-[10px] border border-[#E3E1F0]"
+                  />
+                  {activePhoto.taken_at && (
+                    <p className="text-xs text-[#5F5B78] m-0">
+                      Diambil: {formatDateTimeId(activePhoto.taken_at)}
+                    </p>
+                  )}
+                </div>
+                <div className="modal-foot">
+                  {teachingPhotos.length > 1 && (
+                    <>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        disabled={lightboxPhotoIndex <= 0}
+                        onClick={() => setLightboxPhotoIndex((i) => Math.max(0, (i ?? 0) - 1))}
+                      >
+                        Sebelumnya
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        disabled={lightboxPhotoIndex >= teachingPhotos.length - 1}
+                        onClick={() =>
+                          setLightboxPhotoIndex((i) =>
+                            Math.min(teachingPhotos.length - 1, (i ?? 0) + 1)
+                          )
+                        }
+                      >
+                        Berikutnya
+                      </Button>
+                    </>
+                  )}
+                  <Button type="button" variant="primary" onClick={() => setLightboxPhotoIndex(null)}>
+                    Tutup
+                  </Button>
+                </div>
               </div>
-              <div className="modal-body space-y-2 text-center">
-                <img
-                  src={teachingPhotoData}
-                  alt="Foto bukti mengajar ukuran penuh"
-                  className="max-h-[70vh] w-auto mx-auto rounded-[10px] border border-[#E3E1F0]"
-                />
-                {teachingPhotoTakenAt && (
-                  <p className="text-xs text-[#5F5B78] m-0">
-                    Diambil: {formatDateTimeId(teachingPhotoTakenAt)}
-                  </p>
-                )}
-              </div>
-            </div>
-          </div>,
-          document.body
-        )}
+            </div>,
+            document.body
+          );
+        })()}
 
       {isQrScannerOpen &&
         typeof document !== 'undefined' &&

@@ -3,6 +3,7 @@ package postgresql
 import (
 	"context"
 	"errors"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -121,6 +122,8 @@ func (r *Repository) FindByUsername(ctx context.Context, username string) (*doma
 		classIDs, classCodes, _ := r.getTeacherClasses(ctx, account.Id)
 		account.ClassIds = classIDs
 		account.ClassCodes = classCodes
+
+		account.Positions = r.getActivePositionCodes(ctx, account.Id)
 	}
 
 	if account.InitialPassword != "" {
@@ -131,6 +134,37 @@ func (r *Repository) FindByUsername(ctx context.Context, username string) (*doma
 	r.syncClassNameFromSchoolPeople(ctx, &account)
 
 	return &account, nil
+}
+
+func (r *Repository) getActivePositionCodes(ctx context.Context, userID string) []string {
+	uid := strings.TrimSpace(userID)
+	if uid == "" {
+		return nil
+	}
+	var rows []string
+	err := r.db.WithContext(ctx).
+		Table("school_positions").
+		Select("DISTINCT UPPER(TRIM(position_code))").
+		Where("user_id = ? AND is_active = TRUE", uid).
+		Scan(&rows).Error
+	if err != nil || len(rows) == 0 {
+		return nil
+	}
+	seen := make(map[string]struct{}, len(rows))
+	out := make([]string, 0, len(rows))
+	for _, code := range rows {
+		c := strings.ToUpper(strings.TrimSpace(code))
+		if c == "" {
+			continue
+		}
+		if _, ok := seen[c]; ok {
+			continue
+		}
+		seen[c] = struct{}{}
+		out = append(out, c)
+	}
+	sort.Strings(out)
+	return out
 }
 
 func isLegacyAdminRole(role string) bool {
@@ -248,6 +282,8 @@ func (r *Repository) FindAccountByID(ctx context.Context, id string) (*domain.Ac
 		classIDs, classCodes, _ := r.getTeacherClasses(ctx, account.Id)
 		account.ClassIds = classIDs
 		account.ClassCodes = classCodes
+
+		account.Positions = r.getActivePositionCodes(ctx, account.Id)
 	}
 
 	if account.InitialPassword != "" {
