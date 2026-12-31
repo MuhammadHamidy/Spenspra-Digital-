@@ -20,6 +20,7 @@ export default function AppLayoutWrapper({ children }) {
   const isStudentPortalPage =
     pathname === '/' ||
     pathname.startsWith('/bibliografi') ||
+    pathname.startsWith('/karya-tulis') ||
     pathname.startsWith('/bookmark') ||
     pathname.startsWith('/peminjaman') ||
     pathname === '/absensi' ||

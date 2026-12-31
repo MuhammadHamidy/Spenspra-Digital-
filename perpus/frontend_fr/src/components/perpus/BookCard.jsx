@@ -1,13 +1,13 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { BookOpen, BookmarkSimple } from '@phosphor-icons/react';
 import { Badge } from '@/components/ui';
 
 /**
  * Kartu buku katalog perpustakaan:
- * - Cover image (aspect 3/4)
+ * - Cover image (aspect 3/4) dengan fallback placeholder saat kosong/gagal dimuat
  * - Judul dengan ellipsis
  * - Penulis
  * - Tombol bookmark (duotone)
@@ -19,12 +19,18 @@ export default function BookCard({
   onToggleBookmark,
   onClick,
 }) {
+  const coverUrl = book?.cover_url || book?.cover_image || book?.cover || '';
+  const [imgError, setImgError] = useState(false);
+
+  useEffect(() => {
+    setImgError(false);
+  }, [coverUrl]);
+
   if (!book) return null;
 
   const id = book.id || book.book_id || '';
   const title = book.judul || book.title || book.book_title || 'Judul Buku';
   const author = book.penulis || book.author || book.book_author || 'Penulis';
-  const coverUrl = book.cover_url || book.cover_image || book.cover || '';
 
   // Tersedia jika stok > 0 atau field tersedia/is_available adalah true
   const isAvailable =
@@ -60,13 +66,15 @@ export default function BookCard({
         href={`/bibliografi/${id}`}
         className="block relative w-full aspect-[3/4] rounded-[var(--radius-sm)] overflow-hidden bg-[var(--bg)] border border-[var(--border)] mb-3"
       >
-        {coverUrl ? (
+        {coverUrl && !imgError ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
             src={coverUrl}
             alt={title}
             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
             loading="lazy"
+            decoding="async"
+            onError={() => setImgError(true)}
           />
         ) : (
           <div className="w-full h-full flex flex-col items-center justify-center gap-1.5 bg-[var(--primary-soft)] text-[var(--primary)] p-3 text-center">

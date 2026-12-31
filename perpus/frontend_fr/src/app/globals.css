@@ -388,43 +388,15 @@ select:disabled {
   height: calc(100vh - 32px);
   flex: 0 0 var(--sidebar-w);
   overflow: hidden;
-  border: 0;
-  border-radius: 28px;
-  color: #fff;
-  background: var(--primary-700);
-  box-shadow: 0 24px 60px rgba(79, 67, 153, 0.18);
+  border: 1px solid var(--border, #e3e1f0);
+  border-radius: var(--radius-lg, 20px);
+  color: var(--text, #1e1b3a);
+  background: var(--surface, #ffffff);
+  box-shadow: var(--shadow-card, 0 8px 24px rgba(30, 27, 58, 0.06));
   transition:
     width var(--dur-slow) var(--ease-inout),
     flex-basis var(--dur-slow) var(--ease-inout),
     transform var(--dur-slow) var(--ease-out);
-}
-
-.app-sidebar .border-slate-200,
-.app-sidebar .border-slate-100 {
-  border-color: rgba(255, 255, 255, 0.13);
-}
-
-.app-sidebar .bg-white {
-  background-color: var(--primary-700);
-}
-
-.app-sidebar .text-slate-400 {
-  color: rgba(255, 255, 255, 0.58);
-}
-
-.app-sidebar .text-slate-500,
-.app-sidebar .text-slate-600 {
-  color: rgba(255, 255, 255, 0.76);
-}
-
-.app-sidebar .hover\:bg-slate-100:hover,
-.app-sidebar .hover\:bg-\[\#FAF9FD\]:hover {
-  color: #fff;
-  background-color: rgba(255, 255, 255, 0.1);
-}
-
-.app-sidebar .bg-\[\#4B3B78\] {
-  background-color: var(--primary-500);
 }
 
 .app-sidebar a,
@@ -442,17 +414,19 @@ select:disabled {
   min-height: 44px;
   align-items: center;
   justify-content: center;
-  border: 1px solid rgba(255, 255, 255, 0.18);
+  border: 1px solid var(--border, #e3e1f0);
   border-radius: var(--radius-full);
-  color: #fff;
-  background: rgba(255, 255, 255, 0.1);
+  color: var(--text-muted, #5f5b78);
+  background: var(--bg, #f3f2fc);
   transition:
     background-color var(--dur-fast) ease,
+    color var(--dur-fast) ease,
     transform var(--dur-fast) ease;
 }
 
 .app-sidebar .sidebar-toggle:hover {
-  background: rgba(255, 255, 255, 0.18);
+  background: var(--primary-soft, #edeaf9);
+  color: var(--primary, #5b4ba8);
 }
 
 .admin-shell.is-sidebar-collapsed .sidebar-brand {

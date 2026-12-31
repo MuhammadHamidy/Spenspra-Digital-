@@ -1,15 +1,23 @@
 import { httpClient } from '@/lib/common/httpClient';
 
 export const LITERARY_CATEGORIES = [
+  { code: 'PUISI', label: 'Puisi' },
+  { code: 'PANTUN', label: 'Pantun' },
   { code: 'CERPEN', label: 'Cerpen' },
-  { code: 'ESAI', label: 'Esai' },
+  { code: 'POSTER', label: 'Poster' },
   { code: 'ARTIKEL', label: 'Artikel' },
+  { code: 'ESAI', label: 'Esai' },
   { code: 'RESENSI', label: 'Resensi Buku' },
   { code: 'KARYA_ILMIAH', label: 'Karya Ilmiah' },
-  { code: 'POSTER', label: 'Poster' },
   { code: 'BUKU', label: 'Buku' },
   { code: 'KARYA_LAIN', label: 'Karya Lainnya' },
 ];
+
+export function getCategoryLabel(code) {
+  const key = String(code || '').toUpperCase().trim();
+  const found = LITERARY_CATEGORIES.find((c) => c.code === key);
+  return found ? found.label : key || 'Karya Lainnya';
+}
 
 export const CURATION_STATUS_META = {
   DRAFT: { label: 'Draft', badgeClass: 'bg-neutral-100 text-neutral-700 border-neutral-300' },

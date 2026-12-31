@@ -13,6 +13,8 @@ const (
 	StatusPublished       = "PUBLISHED"
 	StatusRejected        = "REJECTED"
 
+	CatPuisi       = "PUISI"
+	CatPantun      = "PANTUN"
 	CatCerpen      = "CERPEN"
 	CatEsai        = "ESAI"
 	CatArtikel     = "ARTIKEL"
@@ -123,6 +125,10 @@ type UseCase interface {
 
 func NormalizeCategory(v string) string {
 	switch strings.ToUpper(strings.TrimSpace(v)) {
+	case CatPuisi:
+		return CatPuisi
+	case CatPantun:
+		return CatPantun
 	case CatEsai:
 		return CatEsai
 	case CatArtikel:

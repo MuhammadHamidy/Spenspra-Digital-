@@ -10,12 +10,17 @@ import {
   Clock,
   Eye,
   FileText,
+  GraduationCap,
   ListChecks,
   MagnifyingGlass,
   PenNib,
   PencilSimple,
+  SignIn,
   Trash,
+  UploadSimple,
+  UserCircle,
   WarningCircle,
+  X,
 } from '@phosphor-icons/react';
 import Navbar from '@/components/perpus/home/Navbar';
 import PerpusFooterMain from '@/components/perpus/home/PerpusFooterMain';
@@ -28,6 +33,7 @@ import { redirectToSsoLogin } from '@/lib/features/beranda/ssoHelper';
 import {
   CURATION_STATUS_META,
   LITERARY_CATEGORIES,
+  getCategoryLabel,
   literaryWorksApi,
 } from '@/lib/features/library/api/literaryWorksApi';
 
@@ -39,6 +45,9 @@ const STATUS_TONE_MAP = {
   REJECTED: 'danger',
 };
 
+const MAX_POSTER_FILE_BYTES = 5 * 1024 * 1024;
+const MAX_POSTER_DIMENSION = 1080;
+
 function statusBadge(status) {
   const key = String(status || '').toUpperCase();
   const meta = CURATION_STATUS_META[key];
@@ -46,6 +55,63 @@ function statusBadge(status) {
     label: meta?.label || status || 'Draft',
     tone: STATUS_TONE_MAP[key] || 'primary',
   };
+}
+
+function isImageSource(url) {
+  const val = String(url || '').trim();
+  if (!val) return false;
+  if (/^data:image\/(png|jpe?g|webp|gif|avif);base64,/i.test(val)) return true;
+  const cleaned = val.split('#')[0].split('?')[0].toLowerCase();
+  return /\.(png|jpe?g|webp|gif|avif)$/.test(cleaned);
+}
+
+function isSafeExternalUrl(url) {
+  const val = String(url || '').trim();
+  if (!val) return false;
+  return /^https?:\/\//i.test(val) || (val.startsWith('/') && !val.startsWith('//'));
+}
+
+function compressPosterImage(file) {
+  return new Promise((resolve, reject) => {
+    if (!file || !String(file.type || '').startsWith('image/')) {
+      reject(new Error('Pilih file gambar berformat JPG, PNG, atau WebP.'));
+      return;
+    }
+    if (file.size > MAX_POSTER_FILE_BYTES) {
+      reject(new Error('Ukuran gambar poster maksimal 5 MB.'));
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Gagal membaca file gambar.'));
+    reader.onload = () => {
+      const img = new window.Image();
+      img.onerror = () => reject(new Error('File gambar tidak valid.'));
+      img.onload = () => {
+        const scale = Math.min(1, MAX_POSTER_DIMENSION / Math.max(img.width, img.height, 1));
+        const targetW = Math.max(1, Math.round(img.width * scale));
+        const targetH = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = targetW;
+        canvas.height = targetH;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          reject(new Error('Browser tidak mendukung pemrosesan gambar.'));
+          return;
+        }
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, targetW, targetH);
+        ctx.drawImage(img, 0, 0, targetW, targetH);
+        let dataUrl = canvas.toDataURL('image/jpeg', 0.78);
+        if (dataUrl.length > 450000) {
+          dataUrl = canvas.toDataURL('image/jpeg', 0.6);
+        }
+        resolve(dataUrl);
+      };
+      img.src = String(reader.result || '');
+    };
+    reader.readAsDataURL(file);
+  });
 }
 
 export default function KaryaTulisPage() {
@@ -70,9 +136,10 @@ export default function KaryaTulisPage() {
   const [deletingWorkId, setDeletingWorkId] = useState('');
 
   const [editingId, setEditingId] = useState('');
+  const [posterUploading, setPosterUploading] = useState(false);
   const [workForm, setWorkForm] = useState({
     title: '',
-    category: 'CERPEN',
+    category: 'PUISI',
     synopsis: '',
     content_text: '',
     file_url: '',
@@ -142,6 +209,22 @@ export default function KaryaTulisPage() {
     }
   };
 
+  const handlePosterFileChange = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setBanner(null);
+    setPosterUploading(true);
+    try {
+      const dataUrl = await compressPosterImage(file);
+      setWorkForm((p) => ({ ...p, file_url: dataUrl }));
+    } catch (err) {
+      setBanner({ type: 'error', message: err?.message || 'Gagal memproses gambar poster.' });
+    } finally {
+      setPosterUploading(false);
+    }
+  };
+
   const handleSubmitWork = async (e) => {
     e.preventDefault();
     if (!user) {
@@ -149,6 +232,14 @@ export default function KaryaTulisPage() {
       return;
     }
     setBanner(null);
+
+    if (!String(workForm.content_text || '').trim() && !String(workForm.file_url || '').trim()) {
+      setBanner({
+        type: 'error',
+        message: 'Isi karya atau unggah poster/tautan dokumen wajib diisi minimal salah satu.',
+      });
+      return;
+    }
 
     if (editingId) {
       const res = await literaryWorksApi.update(editingId, {
@@ -160,7 +251,7 @@ export default function KaryaTulisPage() {
         submit: !workForm.save_as_draft,
       });
       if (res?.success) {
-        setBanner({ type: 'success', message: 'Karya tulis diperbarui dan dikirim ke antrean kurasi Guru/Pustakawan.' });
+        setBanner({ type: 'success', message: 'Karya diperbarui dan dikirim ke antrean kurasi.' });
         setEditingId('');
         setWorkForm((p) => ({ ...p, title: '', synopsis: '', content_text: '', file_url: '', save_as_draft: false }));
         await loadData();
@@ -176,7 +267,9 @@ export default function KaryaTulisPage() {
         type: 'success',
         message: workForm.save_as_draft
           ? 'Draft karya disimpan.'
-          : 'Karya tulis berhasil diunggah! Status saat ini Menunggu Kurasi (PENDING_CURATION).',
+          : workForm.publish_now && canCurate
+            ? 'Karya berhasil diterbitkan ke Galeri Karya Siswa.'
+            : 'Karya berhasil diunggah dan menunggu kurasi.',
       });
       setWorkForm((p) => ({
         ...p,
@@ -190,7 +283,7 @@ export default function KaryaTulisPage() {
       }));
       await loadData();
     } else {
-      setBanner({ type: 'error', message: res?.error?.message || res?.message || 'Gagal menyimpan karya tulis.' });
+      setBanner({ type: 'error', message: res?.error?.message || res?.message || 'Gagal menyimpan karya.' });
     }
   };
 
@@ -243,11 +336,11 @@ export default function KaryaTulisPage() {
 
         <main className="page">
           <PageHeader
-            badge="Literasi Sekolah · e-Perpus Spenspra"
+            badge="Galeri Literasi · e-Perpus Spenspra"
             category="akademik"
-            title="Galeri Karya Tulis & Panel Kurasi Guru / Pustakawan"
-            keyword="Karya Tulis"
-            subtitle="Setiap cerpen, esai, artikel, resensi buku, dan karya ilmiah siswa maupun guru wajib melewati pemeriksaan kurator sebelum terbit ke katalog e-Perpus dan Dashboard Kepala Sekolah."
+            title="Galeri Karya Siswa"
+            keyword="Karya Siswa"
+            subtitle="Kumpulan karya siswa SMPN 1 Prambon mulai dari puisi, pantun, cerpen, tulisan, hingga poster lengkap dengan nama pembuat, kelas, dan deskripsi karyanya."
             actions={
               user && !isKepalaSekolah ? (
                 <Button
@@ -256,6 +349,14 @@ export default function KaryaTulisPage() {
                   startIcon={<PenNib size={16} weight="duotone" />}
                 >
                   Unggah Karya
+                </Button>
+              ) : !user ? (
+                <Button
+                  variant="secondary"
+                  onClick={() => redirectToSsoLogin()}
+                  startIcon={<SignIn size={16} weight="duotone" />}
+                >
+                  Masuk
                 </Button>
               ) : null
             }
@@ -306,21 +407,10 @@ export default function KaryaTulisPage() {
             className={`space-y-6 reveal reveal-d1 ${contentReveal.visible ? 'is-visible' : ''}`}
           >
             <Panel
-              title="Navigasi & Pencarian Karya"
+              title="Kategori & Pencarian Karya"
               icon={<Books size={20} weight="duotone" />}
               action={
                 <div className="toolbar">
-                  <select
-                    aria-label="Filter kategori karya"
-                    value={catFilter}
-                    onChange={(e) => setCatFilter(e.target.value)}
-                    className="select"
-                  >
-                    <option value="">Semua Kategori</option>
-                    {LITERARY_CATEGORIES.map((c) => (
-                      <option key={c.code} value={c.code}>{c.label}</option>
-                    ))}
-                  </select>
                   <div className="relative">
                     <MagnifyingGlass
                       size={16}
@@ -329,58 +419,87 @@ export default function KaryaTulisPage() {
                     />
                     <input
                       type="text"
-                      aria-label="Cari judul atau penulis"
+                      aria-label="Cari judul, pembuat, atau kelas"
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
-                      placeholder="Cari judul / penulis..."
+                      placeholder="Cari judul atau pembuat..."
                       className="input pl-9"
                     />
                   </div>
                 </div>
               }
             >
-              <div className="tabs" role="tablist">
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={activeTab === 'galeri'}
-                  onClick={() => setActiveTab('galeri')}
-                  className={`tab ${activeTab === 'galeri' ? 'is-active' : ''}`}
-                >
-                  <Books size={16} weight="duotone" />
-                  <span>Galeri Terkurasi ({publishedWorks.length})</span>
-                </button>
-                {user && !isKepalaSekolah && (
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filter kategori karya">
                   <button
                     type="button"
-                    role="tab"
-                    aria-selected={activeTab === 'karya-saya'}
-                    onClick={() => setActiveTab('karya-saya')}
-                    className={`tab ${activeTab === 'karya-saya' ? 'is-active' : ''}`}
+                    onClick={() => setCatFilter('')}
+                    aria-pressed={catFilter === ''}
+                    className={`btn btn-sm ${catFilter === '' ? 'btn-primary' : 'btn-secondary'}`}
                   >
-                    <PenNib size={16} weight="duotone" />
-                    <span>Karya Saya &amp; Unggah ({myWorks.length})</span>
+                    Semua
                   </button>
-                )}
-                {canCurate && (
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={activeTab === 'kurasi'}
-                    onClick={() => setActiveTab('kurasi')}
-                    className={`tab ${activeTab === 'kurasi' ? 'is-active' : ''}`}
-                  >
-                    <ListChecks size={16} weight="duotone" />
-                    <span>Panel Kurasi Wajib ({curationQueue.length})</span>
-                  </button>
-                )}
+                  {LITERARY_CATEGORIES.map((c) => {
+                    const active = catFilter === c.code;
+                    return (
+                      <button
+                        key={c.code}
+                        type="button"
+                        onClick={() => setCatFilter(c.code)}
+                        aria-pressed={active}
+                        className={`btn btn-sm ${active ? 'btn-primary' : 'btn-secondary'}`}
+                      >
+                        {c.label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {(user && !isKepalaSekolah) || canCurate ? (
+                  <div className="tabs" role="tablist">
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={activeTab === 'galeri'}
+                      onClick={() => setActiveTab('galeri')}
+                      className={`tab ${activeTab === 'galeri' ? 'is-active' : ''}`}
+                    >
+                      <Books size={16} weight="duotone" />
+                      <span>Galeri Karya ({publishedWorks.length})</span>
+                    </button>
+                    {user && !isKepalaSekolah && (
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={activeTab === 'karya-saya'}
+                        onClick={() => setActiveTab('karya-saya')}
+                        className={`tab ${activeTab === 'karya-saya' ? 'is-active' : ''}`}
+                      >
+                        <PenNib size={16} weight="duotone" />
+                        <span>Karya Saya ({myWorks.length})</span>
+                      </button>
+                    )}
+                    {canCurate && (
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={activeTab === 'kurasi'}
+                        onClick={() => setActiveTab('kurasi')}
+                        className={`tab ${activeTab === 'kurasi' ? 'is-active' : ''}`}
+                      >
+                        <ListChecks size={16} weight="duotone" />
+                        <span>Kurasi Karya ({curationQueue.length})</span>
+                      </button>
+                    )}
+                  </div>
+                ) : null}
               </div>
             </Panel>
 
             {activeTab === 'galeri' && (
               <Panel
-                title="Galeri Karya Tulis Terkurasi"
-                subtitle="Karya tulis siswa dan guru yang sudah disetujui untuk publikasi."
+                title="Kumpulan Karya Siswa"
+                subtitle="Puisi, pantun, cerpen, poster, dan tulisan terbaik yang telah dikurasi dan siap diapresiasi."
                 icon={<BookOpenText size={20} weight="duotone" />}
                 badges={<Badge category="akademik">{publishedWorks.length} karya</Badge>}
               >
@@ -388,9 +507,10 @@ export default function KaryaTulisPage() {
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                     {[...Array(3)].map((_, i) => (
                       <div key={i} className="kv-panel">
+                        <div className="skeleton h-40 w-full" />
                         <div className="skeleton h-5 w-24" />
                         <div className="skeleton h-6 w-3/4" />
-                        <div className="skeleton h-16 w-full" />
+                        <div className="skeleton h-14 w-full" />
                       </div>
                     ))}
                   </div>
@@ -403,50 +523,93 @@ export default function KaryaTulisPage() {
                     </div>
                     <h3 className="list-title m-0">Belum Ada Karya Terpublikasi</h3>
                     <p className="list-meta m-0">
-                      Belum ada karya tulis berstatus PUBLISHED yang sesuai filter.
+                      {catFilter
+                        ? `Belum ada karya pada kategori ${getCategoryLabel(catFilter)}.`
+                        : 'Belum ada karya siswa yang diterbitkan sesuai filter saat ini.'}
                     </p>
                   </Tile>
                 ) : (
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                    {publishedWorks.map((w) => (
-                      <Tile
-                        key={w.id}
-                        category="akademik"
-                        className="flex flex-col justify-between gap-4"
-                      >
-                        <div className="space-y-2">
-                          <div className="flex items-center justify-between gap-2">
-                            <Badge category="akademik" useToneVar>{w.category}</Badge>
-                            <span className="hint inline-flex items-center gap-1 m-0">
-                              <Eye size={14} weight="duotone" />
-                              <span>{w.read_count || 0}x dibaca</span>
-                            </span>
-                          </div>
-                          <h3 className="list-title m-0">{w.title}</h3>
-                          <p className="hint m-0 font-medium text-[var(--primary)]">
-                            Oleh {w.author_name || 'Penulis'} {w.author_class ? `(${w.author_class})` : ''}
-                          </p>
-                          <p className="list-meta m-0 line-clamp-3">
-                            {w.synopsis || w.content_text}
-                          </p>
-                        </div>
+                    {publishedWorks.map((w) => {
+                      const hasPoster = isImageSource(w.file_url);
+                      const description = w.synopsis || w.content_text || 'Belum ada deskripsi karya.';
+                      return (
+                        <Tile
+                          key={w.id}
+                          category="akademik"
+                          className="flex flex-col justify-between gap-4 overflow-hidden"
+                        >
+                          <div className="space-y-3">
+                            {hasPoster && (
+                              <button
+                                type="button"
+                                onClick={() => handleOpenReader(w)}
+                                className="block w-full aspect-[4/3] rounded-[var(--radius-sm)] overflow-hidden bg-[var(--bg)] border border-[var(--border)] cursor-pointer p-0"
+                                aria-label={`Lihat poster ${w.title}`}
+                              >
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img
+                                  src={w.file_url}
+                                  alt={`Poster ${w.title}`}
+                                  loading="lazy"
+                                  decoding="async"
+                                  className="w-full h-full object-cover hover:scale-105 transition-transform duration-300"
+                                />
+                              </button>
+                            )}
 
-                        <div className="flex items-center justify-between gap-2 pt-3 border-t border-[var(--border)]">
-                          <Badge category="perpus">
-                            Kurator: {w.curator_name || 'Tim Literasi'}
-                          </Badge>
-                          <Button
-                            variant="tone"
-                            category="akademik"
-                            size="sm"
-                            onClick={() => handleOpenReader(w)}
-                            endIcon={<ArrowRight size={14} weight="duotone" />}
-                          >
-                            Baca Karya
-                          </Button>
-                        </div>
-                      </Tile>
-                    ))}
+                            <div className="flex items-center justify-between gap-2">
+                              <Badge category="akademik" useToneVar>
+                                {getCategoryLabel(w.category)}
+                              </Badge>
+                              <span className="hint inline-flex items-center gap-1 m-0">
+                                <Eye size={14} weight="duotone" />
+                                <span>{w.read_count || 0}x dilihat</span>
+                              </span>
+                            </div>
+
+                            <h3 className="list-title m-0 line-clamp-2">{w.title}</h3>
+
+                            <div className="rounded-[var(--radius-sm)] bg-[var(--bg)] border border-[var(--border)] px-3 py-2 space-y-1 text-xs">
+                              <div className="flex items-center gap-1.5 text-[var(--text)]">
+                                <UserCircle size={15} weight="duotone" className="text-[var(--primary)] shrink-0" />
+                                <span className="text-[var(--text-muted)]">Pembuat:</span>
+                                <span className="font-semibold truncate">{w.author_name || 'Siswa Spenspra'}</span>
+                              </div>
+                              <div className="flex items-center gap-1.5 text-[var(--text)]">
+                                <GraduationCap size={15} weight="duotone" className="text-[var(--primary)] shrink-0" />
+                                <span className="text-[var(--text-muted)]">Kelas:</span>
+                                <span className="font-medium truncate">{w.author_class || '-'}</span>
+                              </div>
+                            </div>
+
+                            <div className="space-y-1">
+                              <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-muted)]">
+                                Deskripsi Karya
+                              </span>
+                              <p className="list-meta m-0 line-clamp-3 whitespace-pre-line">
+                                {description}
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center justify-between gap-2 pt-3 border-t border-[var(--border)]">
+                            <Badge category="perpus">
+                              Kurator: {w.curator_name || 'Tim Literasi'}
+                            </Badge>
+                            <Button
+                              variant="tone"
+                              category="akademik"
+                              size="sm"
+                              onClick={() => handleOpenReader(w)}
+                              endIcon={<ArrowRight size={14} weight="duotone" />}
+                            >
+                              Lihat Karya
+                            </Button>
+                          </div>
+                        </Tile>
+                      );
+                    })}
                   </div>
                 )}
               </Panel>
@@ -456,12 +619,12 @@ export default function KaryaTulisPage() {
               <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
                 <Panel
                   className="lg:col-span-2 h-fit"
-                  title={editingId ? 'Revisi & Kirim Ulang Karya' : 'Unggah Karya Tulis Baru'}
+                  title={editingId ? 'Revisi Karya' : 'Unggah Karya Baru'}
                   icon={<PenNib size={20} weight="duotone" />}
                 >
                   <form onSubmit={handleSubmitWork} className="space-y-4">
                     <div className="field">
-                      <label className="label required" htmlFor="work-title">Judul Karya Tulis</label>
+                      <label className="label required" htmlFor="work-title">Judul Karya</label>
                       <input
                         id="work-title"
                         type="text"
@@ -476,7 +639,7 @@ export default function KaryaTulisPage() {
                     {canCurate && !editingId && (
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div className="field">
-                          <label className="label" htmlFor="work-author-name">Nama Pembuat Karya</label>
+                          <label className="label" htmlFor="work-author-name">Nama Pembuat</label>
                           <input
                             id="work-author-name"
                             type="text"
@@ -503,7 +666,7 @@ export default function KaryaTulisPage() {
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div className="field">
-                        <label className="label" htmlFor="work-category">Kategori</label>
+                        <label className="label" htmlFor="work-category">Kategori Karya</label>
                         <select
                           id="work-category"
                           value={workForm.category}
@@ -516,11 +679,11 @@ export default function KaryaTulisPage() {
                         </select>
                       </div>
                       <div className="field">
-                        <label className="label" htmlFor="work-class">Kelas / Jabatan</label>
+                        <label className="label" htmlFor="work-class">Kelas</label>
                         <input
                           id="work-class"
                           type="text"
-                          placeholder="contoh: 8A atau Guru IPA"
+                          placeholder="contoh: 8A atau 9B"
                           value={workForm.author_class}
                           onChange={(e) => setWorkForm((p) => ({ ...p, author_class: e.target.value }))}
                           className="input"
@@ -529,11 +692,11 @@ export default function KaryaTulisPage() {
                     </div>
 
                     <div className="field">
-                      <label className="label" htmlFor="work-synopsis">Sinopsis / Ringkasan singkat</label>
+                      <label className="label" htmlFor="work-synopsis">Deskripsi Karya</label>
                       <input
                         id="work-synopsis"
                         type="text"
-                        placeholder="Ringkasan singkat isi karya"
+                        placeholder="Jelaskan secara singkat isi atau pesan karya"
                         value={workForm.synopsis}
                         onChange={(e) => setWorkForm((p) => ({ ...p, synopsis: e.target.value }))}
                         className="input"
@@ -541,11 +704,11 @@ export default function KaryaTulisPage() {
                     </div>
 
                     <div className="field">
-                      <label className="label required" htmlFor="work-content">Naskah Karya Tulis</label>
+                      <label className="label" htmlFor="work-content">Isi Karya (Puisi, Pantun, atau Tulisan)</label>
                       <textarea
                         id="work-content"
-                        rows={7}
-                        placeholder="Tuliskan naskah karya tulismu di sini..."
+                        rows={6}
+                        placeholder="Tuliskan puisi, pantun, cerpen, atau isi karyamu di sini (opsional jika mengunggah poster)."
                         value={workForm.content_text}
                         onChange={(e) => setWorkForm((p) => ({ ...p, content_text: e.target.value }))}
                         className="textarea"
@@ -553,12 +716,53 @@ export default function KaryaTulisPage() {
                     </div>
 
                     <div className="field">
-                      <label className="label" htmlFor="work-file-url">Tautan PDF / Google Doc (opsional)</label>
+                      <label className="label" htmlFor="work-poster-file">Unggah Gambar Poster (opsional)</label>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <label
+                          htmlFor="work-poster-file"
+                          className={`btn btn-secondary btn-sm cursor-pointer ${posterUploading ? 'opacity-60 pointer-events-none' : ''}`}
+                        >
+                          <UploadSimple size={15} weight="duotone" />
+                          <span>{posterUploading ? 'Memproses...' : 'Pilih Gambar'}</span>
+                        </label>
+                        <input
+                          id="work-poster-file"
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp"
+                          onChange={handlePosterFileChange}
+                          className="sr-only"
+                        />
+                        {isImageSource(workForm.file_url) && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => setWorkForm((p) => ({ ...p, file_url: '' }))}
+                            startIcon={<X size={14} weight="bold" />}
+                          >
+                            Hapus Gambar
+                          </Button>
+                        )}
+                      </div>
+                      {isImageSource(workForm.file_url) && (
+                        <div className="mt-2 rounded-[var(--radius-sm)] overflow-hidden border border-[var(--border)] bg-[var(--bg)] max-h-52">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={workForm.file_url}
+                            alt="Pratinjau poster karya"
+                            className="w-full max-h-52 object-contain"
+                          />
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="field">
+                      <label className="label" htmlFor="work-file-url">Tautan Poster atau Dokumen (opsional)</label>
                       <input
                         id="work-file-url"
                         type="url"
                         placeholder="https://..."
-                        value={workForm.file_url}
+                        value={/^data:/i.test(workForm.file_url) ? '' : workForm.file_url}
                         onChange={(e) => setWorkForm((p) => ({ ...p, file_url: e.target.value }))}
                         className="input"
                       />
@@ -581,7 +785,7 @@ export default function KaryaTulisPage() {
                         checked={workForm.save_as_draft}
                         onChange={(e) => setWorkForm((p) => ({ ...p, save_as_draft: e.target.checked, publish_now: false }))}
                       />
-                      <span>Simpan sebagai Draft dulu (belum diajukan kurasi)</span>
+                      <span>Simpan sebagai Draft dulu</span>
                     </label>
 
                     <div className="actions justify-end pt-2">
@@ -596,8 +800,8 @@ export default function KaryaTulisPage() {
                           Batal
                         </Button>
                       )}
-                      <Button type="submit" variant="primary">
-                        {editingId ? 'Simpan Revisi' : workForm.save_as_draft ? 'Simpan Draft' : 'Kirim untuk Kurasi'}
+                      <Button type="submit" variant="primary" disabled={posterUploading}>
+                        {editingId ? 'Simpan' : workForm.save_as_draft ? 'Simpan Draft' : workForm.publish_now && canCurate ? 'Terbitkan' : 'Kirim Kurasi'}
                       </Button>
                     </div>
                   </form>
@@ -605,15 +809,15 @@ export default function KaryaTulisPage() {
 
                 <Panel
                   className="lg:col-span-3"
-                  title="Riwayat Karya Tulis Saya"
+                  title="Riwayat Karya Saya"
                   subtitle="Pantau status kurasi dan catatan revisi dari kurator."
                   icon={<FileText size={20} weight="duotone" />}
                   badges={<Badge category="akademik">{myWorks.length} karya</Badge>}
                 >
                   {myWorks.length === 0 ? (
                     <Tile category="akademik" className="text-center py-8 space-y-2">
-                      <p className="list-title m-0">Belum Ada Karya Tulis</p>
-                      <p className="list-meta m-0">Kamu belum mengunggah karya tulis.</p>
+                      <p className="list-title m-0">Belum Ada Karya</p>
+                      <p className="list-meta m-0">Kamu belum mengunggah karya siswa.</p>
                     </Tile>
                   ) : (
                     <div className="space-y-3">
@@ -625,11 +829,15 @@ export default function KaryaTulisPage() {
                               <span className="list-title">{w.title}</span>
                               <Badge tone={meta.tone}>{meta.label}</Badge>
                             </div>
-                            <p className="list-meta m-0">{w.category} · {w.synopsis || '-'}</p>
+                            <p className="list-meta m-0">
+                              {getCategoryLabel(w.category)}
+                              {w.author_class ? ` · Kelas ${w.author_class}` : ''}
+                              {w.synopsis ? ` · ${w.synopsis}` : ''}
+                            </p>
                             {w.curator_note && (
                               <div className="kv-panel">
                                 <span className="hint m-0 font-semibold text-[var(--text)]">
-                                  Catatan Kurator ({w.curator_name || 'Guru/Pustakawan'}):
+                                  Catatan Kurator ({w.curator_name || 'Kurator'}):
                                 </span>
                                 <p className="list-meta m-0">{w.curator_note}</p>
                               </div>
@@ -643,7 +851,7 @@ export default function KaryaTulisPage() {
                                   onClick={() => handleEditRevision(w)}
                                   startIcon={<PencilSimple size={14} weight="duotone" />}
                                 >
-                                  Edit &amp; Kirim Ulang
+                                  Revisi
                                 </Button>
                               )}
                               <Button
@@ -703,10 +911,10 @@ export default function KaryaTulisPage() {
                             <div className="flex flex-wrap items-center gap-2">
                               <strong className="list-title">{w.title}</strong>
                               <Badge tone={meta.tone}>{meta.label}</Badge>
-                              <Badge category="akademik">{w.category}</Badge>
+                              <Badge category="akademik">{getCategoryLabel(w.category)}</Badge>
                             </div>
                             <p className="hint m-0">
-                              Penulis: {w.author_name || '-'} ({w.author_role} {w.author_class ? `· ${w.author_class}` : ''})
+                              Pembuat: {w.author_name || '-'}{w.author_class ? ` · Kelas ${w.author_class}` : ''}
                             </p>
                             <p className="list-meta m-0 line-clamp-2">{w.synopsis || w.content_text}</p>
                           </div>
@@ -718,7 +926,7 @@ export default function KaryaTulisPage() {
                               onClick={() => setReadingWork(w)}
                               startIcon={<BookOpenText size={14} weight="duotone" />}
                             >
-                              Baca Naskah
+                              Lihat Karya
                             </Button>
                             <Button
                               variant="primary"
@@ -729,7 +937,7 @@ export default function KaryaTulisPage() {
                               }}
                               endIcon={<ArrowRight size={14} weight="duotone" />}
                             >
-                              Putuskan Kurasi
+                              Kurasi
                             </Button>
                           </div>
                         </Tile>
@@ -749,7 +957,7 @@ export default function KaryaTulisPage() {
         title={readingWork?.title}
         subtitle={
           readingWork
-            ? `Oleh ${readingWork.author_name || 'Penulis'}${readingWork.author_class ? ` (${readingWork.author_class})` : ''}`
+            ? `Pembuat: ${readingWork.author_name || 'Siswa Spenspra'}${readingWork.author_class ? ` · Kelas ${readingWork.author_class}` : ''}`
             : ''
         }
         size="lg"
@@ -762,25 +970,45 @@ export default function KaryaTulisPage() {
         {readingWork && (
           <div className="space-y-4">
             <div className="flex flex-wrap items-center gap-2">
-              <Badge category="akademik">{readingWork.category}</Badge>
+              <Badge category="akademik">{getCategoryLabel(readingWork.category)}</Badge>
+              <Badge tone="info">Pembuat: {readingWork.author_name || 'Siswa Spenspra'}</Badge>
+              {readingWork.author_class && (
+                <Badge tone="info">Kelas: {readingWork.author_class}</Badge>
+              )}
               {readingWork.curator_name && (
                 <Badge category="perpus">Kurator: {readingWork.curator_name}</Badge>
               )}
             </div>
 
+            {isImageSource(readingWork.file_url) && (
+              <div className="rounded-[var(--radius-sm)] overflow-hidden border border-[var(--border)] bg-[var(--bg)]">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={readingWork.file_url}
+                  alt={`Poster ${readingWork.title}`}
+                  className="w-full max-h-[65vh] object-contain mx-auto"
+                />
+              </div>
+            )}
+
             {readingWork.synopsis && (
-              <Tile category="akademik">
-                <p className="list-meta m-0 italic">{readingWork.synopsis}</p>
+              <Tile category="akademik" className="space-y-1">
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-muted)]">
+                  Deskripsi Karya
+                </span>
+                <p className="list-meta m-0 whitespace-pre-line">{readingWork.synopsis}</p>
               </Tile>
             )}
 
-            <div className="kv-panel">
-              <div className="whitespace-pre-line leading-relaxed text-[var(--text)]">
-                {readingWork.content_text}
+            {String(readingWork.content_text || '').trim() && (
+              <div className="kv-panel">
+                <div className="whitespace-pre-line leading-relaxed text-[var(--text)]">
+                  {readingWork.content_text}
+                </div>
               </div>
-            </div>
+            )}
 
-            {readingWork.file_url && (
+            {readingWork.file_url && !isImageSource(readingWork.file_url) && isSafeExternalUrl(readingWork.file_url) && (
               <div>
                 <Button
                   variant="tone"
@@ -789,7 +1017,7 @@ export default function KaryaTulisPage() {
                   external
                   endIcon={<ArrowSquareOut size={16} weight="duotone" />}
                 >
-                  Buka Lampiran Naskah
+                  Buka Lampiran
                 </Button>
               </div>
             )}

@@ -186,3 +186,55 @@ func TestMandatoryCurationWorkflowAndRBAC(t *testing.T) {
 		t.Fatalf("expected read_count 1, got %v err=%v", readRes, err)
 	}
 }
+
+func TestPuisiPantunAndPosterCategories(t *testing.T) {
+	uc := NewUseCase(newFakeRepo())
+
+	cases := []struct {
+		name     string
+		category string
+		wantCat  string
+		text     string
+		fileURL  string
+	}{
+		{name: "puisi", category: "puisi", wantCat: domain.CatPuisi, text: "Bait pertama puisi tentang pagi di sekolah."},
+		{name: "pantun", category: "PANTUN", wantCat: domain.CatPantun, text: "Jalan-jalan ke Kota Prambon, jangan lupa membawa buku."},
+		{name: "poster-only", category: "POSTER", wantCat: domain.CatPoster, fileURL: "data:image/jpeg;base64,/9j/4AAQ"},
+	}
+
+	for i, tc := range cases {
+		created, err := uc.Create(context.Background(), domain.CreateInput{
+			AuthorSsoID: "stu-02",
+			AuthorName:  "Bima",
+			AuthorRole:  "SISWA",
+			AuthorClass: "7B",
+			Title:       "Karya " + tc.name,
+			Category:    tc.category,
+			Synopsis:    "Deskripsi singkat karya " + tc.name,
+			ContentText: tc.text,
+			FileURL:     tc.fileURL,
+		})
+		if err != nil {
+			t.Fatalf("%s create err: %v", tc.name, err)
+		}
+		if created.Category != tc.wantCat {
+			t.Fatalf("%s expected category %s, got %s", tc.name, tc.wantCat, created.Category)
+		}
+
+		pub, err := uc.Curate(context.Background(), domain.CurateInput{
+			ID:           created.ID,
+			CuratorSsoID: "pustakawan-01",
+			CuratorName:  "Bu Sari",
+			CuratorRole:  "PUSTAKAWAN",
+			Status:       domain.StatusPublished,
+		})
+		if err != nil || pub.CurationStatus != domain.StatusPublished {
+			t.Fatalf("%s publish failed: status=%v err=%v", tc.name, pub, err)
+		}
+
+		filtered, err := uc.ListPublished(context.Background(), tc.wantCat, "")
+		if err != nil || len(filtered) != 1 {
+			t.Fatalf("%s expected 1 published item for %s, got %d (idx=%d err=%v)", tc.name, tc.wantCat, len(filtered), i, err)
+		}
+	}
+}

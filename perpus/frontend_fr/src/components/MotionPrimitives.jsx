@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 
 function prefersReducedMotion() {
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
@@ -11,11 +11,14 @@ function prefersReducedMotion() {
 
 /**
  * Mengamati kapan elemen masuk ke viewport untuk memicu kelas `.is-visible` pada `.reveal`.
- * Langsung menampilkan elemen bila sudah berada di viewport saat mount agar tidak tertahan opacity 0.
+ * Menggunakan callback ref agar elemen yang baru di-mount setelah loading selesai tetap diamati.
  */
 export function useRevealOnScroll(threshold = 0) {
-  const ref = useRef(null);
+  const [node, setNode] = useState(null);
   const [visible, setVisible] = useState(false);
+  const ref = useCallback((el) => {
+    setNode(el);
+  }, []);
 
   useEffect(() => {
     if (visible) return undefined;
@@ -24,7 +27,6 @@ export function useRevealOnScroll(threshold = 0) {
       return undefined;
     }
 
-    const node = ref.current;
     if (!node) return undefined;
 
     if (typeof window !== 'undefined' && node.getBoundingClientRect().top < window.innerHeight) {
@@ -47,7 +49,7 @@ export function useRevealOnScroll(threshold = 0) {
 
     observer.observe(node);
     return () => observer.disconnect();
-  }, [threshold, visible]);
+  }, [node, threshold, visible]);
 
   return { ref, visible };
 }
