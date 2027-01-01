@@ -12,7 +12,7 @@ import Navbar from '@/components/perpus/home/Navbar';
 import PerpusFooterMain from '@/components/perpus/home/PerpusFooterMain';
 import BookCard from '@/components/perpus/BookCard';
 import { Badge, Button, PageHeader, Panel, StatCard, Tile } from '@/components/ui';
-import { PageBackgroundDecor, useRevealOnScroll } from '@/components/MotionPrimitives';
+import { PageBackgroundDecor } from '@/components/MotionPrimitives';
 import { berandaApi } from '@/lib/features/beranda/berandaApi';
 import { tokenStorage } from '@/lib/common/tokenStorage';
 
@@ -22,8 +22,6 @@ export default function BookmarkPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [user, setUser] = useState(null);
-
-  const { ref: gridRef, visible: gridVisible } = useRevealOnScroll(0);
 
   useEffect(() => {
     const local = tokenStorage.getUser();
@@ -197,7 +195,7 @@ export default function BookmarkPage() {
             </Tile>
           </Panel>
         ) : (
-          <section ref={gridRef} className="space-y-4" aria-label="Daftar buku tersimpan">
+          <section className="space-y-4" aria-label="Daftar buku tersimpan">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="space-y-1">
                 <h2 className="section-title">Buku Tersimpan</h2>
@@ -208,17 +206,13 @@ export default function BookmarkPage() {
 
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4">
               {bookmarks.map((book, idx) => (
-                <div
-                  key={book.id}
-                  className={`reveal reveal-d${Math.min(idx, 11)} ${gridVisible ? 'is-visible' : ''}`}
-                >
-                  <BookCard
-                    book={book}
-                    isBookmarked={true}
-                    onToggleBookmark={(e, b) => handleRemoveBookmark(e, b)}
-                    onClick={handleCardClick}
-                  />
-                </div>
+                <BookCard
+                  key={book.id || idx}
+                  book={book}
+                  isBookmarked={true}
+                  onToggleBookmark={(e, b) => handleRemoveBookmark(e, b)}
+                  onClick={handleCardClick}
+                />
               ))}
             </div>
           </section>

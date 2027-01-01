@@ -19,7 +19,11 @@ export default function BookCard({
   onToggleBookmark,
   onClick,
 }) {
-  const coverUrl = book?.cover_url || book?.cover_image || book?.cover || '';
+  const rawCover = String(book?.cover_url || book?.cover_image || book?.cover || '').trim();
+  const coverUrl =
+    rawCover && rawCover.toLowerCase() !== 'null' && rawCover.toLowerCase() !== 'undefined'
+      ? rawCover
+      : '';
   const [imgError, setImgError] = useState(false);
 
   useEffect(() => {
@@ -32,15 +36,17 @@ export default function BookCard({
   const title = book.judul || book.title || book.book_title || 'Judul Buku';
   const author = book.penulis || book.author || book.book_author || 'Penulis';
 
-  // Tersedia jika stok > 0 atau field tersedia/is_available adalah true
+  // Tersedia jika stok > 0 atau field tersedia/is_available/available_copies adalah true/>0
   const isAvailable =
     book.tersedia !== undefined
       ? Boolean(book.tersedia)
       : book.is_available !== undefined
         ? Boolean(book.is_available)
-        : book.stok !== undefined
-          ? Number(book.stok) > 0
-          : true;
+        : book.available_copies !== undefined
+          ? Number(book.available_copies) > 0
+          : book.stok !== undefined
+            ? Number(book.stok) > 0
+            : true;
 
   const handleCardClick = () => {
     if (onClick) {

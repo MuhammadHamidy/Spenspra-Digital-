@@ -11,7 +11,9 @@ function prefersReducedMotion() {
 
 /**
  * Mengamati kapan elemen masuk ke viewport untuk memicu kelas `.is-visible` pada `.reveal`.
- * Menggunakan callback ref agar elemen yang baru di-mount setelah loading selesai tetap diamati.
+ * Menggunakan callback ref, cek viewport langsung/scroll, serta failsafe timer agar elemen
+ * (termasuk yang baru di-mount setelah loading atau di dalam iframe auto-height) tidak pernah
+ * tertahan pada opacity: 0.
  */
 export function useRevealOnScroll(threshold = 0) {
   const [node, setNode] = useState(null);
@@ -29,10 +31,24 @@ export function useRevealOnScroll(threshold = 0) {
 
     if (!node) return undefined;
 
-    if (typeof window !== 'undefined' && node.getBoundingClientRect().top < window.innerHeight) {
+    const isInViewport = () => {
+      if (typeof window === 'undefined') return true;
+      const rect = node.getBoundingClientRect();
+      return rect.top < window.innerHeight + 120 && rect.bottom > -120;
+    };
+
+    const checkVisible = () => {
+      if (isInViewport()) {
+        setVisible(true);
+      }
+    };
+
+    if (isInViewport()) {
       setVisible(true);
       return undefined;
     }
+
+    const rafId = typeof requestAnimationFrame !== 'undefined' ? requestAnimationFrame(checkVisible) : 0;
 
     const observer = new IntersectionObserver(
       (entries) => {
@@ -44,11 +60,24 @@ export function useRevealOnScroll(threshold = 0) {
           }
         }
       },
-      { threshold }
+      {
+        threshold: Math.min(Math.max(Number(threshold) || 0, 0), 0.1),
+        rootMargin: '120px 0px',
+      }
     );
 
     observer.observe(node);
-    return () => observer.disconnect();
+    window.addEventListener('scroll', checkVisible, { passive: true });
+    const fallbackTimer = setTimeout(() => {
+      setVisible(true);
+    }, 700);
+
+    return () => {
+      if (rafId && typeof cancelAnimationFrame !== 'undefined') cancelAnimationFrame(rafId);
+      clearTimeout(fallbackTimer);
+      window.removeEventListener('scroll', checkVisible);
+      observer.disconnect();
+    };
   }, [node, threshold, visible]);
 
   return { ref, visible };

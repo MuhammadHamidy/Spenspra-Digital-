@@ -16,7 +16,7 @@ import Navbar from '@/components/perpus/home/Navbar';
 import PerpusFooterMain from '@/components/perpus/home/PerpusFooterMain';
 import BookCard from '@/components/perpus/BookCard';
 import { Badge, Button, PageHeader, Panel, StatCard, Tile } from '@/components/ui';
-import { PageBackgroundDecor, useRevealOnScroll } from '@/components/MotionPrimitives';
+import { PageBackgroundDecor } from '@/components/MotionPrimitives';
 import { booksApi } from '@/lib/features/library/api/booksApi';
 import { berandaApi } from '@/lib/features/beranda/berandaApi';
 import { tokenStorage } from '@/lib/common/tokenStorage';
@@ -48,7 +48,9 @@ export default function BibliografiPage() {
   const [currentPage, setCurrentPage] = useState(urlPage > 0 ? urlPage : 1);
   const [user, setUser] = useState(null);
 
-  const { ref: gridRef, visible: gridVisible } = useRevealOnScroll(0);
+  useEffect(() => {
+    setCurrentPage(urlPage > 0 ? urlPage : 1);
+  }, [urlPage]);
 
   useEffect(() => {
     const local = tokenStorage.getToken() ? tokenStorage.getUser() : null;
@@ -158,9 +160,11 @@ export default function BibliografiPage() {
       ? Boolean(b.tersedia)
       : b.is_available !== undefined
         ? Boolean(b.is_available)
-        : b.stok !== undefined
-          ? Number(b.stok) > 0
-          : true
+        : b.available_copies !== undefined
+          ? Number(b.available_copies) > 0
+          : b.stok !== undefined
+            ? Number(b.stok) > 0
+            : true
   ).length;
   const bookmarkCount = Object.keys(bookmarks).length;
 
@@ -373,7 +377,7 @@ export default function BibliografiPage() {
             </Tile>
           </Panel>
         ) : (
-          <section ref={gridRef} className="space-y-6" aria-label="Daftar koleksi bibliografi">
+          <section className="space-y-6" aria-label="Daftar koleksi bibliografi">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="space-y-1">
                 <h2 className="section-title">Daftar Koleksi</h2>
@@ -387,17 +391,13 @@ export default function BibliografiPage() {
 
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4">
               {currentBooks.map((buku, idx) => (
-                <div
-                  key={buku.id}
-                  className={`reveal reveal-d${Math.min(idx, 11)} ${gridVisible ? 'is-visible' : ''}`}
-                >
-                  <BookCard
-                    book={buku}
-                    isBookmarked={Boolean(user && bookmarks[buku.id])}
-                    onToggleBookmark={user ? (e, b) => toggleBookmark(e, b) : undefined}
-                    onClick={(b) => router.push(`/bibliografi/${b.id}`)}
-                  />
-                </div>
+                <BookCard
+                  key={buku.id || idx}
+                  book={buku}
+                  isBookmarked={Boolean(user && bookmarks[buku.id])}
+                  onToggleBookmark={user ? (e, b) => toggleBookmark(e, b) : undefined}
+                  onClick={(b) => router.push(`/bibliografi/${b.id}`)}
+                />
               ))}
             </div>
           </section>
