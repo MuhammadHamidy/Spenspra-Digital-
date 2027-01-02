@@ -4,6 +4,7 @@ import { AppRouterCacheProvider } from '@mui/material-nextjs/v15-appRouter';
 import ThemeRegistry from '@/theme/ThemeRegistry';
 import AppLayoutWrapper from '@/components/AppLayoutWrapper';
 import WebVitalsReporter from '@/components/WebVitalsReporter';
+import GlobalSelectDropdown from '@/components/GlobalSelectDropdown';
 
 export const metadata = {
   title: 'Perpustakaan SMPN 1 Prambon',
@@ -19,6 +20,7 @@ export default function RootLayout({ children }) {
     <html lang="id">
       <body className="antialiased min-h-screen font-sans">
         <WebVitalsReporter appName="perpus" />
+        <GlobalSelectDropdown />
         <AppRouterCacheProvider>
           <ThemeRegistry>
             <AppLayoutWrapper>{children}</AppLayoutWrapper>

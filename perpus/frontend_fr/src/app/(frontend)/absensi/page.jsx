@@ -374,20 +374,44 @@ export default function AbsensiPage() {
                         >
                           Sebelumnya
                         </Button>
-                        {[...Array(totalPages)].map((_, i) => {
-                          const pageNum = i + 1;
-                          const isCurrent = pageNum === currentPage;
-                          return (
-                            <Button
-                              key={pageNum}
-                              variant={isCurrent ? 'primary' : 'secondary'}
-                              size="sm"
-                              onClick={() => setCurrentPage(pageNum)}
-                            >
-                              {pageNum}
-                            </Button>
+                        {(() => {
+                          const pages = [];
+                          if (totalPages <= 7) {
+                            for (let i = 1; i <= totalPages; i += 1) pages.push(i);
+                          } else {
+                            pages.push(1);
+                            let start = Math.max(2, currentPage - 1);
+                            let end = Math.min(totalPages - 1, currentPage + 1);
+                            if (currentPage <= 3) end = Math.min(totalPages - 1, 4);
+                            else if (currentPage >= totalPages - 2) start = Math.max(2, totalPages - 3);
+                            if (start > 2) pages.push('...');
+                            for (let i = start; i <= end; i += 1) pages.push(i);
+                            if (end < totalPages - 1) pages.push('...');
+                            pages.push(totalPages);
+                          }
+                          return pages.map((pageNum, idx) =>
+                            pageNum === '...' ? (
+                              <span
+                                key={`dots-${idx}`}
+                                className="pagination-ellipsis"
+                                aria-hidden="true"
+                              >
+                                …
+                              </span>
+                            ) : (
+                              <Button
+                                key={pageNum}
+                                variant={pageNum === currentPage ? 'primary' : 'secondary'}
+                                size="sm"
+                                onClick={() => setCurrentPage(pageNum)}
+                                aria-current={pageNum === currentPage ? 'page' : undefined}
+                                className="pagination-page"
+                              >
+                                {pageNum}
+                              </Button>
+                            )
                           );
-                        })}
+                        })()}
                         <Button
                           variant="secondary"
                           size="sm"

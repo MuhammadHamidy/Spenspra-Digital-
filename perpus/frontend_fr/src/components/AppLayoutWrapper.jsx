@@ -73,6 +73,9 @@ export default function AppLayoutWrapper({ children }) {
     const prevBodyOverflow = document.body.style.overflowY;
     document.documentElement.style.overflowY = 'hidden';
     document.body.style.overflowY = 'hidden';
+    document.documentElement.dataset.spEmbed = '1';
+    document.documentElement.style.setProperty('--sp-embed-top', '0px');
+    document.documentElement.style.setProperty('--sp-embed-vh', '760px');
 
     let rafId = 0;
     const postHeight = () => {
@@ -106,6 +109,13 @@ export default function AppLayoutWrapper({ children }) {
 
     const handleEmbedMessage = (event) => {
       if (event.source !== window.parent) return;
+      if (event.data?.type === 'SPENSPRA_EMBED_VIEWPORT') {
+        const top = Math.max(0, Math.round(Number(event.data.visibleTop) || 0));
+        const vh = Math.max(320, Math.round(Number(event.data.visibleHeight) || 760));
+        document.documentElement.style.setProperty('--sp-embed-top', `${top}px`);
+        document.documentElement.style.setProperty('--sp-embed-vh', `${vh}px`);
+        return;
+      }
       if (event.data?.type !== 'SPENSPRA_EMBED_NAVIGATE') return;
       const nextPath = String(event.data.path || '');
       if (nextPath.startsWith('/') && !nextPath.startsWith('//')) {
@@ -124,6 +134,9 @@ export default function AppLayoutWrapper({ children }) {
       window.removeEventListener('message', handleEmbedMessage);
       document.documentElement.style.overflowY = prevHtmlOverflow;
       document.body.style.overflowY = prevBodyOverflow;
+      delete document.documentElement.dataset.spEmbed;
+      document.documentElement.style.removeProperty('--sp-embed-top');
+      document.documentElement.style.removeProperty('--sp-embed-vh');
     };
   }, [isEmbedded, pathname, router]);
 

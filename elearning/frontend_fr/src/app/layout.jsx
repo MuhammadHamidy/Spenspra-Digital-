@@ -5,6 +5,7 @@ import { AppRouterCacheProvider } from '@mui/material-nextjs/v15-appRouter';
 import ThemeRegistry from '@/theme/ThemeRegistry';
 import AppLayoutWrapper from '@/components/AppLayoutWrapper';
 import WebVitalsReporter from '@/components/WebVitalsReporter';
+import GlobalSelectDropdown from '@/components/GlobalSelectDropdown';
 
 export const metadata = {
   title: 'Spenspra Belajar | SMP Negeri 1 Prambon',
@@ -23,6 +24,7 @@ export default async function RootLayout({ children }) {
     <html lang="id">
       <body className="antialiased min-h-screen">
         <WebVitalsReporter appName="elearning" />
+        <GlobalSelectDropdown />
         <AppRouterCacheProvider>
           <ThemeRegistry>
             <AppLayoutWrapper initialSidebarCollapsed={initialSidebarCollapsed}>

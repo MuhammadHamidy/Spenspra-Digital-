@@ -914,7 +914,7 @@ select:disabled {
   color: var(--primary-700);
 }
 
-.portal-content button {
+.portal-content button:not(.btn):not(.tab):not(.shell-dropdown-item):not(.sp-select-item) {
   min-height: 44px;
   border-radius: var(--radius-full);
   transition:
@@ -942,7 +942,7 @@ select:disabled {
   background-color: var(--primary-900);
 }
 
-.portal-content button:active:not(:disabled) {
+.portal-content button:not(.shell-dropdown-item):not(.sp-select-item):active:not(:disabled) {
   transform: scale(0.98);
 }
 

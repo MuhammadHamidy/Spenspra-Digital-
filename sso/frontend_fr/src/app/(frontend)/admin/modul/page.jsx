@@ -34,10 +34,38 @@ function AdminModuleEmbedContent() {
   const readyAppRef = useRef('');
   const activePathRef = useRef(path);
   const desiredPathRef = useRef(path);
+  const viewportRafRef = useRef(0);
   desiredPathRef.current = path;
   const [iframeKey, setIframeKey] = useState(0);
   const [iframeHeight, setIframeHeight] = useState(760);
   const [bootTarget, setBootTarget] = useState(() => ({ app, path, key: 0 }));
+
+  const sendViewportMetrics = useMemo(() => {
+    const post = () => {
+      const iframe = iframeRef.current;
+      if (!iframe?.contentWindow || typeof window === 'undefined') return;
+      const rect = iframe.getBoundingClientRect();
+      const visibleTop = Math.max(0, Math.round(-rect.top));
+      const visibleBottom = Math.min(rect.height, Math.round(window.innerHeight - rect.top));
+      const visibleHeight = Math.max(320, Math.round(visibleBottom - visibleTop));
+      try {
+        iframe.contentWindow.postMessage(
+          {
+            type: 'SPENSPRA_EMBED_VIEWPORT',
+            visibleTop,
+            visibleHeight,
+            viewportHeight: window.innerHeight,
+          },
+          '*'
+        );
+      } catch {}
+    };
+    return () => {
+      if (typeof window === 'undefined') return;
+      if (viewportRafRef.current) cancelAnimationFrame(viewportRafRef.current);
+      viewportRafRef.current = requestAnimationFrame(post);
+    };
+  }, []);
 
   useEffect(() => {
     const handleMessage = (event) => {
@@ -47,6 +75,7 @@ function AdminModuleEmbedContent() {
           const clamped = Math.max(520, Math.min(20000, Math.ceil(rawH)));
           setIframeHeight((prev) => (Math.abs(prev - clamped) >= 2 ? clamped : prev));
         }
+        sendViewportMetrics();
         return;
       }
       if (event?.data?.type === 'SPENSPRA_EMBED_READY' && event.data?.app) {
@@ -69,11 +98,24 @@ function AdminModuleEmbedContent() {
             '*'
           );
         }
+        sendViewportMetrics();
       }
     };
     window.addEventListener('message', handleMessage);
-    return () => window.removeEventListener('message', handleMessage);
-  }, []);
+    window.addEventListener('scroll', sendViewportMetrics, { capture: true, passive: true });
+    window.addEventListener('resize', sendViewportMetrics, { passive: true });
+    sendViewportMetrics();
+    return () => {
+      if (viewportRafRef.current) cancelAnimationFrame(viewportRafRef.current);
+      window.removeEventListener('message', handleMessage);
+      window.removeEventListener('scroll', sendViewportMetrics, { capture: true });
+      window.removeEventListener('resize', sendViewportMetrics);
+    };
+  }, [sendViewportMetrics]);
+
+  useEffect(() => {
+    sendViewportMetrics();
+  }, [iframeHeight, sendViewportMetrics]);
 
   useEffect(() => {
     if (!app) return;
@@ -187,6 +229,7 @@ function AdminModuleEmbedContent() {
           src={iframeUrl}
           title={title}
           scrolling="no"
+          onLoad={sendViewportMetrics}
           allow="clipboard-write; clipboard-read; camera"
           style={{ height: `${iframeHeight}px`, minHeight: 'calc(100dvh - 150px)' }}
           className="w-full block border-0 overflow-hidden"

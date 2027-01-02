@@ -9,6 +9,7 @@ import {
   CaretDown,
   CaretLeft,
   CaretRight,
+  Check,
   MagnifyingGlass,
   WarningCircle,
 } from '@phosphor-icons/react';
@@ -27,6 +28,27 @@ const GENRE_OPTIONS = [
   { value: 'Fiksi', label: 'Fiksi' },
   { value: 'Non-Fiksi', label: 'Non-Fiksi' },
 ];
+
+function getVisiblePages(currentPage, totalPages) {
+  if (totalPages <= 7) {
+    return Array.from({ length: totalPages }, (_, i) => i + 1);
+  }
+  const pages = [1];
+  let start = Math.max(2, currentPage - 1);
+  let end = Math.min(totalPages - 1, currentPage + 1);
+
+  if (currentPage <= 3) {
+    end = Math.min(totalPages - 1, 4);
+  } else if (currentPage >= totalPages - 2) {
+    start = Math.max(2, totalPages - 3);
+  }
+
+  if (start > 2) pages.push('...');
+  for (let i = start; i <= end; i += 1) pages.push(i);
+  if (end < totalPages - 1) pages.push('...');
+  pages.push(totalPages);
+  return pages;
+}
 
 export default function BibliografiPage() {
   const router = useRouter();
@@ -300,18 +322,29 @@ export default function BibliografiPage() {
 
                 {isDropdownOpen && (
                   <div className="shell-dropdown w-full" role="listbox" aria-label="Pilih genre buku">
-                    {GENRE_OPTIONS.map((option) => (
-                      <button
-                        key={option.label}
-                        type="button"
-                        role="option"
-                        aria-selected={selectedGenre === option.value}
-                        onClick={() => handleSelectGenre(option.value)}
-                        className="shell-dropdown-item"
-                      >
-                        {option.label}
-                      </button>
-                    ))}
+                    {GENRE_OPTIONS.map((option) => {
+                      const isSelected = selectedGenre === option.value;
+                      return (
+                        <button
+                          key={option.label}
+                          type="button"
+                          role="option"
+                          aria-selected={isSelected}
+                          onClick={() => handleSelectGenre(option.value)}
+                          className={`shell-dropdown-item${isSelected ? ' is-selected' : ''}`}
+                        >
+                          <span className="truncate">{option.label}</span>
+                          {isSelected && (
+                            <Check
+                              size={15}
+                              weight="bold"
+                              className="sp-select-check"
+                              aria-hidden="true"
+                            />
+                          )}
+                        </button>
+                      );
+                    })}
                   </div>
                 )}
               </div>
@@ -404,44 +437,61 @@ export default function BibliografiPage() {
         )}
 
         {!loading && !error && totalPages > 1 && (
-          <nav className="pagination" aria-label="Paginasi bibliografi">
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => goToPage(currentPage - 1)}
-              disabled={currentPage === 1}
-              aria-label="Halaman sebelumnya"
-              className="btn-icon"
-            >
-              <CaretLeft size={16} weight="duotone" aria-hidden="true" />
-            </Button>
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+            <span className="hint m-0">
+              Halaman <strong>{currentPage}</strong> dari <strong>{totalPages}</strong>
+            </span>
+            <nav className="pagination pt-0" aria-label="Paginasi bibliografi">
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => goToPage(currentPage - 1)}
+                disabled={currentPage === 1}
+                aria-label="Halaman sebelumnya"
+                className="btn-icon"
+              >
+                <CaretLeft size={16} weight="duotone" aria-hidden="true" />
+              </Button>
 
-            {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => {
-              const isActive = p === currentPage;
-              return (
-                <Button
-                  key={p}
-                  variant={isActive ? 'primary' : 'secondary'}
-                  size="sm"
-                  onClick={() => goToPage(p)}
-                  aria-current={isActive ? 'page' : undefined}
-                >
-                  {p}
-                </Button>
-              );
-            })}
+              {getVisiblePages(currentPage, totalPages).map((p, idx) => {
+                if (p === '...') {
+                  return (
+                    <span
+                      key={`dots-${idx}`}
+                      className="pagination-ellipsis"
+                      aria-hidden="true"
+                    >
+                      …
+                    </span>
+                  );
+                }
+                const isActive = p === currentPage;
+                return (
+                  <Button
+                    key={p}
+                    variant={isActive ? 'primary' : 'secondary'}
+                    size="sm"
+                    onClick={() => goToPage(p)}
+                    aria-current={isActive ? 'page' : undefined}
+                    className="pagination-page"
+                  >
+                    {p}
+                  </Button>
+                );
+              })}
 
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => goToPage(currentPage + 1)}
-              disabled={currentPage === totalPages}
-              aria-label="Halaman berikutnya"
-              className="btn-icon"
-            >
-              <CaretRight size={16} weight="duotone" aria-hidden="true" />
-            </Button>
-          </nav>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => goToPage(currentPage + 1)}
+                disabled={currentPage === totalPages}
+                aria-label="Halaman berikutnya"
+                className="btn-icon"
+              >
+                <CaretRight size={16} weight="duotone" aria-hidden="true" />
+              </Button>
+            </nav>
+          </div>
         )}
       </main>
 

@@ -146,6 +146,11 @@ function PelanggaranContent() {
     );
   }, [violations, viewMode, user]);
 
+  const selectedCategory = useMemo(
+    () => categories.find((c) => c.id === form.category_id) || null,
+    [categories, form.category_id]
+  );
+
   const handleCreateCategory = async (e) => {
     e.preventDefault();
     if (!canManage) return;
@@ -307,10 +312,6 @@ function PelanggaranContent() {
 
   const redThreshold = settings?.red_threshold || 100;
   const isToleranceReady = Boolean(settings?.is_configured);
-  const selectedCategory = useMemo(
-    () => categories.find((c) => c.id === form.category_id) || null,
-    [categories, form.category_id]
-  );
 
   return (
     <AppShell>

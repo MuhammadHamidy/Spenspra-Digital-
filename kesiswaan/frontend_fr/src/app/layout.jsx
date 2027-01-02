@@ -1,6 +1,7 @@
 import './globals.css';
 import './design-system.css';
 import WebVitalsReporter from '@/components/WebVitalsReporter';
+import GlobalSelectDropdown from '@/components/GlobalSelectDropdown';
 
 export const metadata = {
   title: 'Kesiswaan | SMP Negeri 1 Prambon',
@@ -24,6 +25,7 @@ export default function RootLayout({ children }) {
       </head>
       <body className="antialiased bg-[var(--bg-page)] text-[var(--text-strong)] min-h-screen">
         <WebVitalsReporter appName="kesiswaan" />
+        <GlobalSelectDropdown />
         {children}
       </body>
     </html>
