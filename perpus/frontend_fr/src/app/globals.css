@@ -914,7 +914,7 @@ select:disabled {
   color: var(--primary-700);
 }
 
-.portal-content button:not(.btn):not(.tab):not(.shell-dropdown-item):not(.sp-select-item) {
+.portal-content button:not(.btn):not(.tab):not(.shell-dropdown-item):not(.sp-select-item):not(.portal-header-btn) {
   min-height: 44px;
   border-radius: var(--radius-full);
   transition:

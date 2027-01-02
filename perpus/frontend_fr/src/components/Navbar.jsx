@@ -169,32 +169,20 @@ export default function Navbar({ onToggleMobileSidebar = () => {}, mobileSidebar
           <button
             type="button"
             onClick={() => setIsProfileOpen((prev) => !prev)}
-            title="Buka Menu Akun Pengguna"
+            className="portal-header-btn"
             aria-expanded={isProfileOpen}
-            aria-haspopup="true"
-            className="navbar-trigger"
+            aria-haspopup="menu"
+            title="Menu Akun & Sesi"
           >
-            <div className="shell-avatar overflow-hidden">
-              {user?.avatar || user?.photo || user?.foto ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={user.avatar || user.photo || user.foto}
-                  alt="Profil"
-                  className="w-full h-full object-cover"
-                />
-              ) : (
-                <span>{initials}</span>
-              )}
-            </div>
-            <div className="hidden sm:block text-left">
-              <p className="list-title max-w-[160px] truncate m-0">{displayName}</p>
-              <p className="hint uppercase truncate m-0">{roleName}</p>
-            </div>
+            <span className="shell-avatar">{initials}</span>
+            <span className="hidden max-w-36 truncate text-xs font-semibold sm:block">
+              {displayName}
+            </span>
             <CaretDown
               size={14}
-              weight="duotone"
+              weight="bold"
+              className={`transition-transform ${isProfileOpen ? 'rotate-180' : ''}`}
               aria-hidden="true"
-              className={`transition-transform duration-200 ${isProfileOpen ? 'rotate-180' : ''}`}
             />
           </button>
 

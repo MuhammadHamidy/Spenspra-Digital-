@@ -342,25 +342,20 @@ function AppLayoutContent({ children, initialSidebarCollapsed }) {
                 <button
                   type="button"
                   onClick={() => setIsDropdownOpen((p) => !p)}
-                  className="navbar-trigger"
+                  className="portal-header-btn"
                   aria-expanded={isDropdownOpen}
+                  aria-haspopup="menu"
+                  title="Menu Akun & Sesi"
                 >
-                  <span className="shell-avatar">
-                    {initials}
-                  </span>
-                  <span className="hidden sm:block text-left min-w-0">
-                    <span className="block list-title truncate max-w-[140px]">
-                      {displayName}
-                    </span>
-                    <span className="block list-meta truncate">
-                      {displaySub}
-                    </span>
+                  <span className="shell-avatar">{initials}</span>
+                  <span className="hidden max-w-36 truncate text-xs font-semibold sm:block">
+                    {displayName}
                   </span>
                   <CaretDown
                     size={14}
                     weight="bold"
-                    aria-hidden="true"
                     className={`transition-transform ${isDropdownOpen ? 'rotate-180' : ''}`}
+                    aria-hidden="true"
                   />
                 </button>
 

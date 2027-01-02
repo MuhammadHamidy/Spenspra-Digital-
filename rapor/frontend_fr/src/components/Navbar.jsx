@@ -207,30 +207,20 @@ export default function Navbar({ onToggleMobileSidebar = () => {} }) {
             <button
               type="button"
               onClick={() => setIsDropdownOpen((prev) => !prev)}
+              className="portal-header-btn"
               aria-expanded={isDropdownOpen}
-              aria-haspopup="true"
-              className="navbar-trigger"
-              title="Klik untuk membuka menu profil & kata sandi"
+              aria-haspopup="menu"
+              title="Menu Akun & Sesi"
             >
-              <div className="shell-avatar overflow-hidden">
-                {user?.avatar || user?.photo ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={user.avatar || user.photo} alt="Profil" className="w-full h-full object-cover" />
-                ) : (
-                  <span>{initials}</span>
-                )}
-              </div>
-              <div className="hidden md:block text-left max-w-40">
-                <p className="list-title truncate">{displayName}</p>
-                <p className="list-meta truncate">{displayNip}</p>
-              </div>
+              <span className="shell-avatar">{initials}</span>
+              <span className="hidden max-w-36 truncate text-xs font-semibold sm:block">
+                {displayName}
+              </span>
               <CaretDown
                 size={14}
-                weight="duotone"
+                weight="bold"
+                className={`transition-transform ${isDropdownOpen ? 'rotate-180' : ''}`}
                 aria-hidden="true"
-                className={`transition-transform duration-200 hidden sm:block ${
-                  isDropdownOpen ? 'rotate-180' : ''
-                }`}
               />
             </button>
 

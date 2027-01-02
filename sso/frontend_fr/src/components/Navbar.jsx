@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
   BookOpenText,
+  CaretDown,
   Compass,
   IdentificationCard,
   SignOut,
@@ -78,6 +79,15 @@ export default function Navbar({ onToggleMobileSidebar = () => {}, isSidebarOpen
   };
 
   const breadcrumb = getBreadcrumb();
+  const displayName = user?.fullName || user?.full_name || user?.username || 'Pengguna';
+  const initials =
+    String(displayName)
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((w) => w[0]?.toUpperCase() || '')
+      .join('') || 'U';
 
   return (
     <header className="navbar-bar">
@@ -109,37 +119,21 @@ export default function Navbar({ onToggleMobileSidebar = () => {}, isSidebarOpen
         <button
           type="button"
           onClick={() => setIsProfileDropdownOpen(!isProfileDropdownOpen)}
-          className="navbar-trigger"
-          title="Buka Menu Profil & Akun"
+          className="portal-header-btn"
+          aria-expanded={isProfileDropdownOpen}
+          aria-haspopup="menu"
+          title="Menu Akun & Sesi"
         >
-          <div className="hidden md:block text-right">
-            <p className="list-title leading-tight">
-              {user?.fullName || user?.full_name || user?.username || 'Pengguna'}
-            </p>
-            <p className="hint uppercase">
-              {role === 'ADMIN' ? 'Admin Sekolah' : role}
-            </p>
-          </div>
-
-          <div className="shell-avatar overflow-hidden">
-            {user?.avatar || user?.photo ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={user.avatar || user.photo} alt="Profil" className="w-full h-full object-cover" />
-            ) : (
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-              </svg>
-            )}
-          </div>
-
-          <svg
-            className={`w-3.5 h-3.5 transition-transform duration-200 ${isProfileDropdownOpen ? 'rotate-180' : ''}`}
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-          >
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" />
-          </svg>
+          <span className="shell-avatar">{initials}</span>
+          <span className="hidden max-w-36 truncate text-xs font-semibold sm:block">
+            {displayName}
+          </span>
+          <CaretDown
+            size={14}
+            weight="bold"
+            className={`transition-transform ${isProfileDropdownOpen ? 'rotate-180' : ''}`}
+            aria-hidden="true"
+          />
         </button>
 
         {/* PROFILE DROPDOWN MENU */}

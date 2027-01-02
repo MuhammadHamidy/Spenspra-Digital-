@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname } from 'next/navigation';
-import { Compass, List, SignIn, User, X } from '@phosphor-icons/react';
+import { CaretDown, Compass, List, SignIn, X } from '@phosphor-icons/react';
 import { Button } from '@/components/ui';
 import ProfileMenu from './ProfileMenu';
 import { redirectToSsoLogin } from '@/lib/features/beranda/ssoHelper';
@@ -23,6 +23,16 @@ export default function Navbar({ user }) {
     userRole === 'ADMIN' ||
     userRole === 'SUPER_ADMIN';
   const isTeacher = userRole === 'GURU' || userRole === 'WALI_KELAS';
+  const displayName =
+    user?.nama || user?.fullName || user?.full_name || user?.name || user?.username || 'Pengguna';
+  const initials =
+    String(displayName)
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((w) => w[0]?.toUpperCase() || '')
+      .join('') || 'U';
 
   const visibleNavLinks = isGuest
     ? [
@@ -200,22 +210,21 @@ export default function Navbar({ user }) {
               <button
                 type="button"
                 onClick={() => setMenuOpen((prev) => !prev)}
-                className="w-10 h-10 rounded-full bg-[var(--primary)] text-[var(--surface)] hover:bg-[var(--primary-hover)] flex items-center justify-center overflow-hidden transition-colors cursor-pointer"
-                title={user.nama || 'Akun Siswa'}
-                aria-label="Menu Akun Siswa"
+                className="portal-header-btn"
                 aria-expanded={menuOpen}
+                aria-haspopup="menu"
+                title="Menu Akun & Sesi"
               >
-                {user.foto ? (
-                  <Image
-                    src={user.foto}
-                    alt={user.nama || 'Foto Siswa'}
-                    width={40}
-                    height={40}
-                    className="w-full h-full object-cover"
-                  />
-                ) : (
-                  <User size={20} weight="duotone" aria-hidden="true" />
-                )}
+                <span className="shell-avatar">{initials}</span>
+                <span className="hidden max-w-36 truncate text-xs font-semibold sm:block">
+                  {displayName}
+                </span>
+                <CaretDown
+                  size={14}
+                  weight="bold"
+                  className={`transition-transform ${menuOpen ? 'rotate-180' : ''}`}
+                  aria-hidden="true"
+                />
               </button>
               <ProfileMenu user={user} isOpen={menuOpen} onClose={() => setMenuOpen(false)} />
             </div>

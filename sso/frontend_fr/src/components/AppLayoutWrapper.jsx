@@ -171,7 +171,9 @@ export default function AppLayoutWrapper({ children }) {
                 <button
                   type="button"
                   onClick={() => setIsAccountDropdownOpen((prev) => !prev)}
-                  className={isPortalRoute ? 'portal-header-btn' : 'navbar-trigger'}
+                  className="portal-header-btn"
+                  aria-expanded={isAccountDropdownOpen}
+                  aria-haspopup="menu"
                   title="Menu Akun & Sesi"
                 >
                   <span className="shell-avatar">

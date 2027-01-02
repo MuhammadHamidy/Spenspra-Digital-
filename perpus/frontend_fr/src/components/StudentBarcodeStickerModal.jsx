@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Barcode, generateBarcodeSVG } from '@/lib/common/barcodeGenerator';
 
 export default function StudentBarcodeStickerModal({
@@ -50,8 +51,10 @@ export default function StudentBarcodeStickerModal({
     window.print();
   };
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/70 backdrop-blur-xs overflow-y-auto">
+  if (typeof document === 'undefined') return null;
+
+  return createPortal(
+    <div className="modal-overlay fixed inset-0 z-[1100] flex items-center justify-center p-4 bg-slate-900/70 backdrop-blur-xs overflow-y-auto">
       <div className="bg-white rounded-3xl shadow-2xl max-w-xl w-full border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150 my-6">
         {/* Header */}
         <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
@@ -244,6 +247,7 @@ export default function StudentBarcodeStickerModal({
           }
         }
       `}</style>
-    </div>
+    </div>,
+    document.body
   );
 }

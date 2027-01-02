@@ -135,6 +135,14 @@ function NavbarContent({ onToggleMobileSidebar = () => {} }) {
   const displayName = user?.fullName || user?.full_name || (isSiswa ? 'Siswa Belajar' : isKepalaSekolah ? 'Kepala Sekolah' : isAdmin ? 'Administrator LMS' : user?.username || 'Guru Pengampu');
   const displayNip = user?.nimNip || user?.nim_nip || user?.nip || (isSiswa ? `Kelas ${user?.className || user?.class_name || '7A'}` : isKepalaSekolah ? 'Kepala Sekolah SMPN 1 Prambon' : isAdmin ? 'Akses Administrator' : 'Akses SSO Sekolah');
   const roleName = isSiswa ? 'Siswa' : isKepalaSekolah ? 'Kepala Sekolah' : isAdmin ? 'Admin LMS' : (user?.roleName || user?.role_name || 'Guru Pengampu');
+  const initials =
+    String(displayName)
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((w) => w[0]?.toUpperCase() || '')
+      .join('') || (isSiswa ? 'SW' : 'GR');
 
   const handleOpenModal = (tab) => {
     setModalTab(tab);
@@ -197,35 +205,20 @@ function NavbarContent({ onToggleMobileSidebar = () => {} }) {
             <button
               type="button"
               onClick={() => setIsDropdownOpen((prev) => !prev)}
+              className="portal-header-btn"
               aria-expanded={isDropdownOpen}
-              aria-haspopup="true"
-              className="navbar-trigger"
-              title="Klik untuk membuka menu profil & kata sandi"
+              aria-haspopup="menu"
+              title="Menu Akun & Sesi"
             >
-              <div className="shell-avatar overflow-hidden">
-                {user?.avatar || user?.photo ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={user.avatar || user.photo} alt="Profil" className="w-full h-full object-cover" />
-                ) : (
-                  <User size={16} weight="duotone" aria-hidden="true" />
-                )}
-              </div>
-              <div className="hidden md:block text-left max-w-40 min-w-0">
-                <p className="list-title leading-tight truncate">
-                  {displayName}
-                </p>
-                <p className="hint truncate">
-                  {displayNip}
-                </p>
-              </div>
-              {/* Chevron icon */}
+              <span className="shell-avatar">{initials}</span>
+              <span className="hidden max-w-36 truncate text-xs font-semibold sm:block">
+                {displayName}
+              </span>
               <CaretDown
                 size={14}
                 weight="bold"
+                className={`transition-transform ${isDropdownOpen ? 'rotate-180' : ''}`}
                 aria-hidden="true"
-                className={`hidden sm:block transition-transform duration-200 ${
-                  isDropdownOpen ? 'rotate-180' : ''
-                }`}
               />
             </button>
 

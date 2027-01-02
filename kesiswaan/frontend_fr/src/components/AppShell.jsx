@@ -411,34 +411,27 @@ export default function AppShell({ children, hideBackgroundDecor = false }) {
 
               {!loading && user ? (
                 <div className="relative" ref={dropdownRef}>
-                  <Button
+                  <button
                     type="button"
-                    variant="secondary"
-                    size="sm"
                     onClick={() => setIsAccountOpen((prev) => !prev)}
+                    className="portal-header-btn"
                     aria-expanded={isAccountOpen}
                     aria-haspopup="menu"
-                    title="Menu Akun & Navigasi"
-                    endIcon={
-                      <CaretDown
-                        size={14}
-                        weight="bold"
-                        className={`transition-transform duration-150 ${
-                          isAccountOpen ? 'rotate-180' : ''
-                        }`}
-                        aria-hidden="true"
-                      />
-                    }
+                    title="Menu Akun & Sesi"
                   >
-                    <span className="inline-flex items-center gap-2">
-                      <span className="shell-avatar">
-                        {getInitials(displayName)}
-                      </span>
-                      <span className="hidden max-w-36 truncate sm:block">
-                        {displayName}
-                      </span>
+                    <span className="shell-avatar">
+                      {getInitials(displayName)}
                     </span>
-                  </Button>
+                    <span className="hidden max-w-36 truncate text-xs font-semibold sm:block">
+                      {displayName}
+                    </span>
+                    <CaretDown
+                      size={14}
+                      weight="bold"
+                      className={`transition-transform ${isAccountOpen ? 'rotate-180' : ''}`}
+                      aria-hidden="true"
+                    />
+                  </button>
 
                   {isAccountOpen && (
                     <div role="menu" className="shell-dropdown">

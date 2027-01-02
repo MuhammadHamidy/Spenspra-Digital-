@@ -305,7 +305,7 @@ textarea:focus-visible {
   position: fixed;
   top: 20px;
   right: 20px;
-  z-index: 110;
+  z-index: 1200;
   display: flex;
   width: min(420px, calc(100vw - 32px));
   align-items: flex-start;
